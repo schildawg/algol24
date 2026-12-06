@@ -14,6 +14,50 @@ go stale.
 
 ---
 
+## v0.5.6 — a nested name belongs to its body
+
+Nothing in the language changed. One defect `prism` reported while building its
+editor's tests, and it is the other half of the sentence 0.5.5 was about: a
+body is a body, and what a body declares is **its own**.
+
+**A method reaches its own method, whatever a nested subprogram elsewhere is
+called.**
+
+```algol24
+class Box;
+…
+    procedure Act ();     begin Changed (); end
+    procedure Changed (); begin N := N + 1; end
+end
+
+test 'A Box Acts';
+begin
+    procedure Changed (); begin … end
+    …
+end
+```
+
+Compiled, `Act` answered `Undefined variable 'Changed'` — the test block's
+nested procedure had taken the name. A nested subprogram is a local of the
+body that declares it, so nothing outside that body can name it, which makes
+it invisible to every file including its own; the pre-pass that gathers a
+unit's declarations was claiming every nested one as though it were top-level.
+A visible top-level subprogram beats a member at a bare call [MOD-017], so the
+method lost its own call to a function that exists nowhere a caller can reach.
+
+⚠️ **THE TEST BLOCK WAS INCIDENTAL, and an ordinary subprogram does it
+identically.** The report named a test block because that is where it was met;
+the pre-pass already kept a test's *own* name out, which is what made tests
+look like the special case while their bodies were claimed like any other's.
+
+Both other processors ran the program throughout, so this was the C back end
+alone, and it failed as a diagnostic rather than a wrong answer.
+
+An image written by 0.5.5 is refused by this release, as its header says it
+would be. Re-emit with `algvm --emit`.
+
+---
+
 ## v0.5.5 — a body is a body
 
 Nothing in the language changed. Three more defects `prism` reported while

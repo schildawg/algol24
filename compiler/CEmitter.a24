@@ -1034,21 +1034,34 @@ begin
     ///
     /// It also decides which names are overloaded, since that changes the symbol
     /// each declaration gets.
-    procedure CollectFunctions (Statements : List);
+    procedure CollectFunctions (Statements : List, TopLevel : Boolean);
     begin
         for var TheStmt in Statements do
         begin
 
             if TheStmt is FunctionStmt then
             begin
-                if not IsTest (TheStmt) then
+                // ⚠️ A NESTED subprogram is a LOCAL and is none of this unit's
+                // declarations: nothing outside the body that declares it can
+                // name it.  Claiming one here put it in Declared, so
+                // VisibleSubprogram answered true for the name and a method
+                // of that name lost its own bare call [MOD-017] -- the call
+                // then had no top-level function to reach and became an
+                // `alg_error("Undefined variable ...")` stub.  A test block's
+                // own nested procedures are the shape prism reported, and an
+                // ordinary subprogram's do it just as well.
+                //
+                // The walk CONTINUES, because a class, a singleton or an
+                // enumeration declared inside a body does need its tables --
+                // that is what this recursion is for.
+                if TopLevel and not IsTest (TheStmt) then
                 begin
                     Declared.Add (Str (TheStmt.Name.Lexeme));
                     CollectingInto.Add (Str (TheStmt.Name.Lexeme));
                     Canonical.Put (FoldCase (TheStmt.Name.Lexeme), Str (TheStmt.Name.Lexeme));
                 end
 
-                CollectFunctions (TheStmt.Body);
+                CollectFunctions (TheStmt.Body, False);
             end
 
             if TheStmt is ClassStmt then
@@ -1082,7 +1095,7 @@ begin
                 end
             end
 
-            if TheStmt is BlockStmt then CollectFunctions (TheStmt.Statements);
+            if TheStmt is BlockStmt then CollectFunctions (TheStmt.Statements, TopLevel);
         end
     end
 
@@ -1183,7 +1196,7 @@ begin
         for var TheUnit in Units do
         begin
             CollectingInto := Set();
-            CollectFunctions (TheUnit.Statements);
+            CollectFunctions (TheUnit.Statements, True);
             DeclaredIn.Put (Str (TheUnit.Name), CollectingInto);
         end
 

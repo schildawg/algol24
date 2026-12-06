@@ -1,0 +1,57 @@
+// A fixture for chapter 15, not a conformance case.
+//
+// Its class calls one of its own methods by the bare name, and a TEST BLOCK
+// in the same unit declares a nested procedure of that name.  A nested
+// subprogram is a local, so it is none of this unit's declarations and cannot
+// enter that call [MOD-017] -- which is what the C back end got wrong, having
+// claimed every nested name as a top-level one.
+
+unit Acting;
+
+class Box;
+public:
+var N : Integer := 0;
+
+begin
+    constructor Init ();
+    begin
+    end
+
+    procedure Act ();
+    begin
+        Changed ();
+    end
+
+    procedure Changed ();
+    begin
+        N := N + 1;
+    end
+end
+
+// An ordinary subprogram's nested declaration is the same question, and the
+// report named only the test block's.
+procedure Elsewhere ();
+begin
+    procedure Changed ();
+    begin
+        WriteLn ('not this one');
+    end
+
+    Changed ();
+end
+
+test 'A Box Reaches Its Own Method';
+begin
+    var Seen := [0];
+
+    procedure Changed ();
+    begin
+        Seen[0] := 1;
+    end
+
+    var B := Box ();
+    B.Act ();
+
+    AssertEqual (1, B.N);
+    AssertEqual (0, Seen[0]);
+end
