@@ -14,6 +14,65 @@ go stale.
 
 ---
 
+## v0.5.3 — a nested subprogram can call itself
+
+Nothing in the language changed; two more defects `prism` found by porting
+itself, in the two back ends.
+
+**A subprogram declared inside another could not call itself.**
+
+```algol24
+function Count (N : Integer) : Integer;
+begin
+    function Down (K : Integer) : Integer;
+    begin
+        if K = 0 then Exit 0;
+
+        Exit 1 + Down (K - 1);
+    end
+
+    Exit Down (N);
+end
+```
+
+That answered `Undefined variable 'Down'.` on the machine and compiled, where
+the tree walker ran it — and a recursive helper kept local to the function that
+uses it is an ordinary thing to write. A top-level subprogram recurses because
+a global is bound before any body runs; a nested one is a local, and both
+emitters bound that local *after* compiling its body, so the name was in no
+capture list. [DCL-007] already said what should happen, so the rule needed no
+change: a free name in a body is resolved when the body runs.
+
+**The C back end never saw a nested name at all**, not even a sibling's, which
+had been a known gap for several releases rather than a reported one. All of it
+is closed together: self-recursion, a sibling declared above, a sibling
+declared **below**, two levels deep, and genuine mutual recursion all now agree
+across the interpreter, the machine and the compiled back end.
+
+⚠️ **A nested subprogram inside a block or an `if` arm is still not hoisted** —
+it can call itself and not a later sibling. Only a declaration made directly in
+a body is covered.
+
+**And a compiled `test` block left its locals registered as collector roots.**
+A passing test returned without taking them off, so the roots pointed into a
+frame that no longer existed and a later collection marked whatever had since
+occupied those words — following it as a text where it looked like one, which
+is a crash inside the collector arbitrarily later and only when the heap's
+timing lines up. Four locals left four roots, accumulating across every
+passing test. The VM was unaffected; this was the C back end and its runtime.
+
+⚠️ **A test body that leaves roots behind is now NAMED rather than tolerated.**
+`The test 'X' left N root(s) registered.` costs one integer compare per test
+and is always on, because the failure is otherwise invisible — neither
+comparing output nor `ALG_POISON=1` can see it, the latter because poisoning
+withholds released heap bodies where this was a dangling pointer into the
+stack.
+
+An image written by 0.5.2 is refused by this release, as its header says it
+would be. Re-emit with `algvm --emit`.
+
+---
+
 ## v0.5.2 — five defects behind three reports
 
 Nothing in the language changed. `prism` — a voxel engine being ported to
