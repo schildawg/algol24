@@ -17,8 +17,8 @@
 class Algol24Vm < Formula
   desc "Bytecode machine for Algol-24, with the Algol-24 runtime library"
   homepage "https://github.com/schildawg/algol24"
-  url "https://github.com/schildawg/algol24/archive/refs/tags/v0.5.5.tar.gz"
-  sha256 "ee1f2612ba8c1ac918ddee1ff1a8b62de6237b876dae8988f338379ec410dc84"
+  url "https://github.com/schildawg/algol24/archive/refs/tags/v0.5.6.tar.gz"
+  sha256 "ad1bc6984bfea5ce91bcb0ed012b8433f05698020d9b3f3aa43823791a51041b"
   license "MIT"
   head "https://github.com/schildawg/algol24.git", branch: "main"
 
@@ -38,7 +38,7 @@ class Algol24Vm < Formula
   end
 
   # ⚠️ PINNED, and to a VERSION rather than a branch: the bundle is a pairing
-  # of two releases, and `algol24-vm 0.5.5` carrying `algol24-library 0.3.1`
+  # of two releases, and `algol24-vm 0.5.6` carrying `algol24-library 0.3.1`
   # says which.  The library's number is its own and does not track this one --
   # it is a separate repository with its own release events and its own defect
   # record, where algc and algvm are two binaries from one tree and so share a
