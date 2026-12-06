@@ -2022,6 +2022,59 @@ end
 ///
 /// 'Can only call functions and classes.' for a value that is not callable, and
 /// whatever a wrong argument count reports for the kind of callee it is.
+/// Makes the foreign call a callee declares, answering whether it was one.
+///
+/// A foreign call enters no frame -- it has no bytecode to enter -- so it is
+/// decided before every other kind of callee and checks its own argument
+/// count, which EnterFrame would otherwise have done.
+///
+/// Through the CLOSURE as well, because a nested external is one: a subprogram
+/// declared inside another is a VmClosure wrapping the VmFunction, so asking
+/// only `Callee is VmFunction` skipped the check entirely and the machine
+/// entered a body an external has not got, answering nil.
+///
+/// A SEPARATE FUNCTION because an overload set has to ask the same question of
+/// the candidate it picked, which is where the nil answer came back a second
+/// time. Selection happens after this point for a set, so the set itself is
+/// not a VmFunction and the check could not see through it.
+///
+/// # Raises
+///
+/// 'Expected N arguments but got M.' for a wrong count, and whatever the
+/// host's own Foreign raises -- including the message a build without libffi
+/// gives.
+///
+/// # Satisfies
+///
+/// [FUN-014]
+function CalledForeign (Callee : Any, Count : Integer) : Boolean;
+begin
+    var Declared := Callee;
+
+    if Callee is VmClosure then Declared := Callee.Body;
+
+    if not (Declared is VmFunction) then Exit False;
+    if Str (Declared.Symbol) = '' then Exit False;
+
+    if Count <> Declared.Arity then
+        raise 'Expected ' + Str (Declared.Arity) + ' arguments but got '
+            + Str (Count) + '.';
+
+    // Read off the stack by INDEX and in order; popping would hand the
+    // foreign call its arguments backwards.
+    var Given := List ();
+
+    for var I : Integer := 0; I < Count; I := I + 1 do
+        Given.Add (Slots[SP - Count + I]);
+
+    SP := SP - Count - 1;
+
+    Push (Foreign (Declared.Symbol, Declared.Library,
+                   Declared.Types, Declared.Returns, Given));
+
+    Exit True;
+end
+
 procedure CallValue (Callee : Any, Count : Integer);
 begin
     // A BUILT-IN held as a value goes to the same dispatch OP_BUILTIN uses,
@@ -2104,31 +2157,7 @@ begin
     // entirely: the machine entered a body an external has not got and the
     // call answered NIL.  Not an error -- a wrong answer, which is the worst
     // shape a foreign call can fail in, and the interpreter answers correctly.
-    var Declared := Callee;
-
-    if Callee is VmClosure then Declared := Callee.Body;
-
-    if Declared is VmFunction then
-        if Str (Declared.Symbol) <> '' then
-        begin
-            if Count <> Declared.Arity then
-                raise 'Expected ' + Str (Declared.Arity) + ' arguments but got '
-                    + Str (Count) + '.';
-
-            // Read off the stack by INDEX and in order; popping would hand the
-            // foreign call its arguments backwards.
-            var Given := List ();
-
-            for var I : Integer := 0; I < Count; I := I + 1 do
-                Given.Add (Slots[SP - Count + I]);
-
-            SP := SP - Count - 1;
-
-            Push (Foreign (Declared.Symbol, Declared.Library,
-                           Declared.Types, Declared.Returns, Given));
-
-            Exit;
-        end
+    if CalledForeign (Callee, Count) then Exit;
 
     // A class is called to make an instance.  The class on the stack is
     // REPLACED by the instance, so the constructor finds it exactly where a
@@ -2199,6 +2228,15 @@ begin
 
             raise NoMatchFor ('', Callee.Name, Held, Only, Count);
         end
+
+        // ⚠️ THE PICKED CANDIDATE MAY BE AN EXTERNAL, and asking only at the
+        // top of this function could not see it: the callee there is the SET,
+        // which is no VmFunction, so the foreign check was skipped and
+        // EnterFrame entered a body an external has not got -- nil, where the
+        // interpreter and the compiled back end both answer. The same wrong
+        // answer a nested external used to give, one level along.
+        // conformance/0230.
+        if CalledForeign (Picked, Count) then Exit;
 
         EnterFrame (Picked, Count, '', Callee.Name, Held);
 

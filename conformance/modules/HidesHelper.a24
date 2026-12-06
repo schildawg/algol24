@@ -1,0 +1,24 @@
+// A fixture for chapter 11, not a conformance case.
+//
+// Declares a PRIVATE top-level subprogram of a name its sibling fixture
+// declares too.  That is legal exactly because [MOD-007] makes a private name
+// invisible to an importer, so the two cannot see each other -- and it is what
+// gives both the same mangled C symbol.
+//
+// The helper takes a parameter, which is what makes the C back end emit a
+// signature table for it: the defect this pins was a table emitted for the
+// first unit only and referenced by every later one.
+
+unit HidesHelper;
+
+private function Helper (Ask) : String;
+begin
+    Exit Ask ();
+end
+
+function FromHere () : String;
+begin
+    function Ask () : String; begin Exit 'here'; end
+
+    Exit Helper (Ask);
+end

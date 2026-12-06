@@ -16,11 +16,19 @@ an old thing, when the old-looking surface is the deliberate part and the
 capability behind it is the point. Pascal may be named as the *syntax's*
 lineage, never as the language's identity.
 
-**v0.5.1.** The language is **stable, not closed**: it changes only on measured
+**v0.5.2.** The language is **stable, not closed**: it changes only on measured
 demand from a project using it, and the measurement goes in the proposal. That
 is the whole policy, and it replaces the sentence this file used to carry about
 the language being done — which had to be rewritten at every release that
 disproved it.
+
+v0.5.2 is **five defects behind three reports**, all of them found by `prism`
+porting itself and none of them a language change. Three were wrong ANSWERS
+rather than refusals, which is the reason it is a release:
+`conformance/0229`–`0232` are the cases, and each defect was sitting beside
+another that no report mentioned. The notes are filed where their mechanisms
+are — the two emitter ones under *Emitted C*, the machine ones in the VM
+section beside the bugs they repeat.
 
 v0.5.1 is **four bytes, where C keeps its floats** — `Buffer.PutSingle` and
 `GetSingle`, and `Single` as a foreign type. The measured demand is `prism`, a
@@ -641,7 +649,29 @@ arity warning would have diverged every case with a wrong-count call in it,
   an explicit `this` all go through that one pair. This is what `CEmitter`
   already did for the same problem, and 0148 is the case.
 
-  ⚠️ **A nested subprogram's C SYMBOL was its bare name**, so two of one name
+  ⚠️ **A TEST BLOCK IS AN ENCLOSURE AND DID NOT SAY SO, which is the same
+qualifier bug one place along.** `VisitFunctionStmt` sets `NestedIn` so a
+nested subprogram's symbol is qualified by its parent's — but the test branch
+calls `EmitTest` and returns, and `EmitTest` saves and restores a dozen pieces
+of state without that one. So two test blocks each declaring a `Read` both
+emitted `f_read`: `error: redefinition of 'f_read'`. The test's own
+`t_<Unit>_<N>` is unique by construction and was sitting there as the
+qualifier. `prism`'s P-3, `conformance/0232`.
+
+⚠️ **`conform.sh` COULD ALWAYS HAVE CAUGHT THAT, and no case asked.** A case
+whose console line reads `$ algc --test …` is emitted with
+`--compile --test`, so the compiled test runner is gated — there was simply no
+case with two test blocks declaring same-named nested subprograms. The
+mechanism being present and unused is a different gap from a mechanism being
+absent, and the cheaper one to close.
+
+⚠️ **A `--test` CASE RECORDS THE `[INFO]` PREFIXES, which `render()` keeps.**
+Transcribing a test report into the specification without them fails as
+*the interpreter does not match the specification* — which is the right way
+round for a bad fixture, and not a code failure. Copy the output rather than
+retyping it.
+
+⚠️ **A nested subprogram's C SYMBOL was its bare name**, so two of one name
   in different parents emitted one function and the file did not compile:
   `error: redefinition of 'f_shared'`. `FunctionSymbol` qualifies a nested one
   by its parent's **symbol** rather than its parent's name, because a name is
@@ -668,6 +698,25 @@ arity warning would have diverged every case with a wrong-count call in it,
   answered nil. Not an error: a wrong answer, which is the worst shape a
   foreign call can fail in. Unwrap the closure before asking.
 
+  ⚠️ **AN OVERLOADED external gave the IDENTICAL nil, one level along, and the
+  note above was not enough to prevent it.** The foreign check runs before
+  every other kind of callee, so for an overload set it ran on the **SET** —
+  which is no `VmFunction` however far you unwrap it — and selection happens
+  *after* that point. `EnterFrame (Picked, …)` then entered a body an external
+  has not got: `4 nil nil nil` where both other processors answer `4 3 5 5`.
+  `CalledForeign` is the check as a function, asked once at the top and again
+  on the candidate a set picked, so the two sites cannot drift. The lesson is
+  that "unwrap the closure before asking" was a fix for one wrapper where the
+  real rule is **ask of whatever will actually be entered**.
+  `conformance/0230`.
+
+  ⚠️ **IT WAS FOUND BY WRITING THE CASE FOR A DIFFERENT DEFECT, in another
+  processor.** `conformance/0230` was written for the C back end's
+  overload-set bug; `vm/conform.sh` put it in the FFI comparison group on its
+  own and the machine went red immediately. A case written for one processor
+  is a case all three must answer, which is the whole argument for the corpus
+  being shared rather than per back end.
+
   ⚠️ **A HANDLER's variable is a local, so a boxing frame must BOX it.**
   `EmitHandlerArm` claimed the slot the raised value already occupies without
   the `OP_CELL` every other local-declaring site emits — so in a frame that
@@ -675,6 +724,40 @@ arity warning would have diverged every case with a wrong-count call in it,
   `Undefined property 'Held'`, naming `VmCell`'s field at a program that has no
   such name. **Any `try` in such a frame was broken**, and the corpus of the day
   reach none of them. `conformance/0209` is the case.
+
+  ⚠️ **A `for ... in` LOOP VARIABLE IS A LOCAL TOO, and it was the THIRD site
+  to forget `OP_CELL`.** The desugaring claims three locals — the materialized
+  sequence, the index, and the variable — and emitted the unconditional
+  `OP_NIL` for the last without the `if Boxing then Into.Emit (OP_CELL)` every
+  other local-declaring site has. In a boxing frame **every local read is an
+  `OP_GET_BOX`**, so the slot holding a raw value answered
+  `Undefined property 'Held'` the moment the loop BODY mentioned the variable.
+  `prism`'s P-2, `conformance/0231`.
+
+  ⚠️ **THE LOOP'S OWN MACHINERY IS WHY IT WENT UNNOTICED.** The condition, the
+  per-iteration assignment and the step all read those slots with explicit
+  `OP_GET_LOCAL`/`OP_SET_LOCAL`, so the loop RAN correctly and only a body
+  reference failed. A site that reads its own state by slot rather than by
+  name cannot discover that the name is broken.
+
+  ⚠️ **BOTH HALVES OF THAT FIX ARE LOAD-BEARING, measured by breaking one.**
+  `OP_CELL` alone is not enough: the per-iteration write has to be
+  `OP_SET_BOX`, or the first iteration stores a raw value over the cell and
+  undoes the boxing. A machine built with the cell and without the box read
+  goes red on the case's first line. The two internal slots stay RAW
+  deliberately — their names hold spaces, so no program can write one and no
+  nested subprogram can capture one.
+
+  ⚠️ **THE REPORT'S DIAGNOSIS WAS WRONG WHERE ITS DATA WAS RIGHT, and that is
+  worth reading for.** P-2 was filed as *a captured variable lost by a loop
+  over its Map whose body indexes the Map*. The Map is irrelevant — a List and
+  a String fail identically, the String saying
+  `Only instances have properties.` because a Char has no `.Held` either — the
+  indexing is irrelevant, and no captured variable is lost. Every bullet in
+  the report was a true observation; the sentence drawn from them was not.
+  Re-narrow a report before believing its title, and *my* first narrowing was
+  wrong too: a probe piped through `head -1` hid a failure that happened
+  after the program had printed.
 
   ⚠️ **`DeclaresNested` walked the handler ARM rather than its BODY**, which
   made the walk it already had useless. An arm is not a statement — it carries
@@ -2991,6 +3074,62 @@ anonymous union) because the checker is gradual and most expressions have no
 known C type at emit time. Method and property access dispatch at run time
 through `alg_invoke` / `alg_property`; overloads select on the whole signature,
 not arity. Exceptions are `setjmp`/`longjmp` over a frame stack.
+
+⚠️ **THE PER-UNIT RESET BLOCK IS A LIST TO AUDIT AS A WHOLE, and reading it
+one entry at a time is how two defects hid in it.** Anything recording *what
+has already been emitted into `Declarations`* must be reset wherever that
+buffer is, because the declaration is `static` and belongs to one file. The
+block already carried `BuiltinThunks := Set();` with a comment naming the
+exact symptom — *the first unit emitted the thunk and every later one
+referenced it without declaring one, `use of undeclared identifier bq_length`* —
+and `Tables`, one line away, was never reset at all. Same bug, same message,
+four releases apart. `prism`'s **P-1**: two units each declaring a
+`private function Helper (Ask)` emitted `t_f_helper` for the first and
+referenced it from the second. `conformance/0229`.
+
+⚠️ **PRIVATE IS WHAT MAKES THAT REACHABLE, and it is the only way two
+top-level subprograms in one program share a name.** Two units may each
+declare a private `Helper` precisely because neither sees the other's
+[MOD-007], so their mangled symbols are the same — where a public pair is
+refused long before the emitter. That is another feature PRODUCT the corpus
+had module cases and private cases for and not their combination.
+
+⚠️ **SWEEPING THAT BLOCK FOUND A SECOND, WORSE ONE: an overloaded EXTERNAL
+built its set once per declaration.** `EmitForeign` guarded with
+`Declared.Contains (SetName (Name))`, a question that can never answer true —
+`Declared` holds the bare lexemes the survey found and `SetName` answers
+`o_name` — so `o_name = alg_overloads(...)` was emitted per candidate, and
+each call builds a FRESH set that discards everything registered before it.
+Only the LAST candidate survived. `SetsBuilt` is the set the ordinary overload
+path has always used, and it is keyed on the bare name, so sharing it also
+fixes a name overloaded across an external and an ordinary declaration.
+
+⚠️ **AND THAT ONE IS NOT AN FFI EDGE CASE.** `function Size (S : String)` with
+a body, beside `function Size (N : Integer); external 'abs'`, made the plain
+call `Size ('abcd')` answer `Uncaught: No matching signature for Size.` and
+exit 70 compiled, where both other processors print 4. A program whose foreign
+half was never called still died. `conformance/0230`.
+
+⚠️ **BOTH ARE CONFORMANCE CASES AND NEITHER IS A `defects.sh` ENTRY**, by the
+one question that decides it: *is the interpreter right?* It is, in all three
+shapes — so these are cases the compiled back end must pass, and
+`conform.sh`'s own "compiler gap" column is what reports them. `defects.sh` is
+for a report that divides the processors with no single right answer.
+
+⚠️ **EACH SHAPE WAS SEEN RED BEFORE BEING TRUSTED**, against a compiler built
+from the COMMITTED seed — `git archive HEAD bootstrap | tar -x -C DIR` and
+`cc DIR/bootstrap/*.c`, with `algol.c` and `algol.h` copied up beside the
+binary so `RuntimeFolder` finds them. That is the cheap way to get a pre-fix
+compiler without disturbing the working tree, and it is worth doing: a
+regression case that has only ever been green proves nothing.
+
+⚠️ **ONE REPORT WAS THREE DEFECTS, IN TWO PROCESSORS, and the report named
+only the first.** P-1 described the missing table; sweeping the reset block
+found the overload-set guard beside it; and writing the case for *that* found
+the machine answering nil for the same shape. So a reported defect is a sample
+of its class rather than the whole of it — which this file already says about
+`algol24-library`'s L-5 — and the sample may not even be in the processor that
+was reported.
 
 ⚠️ **A LARGE LOCAL IN A RUNTIME ENTRY POINT IS PAID BY EVERY NESTED CALL,
 whether or not that call wanted it.** `Buffer.Load` was first written reading

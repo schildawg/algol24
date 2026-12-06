@@ -14,6 +14,65 @@ go stale.
 
 ---
 
+## v0.5.2 — five defects behind three reports
+
+Nothing in the language changed. `prism` — a voxel engine being ported to
+Algol-24 over SDL 3 and OpenGL ES — reported three defects while building, and
+each of them turned out to be sitting beside another.
+
+**Two units may each declare a `private` subprogram of one name**, because
+neither can see the other's, and the C back end emitted the signature table
+for the first and referenced it from the second: `use of undeclared identifier
+'t_f_helper'`, a program that would not build where both other processors ran
+it. The set recording which tables a file already holds was never reset
+between units, and the declaration is `static`, so sharing one was never
+possible.
+
+**An overloaded `external` kept only its last candidate.** The guard meant to
+build the overload set once asked a question that could never answer true, so
+the set was rebuilt per declaration — and each rebuild discards what came
+before. That one is not a foreign-call edge case: an ordinary
+
+```algol24
+function Size (S : String) : Integer; begin Exit Length (S); end
+function Size (N : Integer) : Integer; external 'abs';
+```
+
+made the plain call `Size ('abcd')` fail with `No matching signature for
+Size.` and exit 70 compiled, where both other processors print `4`. The
+foreign half never had to be called.
+
+**And the machine answered `nil` for the same shape**, because its foreign
+check ran on the overload set rather than on the candidate the set picked — so
+it entered a body an external has not got. Two processors agreed and the
+machine was the odd one out.
+
+**A `for … in` loop variable is boxed** where its frame declares a nested
+subprogram, and was not. Every local read in such a frame goes through the
+box, so the loop variable held a raw value and the machine failed with
+`Undefined property 'Held'` the moment the loop *body* mentioned it. The
+loop's own condition, assignment and step read that slot directly, which is
+why the loop ran correctly and only a body reference broke.
+
+**A test block encloses what it declares.** Two test blocks each declaring a
+nested `Read` emitted two C functions of one name:
+`error: redefinition of 'f_read'`. The same shape inside two ordinary
+subprograms has been qualified for several releases; a test block was the one
+body that did not say it was one.
+
+⚠️ **Three of the five are wrong ANSWERS rather than refusals**, which is the
+reason this is a release rather than a note: a program that compiles and then
+answers wrongly is worse than one that is refused, and two of these were
+invisible to every harness. `conformance/0229` through `0232` are the cases,
+and the corpus now holds the feature *products* that hid them — modules with
+private names, overload sets with a foreign candidate, a loop variable inside
+a closure's frame, and two test blocks at once.
+
+An image written by 0.5.1 is refused by this release, as its header says it
+would be. Re-emit with `algvm --emit`.
+
+---
+
 ## v0.5.1 — four bytes, where C keeps its floats
 
 IEEE **binary32** is the format at the boundary with C, and nothing else will

@@ -1,6 +1,6 @@
 # The Algol-24 Programming Language Specification
 
-> **Algol-24 v0.5.1.** Nineteen chapters and three annexes. Every rule is
+> **Algol-24 v0.5.2.** Nineteen chapters and three annexes. Every rule is
 > decided — what the language should do — and every rule is claimed by a case: a
 > program in `conformance/`, a refusal in `refusals/`, or a reproduction in
 > `defects/`. `spec/spec.sh` prints how many there are and checks that each
@@ -8377,6 +8377,79 @@ tag/reason
 Tag is tag
 ```
 
+**A `for … in` loop variable is one of that frame's locals too**, and it is
+worth its own case for the reason the handler's variable above was: the loop's
+own machinery reads it without going through the name, so only the loop
+**body** mentioning it asks whether it was captured correctly. `prism`
+reported a program of this shape failing on the machine where the other two
+processors ran it.
+
+##### conformance/0231-a-for-in-variable-is-boxed.a24
+
+```algol24
+// FUN-009: a frame that declares a nested subprogram boxes its locals so the
+// capture outlives the call -- and a `for ... in` loop variable is one of
+// them.  Reading it from the loop BODY is what asks the question, because the
+// loop's own machinery never reads it by name.
+procedure OverAList ();
+begin
+    var Held := 7;
+
+    for var Each in [1, 2] do WriteLn ('list ' + Str (Each));
+
+    function Read () : Integer; begin Exit Held; end
+
+    WriteLn (Read ());
+end
+
+// The same over a String, where the variable is a Char rather than an
+// Integer -- a different kind in the slot, the same question about it.
+procedure OverAString ();
+begin
+    var Held := 8;
+
+    for var Each in 'ab' do WriteLn ('char ' + Str (Each));
+
+    function Read () : Integer; begin Exit Held; end
+
+    WriteLn (Read ());
+end
+
+// And the loop variable survives being ASSIGNED inside the body, which is
+// what the per-iteration write has to go through the box to allow.
+procedure Assigned ();
+begin
+    var Held := 9;
+
+    for var Each in [1, 2] do
+    begin
+        Each := Each * 10;
+        WriteLn ('tenfold ' + Str (Each));
+    end
+
+    function Read () : Integer; begin Exit Held; end
+
+    WriteLn (Read ());
+end
+
+OverAList ();
+OverAString ();
+Assigned ();
+```
+
+```console
+$ algc conformance/0231-a-for-in-variable-is-boxed.a24
+list 1
+list 2
+7
+char a
+char b
+8
+tenfold 10
+tenfold 20
+9
+```
+
 ##### conformance/0061-closures.a24
 
 ```algol24
@@ -8958,6 +9031,43 @@ Foreign calls are not available in this build: 'ldexpf' cannot be reached.
 Foreign calls are not available in this build: 'ldexp' cannot be reached.
 Foreign calls are not available in this build: 'ldexpf' cannot be reached.
 Foreign calls are not available in this build: 'ldexp' cannot be reached.
+```
+
+**An external is a candidate in an overload set like any other declaration**
+[FUN-013], including a set whose other candidates have bodies. The set is one
+set per name, so a processor that built a second one would discard every
+candidate registered before it — which `prism`'s report surfaced indirectly: an
+ordinary `Size (String)` beside an external `Size (Integer)` answered
+`No matching signature for Size.` compiled and ran interpreted.
+
+##### conformance/0230-an-overloaded-external-is-one-set.a24
+
+```algol24
+// FUN-014: an overloaded name is ONE set however its candidates are
+// declared, and an external is a candidate like any other.  The C back end
+// builds the set once per name; building it again would discard every
+// candidate registered before.
+function Len (S : String) : Integer;  external 'strlen';
+function Len (N : Integer) : Integer; external 'abs';
+
+// And a name overloaded ACROSS the two kinds, where the ordinary candidate is
+// the one a second set would lose.
+function Size (S : String) : Integer; begin Exit Length (S); end
+function Size (N : Integer) : Integer; external 'abs';
+
+WriteLn (Size ('abcd'));
+
+try WriteLn (Len ('abc'));  except on E : String do WriteLn (E); end
+try WriteLn (Len (0 - 5));  except on E : String do WriteLn (E); end
+try WriteLn (Size (0 - 5)); except on E : String do WriteLn (E); end
+```
+
+```console
+$ algc conformance/0230-an-overloaded-external-is-one-set.a24
+4
+Foreign calls are not available in this build: 'strlen' cannot be reached.
+Foreign calls are not available in this build: 'abs' cannot be reached.
+Foreign calls are not available in this build: 'abs' cannot be reached.
 ```
 
 ##### conformance/0174-a-foreign-call.a24
@@ -11600,6 +11710,30 @@ $ algc conformance/0084-module-private.a24
 only in Alpha
 Uncaught: Undefined name 'Hidden' in unit 'Alpha'.
 exit: 70
+```
+
+**Two units may therefore declare a private subprogram of ONE name**, and that
+is a consequence of this rule rather than a separate permission: neither can
+see the other's, so neither is a redeclaration. It is worth a case of its own
+because it is the only way two top-level subprograms in one program can carry
+the same name, which makes their emitted C symbols the same — `prism` reported
+a program this shape failing to compile where both other processors ran it.
+
+##### conformance/0229-two-units-hide-one-name.a24
+
+```algol24
+// MOD-007: two units may each declare a private subprogram of one name,
+// because neither can see the other's -- so both reach the C back end with
+// the same mangled symbol, and each file needs its own signature table.
+uses 'modules/HidesHelperToo';
+uses 'modules/HidesHelper';
+
+WriteLn (FromHere () + ' and ' + FromThere ());
+```
+
+```console
+$ algc conformance/0229-two-units-hide-one-name.a24
+here and there
 ```
 
 **[MOD-008]**  Two imported modules **may** export one name. Importing both is
@@ -15778,6 +15912,53 @@ $ algc --test conformance/0116-one-character-test-name.a24
 [INFO] Test: X ...................................................... [ PASS ]
 [INFO] 
 [INFO] All 2 tests passed.
+```
+
+**Being a block, it may declare a subprogram of its own**, and two blocks may
+each declare one of the same name — each is a local declaration of its own
+block, exactly as it would be in two ordinary bodies. A processor that gave
+the two one identity would be treating a test block as less than a block;
+`prism` reported a file of this shape emitting two C functions of one name.
+
+##### conformance/0232-two-test-blocks-name-one-nested.a24
+
+```algol24
+// TST-001: a test block is a BLOCK, so it may declare a nested subprogram --
+// and two blocks may each declare one of the same name, exactly as two
+// ordinary bodies may.  Each is a local declaration of its own block.
+test 'The First Block Has Its Own';
+begin
+    function Read () : Integer; begin Exit 1; end
+
+    AssertEqual (1, Read ());
+end
+
+test 'And The Second Has Its Own';
+begin
+    function Read () : Integer; begin Exit 2; end
+
+    AssertEqual (2, Read ());
+end
+
+// A third, naming it something else, so the report shows all three ran rather
+// than two of them colliding into one.
+test 'A Third Names It Differently';
+begin
+    function Other () : Integer; begin Exit 3; end
+
+    AssertEqual (3, Other ());
+end
+```
+
+```console
+$ algc --test conformance/0232-two-test-blocks-name-one-nested.a24
+[INFO] Running 3 tests...
+[INFO] < conformance/0232-two-test-blocks-name-one-nested.a24 >
+[INFO] Test: A Third Names It Differently ........................... [ PASS ]
+[INFO] Test: And The Second Has Its Own ............................. [ PASS ]
+[INFO] Test: The First Block Has Its Own ............................ [ PASS ]
+[INFO] 
+[INFO] All 3 tests passed.
 ```
 
 **[TST-002]**  A test block is a declaration and does not run when the program

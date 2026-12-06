@@ -1273,6 +1273,21 @@ begin
             // its own, and the VALUE is interned in the runtime instead.
             BuiltinThunks := Set();
 
+            // ⚠️ AND Tables FOR THE SAME REASON, which it was missed by for
+            // four releases.  It records which signature tables Declarations
+            // already holds, so it has to be reset wherever that buffer is --
+            // left standing, the first unit to declare `t_f_helper` emitted it
+            // and the next referenced it without one, which is the identical
+            // 'use of undeclared identifier' the note above describes.
+            //
+            // PRIVATE is what makes it reachable at all: two units may each
+            // declare a top-level `Helper` only because neither can see the
+            // other's [MOD-015], and their mangled symbols are then the same.
+            // A public pair of that name would be refused long before here.
+            // The table is `static`, so sharing one was never possible.
+            // prism's P-1.
+            Tables := Set();
+
             Overloaded := OverloadsIn.Get (Str (Unit.Name)) as Set;
             SetsBuilt := Set();
 
@@ -1751,6 +1766,22 @@ begin
         TryDepth := 0;
         LoopTryDepth := 0;
 
+        // ⚠️ A TEST BLOCK IS AN ENCLOSURE LIKE ANY OTHER BODY, and this was
+        // the one that did not say so.  A nested subprogram's C symbol is
+        // qualified by what encloses it, so two test blocks each declaring a
+        // `Read` both emitted `f_read` and the file did not compile:
+        // `error: redefinition of 'f_read'`.  The same shape inside two
+        // ordinary subprograms has been qualified since the defect that
+        // introduced NestedIn.
+        //
+        // The test's own Symbol is the qualifier, which is unique by
+        // construction -- `t_<Unit>_<N>`, counted as the tests are emitted --
+        // so it needs nothing invented for it.  Read before it is set, for
+        // the reason VisitFunctionStmt gives: this block is qualified by what
+        // encloses IT.  prism's P-3.
+        var EnclosingNestedIn := NestedIn;
+        NestedIn := Symbol;
+
         HoistCells (TheStmt.Body);
 
         PushLabels (TheStmt.Body);
@@ -1780,6 +1811,10 @@ begin
         Cells := EnclosingCells;
         TryDepth := EnclosingTryDepth;
         LoopTryDepth := EnclosingLoopTry;
+
+        // Restored BEFORE this block's own prototype is written, which is the
+        // order VisitFunctionStmt keeps for the same reason.
+        NestedIn := EnclosingNestedIn;
 
         Declarations.Append ('Value ' + Symbol
                      + '(Value **cells, Value *args, int32_t count);' + #10);
@@ -3262,8 +3297,26 @@ begin
 
         if Overloaded.Contains (Name) then
         begin
-            if not Declared.Contains (SetName (Name)) then
+            // ⚠️ SetsBuilt AND NOT Declared, which asked a question that could
+            // never answer true: `Declared` holds the bare lexemes the survey
+            // found, where `SetName` answers `o_name`, so the guard never
+            // fired.  An overloaded EXTERNAL then emitted
+            // `o_name = alg_overloads(...)` once per declaration -- and the
+            // second call builds a FRESH set, so every overload but the last
+            // was registered into a set immediately thrown away.
+            //
+            // A wrong answer rather than a refusal: two externals of one name
+            // compiled, and the earlier one answered
+            // `No matching signature for Len.` where both other processors
+            // reach the foreign boundary.  `SetsBuilt` is what the ordinary
+            // overload path has always used, and sharing it also fixes a name
+            // overloaded across an external and an ordinary declaration, which
+            // built the set twice for the same reason.  prism's P-1 found by
+            // sweeping its own fix.
+            if not SetsBuilt.Contains (Name) then
             begin
+                SetsBuilt.Add (Name);
+
                 DeclareValue (SetName (Name), Name);
                 Setup.Append ('    ' + SetName (Name) + ' = alg_overloads('
                        + QuoteC (Name) + ');' + #10);

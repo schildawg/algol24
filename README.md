@@ -154,8 +154,21 @@ reproduces it. `spec/HISTORY.md` holds how the language arrived.
 
 ## Status
 
-**v0.5.1.** The language is **stable, not closed**: it changes only on measured
+**v0.5.2.** The language is **stable, not closed**: it changes only on measured
 demand from a project using it, and the measurement goes in the proposal.
+
+v0.5.2 is **five defects behind three reports**, and nothing in the language
+changed. A voxel engine being ported to Algol-24 reported three while
+building, and each was sitting beside another: two units with a same-named
+`private` subprogram would not compile, an overloaded `external` kept only its
+last candidate in two of the three processors, a `for … in` loop variable was
+not boxed where its frame captured, and two test blocks could not each declare
+a nested subprogram of one name.
+
+⚠️ **Three of the five were wrong answers rather than refusals**, which is why
+they are worth a release: `function Size (S : String)` beside an external
+`Size (Integer)` made the plain call `Size ('abcd')` exit 70 compiled where
+both other processors print `4`, and the foreign half never had to be called.
 
 v0.5.1 is **four bytes, where C keeps its floats**. IEEE binary32 is the format
 at a GPU's door — a vertex, a uniform, an SDL 3 coordinate — and a `Buffer`
