@@ -16,11 +16,19 @@ an old thing, when the old-looking surface is the deliberate part and the
 capability behind it is the point. Pascal may be named as the *syntax's*
 lineage, never as the language's identity.
 
-**v0.5.1.** The language is **stable, not closed**: it changes only on measured
+**v0.5.2.** The language is **stable, not closed**: it changes only on measured
 demand from a project using it, and the measurement goes in the proposal. That
 is the whole policy, and it replaces the sentence this file used to carry about
 the language being done — which had to be rewritten at every release that
 disproved it.
+
+v0.5.2 is **five defects behind three reports**, all of them found by `prism`
+porting itself and none of them a language change. Three were wrong ANSWERS
+rather than refusals, which is the reason it is a release:
+`conformance/0229`–`0232` are the cases, and each defect was sitting beside
+another that no report mentioned. The notes are filed where their mechanisms
+are — the two emitter ones under *Emitted C*, the machine ones in the VM
+section beside the bugs they repeat.
 
 v0.5.1 is **four bytes, where C keeps its floats** — `Buffer.PutSingle` and
 `GetSingle`, and `Single` as a foreign type. The measured demand is `prism`, a
