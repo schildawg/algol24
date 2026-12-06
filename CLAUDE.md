@@ -16,11 +16,18 @@ an old thing, when the old-looking surface is the deliberate part and the
 capability behind it is the point. Pascal may be named as the *syntax's*
 lineage, never as the language's identity.
 
-**v0.5.0.** The language is **stable, not closed**: it changes only on measured
+**v0.5.1.** The language is **stable, not closed**: it changes only on measured
 demand from a project using it, and the measurement goes in the proposal. That
 is the whole policy, and it replaces the sentence this file used to carry about
 the language being done — which had to be rewritten at every release that
 disproved it.
+
+v0.5.1 is **four bytes, where C keeps its floats** — `Buffer.PutSingle` and
+`GetSingle`, and `Single` as a foreign type. The measured demand is `prism`, a
+voxel engine over SDL 3 and OpenGL ES: binary32 assembled by hand costs 1052 ns
+a value against 62, so a 20,000-vertex chunk went from about 170 ms to about
+10. `finished/PROPOSAL-SINGLE.md` declined the *type* that proposal asked for
+and took the *format*, and the review at the end of it is why.
 
 v0.5.0 is **a compiled program as a file**, and the measured demand is the
 clearest this policy has had: `shroom-slots` spends about **3.4 s** compiling the
