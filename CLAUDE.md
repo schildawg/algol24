@@ -668,6 +668,25 @@ arity warning would have diverged every case with a wrong-count call in it,
   answered nil. Not an error: a wrong answer, which is the worst shape a
   foreign call can fail in. Unwrap the closure before asking.
 
+  ⚠️ **AN OVERLOADED external gave the IDENTICAL nil, one level along, and the
+  note above was not enough to prevent it.** The foreign check runs before
+  every other kind of callee, so for an overload set it ran on the **SET** —
+  which is no `VmFunction` however far you unwrap it — and selection happens
+  *after* that point. `EnterFrame (Picked, …)` then entered a body an external
+  has not got: `4 nil nil nil` where both other processors answer `4 3 5 5`.
+  `CalledForeign` is the check as a function, asked once at the top and again
+  on the candidate a set picked, so the two sites cannot drift. The lesson is
+  that "unwrap the closure before asking" was a fix for one wrapper where the
+  real rule is **ask of whatever will actually be entered**.
+  `conformance/0230`.
+
+  ⚠️ **IT WAS FOUND BY WRITING THE CASE FOR A DIFFERENT DEFECT, in another
+  processor.** `conformance/0230` was written for the C back end's
+  overload-set bug; `vm/conform.sh` put it in the FFI comparison group on its
+  own and the machine went red immediately. A case written for one processor
+  is a case all three must answer, which is the whole argument for the corpus
+  being shared rather than per back end.
+
   ⚠️ **A HANDLER's variable is a local, so a boxing frame must BOX it.**
   `EmitHandlerArm` claimed the slot the raised value already occupies without
   the `OP_CELL` every other local-declaring site emits — so in a frame that
@@ -2991,6 +3010,62 @@ anonymous union) because the checker is gradual and most expressions have no
 known C type at emit time. Method and property access dispatch at run time
 through `alg_invoke` / `alg_property`; overloads select on the whole signature,
 not arity. Exceptions are `setjmp`/`longjmp` over a frame stack.
+
+⚠️ **THE PER-UNIT RESET BLOCK IS A LIST TO AUDIT AS A WHOLE, and reading it
+one entry at a time is how two defects hid in it.** Anything recording *what
+has already been emitted into `Declarations`* must be reset wherever that
+buffer is, because the declaration is `static` and belongs to one file. The
+block already carried `BuiltinThunks := Set();` with a comment naming the
+exact symptom — *the first unit emitted the thunk and every later one
+referenced it without declaring one, `use of undeclared identifier bq_length`* —
+and `Tables`, one line away, was never reset at all. Same bug, same message,
+four releases apart. `prism`'s **P-1**: two units each declaring a
+`private function Helper (Ask)` emitted `t_f_helper` for the first and
+referenced it from the second. `conformance/0229`.
+
+⚠️ **PRIVATE IS WHAT MAKES THAT REACHABLE, and it is the only way two
+top-level subprograms in one program share a name.** Two units may each
+declare a private `Helper` precisely because neither sees the other's
+[MOD-007], so their mangled symbols are the same — where a public pair is
+refused long before the emitter. That is another feature PRODUCT the corpus
+had module cases and private cases for and not their combination.
+
+⚠️ **SWEEPING THAT BLOCK FOUND A SECOND, WORSE ONE: an overloaded EXTERNAL
+built its set once per declaration.** `EmitForeign` guarded with
+`Declared.Contains (SetName (Name))`, a question that can never answer true —
+`Declared` holds the bare lexemes the survey found and `SetName` answers
+`o_name` — so `o_name = alg_overloads(...)` was emitted per candidate, and
+each call builds a FRESH set that discards everything registered before it.
+Only the LAST candidate survived. `SetsBuilt` is the set the ordinary overload
+path has always used, and it is keyed on the bare name, so sharing it also
+fixes a name overloaded across an external and an ordinary declaration.
+
+⚠️ **AND THAT ONE IS NOT AN FFI EDGE CASE.** `function Size (S : String)` with
+a body, beside `function Size (N : Integer); external 'abs'`, made the plain
+call `Size ('abcd')` answer `Uncaught: No matching signature for Size.` and
+exit 70 compiled, where both other processors print 4. A program whose foreign
+half was never called still died. `conformance/0230`.
+
+⚠️ **BOTH ARE CONFORMANCE CASES AND NEITHER IS A `defects.sh` ENTRY**, by the
+one question that decides it: *is the interpreter right?* It is, in all three
+shapes — so these are cases the compiled back end must pass, and
+`conform.sh`'s own "compiler gap" column is what reports them. `defects.sh` is
+for a report that divides the processors with no single right answer.
+
+⚠️ **EACH SHAPE WAS SEEN RED BEFORE BEING TRUSTED**, against a compiler built
+from the COMMITTED seed — `git archive HEAD bootstrap | tar -x -C DIR` and
+`cc DIR/bootstrap/*.c`, with `algol.c` and `algol.h` copied up beside the
+binary so `RuntimeFolder` finds them. That is the cheap way to get a pre-fix
+compiler without disturbing the working tree, and it is worth doing: a
+regression case that has only ever been green proves nothing.
+
+⚠️ **ONE REPORT WAS THREE DEFECTS, IN TWO PROCESSORS, and the report named
+only the first.** P-1 described the missing table; sweeping the reset block
+found the overload-set guard beside it; and writing the case for *that* found
+the machine answering nil for the same shape. So a reported defect is a sample
+of its class rather than the whole of it — which this file already says about
+`algol24-library`'s L-5 — and the sample may not even be in the processor that
+was reported.
 
 ⚠️ **A LARGE LOCAL IN A RUNTIME ENTRY POINT IS PAID BY EVERY NESTED CALL,
 whether or not that call wanted it.** `Buffer.Load` was first written reading

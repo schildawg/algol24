@@ -8960,6 +8960,43 @@ Foreign calls are not available in this build: 'ldexpf' cannot be reached.
 Foreign calls are not available in this build: 'ldexp' cannot be reached.
 ```
 
+**An external is a candidate in an overload set like any other declaration**
+[FUN-013], including a set whose other candidates have bodies. The set is one
+set per name, so a processor that built a second one would discard every
+candidate registered before it — which `prism`'s report surfaced indirectly: an
+ordinary `Size (String)` beside an external `Size (Integer)` answered
+`No matching signature for Size.` compiled and ran interpreted.
+
+##### conformance/0230-an-overloaded-external-is-one-set.a24
+
+```algol24
+// FUN-014: an overloaded name is ONE set however its candidates are
+// declared, and an external is a candidate like any other.  The C back end
+// builds the set once per name; building it again would discard every
+// candidate registered before.
+function Len (S : String) : Integer;  external 'strlen';
+function Len (N : Integer) : Integer; external 'abs';
+
+// And a name overloaded ACROSS the two kinds, where the ordinary candidate is
+// the one a second set would lose.
+function Size (S : String) : Integer; begin Exit Length (S); end
+function Size (N : Integer) : Integer; external 'abs';
+
+WriteLn (Size ('abcd'));
+
+try WriteLn (Len ('abc'));  except on E : String do WriteLn (E); end
+try WriteLn (Len (0 - 5));  except on E : String do WriteLn (E); end
+try WriteLn (Size (0 - 5)); except on E : String do WriteLn (E); end
+```
+
+```console
+$ algc conformance/0230-an-overloaded-external-is-one-set.a24
+4
+Foreign calls are not available in this build: 'strlen' cannot be reached.
+Foreign calls are not available in this build: 'abs' cannot be reached.
+Foreign calls are not available in this build: 'abs' cannot be reached.
+```
+
 ##### conformance/0174-a-foreign-call.a24
 
 ```algol24
@@ -11600,6 +11637,30 @@ $ algc conformance/0084-module-private.a24
 only in Alpha
 Uncaught: Undefined name 'Hidden' in unit 'Alpha'.
 exit: 70
+```
+
+**Two units may therefore declare a private subprogram of ONE name**, and that
+is a consequence of this rule rather than a separate permission: neither can
+see the other's, so neither is a redeclaration. It is worth a case of its own
+because it is the only way two top-level subprograms in one program can carry
+the same name, which makes their emitted C symbols the same — `prism` reported
+a program this shape failing to compile where both other processors ran it.
+
+##### conformance/0229-two-units-hide-one-name.a24
+
+```algol24
+// MOD-007: two units may each declare a private subprogram of one name,
+// because neither can see the other's -- so both reach the C back end with
+// the same mangled symbol, and each file needs its own signature table.
+uses 'modules/HidesHelperToo';
+uses 'modules/HidesHelper';
+
+WriteLn (FromHere () + ' and ' + FromThere ());
+```
+
+```console
+$ algc conformance/0229-two-units-hide-one-name.a24
+here and there
 ```
 
 **[MOD-008]**  Two imported modules **may** export one name. Importing both is
