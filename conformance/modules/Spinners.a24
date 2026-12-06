@@ -1,0 +1,24 @@
+// A fixture for chapter 15, not a conformance case.
+//
+// Walkers' twin: the same class name and the same nested function name, in a
+// unit of its own, so a program importing both has two of each.
+
+unit Spinners;
+
+class Reel;
+public:
+var Hook;
+
+begin
+    constructor Init ();
+    begin
+        function Heard () : String; begin Exit 'spinners'; end
+
+        Hook := Heard;
+    end
+end
+
+function MadeSpinner () : Any;
+begin
+    Exit Reel ();
+end

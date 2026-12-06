@@ -16,11 +16,21 @@ an old thing, when the old-looking surface is the deliberate part and the
 capability behind it is the point. Pascal may be named as the *syntax's*
 lineage, never as the language's identity.
 
-**v0.5.4.** The language is **stable, not closed**: it changes only on measured
+**v0.5.5.** The language is **stable, not closed**: it changes only on measured
 demand from a project using it, and the measurement goes in the proposal. That
 is the whole policy, and it replaces the sentence this file used to carry about
 the language being done — which had to be rewritten at every release that
 disproved it.
+
+v0.5.5 is **a body is a body**, and nothing in the language changed: three
+defects `prism` found building its editor, each one something treating a place
+declarations live as less than a body. A scope at a program's top level is a
+capture site and neither back end knew it; a METHOD is an enclosure for the
+purpose of qualifying a nested symbol, which is `EmitTest`'s own bug one body
+along; and a subprogram no import makes visible typed a method's bare call,
+where every processor had always resolved it correctly. The standing known
+issue about a nested subprogram in a block calling a later sibling is closed
+with them. `conformance/0238`–`0240` are the cases.
 
 v0.5.4 is **a name is visible or it is not**, and nothing in the language
 changed: four defects `prism` found building its GUI and its save file, and
@@ -801,6 +811,35 @@ shared table surfaced in a case about an unrelated feature: run `conform.sh`
   BEFORE its own prototype: left set, `FunctionSymbol` qualifies it by itself
   and the definition stops matching the closure that binds it. Set it before
   reading it and every nested subprogram is qualified by its own name instead.
+
+  ⚠️ **A METHOD IS AN ENCLOSURE AND DID NOT SAY SO EITHER, which is P-3 one
+  body along.** `EmitMethod` saves and restores a dozen pieces of state and
+  never touched `NestedIn`, so two classes whose constructors each declared a
+  `Heard` both emitted `f_heard`: `error: redefinition of 'f_heard'`, where
+  both other processors run it. `MethodSymbol` carries the owner and the whole
+  signature, so it is unique by construction and was sitting there — the same
+  shape as the test block's own `t_<Unit>_<N>`. **Three bodies set this now**
+  and the list is `VisitFunctionStmt`, `EmitTest` and `EmitMethod`; a fourth
+  kind of body would need it too. `prism`'s P-12, `conformance/0240`.
+
+  ⚠️ **AND THE QUALIFIER ALONE WAS NOT ENOUGH, because a method's symbol
+  carries its CLASS and not its unit.** Two units may each declare a class of
+  one name [MOD-016], so `m_reel_init_0` is the same string in both and the
+  qualified nested names collided again — at the LINK this time rather than in
+  one file: `duplicate symbol '_f_heard_in_m_reel_init_0'`. Found by auditing
+  the fix rather than by a second report, and it fails identically in 0.5.4
+  with the shorter name.
+
+  ⚠️ **THE FIX IS THE LINKAGE, not a wider symbol, and `Exported` was being
+  asked the wrong question.** `Prototype` chose `static` by
+  `Exported (lexeme)` — which asks whether another UNIT may link to a
+  top-level name — and a nested subprogram has no top-level name at all: it
+  cannot be referenced from outside the body that declares it. So every nested
+  subprogram in a unit got external linkage, where the root file's were static
+  and could not collide. `NestedIn = ''` is the test, and it is the same
+  question `FunctionSymbol` already asks to qualify the symbol. Methods were
+  always `static`, which is why a same-named method in two units never
+  collided and this looked like a nesting problem alone.
 
   ⚠️ **A nested `external` binds a LOCAL, like any other nested subprogram.**
   `EmitForeign` declared a global handle whatever the nesting, so the enclosing
@@ -2167,6 +2206,30 @@ the released body is never handed back at its own size class, which is case
   declares as a TYPE alone — suppressing is the safe direction, which is what
   makes a program-wide table good enough there, and it is the reasoning the
   guard beside it already carried for a method.
+
+  ⚠️ **THE CHECKER'S `Lookup` WAS THE SAME MISTAKE WHERE SUPPRESSING IS NOT
+  AN OPTION, and it refused correct programs.** `Reduce`'s bare-name arm asks
+  `Lookup.GetType` first, and `MapType` fills that flat table from every
+  `FunctionStmt` in the program — no unit key, no `private` filter. So a bare
+  call inside a method was TYPED against a subprogram in a unit the file never
+  imported, or one that unit kept private, and a class whose method answers an
+  Integer was refused as `Expected Integer, found String.` `prism`'s P-10,
+  `conformance/0238`.
+
+  ⚠️ **EVERY PROCESSOR RESOLVED IT CORRECTLY, so this was the static check
+  ALONE — and that is the thing to measure first.** Remove the type clash and
+  the private case answers the method while the public-and-visible case
+  answers the subprogram [MOD-017], in all three. A correct program refused is
+  the better half of the two failures a program-wide table can cause, and
+  recognising which one you have tells you whether to look at the emitter at
+  all.
+
+  ⚠️ **`Lookup` IS SCOPED, and that is what made the fix narrow.** `GetType`
+  searches its open scopes before the flat table, so `InScope` tells a local, a
+  parameter or a field from a declaration of some unit's — which is the whole
+  of how `UnreachableSubprogram` can blank an answer without ever shadowing
+  something nearer. `VisibleSubprograms` is saved and replaced around a module
+  exactly as the Resolver's own tables are.
 
   ⚠️ **Four Buffer and Char traps, all of which compile and then misbehave.**
   `Str (B)` on a Buffer answers its PRINTED form, so use `B.Text`; `Buffer (N)`
@@ -3817,14 +3880,33 @@ the four directory built-ins answer `nil` or a String, so nothing had met it
 since. The machine and the C back end hand back a host object and were right
 from the first build — so two processors green out of three is the signature.
 
-## Known issues
+⚠️ **A SCOPE AT THE PROGRAM'S TOP LEVEL IS A CAPTURE SITE, and both back ends
+stopped there.** A subprogram declared in a top-level block, loop body or `if`
+arm captures that scope's variables exactly as one nested in a subprogram
+does, and the tree walker ran it from the start. The machine never made the
+script a boxing frame at all (`CompileProgram` left `Boxing` False), and
+`CEmitter`'s top-level site tested `TheStmt is BlockStmt` — so a counted `for`
+worked there, being parsed as a block wrapping a loop, while a plain `while`,
+a `for … in`, an `if` arm and a `try` were refused by name. `prism`'s P-11,
+`conformance/0239`.
 
-**A nested subprogram declared inside a BLOCK or an `if` arm is not hoisted**,
-only one declared directly in a body is — so such a one can call itself and
-cannot call a later sibling. The two emitters reach that by different routes
-and neither has been probed; it wants a case if a program is ever written in
-that shape. Everything declared directly in a body is covered by
-`conformance/0233`.
+⚠️ **A TOP-LEVEL `var` IS A GLOBAL, which is why the decision is PER SCOPE and
+not per program.** On the machine `Boxing` is frame-wide, so setting it for the
+whole script would send a subprogram declared DIRECTLY at the top level down
+the closure path — where the slot is -1 and the overload set the plain path
+gathers is never built. `EmitTopLevel` therefore decides it per container
+statement, which is also the shape `CEmitter` already had.
+
+⚠️ **`LabelStmt` WAS MISSING FROM `CEmitter`'s PAIR, found by auditing rather
+than reported.** `CollectBindings` and `DeclaresNested` walked blocks, loops,
+`if` arms and `try` and not a label — and a label wraps what it labels, so
+`Outer: for … do` left the loop's own locals unboxed and a nested subprogram
+capturing one was refused, **inside an ordinary procedure** where neither of
+the other two processors failed. The lesson about a missing statement kind was
+already written down one section along; this is the same table, one kind
+short.
+
+## Known issues
 
 **DEF-34 — `Val` follows `strtod`'s acceptance rather than the language's literal
 rules**, so `'0x1F'` answers a Double where a hex literal is an Integer. Any fix

@@ -93,6 +93,19 @@ begin
         Exit '';
     end
 
+    /// Whether some OPEN SCOPE holds a symbol -- a local, a parameter or a
+    /// field -- rather than the flat table of top-level declarations.
+    ///
+    /// GetType's own walk, asked rather than acted on, so a caller can tell a
+    /// nearer binding from a declaration of some unit's.
+    function InScope (Symbol : String) : Boolean;
+    begin
+        for var I := Scopes.Length - 1; I >= 0; I := I - 1 do
+            if Scopes[I].Contains (Symbol) then Exit True;
+
+        Exit False;
+    end
+
     /// Opens a scope, and the matching scope of Generics and Inferred.
     procedure BeginScope ();
     begin
@@ -218,6 +231,40 @@ var
     /// Top-level name to how many subprograms share it, which is what decides
     /// whether a call binds at run time.
     Overloads : Map := [:];
+
+    /// Every folded name some unit declares as a top-level subprogram.
+    ///
+    /// Program-wide on purpose: it answers only whether an entry in Lookup
+    /// COULD have come from a subprogram, which VisibleSubprograms then
+    /// narrows to the ones this file may reach.
+    Subprograms : Set := Set();
+
+    /// What each unit exports as a top-level subprogram, folded, by folded
+    /// unit name -- its own declarations less what it keeps `private`.
+    ///
+    /// Kept per unit so a RE-import hands over what the first import did: a
+    /// second `uses` of one file answers an empty module node, and that
+    /// importer must still see what the file exports.
+    ///
+    /// # Satisfies
+    ///
+    /// [MOD-007]
+    PublicSubprograms : Map := [:];
+
+    /// The folded names of the top-level subprograms VISIBLE in the file being
+    /// checked -- its own, plus what a unit it imported exports.
+    ///
+    /// Replaced per file, exactly as the Resolver replaces its unit set, and
+    /// for that reason: `uses` is not transitive [MOD-009]. One program-wide
+    /// table made a bare call inside a method type against a subprogram in a
+    /// unit the file had never imported -- or one that unit kept private --
+    /// so the class's own method was never consulted and a correct program was
+    /// refused.
+    ///
+    /// # Satisfies
+    ///
+    /// [MOD-009], [MOD-017]
+    VisibleSubprograms : Set := Set();
 
     /// Name and argument count to how many subprograms take exactly that many.
     ///
@@ -659,8 +706,84 @@ begin
         for var Statement in Statements do
             MapType (Statement);
 
+        VisibleSubprograms := SubprogramsVisibleIn (Statements);
+
         for var TheStatement in Statements do
             Check (TheStatement);
+    end
+
+    /// Whether a file declares a top-level subprogram of a name, folded.
+    function OwnSubprogram (Statements : List, Folded : String) : Boolean;
+    begin
+        for var TheStmt in Statements do
+            if ClassNameOf (TheStmt) = 'FunctionStmt' and TheStmt.Name.Literal = Nil then
+                if FoldCase (Str (TheStmt.Name.Lexeme)) = Folded then Exit True;
+
+        Exit False;
+    end
+
+    /// The top-level subprograms visible in a file -- its own, plus what each
+    /// unit it imports exports.
+    ///
+    /// A module's own nested ModuleStmts ARE its imports, which is what makes
+    /// this non-transitive: a unit reached only through another contributes
+    /// nothing here, however deep it sits.
+    ///
+    /// # Satisfies
+    ///
+    /// [MOD-009], [MOD-016]
+    function SubprogramsVisibleIn (Statements : List) : Set;
+    var
+        Found : Set;
+
+    begin
+        Found := Set();
+
+        for var TheStmt in Statements do
+        begin
+            var Kind := ClassNameOf (TheStmt);
+
+            if Kind = 'FunctionStmt' and TheStmt.Name.Literal = Nil then
+                Found.Add (FoldCase (Str (TheStmt.Name.Lexeme)));
+
+            if Kind = 'ModuleStmt' then
+            begin
+                var Unit := FoldCase (Str (TheStmt.UnitName));
+
+                if PublicSubprograms.Contains (Unit) then
+                    for var Name in (PublicSubprograms.Get (Unit) as Set).ToList() do
+                        Found.Add (Str (Name));
+            end
+        end
+
+        Exit Found;
+    end
+
+    /// Whether a name's type in Lookup can only have come from a top-level
+    /// subprogram this file cannot reach.
+    ///
+    /// Asked of a bare name inside a method, where the answer decides between
+    /// a subprogram and a member [MOD-017]. It requires that no OPEN SCOPE
+    /// holds the name, which is what keeps a local, a parameter and a field
+    /// out of it: Lookup searches its scopes before the flat table, so a name
+    /// found there is a declaration of some unit's and nothing nearer.
+    ///
+    /// # Satisfies
+    ///
+    /// [MOD-009], [MOD-017]
+    function UnreachableSubprogram (Name : String) : Boolean;
+    var
+        Folded : String;
+
+    begin
+        Folded := FoldCase (Name);
+
+        if not Subprograms.Contains (Folded)        then Exit False;
+        if VisibleSubprograms.Contains (Folded)     then Exit False;
+        if Lookup.DeclaredTypes.Contains (Folded)   then Exit False;
+        if Lookup.InScope (Name)                    then Exit False;
+
+        Exit True;
     end
 
     /// Records what a declaration declares, before any body is checked.
@@ -742,6 +865,10 @@ begin
                 RecordArity (TheStmt, Folded);
             end
 
+            // A test block is a FunctionStmt whose name token is the quoted
+            // name, and no program can call one, so it is no subprogram here.
+            if TheStmt.Name.Literal = Nil then Subprograms.Add (Folded);
+
             Lookup.SetType (TheStmt.Name.Lexeme, TheStmt.ReturnType);
 
             Lookup.Generics.SetType (Str (TheStmt.Name.Lexeme), TheStmt.ReturnGeneric);
@@ -779,8 +906,28 @@ begin
 
         if Kind = 'ModuleStmt' then
             if TheStmt.Statements <> Nil then
+            begin
+                // What this unit EXPORTS as a subprogram, recorded against its
+                // own name so that a re-import -- an empty module node -- still
+                // hands it over.
+                var Hidden := Set();
+                for var TheName in TheStmt.PrivateNames do
+                    Hidden.Add (FoldCase (TheName));
+
+                var Shown := Set();
+                for var Inner in TheStmt.Statements do
+                    if ClassNameOf (Inner) = 'FunctionStmt' and Inner.Name.Literal = Nil then
+                    begin
+                        var Named := FoldCase (Str (Inner.Name.Lexeme));
+
+                        if not Hidden.Contains (Named) then Shown.Add (Named);
+                    end
+
+                PublicSubprograms.Put (FoldCase (Str (TheStmt.UnitName)), Shown);
+
                 for var TheStatement in TheStmt.Statements do
                     MapType (TheStatement);
+            end
     end
 
     /// Checks one statement, and the expressions inside it.
@@ -928,8 +1075,16 @@ begin
             for var TheStatement in TheStmt.Statements do
                 MapType (TheStatement);
 
+            // Saved and REPLACED around the module's own statements, as the
+            // Resolver does with its unit set: a unit reaches what it imported
+            // and never what imported IT [MOD-009].
+            var EnclosingVisible := VisibleSubprograms;
+            VisibleSubprograms := SubprogramsVisibleIn (TheStmt.Statements);
+
             for var EachStatement in TheStmt.Statements do
                 Check (EachStatement);
+
+            VisibleSubprograms := EnclosingVisible;
 
             Lookup.EndScope();
             Exit;
@@ -1338,6 +1493,20 @@ begin
         if Kind = 'VariableExpr' then
         begin
             var Written := Lookup.GetType (TheExpr.Name.Lexeme);
+
+            // A top-level SUBPROGRAM this file cannot reach must not type the
+            // name, which is what sent a bare call inside a method to a
+            // function in a unit the file never imported -- or one that unit
+            // kept private -- and refused a correct program as
+            // `Expected Integer, found String.`  The class's own member is
+            // what such a call reaches, and the walk below finds it.
+            //
+            // Every processor already RESOLVED it correctly, so this was the
+            // static check alone: the program ran right where the type error
+            // was removed.
+            if Written <> '' and UnreachableSubprogram (Str (TheExpr.Name.Lexeme)) then
+                Written := '';
+
             if Written <> '' then Exit Written;
 
             if Lookup.CurrentClassName <> '' then

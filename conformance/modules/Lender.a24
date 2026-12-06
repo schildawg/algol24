@@ -1,0 +1,20 @@
+// A fixture for chapter 15, not a conformance case.
+//
+// Keeps Copied PRIVATE, so it is exported to nobody -- which is what leaves a
+// method of that name in an importing file the only thing a bare call there
+// can reach [MOD-007], [MOD-017].  Lend proves the private one still answers
+// inside its own unit, and the two differ in TYPE so that a checker reaching
+// the wrong one refuses the program rather than merely miscounting.
+
+unit Lender;
+
+private
+function Copied (S : String) : String;
+begin
+    Exit S + S;
+end
+
+function Lend () : String;
+begin
+    Exit Copied ('ab');
+end

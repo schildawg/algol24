@@ -154,8 +154,23 @@ reproduces it. `spec/HISTORY.md` holds how the language arrived.
 
 ## Status
 
-**v0.5.4.** The language is **stable, not closed**: it changes only on measured
+**v0.5.5.** The language is **stable, not closed**: it changes only on measured
 demand from a project using it, and the measurement goes in the proposal.
+
+v0.5.5 is **a body is a body**, and nothing in the language changed. Three
+more defects from the voxel engine, each one something that treated a place
+declarations live as less than a body. A subprogram declared in a block, a
+loop body or an `if` arm at a program's top level could not capture that
+scope: the machine answered `Undefined variable` and the C back end refused
+the read, where the tree walker ran it — and collecting closures in a loop is
+the ordinary reason to write that shape. Two methods could not each declare a
+nested subprogram of one name without the C back end emitting two functions of
+one name, which is the same mistake fixed for test blocks in 0.5.2, one body
+along. And a subprogram another unit cannot see — a `private` one, or one in a
+unit reached only through others — typed a method's own bare call, so a
+correct program was refused by the checker that every processor then ran
+correctly. A nested subprogram in a block can also call a later sibling now,
+which closes a standing known issue.
 
 v0.5.4 is **a name is visible or it is not**, and nothing in the language
 changed. Four more defects from the voxel engine, three of them one mistake

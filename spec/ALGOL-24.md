@@ -8543,6 +8543,91 @@ tenfold 20
 9
 ```
 
+**A BLOCK'S LOCAL AT A PROGRAM'S TOP LEVEL IS ONE OF THEM TOO, and that is
+where both back ends stopped.** A program's own `begin … end`, a loop body and
+an `if` arm each open a scope, and a subprogram declared in one captures that
+scope's variables exactly as a subprogram nested in another does — a closure
+made in a loop and called after it is the ordinary reason to write that. The
+tree walker ran it from the start; the machine answered
+`Undefined variable` and the C back end refused the read by name.
+
+**A top-level `var` is NOT one of them, which is what makes the question
+per-scope rather than per-program.** A declaration at the top level binds a
+global, so there is nothing to capture; only a scope opened inside the top
+level has locals at all. An implementation that decides this once for the whole
+program therefore gets one of the two wrong.
+
+**It was uneven in a way that pointed at the parse rather than the loop**: a
+counted `for` is a block wrapping a loop, to scope its variable, so that one
+form worked in the C back end while a plain `while` did not — the same
+program, two shapes. `prism` reported the `for … in` form.
+
+    conformance  0239-a-top-level-block-is-captured.a24
+
+##### conformance/0239-a-top-level-block-is-captured.a24
+
+```algol24
+// FUN-009: a subprogram declared in a scope at the PROGRAM's top level
+// captures that scope's variables, and the capture outlives the iteration
+// that made it -- which is the whole reason to collect closures in a loop.
+var Calls := [];
+
+for var Word in ['first', 'second'] do
+begin
+    var Named := Word;
+
+    procedure Say (); begin WriteLn (Named); end
+
+    Calls.Add (Say);
+end
+
+// Called AFTER the loop, so each must have kept its own iteration's value
+// [FUN-010] rather than the last.
+while Calls.Length > 0 do
+begin
+    var Next := Calls[0];
+    Calls.RemoveAt (0);
+    Next ();
+end
+
+// A plain block at the top level is the same question with no loop in it.
+begin
+    var Held := 'from a plain block';
+    procedure Show (); begin WriteLn (Held); end
+    Show ();
+end
+
+// And such a block hoists its declarations, so two subprograms in it reach
+// each other in both directions -- under a LABEL, which wraps what it labels
+// and so is one more thing the walk has to look inside.
+Outer: for var N in [4] do
+begin
+    function Even? (K : Integer) : Boolean;
+    begin
+        if K = 0 then Exit True;
+
+        Exit Odd? (K - 1);
+    end
+
+    function Odd? (K : Integer) : Boolean;
+    begin
+        if K = 0 then Exit False;
+
+        Exit Even? (K - 1);
+    end
+
+    WriteLn (Str (Even? (N)));
+end
+```
+
+```console
+$ algc conformance/0239-a-top-level-block-is-captured.a24
+first
+second
+from a plain block
+true
+```
+
 ##### conformance/0061-closures.a24
 
 ```algol24
@@ -8914,6 +8999,73 @@ $ algc conformance/0148-a-function-inside-a-method.a24
 8
 8
 16
+```
+
+**EACH SUCH DECLARATION BELONGS TO THE BODY THAT MAKES IT, so two methods may
+each declare one of the same name.** A nested subprogram is a local
+declaration like a `var`, and nothing about a method makes it less of a body
+than an ordinary subprogram — two classes whose constructors each declare a
+`Heard` are declaring two different things, exactly as two procedures would
+be. [TST-001] states the same for two test blocks, which is where a processor
+first got this wrong; `prism` reported it again for methods.
+
+**It reaches across units as well as within a file**, and further than it
+looks: two units may each declare a class of one name [MOD-016], so the same
+pair of nested declarations can meet at a LINK rather than inside one
+translation unit. A nested subprogram cannot be named from outside the body
+that declares it, which is what settles how it must be emitted.
+
+    conformance  0240-two-methods-name-one-nested.a24
+
+##### conformance/0240-two-methods-name-one-nested.a24
+
+```algol24
+uses 'modules/Walkers';
+uses 'modules/Spinners';
+
+// FUN-012: a method is a body, so each of these declares its OWN Heard --
+// held in a field so that the call happens after the constructor returned,
+// which is what makes the capture observable [FUN-009].
+class Left;
+public:
+var Hook;
+begin
+    constructor Init ();
+    begin
+        function Heard () : String; begin Exit 'left'; end
+
+        Hook := Heard;
+    end
+end
+
+class Right;
+public:
+var Hook;
+begin
+    constructor Init ();
+    begin
+        function Heard () : String; begin Exit 'right'; end
+
+        Hook := Heard;
+    end
+end
+
+WriteLn (Left ().Hook ());
+WriteLn (Right ().Hook ());
+
+// And the same pair again in two units, each declaring a class of one name
+// with a method declaring a nested subprogram of one name -- the shape that
+// meets at a link rather than in a file.
+WriteLn (MadeWalker ().Hook ());
+WriteLn (MadeSpinner ().Hook ());
+```
+
+```console
+$ algc conformance/0240-two-methods-name-one-nested.a24
+left
+right
+walkers
+spinners
 ```
 
 **[FUN-014]**  A subprogram may name a **C function** instead of having a body.
@@ -12273,6 +12425,75 @@ $ algc conformance/0212-a-visible-subprogram-beats-a-member.a24
 20
 3
 7
+```
+
+**THE INVISIBLE HALF IS A TYPE QUESTION AS WELL AS A RESOLUTION ONE, and the
+checker asked it of the whole program.** Every processor *resolved* such a call
+correctly — a `private` subprogram, or one in a unit reached only through
+others, never took the call at run time. The static check did: a bare call
+inside a method was typed against that unreachable declaration, so a class
+whose method answered an Integer was refused as
+`Expected Integer, found String.` for the subprogram's return type.
+
+**A correct program refused is the shape to expect here**, rather than a wrong
+answer, because the two halves disagreed: removing the type clash made the
+program run and give the method's answer. That is what makes a program-wide
+table in a checker worth auditing even where the back ends are right.
+
+    conformance  0238-an-invisible-subprogram-types-nothing.a24
+
+##### conformance/0238-an-invisible-subprogram-types-nothing.a24
+
+```algol24
+uses 'modules/Lender';
+uses 'modules/Mid';
+
+// MOD-017: Lender keeps its Copied PRIVATE, so it is exported to nobody and
+// the class's own method is the only thing this bare call can reach.  The two
+// differ in type, so a checker reaching the wrong one refuses the program
+// instead of merely answering the wrong number.
+class Box;
+public:
+var N : Integer := 0;
+begin
+    constructor Init ();            begin end
+    function Copied (K : Integer) : Integer; begin Exit K + 1; end
+    procedure Run ();               begin N := Copied (41); end
+end
+
+var B := Box ();
+B.Run ();
+WriteLn (Str (B.N));
+
+// And the private one still answers inside its own unit, which is the whole
+// of what keeping it private is for.
+WriteLn (Lend ());
+
+// MOD-009: Deep is reached only through Mid, so its public DeepName is
+// exported to nobody here either -- the same question one import further out.
+class Teller;
+public:
+var Count : Integer := 0;
+begin
+    constructor Init ();                  begin end
+    function DeepName () : Integer;       begin Exit 7; end
+    procedure Tell ();                    begin Count := DeepName (); end
+end
+
+var T := Teller ();
+T.Tell ();
+WriteLn (Str (T.Count));
+
+// Mid reaches Deep perfectly well, which is what it imported it for.
+WriteLn (MidReachesDeep ());
+```
+
+```console
+$ algc conformance/0238-an-invisible-subprogram-types-nothing.a24
+42
+abab
+7
+from Deep
 ```
 
 ### 15.3 Visibility
