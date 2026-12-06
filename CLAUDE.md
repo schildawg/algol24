@@ -16,11 +16,18 @@ an old thing, when the old-looking surface is the deliberate part and the
 capability behind it is the point. Pascal may be named as the *syntax's*
 lineage, never as the language's identity.
 
-**v0.5.0.** The language is **stable, not closed**: it changes only on measured
+**v0.5.1.** The language is **stable, not closed**: it changes only on measured
 demand from a project using it, and the measurement goes in the proposal. That
 is the whole policy, and it replaces the sentence this file used to carry about
 the language being done — which had to be rewritten at every release that
 disproved it.
+
+v0.5.1 is **four bytes, where C keeps its floats** — `Buffer.PutSingle` and
+`GetSingle`, and `Single` as a foreign type. The measured demand is `prism`, a
+voxel engine over SDL 3 and OpenGL ES: binary32 assembled by hand costs 1052 ns
+a value against 62, so a 20,000-vertex chunk went from about 170 ms to about
+10. `finished/PROPOSAL-SINGLE.md` declined the *type* that proposal asked for
+and took the *format*, and the review at the end of it is why.
 
 v0.5.0 is **a compiled program as a file**, and the measured demand is the
 clearest this policy has had: `shroom-slots` spends about **3.4 s** compiling the
@@ -1932,6 +1939,46 @@ the released body is never handed back at its own size class, which is case
   which is the inverse `Append` never had, and it answers a zero byte where
   `Text` refuses the whole buffer.
 
+  ⚠️ **FOUR BYTES IS `PutSingle`/`GetSingle` AND `Single` IS NOT A TYPE**
+  [RT-022], [TYP-014], [FUN-014]. IEEE binary32 is the format at the boundary
+  with C — a GPU vertex, a GL uniform, an SDL 3 coordinate — and assembling one
+  by hand was measured at **17×** the cost of writing it (1052 ns against 62,
+  compiled, where `PutDouble` is 63). So the four bytes are a Buffer member,
+  and `Single` is a name for that format in the only two places it IS the
+  format: those members, and a foreign declaration's parameter or return type,
+  where it means `ffi_type_float`.
+
+  ⚠️ **IT IS REFUSED EVERYWHERE ELSE, AND THAT IS THE FEATURE.** `var S : Single`
+  would read as a precision and hold a Double, so the Parser answers
+  `'Single' may be written only in an external declaration.` [VAR-018] gives
+  the reason in its own words — choosing how to lose precision is not a
+  decision a declaration should make silently. `finished/PROPOSAL-SINGLE.md`
+  declined the type and took the format, and the answer is at the end of it.
+
+  ⚠️ **`Single` MUST NOT GO IN `TYPE_SPELLINGS`, and that is what makes it
+  work at all.** The **Parser** canonicalises a written type where it reads
+  one, so an entry there would replace `Single` with whatever it mapped to
+  before the declaration could carry the written name to `foreign_type` — and
+  the written name is the whole of how a C float is asked for. It goes in
+  `UnderlyingType` instead, which is the one function both `Assignable` and
+  `ObjFunction.FitsAt` consult, so a Double satisfies a `Single` parameter in
+  the checker and in selection without any processor learning a new type.
+
+  ⚠️ **AN EXTERNAL'S SIGNATURE IS READ BEFORE THE CLAUSE THAT JUSTIFIES IT.**
+  `external 'sym'` comes *after* the parameters and the return type, so
+  `ParameterType` cannot know whether `Single` is allowed where it sees it. It
+  lets the word through and `ParseFunction` refuses it on the path that has a
+  body — the same split an operator needs, since an operator is never external.
+  An element type is refused outright, including in an external: a foreign
+  type is read from the BASE name, so `List of Single` asks for a float nowhere.
+
+  ⚠️ **OVERFLOW REFUSES AND UNDERFLOW DOES NOT.** A finite Double past
+  binary32's largest finite is `Double 1.0E39 is too large to use here.` —
+  `as_integer`'s own sentence, because refusing a number that will not fit a
+  machine width is one rule. Underflow to zero is the precision loss the
+  rounding does anyway; a finite value becoming `Infinity` is a change of
+  kind. `Infinity` and `NaN` pass through, being exactly representable.
+
   ⚠️ **`Append` TAKES A VALUE'S TEXT AND NOT ITS BYTES**, so `Char (200)`
   appends the TWO bytes of its UTF-8 and there is no way to append one
   arbitrary byte at all. A fixed-width field is written by reserving that many
@@ -3333,12 +3380,48 @@ inline. Language points that bite when editing:
 
 If you add a token to `compiler/TokenType.a24` and register it in `Scanner.a24`'s
 `Keywords`, mirror it into `vscode/syntaxes/algol24.tmLanguage.json` —
-`spec/spec.sh` checks that every keyword appears in the editor grammar.
+`spec/spec.sh` checks that every keyword is **coloured by some rule** there, and
+that every **built-in** is too.
+
+⚠️ **"APPEARS IN THE GRAMMAR" WAS THE OLD CHECK AND IT PASSED THREE KEYWORDS
+THAT WERE COLOURED BY NOTHING.** The annotation rule carries a negative
+lookahead naming every keyword, so a case arm is not read as a declared type —
+so `external`, `operator` and `property` were *present* in the file and
+rendered as plain identifiers. That exclusion list is the only pattern with a
+LOOKBEHIND and the grammar's prose lives in `"comment"` fields, so both are
+dropped before the search; the second was needed because the first fix added a
+sentence naming `external` and kept the check green by itself.
+
+⚠️ **THE BUILT-IN AND TYPE LISTS ROT THE SAME WAY AND HAD, FOUR WAYS.** `Max`
+and `Mod` were coloured as built-ins for releases after [RT-010] and [RT-011]
+**removed** them; `IsEmpty` was listed as a built-in where it is a collection's
+property; and `Window` and `Raised` were coloured as built-in TYPES while
+appearing nowhere in the specification at all. Nineteen real built-ins had no
+colour — `ErrorLn` beside `WriteLn`, `ToUpper` beside `Str`, `Halt`, and the
+whole of [RT-026]'s directory set and [RT-031]–[RT-035]'s reflection set. Three
+questions hold it now: every Annex B name is coloured, the function rule claims
+only built-ins, and the type rule claims only type names.
 
 ⚠️ **A token that is a SYMBOL is not checked**, because that check reads the
 keyword table. The six bitwise symbols still went into the grammar, and a new
 one should too — for the reader rather than for the harness. Match it *before*
 the comparison rule if it starts with `<` or `>`, or `<<` colours as two `<`s.
+`..` is the same shape and was missing: a subrange's bounds rendered as two
+member accessors.
+
+⚠️ **THE LITERAL FORMS HAVE NO TABLE TO BE CHECKED AGAINST, and three of the
+four were absent.** Hexadecimal, binary, the `_` digit separator and the
+exponent [LEX-015], [LEX-016], [LEX-022] all coloured as a number followed by a
+name — `0xFF` as `0` and then `xFF`, `1e5` as `1` and then `e5`. Adding one
+means editing the grammar by hand and reading it, which is what the absence of
+a table costs.
+
+⚠️ **THE EXTENSION RUNS ALL THREE PROCESSORS**, and the Test Explorer's default
+profile is the **machine**: a suite is what gets run over and over, bytecode
+against an AST walk is about 6.9×, and the report is byte-identical, so one
+parser serves them. `Run File` falls back from the machine to the interpreter
+and names which it used; a profile called *Machine* refuses instead, because the
+point of three profiles is that the three must agree.
 
 ⚠️ **A new operator cannot be used in `compiler/*.a24` until the seed lexes
 it.** The generation that introduces one has to be written without it — the

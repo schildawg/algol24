@@ -87,7 +87,7 @@ end
 
 var Resources := ['Length', 'IsEmpty', 'Text', 'Address', 'Append', 'PutInt',
                   'GetInt', 'PutWord', 'GetWord', 'PutDouble', 'GetDouble',
-                  'GetText', 'Load', 'Save',
+                  'PutSingle', 'GetSingle', 'GetText', 'Load', 'Save',
                   'Resize', 'Free', 'Eof', 'Assign', 'Reset',
                   'Rewrite', 'ReadLn', 'Write', 'WriteLn', 'Flush', 'Close',
                   'Erase', 'Rename'];
@@ -118,6 +118,8 @@ begin
             'GetWord'   : Ignored := B.GetWord;
             'PutDouble' : Ignored := B.PutDouble;
             'GetDouble' : Ignored := B.GetDouble;
+            'PutSingle' : Ignored := B.PutSingle;
+            'GetSingle' : Ignored := B.GetSingle;
             'GetText'   : Ignored := B.GetText;
             'Load'      : Ignored := B.Load;
             'Save'      : Ignored := B.Save;
@@ -154,6 +156,8 @@ begin
             'GetWord'   : Ignored := Probe.GetWord;
             'PutDouble' : Ignored := Probe.PutDouble;
             'GetDouble' : Ignored := Probe.GetDouble;
+            'PutSingle' : Ignored := Probe.PutSingle;
+            'GetSingle' : Ignored := Probe.GetSingle;
             'GetText'   : Ignored := Probe.GetText;
             'Load'      : Ignored := Probe.Load;
             'Save'      : Ignored := Probe.Save;

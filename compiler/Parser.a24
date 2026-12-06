@@ -903,10 +903,10 @@ begin
 
         if Match (TOKEN_COLON) then
         begin
-            TypeName := CanonicalType (Consume (TOKEN_IDENTIFIER, 'Expect type name.').Lexeme);
+            TypeName := WrittenType ('Expect type name.');
 
             if IsCollectionType (TypeName) and Match (TOKEN_OF) then
-                Generic := Str (Consume (TOKEN_IDENTIFIER, 'Expect generic type.').Lexeme);
+                Generic := GenericType ();
         end
 
         if Not Match (TOKEN_ASSIGN) then
@@ -1005,10 +1005,10 @@ begin
 
             if Match (TOKEN_COLON) then
             begin
-                TypeName := CanonicalType (Consume (TOKEN_IDENTIFIER, 'Expect type name.').Lexeme);
+                TypeName := WrittenType ('Expect type name.');
 
                 if IsCollectionType (TypeName) and Match (TOKEN_OF) then
-                    Generic := Str (Consume (TOKEN_IDENTIFIER, 'Expect generic type.').Lexeme);
+                    Generic := GenericType ();
             end
 
             var Initializer := Nil as Expr;
@@ -1301,13 +1301,17 @@ begin
 
         if Match (TOKEN_COLON) then
         begin
-            ReturnType := CanonicalType (Consume (TOKEN_IDENTIFIER, 'Expect type name.').Lexeme);
+            ReturnType := WrittenType ('Expect type name.');
 
             if IsCollectionType (ReturnType) and Match (TOKEN_OF) then
-                ReturnGeneric := Str (Consume (TOKEN_IDENTIFIER, 'Expect generic type.').Lexeme);
+                ReturnGeneric := GenericType ();
         end
 
         Consume (TOKEN_SEMICOLON, 'Expect '';'' after operator signature.');
+
+        // An operator is never external, so ParameterType's leniency about
+        // 'Single' has to be undone here as well.
+        RefuseSingles (Name, ParamTypes, ReturnType);
 
         Body := List();
         ReadDeclarationSections (Body);
@@ -1361,10 +1365,10 @@ begin
 
         if Match (TOKEN_COLON) then
         begin
-            ReturnType := CanonicalType (Consume (TOKEN_IDENTIFIER, 'Expect type name.').Lexeme);
+            ReturnType := WrittenType ('Expect type name.');
 
             if IsCollectionType (ReturnType) and Match (TOKEN_OF) then
-                ReturnGeneric := Str (Consume (TOKEN_IDENTIFIER, 'Expect generic type.').Lexeme);
+                ReturnGeneric := GenericType ();
         end
 
         Consume (TOKEN_SEMICOLON, 'Expect '';'' after property signature.');
@@ -1542,10 +1546,10 @@ begin
 
         if Match (TOKEN_COLON) then
         begin
-            TypeName := CanonicalType (Consume (TOKEN_IDENTIFIER, 'Expect type name.').Lexeme);
+            TypeName := WrittenType ('Expect type name.');
 
             if IsCollectionType (TypeName) and Match (TOKEN_OF) then
-                Generic := Str (Consume (TOKEN_IDENTIFIER, 'Expect generic type.').Lexeme);
+                Generic := GenericType ();
         end
 
         if Match (TOKEN_ASSIGN) then
@@ -1696,7 +1700,7 @@ begin
             ReturnType := CanonicalType (Consume (TOKEN_IDENTIFIER, 'Expect return type.').Lexeme);
 
             if IsCollectionType (ReturnType) and Match (TOKEN_OF) then
-                ReturnGeneric := Str (Consume (TOKEN_IDENTIFIER, 'Expect generic type.').Lexeme);
+                ReturnGeneric := GenericType ();
 
         Consume (TOKEN_SEMICOLON, 'Expect '';'' after ' + Kind + ' signature.');
 
@@ -1723,6 +1727,12 @@ begin
 
             Exit Foreign;
         end
+
+        // Past the external clause, so this declaration has a body -- and a
+        // 'Single' in its signature therefore names nothing.  ParameterType
+        // allows the word because the clause that would justify it comes after
+        // the signature it appears in.
+        RefuseSingles (Name, ParamTypes, ReturnType);
 
         Body := List();
         ReadDeclarationSections (Body);
@@ -1752,8 +1762,66 @@ begin
         Exit TheFunction;
     end
 
+    /// The one wording for a 'Single' written where it may not be.
+    ///
+    /// 'Single' names C's single precision at a foreign boundary [FUN-014] and
+    /// is not a type of the language: a value is never one, and nothing rounds
+    /// to binary32 merely because a type was written.  On a variable it would
+    /// read as a precision and be none, which is the one answer worse than
+    /// refusing it -- so the name is legal in an external declaration and
+    /// nowhere else, and a Buffer's PutSingle is how a program writes the four
+    /// bytes itself [RT-022].
+    function RefusedSingle (Where : Token) : Any;
+    begin
+        Exit Error (Where, '''Single'' may be written only in an external '
+                         + 'declaration.');
+    end
+
+    /// Reads a collection's element type, refusing 'Single' there too.
+    ///
+    /// Unconditionally, including inside an external declaration: a foreign
+    /// type is read from the BASE name alone, so 'List of Single' asks for a
+    /// C float nowhere and would be a word that means nothing.
+    function GenericType () : String;
+    begin
+        var Named := Consume (TOKEN_IDENTIFIER, 'Expect generic type.');
+
+        if FoldCase (Named.Lexeme) = 'single' then raise RefusedSingle (Named);
+
+        Exit Str (Named.Lexeme);
+    end
+
+    /// Reads a written type name, refusing one that may not be written here.
+    ///
+    /// A subprogram's own parameters and return type are read by ParameterType
+    /// and ParseFunction instead, which allow 'Single' and refuse it once the
+    /// declaration turns out not to be external -- the clause saying so comes
+    /// after the signature, so it cannot be known while the signature is read.
+    function WrittenType (What : String) : String;
+    begin
+        var Named := Consume (TOKEN_IDENTIFIER, What);
+
+        if FoldCase (Named.Lexeme) = 'single' then raise RefusedSingle (Named);
+
+        Exit CanonicalType (Named.Lexeme);
+    end
+
+    /// Refuses 'Single' among the written types of a declaration that is not
+    /// external.
+    procedure RefuseSingles (Where : Token, Written : List, Returns : String);
+    begin
+        for var Named in Written do
+            if FoldCase (Named) = 'single' then raise RefusedSingle (Where);
+
+        if FoldCase (Returns) = 'single' then raise RefusedSingle (Where);
+    end
+
     /// Reads a parameter's written type, leaving any element type in
     /// LastGeneric.
+    ///
+    /// 'Single' is allowed through here and refused by the caller, because the
+    /// external clause that would justify it comes after the signature it
+    /// appears in.
     ///
     /// # Satisfies
     ///
@@ -1767,7 +1835,7 @@ begin
         var TypeName := CanonicalType (Consume (TOKEN_IDENTIFIER, 'Expect type name.').Lexeme);
 
         if IsCollectionType (TypeName) and Match (TOKEN_OF) then
-            LastGeneric := Str (Consume (TOKEN_IDENTIFIER, 'Expect generic type.').Lexeme);
+            LastGeneric := GenericType ();
 
         Exit TypeName;
     end
@@ -2167,8 +2235,15 @@ begin
         begin
             if Match (TOKEN_IS) then
             begin
-                TheExpr := IsExpr (TheExpr,
-                    Consume (TOKEN_IDENTIFIER, 'Expect type name after ''is''.'));
+                // The TOKEN is kept rather than a canonical string, which is
+                // why this does not go through WrittenType [TYP-014].
+                var Tested := Consume (TOKEN_IDENTIFIER,
+                                       'Expect type name after ''is''.');
+
+                if FoldCase (Tested.Lexeme) = 'single' then
+                    raise RefusedSingle (Tested);
+
+                TheExpr := IsExpr (TheExpr, Tested);
             end
             else if Match (TOKEN_GREATER) or Match (TOKEN_GREATER_EQUAL) or
                     Match (TOKEN_LESS)    or Match (TOKEN_LESS_EQUAL) or
@@ -2335,8 +2410,7 @@ begin
         TheExpr := Call();
 
         if Match (TOKEN_AS) then
-            TheExpr.Cast := CanonicalType (Consume (TOKEN_IDENTIFIER,
-                'Expect typecast identifier.').Lexeme);
+            TheExpr.Cast := WrittenType ('Expect typecast identifier.');
 
         Exit TheExpr;
     end
@@ -4104,6 +4178,80 @@ begin
         on e : String do
             begin
                 AssertEqual ('''extension'' applies only to a top-level subprogram.', e);
+                Exit;
+            end
+    end
+    Fail ('No exception raised.');
+end
+
+test 'A Single Is Refused Outside An External Declaration';
+begin
+    var TheScanner := Scanner ('var Scale : Single := 0.1;');
+    var TheParser := Parser (TheScanner.ScanTokens());
+
+    try
+        TheParser.Declaration();
+    except
+        on e : String do
+            begin
+                AssertEqual ('''Single'' may be written only in an external '
+                           + 'declaration.', e);
+                Exit;
+            end
+    end
+    Fail ('No exception raised.');
+end
+
+test 'A Single Is Refused On A Subprogram That Has A Body';
+begin
+    // ParameterType allows the word, because the clause that would justify it
+    // comes after the signature it appears in -- so the refusal happens once
+    // the body is reached, and this is what proves it does.
+    var TheScanner := Scanner ('function Half (X : Single) : Double; '
+                             + 'begin Exit X / 2; end');
+    var TheParser := Parser (TheScanner.ScanTokens());
+
+    try
+        TheParser.Declaration();
+    except
+        on e : String do
+            begin
+                AssertEqual ('''Single'' may be written only in an external '
+                           + 'declaration.', e);
+                Exit;
+            end
+    end
+    Fail ('No exception raised.');
+end
+
+test 'A Single Is Accepted In An External Declaration';
+begin
+    var TheScanner := Scanner ('function Ldexpf (X : Single, E : Integer) '
+                             + ': Single; external ''ldexpf'';');
+    var TheParser := Parser (TheScanner.ScanTokens());
+
+    var Declared := TheParser.Declaration();
+
+    // The WRITTEN name is what the declaration carries, because the written
+    // name is the whole of how a C float is asked for: canonicalising it away
+    // would leave the foreign call nothing to marshal by.
+    AssertEqual ('Single', Str (Declared.ParamTypes[0]));
+    AssertEqual ('Single', Str (Declared.ReturnType));
+    AssertEqual ('ldexpf', Str (Declared.Symbol));
+end
+
+test 'A Single Is Refused As An Element Type';
+begin
+    var TheScanner := Scanner ('var Mesh : List of Single := [1.0];');
+    var TheParser := Parser (TheScanner.ScanTokens());
+
+    try
+        TheParser.Declaration();
+    except
+        on e : String do
+            begin
+                AssertEqual ('''Single'' may be written only in an external '
+                           + 'declaration.', e);
                 Exit;
             end
     end

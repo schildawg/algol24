@@ -80,9 +80,19 @@ end
 /// 'Double', so the alias is replaced everywhere; a subrange is an Integer for
 /// the purpose of storing a value, while remaining its own name where the
 /// bounds are checked.
+///
+/// 'Single' is seen through the same way, and for the same reason the subranges
+/// are: it names C's single precision at a foreign boundary [FUN-014] and a
+/// value is never one, so what a Double meets where 'Single' is written is a
+/// Double.  It is NOT in TYPE_SPELLINGS, which is what keeps it working: the
+/// parser canonicalises a written type where it reads one, so an entry there
+/// would replace the name before the declaration could carry it to the foreign
+/// call -- and the written name is the whole of how a C float is asked for.
+/// The parser refuses it anywhere but an external declaration.
 function UnderlyingType (Name : Any) : String;
 begin
     if IsSubrange (Name) then Exit 'Integer';
+    if FoldCase (Name) = 'single' then Exit 'Double';
 
     Exit CanonicalType (Name);
 end
@@ -242,4 +252,22 @@ begin
     var TheToken := Token(TOKEN_STRING, 'ABC', nil, 1);
 
     AssertEqual('TOKEN_STRING ABC nil', TheToken.ToString());
+end
+
+test 'A Single Is Seen Through To Double';
+begin
+    // The one line that makes a foreign Single select: a Double meets it where
+    // the name is written, so Assignable and FitsAt both accept one.
+    AssertEqual ('Double', UnderlyingType ('Single'));
+    AssertEqual ('Double', UnderlyingType ('single'));
+    AssertEqual ('Double', UnderlyingType ('SINGLE'));
+
+    // And it is NOT in TYPE_SPELLINGS, because the parser canonicalises a
+    // written type where it reads one -- an entry there would replace the
+    // name before the declaration could carry it to the foreign call.
+    AssertEqual ('Single', CanonicalType ('Single'));
+
+    // The subranges are unaffected, and Real still folds the other way.
+    AssertEqual ('Integer', UnderlyingType ('Byte'));
+    AssertEqual ('Double', UnderlyingType ('Real'));
 end

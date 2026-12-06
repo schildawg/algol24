@@ -130,13 +130,19 @@ Value f_underlyingtype(Value **cells, Value *args, int32_t count) {
         return ret_6;
     }
     alg_hold_top = rh_6;
-    Value ret_7 = alg_hold(f_canonicaltype(NULL, (Value[]){v_name}, 1));
-    alg_root_top = rt_base;
-    return ret_7;
+    if (alg_truthy(alg_hold(alg_equal(alg_hold(f_foldcase(NULL, (Value[]){v_name}, 1)), alg_literal("single"))))) {
+        Value ret_7 = alg_literal("Double");
+        alg_root_top = rt_base;
+        return ret_7;
+    }
     alg_hold_top = rh_6;
-    Value ret_8 = alg_nil();
+    Value ret_8 = alg_hold(f_canonicaltype(NULL, (Value[]){v_name}, 1));
     alg_root_top = rt_base;
     return ret_8;
+    alg_hold_top = rh_6;
+    Value ret_9 = alg_nil();
+    alg_root_top = rt_base;
+    return ret_9;
 }
 
 Value f_canonicaltype(Value **cells, Value *args, int32_t count) {
@@ -153,18 +159,18 @@ Value f_canonicaltype(Value **cells, Value *args, int32_t count) {
     alg_root(&v_folded, 1);
     alg_hold_top = rh_7;
     if (alg_truthy(alg_hold(alg_invoke((alg_declared(d_typeVspellings, "TYPE_SPELLINGS"), v_typeVspellings), "Contains", (Value[]){v_folded}, 1)))) {
-        Value ret_9 = alg_hold(alg_str(alg_hold(alg_invoke((alg_declared(d_typeVspellings, "TYPE_SPELLINGS"), v_typeVspellings), "Get", (Value[]){v_folded}, 1))));
+        Value ret_10 = alg_hold(alg_str(alg_hold(alg_invoke((alg_declared(d_typeVspellings, "TYPE_SPELLINGS"), v_typeVspellings), "Get", (Value[]){v_folded}, 1))));
         alg_root_top = rt_base;
-        return ret_9;
+        return ret_10;
     }
     alg_hold_top = rh_7;
-    Value ret_10 = alg_hold(alg_str(v_name));
-    alg_root_top = rt_base;
-    return ret_10;
-    alg_hold_top = rh_7;
-    Value ret_11 = alg_nil();
+    Value ret_11 = alg_hold(alg_str(v_name));
     alg_root_top = rt_base;
     return ret_11;
+    alg_hold_top = rh_7;
+    Value ret_12 = alg_nil();
+    alg_root_top = rt_base;
+    return ret_12;
 }
 
 Value f_foldcase(Value **cells, Value *args, int32_t count) {
@@ -176,13 +182,13 @@ Value f_foldcase(Value **cells, Value *args, int32_t count) {
     (void)v_name;
     alg_root(&v_name, 1);
     int32_t rh_8 = alg_hold_top;
-    Value ret_12 = alg_hold(alg_cast_kind(alg_to_lower(alg_hold(alg_str(v_name))), ALG_KIND_STRING, "String"));
-    alg_root_top = rt_base;
-    return ret_12;
-    alg_hold_top = rh_8;
-    Value ret_13 = alg_nil();
+    Value ret_13 = alg_hold(alg_cast_kind(alg_to_lower(alg_hold(alg_str(v_name))), ALG_KIND_STRING, "String"));
     alg_root_top = rt_base;
     return ret_13;
+    alg_hold_top = rh_8;
+    Value ret_14 = alg_nil();
+    alg_root_top = rt_base;
+    return ret_14;
 }
 
 static Value i_token(Value v_this, Value *args, int32_t count) {
@@ -225,9 +231,9 @@ static Value m_token_init_4_tokentype_string_integer(Value v_this, Value *args, 
     alg_hold_top = rh_9;
     (void)(alg_hold(alg_set_property(v_this, "LineNumber", v_linenumber)));
     alg_hold_top = rh_9;
-    Value ret_14 = alg_nil();
+    Value ret_15 = alg_nil();
     alg_root_top = rt_base;
-    return ret_14;
+    return ret_15;
 }
 
 static Value m_token_tostring_0(Value v_this, Value *args, int32_t count) {
@@ -237,13 +243,13 @@ static Value m_token_tostring_0(Value v_this, Value *args, int32_t count) {
     alg_root(&v_this, 1);
     alg_root(args, count);
     int32_t rh_10 = alg_hold_top;
-    Value ret_15 = alg_hold((q_1 = alg_hold(alg_add(alg_hold((q_0 = alg_hold(alg_add(alg_hold(alg_str(alg_property(v_this, "TypeOfToken"))), alg_char_value(32))), alg_add(q_0, alg_property(v_this, "Lexeme")))), alg_char_value(32))), alg_add(q_1, alg_property(v_this, "Literal"))));
-    alg_root_top = rt_base;
-    return ret_15;
-    alg_hold_top = rh_10;
-    Value ret_16 = alg_nil();
+    Value ret_16 = alg_hold((q_1 = alg_hold(alg_add(alg_hold((q_0 = alg_hold(alg_add(alg_hold(alg_str(alg_property(v_this, "TypeOfToken"))), alg_char_value(32))), alg_add(q_0, alg_property(v_this, "Lexeme")))), alg_char_value(32))), alg_add(q_1, alg_property(v_this, "Literal"))));
     alg_root_top = rt_base;
     return ret_16;
+    alg_hold_top = rh_10;
+    Value ret_17 = alg_nil();
+    alg_root_top = rt_base;
+    return ret_17;
 }
 
 static Value *roots_Token[] = {
@@ -296,6 +302,7 @@ void init_Token(void) {
     alg_hold_top = rh_1;
     v_typeVspellings = alg_hold(alg_map_keep(alg_map_keep(alg_map_keep(alg_map_keep(alg_map_keep(alg_map_keep(alg_map_keep(alg_map_keep(alg_map_keep(alg_map_keep(alg_map_keep(alg_map_keep(alg_map_keep(alg_map_keep(alg_map_keep(alg_hold(alg_map()), alg_literal("integer"), alg_literal("Integer")), alg_literal("double"), alg_literal("Double")), alg_literal("string"), alg_literal("String")), alg_literal("char"), alg_literal("Char")), alg_literal("boolean"), alg_literal("Boolean")), alg_literal("any"), alg_literal("Any")), alg_literal("list"), alg_literal("List")), alg_literal("set"), alg_literal("Set")), alg_literal("map"), alg_literal("Map")), alg_literal("array"), alg_literal("Array")), alg_literal("stack"), alg_literal("Stack")), alg_literal("buffer"), alg_literal("Buffer")), alg_literal("textfile"), alg_literal("TextFile")), alg_literal("pointer"), alg_literal("Pointer")), alg_literal("real"), alg_literal("Double")));
     d_typeVspellings = true;
+    alg_hold_top = rh_1;
     alg_hold_top = rh_1;
     alg_hold_top = rh_1;
     alg_hold_top = rh_1;

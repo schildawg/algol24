@@ -154,8 +154,21 @@ reproduces it. `spec/HISTORY.md` holds how the language arrived.
 
 ## Status
 
-**v0.5.0.** The language is **stable, not closed**: it changes only on measured
+**v0.5.1.** The language is **stable, not closed**: it changes only on measured
 demand from a project using it, and the measurement goes in the proposal.
+
+v0.5.1 is **four bytes, where C keeps its floats**. IEEE binary32 is the format
+at a GPU's door — a vertex, a uniform, an SDL 3 coordinate — and a `Buffer`
+could hold an Integer, a word and a Double but not one of those, so a program
+took a `PutDouble`'s eight bytes back out as two words and rebuilt the float by
+hand. `PutSingle` and `GetSingle` do it directly, measured at **17×** by the
+voxel engine that asked for them, and a foreign parameter declared `Single` is
+a C `float` — which is the only way such an API can be declared at all.
+
+⚠️ **`Single` is a format and not a type**, and is refused anywhere but an
+external declaration. A value is never *a Single*; on a variable the word would
+read as a precision and hold a Double, and this language would rather say where
+the four bytes are written than accept a declaration that means nothing.
 
 v0.5.0 is **a compiled program as a file**. A game that spends about 3.4 seconds
 compiling itself on a laptop and about 13 on a phone now writes its bytecode

@@ -1,6 +1,6 @@
 # The Algol-24 Programming Language Specification
 
-> **Algol-24 v0.5.0.** Nineteen chapters and three annexes. Every rule is
+> **Algol-24 v0.5.1.** Nineteen chapters and three annexes. Every rule is
 > decided — what the language should do — and every rule is claimed by a case: a
 > program in `conformance/`, a refusal in `refusals/`, or a reproduction in
 > `defects/`. `spec/spec.sh` prints how many there are and checks that each
@@ -3113,10 +3113,25 @@ with no C type to map onto. A type whose only distinction is a 1985 storage
 format is the opposite of self-explanatory, so the name survives and the
 representation does not. Delphi reached the same conclusion.
 
-**There is no `Single`.** A 32-bit float earns its place in a language whose
-values are unboxed, by halving the storage of an array; Algol-24's values are
-tagged and one size, so it would cost a reader "32-bit IEEE, less precision"
-and buy nothing.
+**There is no `Single` TYPE, and `Single` is nonetheless a name.** A 32-bit
+float earns its place in a language whose values are unboxed, by halving the
+storage of an array; Algol-24's values are tagged and one size, so a second
+precision inside the language would cost a reader "32-bit IEEE, less
+precision" and buy nothing. What it buys at the **boundary with C** is
+different, because binary32 is the format there and nothing else will do: a
+GPU vertex, a GL uniform and an SDL 3 coordinate are four bytes each.
+
+So `Single` is a name for that format in the two places it is the format —
+`Buffer.PutSingle` and `GetSingle` [RT-022], and a foreign declaration's
+parameter or return type [FUN-014] — and is **refused anywhere else**. A value
+is never *a Single*: `TypeOf` answers `Double`, nothing is rounded because a
+type was written, and `X is Single` is not a question the language answers.
+
+**Refusing it is the point rather than a limitation.** Allowed on a variable
+it would read as a precision and be none — the declaration would say binary32
+and hold a Double — where refusing it says where the four bytes are written
+instead. [VAR-018] gives the reason in its own words: choosing how to lose
+precision is not a decision a declaration should make silently.
 
 **Replaced where a written type becomes something to compare**, and nowhere
 else, so no part of the implementation past the front end knows the alias
@@ -3175,6 +3190,26 @@ true
 Cannot cast String to Double.
 true
 true
+```
+
+##### refusals/0201-single-is-only-for-an-external.a24
+
+```algol24
+// 'Single' names C's single precision at a foreign boundary and is not a type
+// of the language.  Written on a variable it would read as a precision and be
+// none, so it is refused rather than accepted and ignored.
+var Scale : Single := 0.1;
+
+WriteLn (Scale);
+```
+
+```console
+$ algc refusals/0201-single-is-only-for-an-external.a24
+[ERROR] refusals/0201-single-is-only-for-an-external.a24: 'Single' may be written only in an external declaration.
+[ERROR] 4 | var Scale : Single := 0.1;
+[ERROR]   |             ^^^^^^
+Uncaught: 'Single' may be written only in an external declaration.
+exit: 70
 ```
 
 **[TYP-002]**  A type is written as an identifier. The only compound form is a
@@ -8731,6 +8766,21 @@ arguments are marshalled: an Integer or a Boolean passes as a machine word, a
 Double as a double, a String as a NUL-terminated C string, and a `Pointer` as
 itself [TYP-013].
 
+**A parameter or result declared `Single` is a C `float`**, which is the one
+place that word means anything [TYP-014]. An argument is rounded to binary32
+on the way out, by the rule `Buffer.PutSingle` writes one with [RT-022] — a
+parameter being an assignment context [VAR-017] — and a result is widened back
+exactly, every binary32 being a Double. It exists because a C API that takes
+floats cannot otherwise be declared at all: a `Double` there puts eight bytes
+where the callee reads four, and a name the marshalling does not know passes
+as a machine word. Nothing in the language changes, which is why `Single` is
+not a type: the declaration is read, the four bytes are formed at the
+boundary, and no value ever carries the precision.
+
+⚠️ **`Single` IS NOT UNDERSTOOD IN AN ELEMENT TYPE**, because a foreign type is
+read from the base name alone — `List of Single` would ask for a C float
+nowhere, so it is refused along with every other position [TYP-014].
+
 ⚠️ **"ALREADY LINKED" IS A PROPERTY OF THE BUILD AND NOT OF THE LANGUAGE**, and
 two things have to be true of it. The library must be **loaded** — a linker that
 drops one nothing references leaves its symbols nowhere, which is why a
@@ -8869,6 +8919,45 @@ true
 Foreign calls are not available in this build: 'strlen' cannot be reached.
 Expected 1 arguments but got 2.
 Foreign calls are not available in this build: 'strlen' cannot be reached.
+```
+
+##### conformance/0228-a-foreign-single.a24
+
+```algol24
+// 'Single' asks for a C float.  It is the one place the word means anything:
+// a value is never a Single, and nothing rounds because a type was written.
+//
+// ldexpf (X, E) is X * 2^E, and libm's single-precision half of a pair whose
+// other half takes doubles -- so the two together show which was asked for.
+function Ldexpf (X : Single, E : Integer) : Single; external 'ldexpf';
+function Ldexp  (X : Double, E : Integer) : Double; external 'ldexp';
+
+// A build without foreign calls says so at the call, which is what a default
+// configuration is [INI-008].  The declarations themselves are accepted, and
+// that is what this case pins here: 'Single' selects where a Double is passed.
+try WriteLn (Ldexpf (0.5, 3));
+except on E : String do WriteLn (E); end
+
+try WriteLn (Ldexp (0.5, 3));
+except on E : String do WriteLn (E); end
+
+// An argument is rounded on the way OUT and a result widened on the way back,
+// so the single-precision call answers binary32's 0.1 where the double one
+// answers the Double's.  Under a build with foreign calls these differ; here
+// neither runs.
+try WriteLn (Ldexpf (0.1, 0));
+except on E : String do WriteLn (E); end
+
+try WriteLn (Ldexp (0.1, 0));
+except on E : String do WriteLn (E); end
+```
+
+```console
+$ algc conformance/0228-a-foreign-single.a24
+Foreign calls are not available in this build: 'ldexpf' cannot be reached.
+Foreign calls are not available in this build: 'ldexp' cannot be reached.
+Foreign calls are not available in this build: 'ldexpf' cannot be reached.
+Foreign calls are not available in this build: 'ldexp' cannot be reached.
 ```
 
 ##### conformance/0174-a-foreign-call.a24
@@ -14010,7 +14099,8 @@ is a collection — neither answers `Contains`, and only a `Buffer` answers
 | `Length` `IsEmpty` `Text` `Address` | ● | |
 | `PutInt` `GetInt` `Resize` `Free` | ● | |
 | `PutWord` `GetWord` `PutDouble` `GetDouble` | ● | |
-| `GetText` `Load` `Save` | ● | |
+| `PutSingle` `GetSingle` `GetText` | ● | |
+| `Load` `Save` | ● | |
 | `Append` | ● | ● |
 | `Eof` `Assign` `Reset` `Rewrite` | | ● |
 | `ReadLn` `Write` `WriteLn` `Flush` | | ● |
@@ -14161,15 +14251,46 @@ characters: appending `'é'` makes it 2.
 | `PutInt (At, N)` `GetInt (At)` | a signed four-byte little-endian Integer |
 | `PutWord (At, N)` `GetWord (At)` | those four bytes **unsigned**, 0 … 4294967295 |
 | `PutDouble (At, X)` `GetDouble (At)` | an eight-byte little-endian IEEE 754 Double |
+| `PutSingle (At, X)` `GetSingle (At)` | a four-byte little-endian IEEE 754 **binary32** |
 | `GetText (At, Length)` | those `Length` bytes as a String |
 | `Text` | the bytes as a String |
 
 An offset outside the buffer is `Offset I out of range 0..N.`, where `N` is the
 **last offset a value of that width may start at** — `Length - 1` for a byte,
-`Length - 4` for an Integer or a word, `Length - 8` for a Double, and
+`Length - 4` for an Integer, a word or a single, `Length - 8` for a Double, and
 `Length - N` for `GetText (At, N)`. An empty Buffer therefore says `0..-1`, and
 a four-byte one asked for an Integer at 1 says `0..0`. A negative length is
 `A GetText length cannot be negative.`
+
+**`PutSingle` is the one member that LOSES something, and it is the only place
+in the language that rounds.** Four bytes cannot hold a Double, so the value
+is rounded to the nearest binary32 with ties to even — `PutSingle (0, 0.1)`
+reads back as `0.10000000149011612`, which is what binary32's `0.1` is as a
+Double. `GetSingle` is exact and needs no rule of its own, every binary32
+being a Double. An Integer widens first, as it does at any assignment context
+[VAR-017].
+
+**It exists because that is the format at the boundary with C**, where a GPU
+vertex, a GL uniform and an SDL 3 coordinate are all four bytes. Assembling
+one by hand is possible — take a `PutDouble`'s eight bytes back out as two
+words, shift the exponent and fraction, round, and write a word — and was
+measured at **17× the cost** of writing it directly, which is what moved this
+from a program's problem to the language's. `finished/PROPOSAL-SINGLE.md`.
+
+**A finite value too large for binary32 is REFUSED, where one too small
+becomes zero.** `PutSingle (0, 1.0E39)` is
+`Double 1.0E39 is too large to use here.` — the sentence a too-large Integer
+already gets, because refusing a number that will not fit a machine width is
+one rule and reads as one. Underflow is the precision loss the rounding does
+anyway; a *finite* value turning into `Infinity` is a change of kind, and
+turning a mistake into a value is what this language declines to do elsewhere.
+`Infinity` and `NaN` themselves pass through, being exactly representable in
+binary32 rather than out of range.
+
+**`Single` is a name, and a Buffer is not the only place it appears** — a
+foreign declaration may write it to ask for a C `float` [FUN-014]. It is not a
+type: a value is never *a Single*, nothing rounds because a type was written,
+and the word is refused anywhere but an external declaration.
 
 **`GetText` is the inverse `Append` never had.** A Buffer takes a value's bytes
 and could not give a span of them back, so a record written into one could be
@@ -14365,6 +14486,79 @@ a zero byte comes back = 1
   four bytes, a byte at 9: Offset 9 out of range 0..3.
   eight bytes, a Double at 1: Offset 1 out of range 0..0.
   four bytes, a Double at 0: Offset 0 out of range 0..-4.
+```
+
+##### conformance/0227-a-buffer-holds-a-single.a24
+
+```algol24
+// Four bytes of IEEE 754 binary32, which is the format at the boundary with C.
+var B := Buffer ();
+B.Resize (16);
+
+B.PutSingle (0, 1.0);
+B.PutSingle (4, -0.1);
+
+// The recorded bit patterns: 1.0 is 00 00 80 3F and -0.1 is CD CC CC BD.
+for var I := 0; I < 8; I := I + 1 do Write (Str (B[I]) + ' ');
+WriteLn ('');
+
+// GetSingle is exact, because every binary32 is a Double.
+WriteLn (B.GetSingle (0));
+
+// PutSingle is not, because four bytes cannot hold a Double.  This is the one
+// place in the language that rounds, and 0.1 is what it shows.
+B.PutSingle (8, 0.1);
+WriteLn (B.GetSingle (8));
+WriteLn (B.GetSingle (4));
+
+// An Integer widens first, as at any assignment context.
+B.PutSingle (12, 3);
+WriteLn (B.GetSingle (12));
+
+// Infinity and NaN pass through: they are exactly representable in binary32,
+// so they are not out of range.
+B.PutSingle (0, 1.0 / 0.0);
+WriteLn (B.GetSingle (0));
+
+// A finite value too SMALL becomes zero, which is the precision loss the
+// rounding does anyway.
+B.PutSingle (0, 1.0E-60);
+WriteLn (B.GetSingle (0));
+
+// A finite value too LARGE is refused, because Infinity would be a change of
+// kind rather than a loss of precision.
+try B.PutSingle (0, 1.0E39);
+except on E : String do WriteLn ('  ' + E); end
+
+// The offsets are PutWord's: four bytes, so the last one a single may start
+// at is Length - 4.
+B.PutSingle (12, 2.5);
+WriteLn (B.GetSingle (12));
+
+try B.PutSingle (13, 1.0);
+except on E : String do WriteLn ('  ' + E); end
+
+try WriteLn (B.GetSingle (13));
+except on E : String do WriteLn ('  ' + E); end
+
+try B.PutSingle (0, 'text');
+except on E : String do WriteLn ('  ' + E); end
+```
+
+```console
+$ algc conformance/0227-a-buffer-holds-a-single.a24
+0 0 128 63 205 204 204 189 
+1.0
+0.10000000149011612
+-0.10000000149011612
+3.0
+Infinity
+0.0
+  Double 1.0E39 is too large to use here.
+2.5
+  Offset 13 out of range 0..12.
+  Offset 13 out of range 0..12.
+  PutSingle takes a Double.
 ```
 
 **[RT-023]**  A `Buffer` has an **explicit lifetime**. `Buffer ()` is empty and

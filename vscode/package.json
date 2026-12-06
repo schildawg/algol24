@@ -1,8 +1,8 @@
 {
     "name": "algol24",
     "displayName": "Algol-24",
-    "description": "Syntax coloring for Algol-24, the retro-modern gradually typed language whose compiler compiles itself.",
-    "version": "0.1.0",
+    "description": "Syntax coloring and three-processor test running for Algol-24, the retro-modern gradually typed language whose compiler compiles itself.",
+    "version": "0.2.0",
     "publisher": "schildawg",
     "license": "MIT",
     "engines": {
@@ -31,7 +31,13 @@
                     "type": "string",
                     "default": "",
                     "scope": "machine-overridable",
-                    "markdownDescription": "Path to the `algc` compiler. Leave empty to look for `bootstrap/algc` in the workspace and then for `algc` on `PATH`. May contain `${workspaceFolder}`, and may start with `~`."
+                    "markdownDescription": "Path to the `algc` compiler, which is both the tree-walking interpreter and the C back end. Leave empty to look for `bootstrap/algc` in the workspace and then for `algc` on `PATH`. May contain `${workspaceFolder}`, and may start with `~`."
+                },
+                "algol24.machinePath": {
+                    "type": "string",
+                    "default": "",
+                    "scope": "machine-overridable",
+                    "markdownDescription": "Path to the `algvm` bytecode machine, which is a **second binary** rather than a mode of `algc`. Leave empty to look for `vm/algvm` in the workspace and then for `algvm` on `PATH`. May contain `${workspaceFolder}`, and may start with `~`.\n\nWithout one, **Run File** falls back to the interpreter and says so, and the **Machine** test profile reports what is missing. `brew install algol24-vm`, or `./vm/build.sh` in the language's own repository."
                 }
             }
         },
@@ -63,15 +69,33 @@
                 "icon": "$(play)"
             },
             {
+                "command": "algol24.runMachine",
+                "title": "Run File (Machine)",
+                "category": "Algol-24",
+                "icon": "$(circuit-board)"
+            },
+            {
+                "command": "algol24.runInterpreted",
+                "title": "Run File (Interpreted)",
+                "category": "Algol-24",
+                "icon": "$(symbol-event)"
+            },
+            {
                 "command": "algol24.runCompiled",
                 "title": "Run File (Compiled)",
                 "category": "Algol-24",
                 "icon": "$(server-process)"
             },
             {
-                "command": "algol24.runBoth",
-                "title": "Run File Through Both Processors",
+                "command": "algol24.runAll",
+                "title": "Run File Through Every Processor",
                 "category": "Algol-24"
+            },
+            {
+                "command": "algol24.disassemble",
+                "title": "Disassemble File",
+                "category": "Algol-24",
+                "icon": "$(list-flat)"
             }
         ],
         "menus": {
@@ -82,14 +106,24 @@
                     "group": "navigation@1"
                 },
                 {
-                    "command": "algol24.runCompiled",
+                    "command": "algol24.runInterpreted",
                     "when": "resourceExtname == .a24",
                     "group": "navigation@2"
                 },
                 {
-                    "command": "algol24.runBoth",
+                    "command": "algol24.runCompiled",
                     "when": "resourceExtname == .a24",
                     "group": "navigation@3"
+                },
+                {
+                    "command": "algol24.runAll",
+                    "when": "resourceExtname == .a24",
+                    "group": "navigation@4"
+                },
+                {
+                    "command": "algol24.disassemble",
+                    "when": "resourceExtname == .a24",
+                    "group": "navigation@5"
                 }
             ],
             "editor/context": [
@@ -105,11 +139,23 @@
                     "when": "resourceExtname == .a24"
                 },
                 {
+                    "command": "algol24.runMachine",
+                    "when": "resourceExtname == .a24"
+                },
+                {
+                    "command": "algol24.runInterpreted",
+                    "when": "resourceExtname == .a24"
+                },
+                {
                     "command": "algol24.runCompiled",
                     "when": "resourceExtname == .a24"
                 },
                 {
-                    "command": "algol24.runBoth",
+                    "command": "algol24.runAll",
+                    "when": "resourceExtname == .a24"
+                },
+                {
+                    "command": "algol24.disassemble",
                     "when": "resourceExtname == .a24"
                 }
             ]
@@ -119,6 +165,12 @@
                 "command": "algol24.run",
                 "key": "ctrl+f5",
                 "mac": "cmd+f5",
+                "when": "editorTextFocus && resourceExtname == .a24"
+            },
+            {
+                "command": "algol24.disassemble",
+                "key": "ctrl+f6",
+                "mac": "cmd+f6",
                 "when": "editorTextFocus && resourceExtname == .a24"
             }
         ]

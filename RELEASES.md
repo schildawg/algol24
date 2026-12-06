@@ -14,6 +14,70 @@ go stale.
 
 ---
 
+## v0.5.1 — four bytes, where C keeps its floats
+
+IEEE **binary32** is the format at the boundary with C, and nothing else will
+do there: a GPU vertex, a GL uniform and an SDL 3 coordinate are four bytes
+each. A `Buffer` could hold an Integer, a word and a Double and had no way to
+hold one of those, so a program assembling a vertex buffer took a `PutDouble`'s
+eight bytes back out as two words, shifted the exponent and fraction apart,
+rounded by hand and wrote a word.
+
+```algol24
+var Mesh := Buffer ();
+Mesh.Resize (Count * 32);
+
+Mesh.PutSingle (At, X);               // four bytes, rounded to nearest even
+WriteLn (Mesh.GetSingle (At));        // and exactly back, as a Double
+
+BufferData (GL_ARRAY_BUFFER, Mesh.Length, Mesh.Address, GL_STATIC_DRAW);
+```
+
+`prism` — a voxel engine being ported to Algol-24 over SDL 3 and OpenGL ES —
+measured the hand-assembled version at **1052 ns a value against 62**, with
+`PutDouble` at 63. So a chunk of 20,000 eight-float vertices goes from about
+**170 ms to about 10**, which decides whether a world can stream chunks while
+the player moves.
+
+**A foreign parameter or result may be declared `Single`, and is then a C
+`float`.** Without that, an API taking floats could not be declared at all: a
+`Double` puts eight bytes where the callee reads four, and a type name the
+marshalling did not know went across as a machine word with nothing said.
+
+```algol24
+function Ldexpf (X : Single, E : Integer) : Single; external 'ldexpf';
+```
+
+An argument is rounded on the way out by the rule `PutSingle` writes one with,
+and a result widened back exactly, every binary32 being a Double.
+
+⚠️ **`Single` is not a type, and is refused anywhere but an external
+declaration.** `var S : Single` is
+`'Single' may be written only in an external declaration.` A value is never
+*a Single* — `TypeOf` answers `Double`, and `is Single` is not a question the
+language answers. Allowed on a variable the word would read as a precision and
+hold a Double, and [VAR-018] already had the words for why that is worse than
+refusing it: choosing how to lose precision is not a decision a declaration
+should make silently. So [TYP-014]'s "There is no `Single`" paragraph is
+rewritten rather than merely contradicted, and `finished/PROPOSAL-SINGLE.md`
+carries the review that declined the type and took the format.
+
+**Overflow refuses where underflow does not.** A finite Double past binary32's
+largest finite is `Double 1.0E39 is too large to use here.` — the sentence a
+too-large Integer already gets, because refusing a number that will not fit a
+machine width is one rule. Underflow to zero is the precision loss the
+rounding does anyway; a *finite* value turning into `Infinity` would be a
+change of kind. `Infinity` and `NaN` themselves pass through, being exactly
+representable.
+
+⚠️ **An image written by 0.5.0 is refused by this release**, as the header in
+it says it would be. Re-emit with `algvm --emit`.
+
+Nothing else changed: no new opcodes, no change to any existing diagnostic, and
+every recorded case answers as it did.
+
+---
+
 ## v0.5.0 — a compiled program as a file
 
 Starting a program on the bytecode machine meant compiling it first, every
