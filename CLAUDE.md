@@ -671,6 +671,41 @@ Transcribing a test report into the specification without them fails as
 round for a bad fixture, and not a code failure. Copy the output rather than
 retyping it.
 
+⚠️ **A NESTED SUBPROGRAM IS HOISTED NOW, and until v0.5.3 neither emitter did
+it — so one could not call ITSELF.** A top-level subprogram recurses because a
+global is bound before any body runs; a nested one is a local, and both
+emitters declared that local *after* compiling its body, so the name was in no
+capture list and the recursive call answered `Undefined variable`. The fix is
+to reserve the slot — a boxed nil — before the body, and write the closure
+**into that same cell**, which is the shape the language already offered by
+hand: assigning `Self := Down` through an outer local always worked, for
+exactly this reason. `prism`'s P-4, `conformance/0233`.
+
+⚠️ **THE C BACK END NEVER BOXED A NESTED NAME AT ALL, which is why no nested
+name resolved there — not even a sibling's.** `CollectBindings` walked
+`VarStmt`, `VarGroupStmt` and `ForInStmt` and never `FunctionStmt`, so the name
+was not in `Boxed`, had no cell, and had nothing for a nested body to capture;
+the reference became an `alg_error("Undefined variable …")` stub at emit time.
+Adding it there plus `HoistCells` closed the self-call AND the sibling call in
+both directions — which is what retired the known issue this file carried for
+several releases.
+
+⚠️ **HOISTING IS A PRE-PASS OR IT IS ONLY HALF OF IT.** Reserving each slot at
+its own declaration fixes self-recursion and an EARLIER sibling, and leaves a
+LATER one failing — which is what the machine did until `HoistNested` reserved
+every direct declaration of a body before emitting any of them. `HoistCells`
+was already that shape in the C back end, which is why one change there bought
+all three directions at once.
+
+⚠️ **AN EXTERNAL MUST BE EXCLUDED FROM BOTH, and including it broke a passing
+case.** An external has no body in this language, so it can neither call
+itself nor be reached from a sibling's body — and boxing its name left
+`EmitForeign`'s own plain local beside a cell nobody filled, so
+`conformance/0210` answered `Can only call functions and classes.` for a call
+that works perfectly well. Second time in one session that adding a name to a
+shared table surfaced in a case about an unrelated feature: run `conform.sh`
+*before* believing a front-end change.
+
 ⚠️ **A nested subprogram's C SYMBOL was its bare name**, so two of one name
   in different parents emitted one function and the file did not compile:
   `error: redefinition of 'f_shared'`. `FunctionSymbol` qualifies a nested one
@@ -3230,6 +3265,32 @@ including the `[ERROR]` line naming why each failure failed.**
 ⚠️ A test failure prints exactly one `[ERROR]` line, not three: `Console.Error`
 adds a source line and a caret, and a test failure does not go through it.
 
+⚠️ **A COMPILED TEST BODY IS A FRAME AND HAD NO BASE, so every local a passing
+test declared stayed a collector root after it returned.** `DeclareLocal`
+registers one whatever else is true, and nothing took them off: the roots then
+pointed into a frame that was gone, and a later collection marked whatever had
+since occupied those words — following it as a text where it looked like one,
+which is a bus error inside `text_mark` arbitrarily later. Measured at four
+locals, four roots, accumulating across every passing test: `0 → 5 → … → 70`
+over fourteen of them. `prism`'s P-5, and the VM was unaffected.
+
+⚠️ **THE FIX IS IN THE EMITTER AND NOT IN `alg_test_run`, which was a choice
+between two working fixes.** For every other body the normal path is restored
+by emitted code and the raising path by `alg_raise` — so cleaning a test body
+up in the runtime would have made it the one body whose normal path the
+runtime owns, and would have hidden an emitter that stopped emitting the pair.
+`EmitTest` already emitted the HOLD half (`rh_N` saved and reset per
+statement); only the root half was missing from the same place.
+
+⚠️ **AND `alg_test_run` NAMES A BODY THAT LEAVES ROOTS RATHER THAN RESTORING
+FOR IT** — `The test 'X' left N root(s) registered.`, one integer compare per
+test, unconditional. It exists because the failure is otherwise INVISIBLE, and
+because **neither output nor `ALG_POISON=1` can catch it**: poisoning withholds
+released HEAP bodies where this is a dangling pointer into the STACK, which was
+measured rather than assumed. It also makes `conform.sh` the gate for free,
+since a case whose console line reads `$ algc --test …` is compiled with
+`--compile --test`.
+
 ⚠️ **`--test` EVALUATES THE TOP-LEVEL DECLARATIONS AND NOT THE STATEMENTS
 BETWEEN THEM** [TST-003], so a declaration whose initializer depends on a
 statement above it gets a value no run of the program can produce. That is what
@@ -3591,19 +3652,12 @@ from the first build — so two processors green out of three is the signature.
 
 ## Known issues
 
-**A nested subprogram calling a SIBLING nested one answers
-`Undefined variable 'X'.` in the C back end**, and with no `external` involved
-at all — `function Sized` and `function Ask` in one body, where `Ask` calls
-`Sized`, compiles and then fails at run time. A wrong answer rather than one of
-the back end's documented refusals, and the interpreter and the machine both
-run it. Verified separately rather than assumed to be part of the nested-symbol
-defects below, which are fixed: the same shape fails identically without a
-foreign call in it.
-
-⚠️ **It is what a nested-external case must avoid**, which is why
-`conformance/0210` calls its externals where they are declared. A case that
-reached through a sibling would turn `conform.sh` red for a different defect
-than the one it pins.
+**A nested subprogram declared inside a BLOCK or an `if` arm is not hoisted**,
+only one declared directly in a body is — so such a one can call itself and
+cannot call a later sibling. The two emitters reach that by different routes
+and neither has been probed; it wants a case if a program is ever written in
+that shape. Everything declared directly in a body is covered by
+`conformance/0233`.
 
 **DEF-34 — `Val` follows `strtod`'s acceptance rather than the language's literal
 rules**, so `'0x1F'` answers a Double where a hex literal is an Integer. Any fix

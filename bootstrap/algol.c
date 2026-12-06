@@ -6556,6 +6556,32 @@ void alg_test_run(const char *name, AlgFunction body) {
         body(NULL, NULL, 0);
         alg_pop_frame();
         ok = true;
+
+        /* ⚠️ A BODY THAT LEAVES ROOTS BEHIND IS NAMED HERE, and this does NOT
+           put them back.  The emitted body restores its own depth, as every
+           other body does -- a function, a method, a constructor -- and the
+           raising path is `alg_raise`'s.  Restoring here instead would make a
+           test body the one body the runtime cleans up after, and would hide
+           an emitter that had stopped doing it.
+
+           It exists because the failure is otherwise INVISIBLE: a root left
+           pointing into a frame that has returned is marked at the next
+           collection, and the collector follows whatever has since occupied
+           those words -- a bus error inside `text_mark` for a value that was
+           never text, arbitrarily later and only when the heap's timing lines
+           up.  `ALG_POISON=1` cannot catch it either, which was measured:
+           poisoning withholds released HEAP bodies, where this is a dangling
+           pointer into the STACK.
+
+           One integer compare per test, which is why it is unconditional
+           rather than behind an environment variable.  prism's P-5. */
+        if (alg_root_top != frame.roots) {
+            char message[128];
+            snprintf(message, sizeof message,
+                     "The test '%s' left %d root(s) registered.",
+                     name, alg_root_top - frame.roots);
+            alg_error(message);
+        }
     }
     else {
         ok = false;

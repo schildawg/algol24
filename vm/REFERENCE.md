@@ -808,9 +808,9 @@ Counter ();
 
 ```
 == Counter ==
-0  OP_CONSTANT 0
-2  OP_CELL
-3  OP_CLOSURE 1 1 local:0
+0  OP_NIL
+1  OP_CELL
+2  OP_CONSTANT 0
 ```
 
 **Satisfies** — [FUN-009], [FUN-010].
@@ -851,10 +851,10 @@ Counter ();
 
 ```
 == Counter ==
-3  OP_CLOSURE 1 1 local:0
-10  OP_CELL
-11  OP_GET_BOX 0
-13  OP_PRINT
+15  OP_SET_BOX 0
+17  OP_POP
+18  OP_GET_BOX 1
+20  OP_PRINT
 ```
 
 **See also** — `OP_SET_BOX`, `OP_CELL`, `OP_GET_CELL`, `OP_GET_LOCAL`.
@@ -891,10 +891,10 @@ Counter ();
 
 ```
 == Counter ==
-10  OP_CELL
-11  OP_CONSTANT 2
-13  OP_SET_BOX 0
-15  OP_POP
+4  OP_CELL
+5  OP_CLOSURE 1 2 local:0 local:1
+15  OP_SET_BOX 0
+17  OP_POP
 ```
 
 **Satisfies** — [EXP-017].
@@ -938,7 +938,7 @@ Counter ();
 
 ```
 == Bump ==
-0  OP_GET_CELL 0
+0  OP_GET_CELL 1
 2  OP_PRINT
 ```
 
@@ -981,7 +981,7 @@ Counter ();
 ```
 == Bump ==
 0  OP_CONSTANT 0
-2  OP_SET_CELL 0
+2  OP_SET_CELL 1
 4  OP_POP
 ```
 
@@ -1059,10 +1059,10 @@ Counter ();
 
 ```
 == Counter ==
-2  OP_CELL
-3  OP_CLOSURE 1 1 local:0
-10  OP_CELL
-11  OP_GET_BOX 1
+4  OP_CELL
+5  OP_CLOSURE 1 2 local:0 local:1
+15  OP_SET_BOX 0
+17  OP_POP
 ```
 
 **Satisfies** — [FUN-009], [FUN-010], [FUN-012]. Capture by reference,

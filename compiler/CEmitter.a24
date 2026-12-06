@@ -1746,6 +1746,29 @@ begin
         var EnclosingCaptured := Captured;
         var EnclosingCells := Cells;
 
+        // ⚠️ A TEST BODY IS A FRAME AND HAD NO BASE, so every local it
+        // declared stayed a root after it returned.  DeclareLocal registers
+        // one with `alg_root` whatever this holds, and nothing took them off:
+        // the roots then pointed into a frame that was gone, and a later
+        // collection marked whatever had since occupied those words --
+        // following it as a text where it looked like one.  Measured at four
+        // locals, four roots, accumulating across every passing test.
+        //
+        // `alg_raise` restores the depth on the FAILING path, which is why
+        // only a passing test leaked -- and which is also the reason this
+        // belongs here rather than in `alg_test_run`: for every other body the
+        // normal path is restored by emitted code and the raising path by the
+        // runtime, so cleaning this one up in the runtime would leave the
+        // discipline in two places depending on which body you are reading.
+        // The HOLD half was already emitted, by the OpenHolds below.
+        //
+        // AlgFrame.roots' own comment states the invariant this broke: "the
+        // normal path needs nothing: each block restores its own depth as it
+        // closes."  True of a function; a test body had no epilogue to do it.
+        // prism's P-5.
+        var EnclosingFrameRoots := FrameRoots;
+        FrameRoots := 'rt_base';
+
         Target := 'body';
         Body := Buffer();
 
@@ -1816,14 +1839,23 @@ begin
         // order VisitFunctionStmt keeps for the same reason.
         NestedIn := EnclosingNestedIn;
 
+        var Base := FrameRoots;
+        FrameRoots := EnclosingFrameRoots;
+
         Declarations.Append ('Value ' + Symbol
                      + '(Value **cells, Value *args, int32_t count);' + #10);
 
         Functions.Append ('Value ' + Symbol
                    + '(Value **cells, Value *args, int32_t count) {' + #10);
         Functions.Append ('    (void)cells; (void)args; (void)count;' + #10);
+        Functions.Append ('    int32_t ' + Base + ' = alg_root_top;' + #10);
         Functions.Append (OrderDeclaration);
         Functions.Append (Written);
+
+        // Unconditional, as a constructor's tail is: a body ending in `Exit`
+        // has already reset through EmitReturn and makes this unreachable,
+        // which C allows and every other body tail already relies on.
+        Functions.Append ('    alg_root_top = ' + Base + ';' + #10);
         Functions.Append ('    return alg_nil();' + #10 + '}' + #10 + #10);
     end
 
@@ -1881,6 +1913,23 @@ begin
         begin
 
             if TheStmt is VarStmt then AddOnce (Names, Str (TheStmt.Name.Lexeme));
+
+            // ⚠️ A NESTED SUBPROGRAM'S OWN NAME IS A BINDING TOO, and leaving
+            // it out is why no nested name resolved in this back end: not
+            // boxed means no cell, and no cell means nothing for a nested body
+            // to capture, so the reference became an
+            // `alg_error("Undefined variable ...")` stub at emit time.  A test
+            // block is NOT walked here, because its body is a frame of its own
+            // and EmitTest computes its own Boxed.
+            // An EXTERNAL is excluded, and that is not caution: it has no
+            // body in this language, so it can neither call itself nor be
+            // reached from a sibling's body, and boxing its name would leave
+            // EmitForeign's own plain local beside a cell nobody fills --
+            // which answered `Can only call functions and classes.` at
+            // `conformance/0210` for a call that works perfectly well.
+            if TheStmt is FunctionStmt and not IsTest (TheStmt)
+                                      and Str (TheStmt.Symbol) = '' then
+                AddOnce (Names, Str (TheStmt.Name.Lexeme));
 
             if TheStmt is VarGroupStmt then
                 for var TheName in TheStmt.Names do
@@ -2443,6 +2492,21 @@ begin
         begin
 
             if TheStmt is VarStmt and Boxed.Contains (Str (TheStmt.Name.Lexeme)) then
+            begin
+                Locals.Add (Str (TheStmt.Name.Lexeme));
+                DeclareCell (Str (TheStmt.Name.Lexeme), 'alg_nil()');
+            end
+
+            // ⚠️ AND A NESTED SUBPROGRAM, which is what lets one call ITSELF
+            // and lets two call each other.  The cell is declared empty here,
+            // before any body is emitted, so every nested body in this frame
+            // can capture every one of them whatever order they are written
+            // in -- which is the hoisting a top-level subprogram gets for free
+            // by being a global [0044, 0122].  The closure is written into the
+            // cell where the declaration stands. prism's P-4.
+            if TheStmt is FunctionStmt and not IsTest (TheStmt)
+                                      and Str (TheStmt.Symbol) = ''
+                                      and Boxed.Contains (Str (TheStmt.Name.Lexeme)) then
             begin
                 Locals.Add (Str (TheStmt.Name.Lexeme));
                 DeclareCell (Str (TheStmt.Name.Lexeme), 'alg_nil()');
@@ -3525,11 +3589,19 @@ begin
 
         if Nested then
         begin
-            Locals.Add (Name);
+            // Into the cell HoistCells already declared, so the body just
+            // emitted and this store share one cell -- that sharing is the
+            // whole of what makes a recursive or mutual call resolve.
+            if Boxed.Contains (Name) then
+                Line (Read (Name) + ' = ' + ClosureOf (TheStmt, CapturedCells) + ';');
+            else
+            begin
+                Locals.Add (Name);
 
-            // Rooted like any local: the closure owns the cells its nested
-            // body reads, so releasing it releases those too.
-            DeclareLocal (VariableName (Name), ClosureOf (TheStmt, CapturedCells));
+                // Rooted like any local: the closure owns the cells its nested
+                // body reads, so releasing it releases those too.
+                DeclareLocal (VariableName (Name), ClosureOf (TheStmt, CapturedCells));
+            end
         end
         else if Overloaded.Contains (Name) then
         begin

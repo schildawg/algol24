@@ -1289,6 +1289,8 @@ begin
             Into.Emit (OP_POP);
         end
 
+    HoistNested (TheStmt.Body);
+
     for var Inner in TheStmt.Body do EmitStmt (Inner);
 
     // A body that runs off the end answers nil, as a procedure does and as a
@@ -2677,6 +2679,8 @@ begin
     // both other processors read its initializer.
     if IsInit and WithFields then EmitFieldInitializers (Owner);
 
+    HoistNested (TheStmt.Body);
+
     for var Inner in TheStmt.Body do EmitStmt (Inner);
 
     // A constructor answers the instance; anything else answers nil when it
@@ -2991,6 +2995,8 @@ begin
             Into.Emit (OP_POP);
         end
 
+    HoistNested (TheStmt.Body);
+
     for var Inner in TheStmt.Body do EmitStmt (Inner);
 
     Into.Emit (OP_NIL);
@@ -3009,11 +3015,47 @@ begin
     Exit Made;
 end
 
+/// Reserves a boxed slot for every subprogram a body declares directly.
+///
+/// Called before any of that body is emitted, so every nested subprogram in
+/// one frame can reach every other whatever order they are written in -- the
+/// hoisting a top-level subprogram gets for free by being a global
+/// [0044, 0122]. Each slot holds a cell of nil until the declaration is
+/// reached and the closure is written into it, which is what makes the body
+/// just compiled and that store share one cell.
+///
+/// Only the body's DIRECT declarations: one inside a block or an arm is
+/// reserved where it stands instead, which still lets it call itself.
+///
+/// An external is skipped, having no body in this language to call itself
+/// from -- and reserving one would leave the nil cell where its own
+/// declaration puts the foreign handle.
+///
+/// # Satisfies
+///
+/// [DCL-007], [FUN-012]
+procedure HoistNested (Statements : List);
+begin
+    if not Boxing then Exit;
+
+    for var TheStmt in Statements do
+        if TheStmt is FunctionStmt and not DeclaresATest (TheStmt)
+                                   and Str (TheStmt.Symbol) = '' then
+            if LocalSlot (TheStmt.Name.Lexeme) < 0 then
+            begin
+                Into.Emit (OP_NIL);
+                Into.Emit (OP_CELL);
+
+                AddLocal (TheStmt.Name.Lexeme);
+            end
+end
+
 /// Emits a subprogram declaration.
 ///
 /// The callable goes in the constant table and the declaration binds it, so a
 /// subprogram is a value in a slot like any other -- which is what lets one
-/// recurse by reading its own global.
+/// recurse by reading its own global, and, since HoistNested reserves the slot
+/// first, by reading its own local too.
 procedure EmitFunction (TheStmt : Any);
 begin
     if TheStmt.IsProperty then Refuse ('A property');
@@ -3030,6 +3072,36 @@ begin
     // it reads -- the same conservative choice as boxing them all.
     if Boxing then
     begin
+        // ⚠️ THE SLOT IS RESERVED BEFORE THE BODY IS COMPILED, and it was not
+        // -- which is why a nested subprogram could not call ITSELF.
+        // CompileNested takes the enclosing frame's locals as this one's
+        // captures, so a name that is not a local yet is in no capture list
+        // and the recursive call answered `Undefined variable`.  A top-level
+        // subprogram recurses perfectly well, because a global is bound before
+        // its body runs; a nested one is a local and was bound after.
+        //
+        // Reserving a boxed nil first and writing the closure INTO that cell
+        // is what makes it work, and it is the shape the language already
+        // offers by hand: the report's own `Self := Down` through an outer
+        // local worked for exactly this reason. prism's P-4.
+        // Reserved by HoistNested where this is one of its body's direct
+        // declarations, which is what lets a LATER sibling be called as well;
+        // reserved here otherwise, so one inside a block still reaches itself.
+        var Slot := -1;
+
+        if Depth > 0 then
+        begin
+            Slot := LocalSlot (TheStmt.Name.Lexeme);
+
+            if Slot < 0 then
+            begin
+                Into.Emit (OP_NIL);
+                Into.Emit (OP_CELL);
+
+                Slot := AddLocal (TheStmt.Name.Lexeme);
+            end
+        end
+
         var Body := CompileNested (TheStmt);
         var At   := Into.AddConstant (Body);
 
@@ -3063,14 +3135,15 @@ begin
             Into.WriteShort (J);
         end
 
-        if Depth > 0 then
+        if Slot >= 0 then
         begin
-            // The closure itself is a boxed local when the enclosing
-            // subprogram boxes, so that a sibling nested subprogram can call
-            // it the way it reads anything else.
-            Into.Emit (OP_CELL);
-
-            AddLocal (TheStmt.Name.Lexeme);
+            // Written INTO the cell reserved above rather than boxed here, so
+            // that the body just compiled and this store share one cell --
+            // that sharing is the whole of what makes the recursion resolve,
+            // and it is also what lets an EARLIER sibling be called, which
+            // this comment used to claim for a later one alone.
+            Into.EmitIndexed (OP_SET_BOX, Slot);
+            Into.Emit (OP_POP);
 
             Exit;
         end
