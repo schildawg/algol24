@@ -3485,7 +3485,22 @@ begin
         // fresh one each time would want a scope per iteration, and nothing
         // in this language can observe the difference -- there are no closures
         // over it yet, which is the only thing that could.
+        //
+        // ⚠️ AND BOXED like any other local of a frame that declares a nested
+        // subprogram, which this did not do.  In such a frame EVERY local read
+        // is an OP_GET_BOX, so a raw value in the slot answered
+        // `Undefined property 'Held'` -- VmCell's own field -- the moment the
+        // loop BODY mentioned the variable.  The loop's own machinery reads it
+        // with OP_GET_LOCAL and so never noticed, which is why the loop ran
+        // and only a body reference failed.  Third instance of this class
+        // after a handler arm; prism's P-2.
+        //
+        // The two slots above stay RAW deliberately: their names hold spaces,
+        // so no program can write one and no nested subprogram can capture
+        // one, and boxing them would put a cell read in the loop's own
+        // per-iteration path.
         Into.Emit (OP_NIL);
+        if Boxing then Into.Emit (OP_CELL);
         var Each := AddLocal (TheStmt.Name.Lexeme);
 
         PushLoop (TheStmt.Label);
@@ -3503,7 +3518,13 @@ begin
         Into.EmitIndexed (OP_GET_LOCAL, Over);
         Into.EmitIndexed (OP_GET_LOCAL, At);
         Into.Emit (OP_SUBSCRIPT_GET);
-        Into.EmitIndexed (OP_SET_LOCAL, Each);
+
+        // Through the BOX where there is one, or the assignment would replace
+        // the cell with a raw value and undo the boxing on the first
+        // iteration.
+        if Boxing then Into.EmitIndexed (OP_SET_BOX, Each);
+        else Into.EmitIndexed (OP_SET_LOCAL, Each);
+
         Into.Emit (OP_POP);
 
         EmitStmt (TheStmt.Body);

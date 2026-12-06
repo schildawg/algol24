@@ -8377,6 +8377,79 @@ tag/reason
 Tag is tag
 ```
 
+**A `for … in` loop variable is one of that frame's locals too**, and it is
+worth its own case for the reason the handler's variable above was: the loop's
+own machinery reads it without going through the name, so only the loop
+**body** mentioning it asks whether it was captured correctly. `prism`
+reported a program of this shape failing on the machine where the other two
+processors ran it.
+
+##### conformance/0231-a-for-in-variable-is-boxed.a24
+
+```algol24
+// FUN-009: a frame that declares a nested subprogram boxes its locals so the
+// capture outlives the call -- and a `for ... in` loop variable is one of
+// them.  Reading it from the loop BODY is what asks the question, because the
+// loop's own machinery never reads it by name.
+procedure OverAList ();
+begin
+    var Held := 7;
+
+    for var Each in [1, 2] do WriteLn ('list ' + Str (Each));
+
+    function Read () : Integer; begin Exit Held; end
+
+    WriteLn (Read ());
+end
+
+// The same over a String, where the variable is a Char rather than an
+// Integer -- a different kind in the slot, the same question about it.
+procedure OverAString ();
+begin
+    var Held := 8;
+
+    for var Each in 'ab' do WriteLn ('char ' + Str (Each));
+
+    function Read () : Integer; begin Exit Held; end
+
+    WriteLn (Read ());
+end
+
+// And the loop variable survives being ASSIGNED inside the body, which is
+// what the per-iteration write has to go through the box to allow.
+procedure Assigned ();
+begin
+    var Held := 9;
+
+    for var Each in [1, 2] do
+    begin
+        Each := Each * 10;
+        WriteLn ('tenfold ' + Str (Each));
+    end
+
+    function Read () : Integer; begin Exit Held; end
+
+    WriteLn (Read ());
+end
+
+OverAList ();
+OverAString ();
+Assigned ();
+```
+
+```console
+$ algc conformance/0231-a-for-in-variable-is-boxed.a24
+list 1
+list 2
+7
+char a
+char b
+8
+tenfold 10
+tenfold 20
+9
+```
+
 ##### conformance/0061-closures.a24
 
 ```algol24
@@ -15839,6 +15912,53 @@ $ algc --test conformance/0116-one-character-test-name.a24
 [INFO] Test: X ...................................................... [ PASS ]
 [INFO] 
 [INFO] All 2 tests passed.
+```
+
+**Being a block, it may declare a subprogram of its own**, and two blocks may
+each declare one of the same name — each is a local declaration of its own
+block, exactly as it would be in two ordinary bodies. A processor that gave
+the two one identity would be treating a test block as less than a block;
+`prism` reported a file of this shape emitting two C functions of one name.
+
+##### conformance/0232-two-test-blocks-name-one-nested.a24
+
+```algol24
+// TST-001: a test block is a BLOCK, so it may declare a nested subprogram --
+// and two blocks may each declare one of the same name, exactly as two
+// ordinary bodies may.  Each is a local declaration of its own block.
+test 'The First Block Has Its Own';
+begin
+    function Read () : Integer; begin Exit 1; end
+
+    AssertEqual (1, Read ());
+end
+
+test 'And The Second Has Its Own';
+begin
+    function Read () : Integer; begin Exit 2; end
+
+    AssertEqual (2, Read ());
+end
+
+// A third, naming it something else, so the report shows all three ran rather
+// than two of them colliding into one.
+test 'A Third Names It Differently';
+begin
+    function Other () : Integer; begin Exit 3; end
+
+    AssertEqual (3, Other ());
+end
+```
+
+```console
+$ algc --test conformance/0232-two-test-blocks-name-one-nested.a24
+[INFO] Running 3 tests...
+[INFO] < conformance/0232-two-test-blocks-name-one-nested.a24 >
+[INFO] Test: A Third Names It Differently ........................... [ PASS ]
+[INFO] Test: And The Second Has Its Own ............................. [ PASS ]
+[INFO] Test: The First Block Has Its Own ............................ [ PASS ]
+[INFO] 
+[INFO] All 3 tests passed.
 ```
 
 **[TST-002]**  A test block is a declaration and does not run when the program

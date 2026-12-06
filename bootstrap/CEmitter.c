@@ -3463,6 +3463,12 @@ static Value m_cemitter_emittest_1(Value v_this, Value *args, int32_t count) {
     alg_hold_top = rh_1752;
     (void)(alg_set_property(v_this, "LoopTryDepth", alg_int(0)));
     alg_hold_top = rh_1752;
+    Value v_enclosingnestedin = alg_property(v_this, "NestedIn");
+    (void)v_enclosingnestedin;
+    alg_root(&v_enclosingnestedin, 1);
+    alg_hold_top = rh_1752;
+    (void)(alg_set_property(v_this, "NestedIn", v_symbol));
+    alg_hold_top = rh_1752;
     (void)(alg_hold(alg_invoke(v_this, "HoistCells", (Value[]){alg_hold(alg_property(v_thestmt, "Body"))}, 1)));
     alg_hold_top = rh_1752;
     (void)(alg_hold(alg_invoke(v_this, "PushLabels", (Value[]){alg_hold(alg_property(v_thestmt, "Body"))}, 1)));
@@ -3521,6 +3527,8 @@ static Value m_cemitter_emittest_1(Value v_this, Value *args, int32_t count) {
     (void)(alg_set_property(v_this, "TryDepth", v_enclosingtrydepth));
     alg_hold_top = rh_1752;
     (void)(alg_set_property(v_this, "LoopTryDepth", v_enclosinglooptry));
+    alg_hold_top = rh_1752;
+    (void)(alg_set_property(v_this, "NestedIn", v_enclosingnestedin));
     alg_hold_top = rh_1752;
     (void)(alg_hold((q_1 = alg_hold(alg_property(v_this, "Declarations")), alg_invoke(q_1, "Append", (Value[]){alg_hold(alg_add(alg_hold(alg_add(alg_hold(alg_add(alg_literal("Value "), v_symbol)), alg_literal("(Value **cells, Value *args, int32_t count);"))), alg_char_value(10)))}, 1))));
     alg_hold_top = rh_1752;

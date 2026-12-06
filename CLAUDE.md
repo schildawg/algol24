@@ -641,7 +641,29 @@ arity warning would have diverged every case with a wrong-count call in it,
   an explicit `this` all go through that one pair. This is what `CEmitter`
   already did for the same problem, and 0148 is the case.
 
-  ⚠️ **A nested subprogram's C SYMBOL was its bare name**, so two of one name
+  ⚠️ **A TEST BLOCK IS AN ENCLOSURE AND DID NOT SAY SO, which is the same
+qualifier bug one place along.** `VisitFunctionStmt` sets `NestedIn` so a
+nested subprogram's symbol is qualified by its parent's — but the test branch
+calls `EmitTest` and returns, and `EmitTest` saves and restores a dozen pieces
+of state without that one. So two test blocks each declaring a `Read` both
+emitted `f_read`: `error: redefinition of 'f_read'`. The test's own
+`t_<Unit>_<N>` is unique by construction and was sitting there as the
+qualifier. `prism`'s P-3, `conformance/0232`.
+
+⚠️ **`conform.sh` COULD ALWAYS HAVE CAUGHT THAT, and no case asked.** A case
+whose console line reads `$ algc --test …` is emitted with
+`--compile --test`, so the compiled test runner is gated — there was simply no
+case with two test blocks declaring same-named nested subprograms. The
+mechanism being present and unused is a different gap from a mechanism being
+absent, and the cheaper one to close.
+
+⚠️ **A `--test` CASE RECORDS THE `[INFO]` PREFIXES, which `render()` keeps.**
+Transcribing a test report into the specification without them fails as
+*the interpreter does not match the specification* — which is the right way
+round for a bad fixture, and not a code failure. Copy the output rather than
+retyping it.
+
+⚠️ **A nested subprogram's C SYMBOL was its bare name**, so two of one name
   in different parents emitted one function and the file did not compile:
   `error: redefinition of 'f_shared'`. `FunctionSymbol` qualifies a nested one
   by its parent's **symbol** rather than its parent's name, because a name is
@@ -694,6 +716,40 @@ arity warning would have diverged every case with a wrong-count call in it,
   `Undefined property 'Held'`, naming `VmCell`'s field at a program that has no
   such name. **Any `try` in such a frame was broken**, and the corpus of the day
   reach none of them. `conformance/0209` is the case.
+
+  ⚠️ **A `for ... in` LOOP VARIABLE IS A LOCAL TOO, and it was the THIRD site
+  to forget `OP_CELL`.** The desugaring claims three locals — the materialized
+  sequence, the index, and the variable — and emitted the unconditional
+  `OP_NIL` for the last without the `if Boxing then Into.Emit (OP_CELL)` every
+  other local-declaring site has. In a boxing frame **every local read is an
+  `OP_GET_BOX`**, so the slot holding a raw value answered
+  `Undefined property 'Held'` the moment the loop BODY mentioned the variable.
+  `prism`'s P-2, `conformance/0231`.
+
+  ⚠️ **THE LOOP'S OWN MACHINERY IS WHY IT WENT UNNOTICED.** The condition, the
+  per-iteration assignment and the step all read those slots with explicit
+  `OP_GET_LOCAL`/`OP_SET_LOCAL`, so the loop RAN correctly and only a body
+  reference failed. A site that reads its own state by slot rather than by
+  name cannot discover that the name is broken.
+
+  ⚠️ **BOTH HALVES OF THAT FIX ARE LOAD-BEARING, measured by breaking one.**
+  `OP_CELL` alone is not enough: the per-iteration write has to be
+  `OP_SET_BOX`, or the first iteration stores a raw value over the cell and
+  undoes the boxing. A machine built with the cell and without the box read
+  goes red on the case's first line. The two internal slots stay RAW
+  deliberately — their names hold spaces, so no program can write one and no
+  nested subprogram can capture one.
+
+  ⚠️ **THE REPORT'S DIAGNOSIS WAS WRONG WHERE ITS DATA WAS RIGHT, and that is
+  worth reading for.** P-2 was filed as *a captured variable lost by a loop
+  over its Map whose body indexes the Map*. The Map is irrelevant — a List and
+  a String fail identically, the String saying
+  `Only instances have properties.` because a Char has no `.Held` either — the
+  indexing is irrelevant, and no captured variable is lost. Every bullet in
+  the report was a true observation; the sentence drawn from them was not.
+  Re-narrow a report before believing its title, and *my* first narrowing was
+  wrong too: a probe piped through `head -1` hid a failure that happened
+  after the program had printed.
 
   ⚠️ **`DeclaresNested` walked the handler ARM rather than its BODY**, which
   made the walk it already had useless. An arm is not a statement — it carries
