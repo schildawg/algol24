@@ -3,7 +3,7 @@
 /* The header this body was written against.  See ALG_RUNTIME_VERSION there for
    why a mismatched pair is worth one line of diagnostic rather than twenty of
    symptom. */
-_Static_assert (ALG_RUNTIME_VERSION == 503,
+_Static_assert (ALG_RUNTIME_VERSION == 504,
                 "algol.c and algol.h are from different releases");
 
 #include <float.h>
@@ -4373,7 +4373,21 @@ Value alg_invoke(Value receiver, const char *name, Value *args, int32_t count) {
         ObjInstance *instance = (ObjInstance *)receiver.obj;
 
         MethodEntry *method = find_method(instance->klass, name, count, args, true);
-        if (method == NULL) undefined("property", name);
+
+        /* A FIELD HOLDING A CALLABLE is reached when no method answers, which
+           is what reading the member and calling the answer does -- and that
+           is what both other processors do, since neither has a call path
+           separate from a read.  A method still wins where a class declares
+           both [CLS-007], which is why this is the fallback rather than the
+           first question.  A field holding something uncallable then reports
+           "Can only call functions and classes." from alg_call, naming the
+           fault rather than the name. */
+        if (method == NULL) {
+            int32_t slot = field_slot(instance->klass, name);
+            if (slot >= 0) return alg_call(instance->slots[slot], args, count);
+
+            undefined("property", name);
+        }
 
         return invoke_found(method, receiver, args, count);
     }
@@ -5156,6 +5170,12 @@ Value alg_invoke_named(Value receiver, const char *name, Value *args, int32_t co
                     return alg_invoke(receiver, name, arranged, at->methods[i].arity);
             }
         }
+
+        /* A field holding a callable keeps the names, as alg_invoke lets it
+           keep the arguments: the parameter names belong to whatever the field
+           holds [FUN-016], and only that value can arrange them. */
+        int32_t slot = field_slot(instance->klass, name);
+        if (slot >= 0) return alg_call_named(instance->slots[slot], args, count, names);
 
         no_match(((ObjInstance *)receiver.obj)->klass->name, name, 0, -1, count);
     }

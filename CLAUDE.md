@@ -16,11 +16,23 @@ an old thing, when the old-looking surface is the deliberate part and the
 capability behind it is the point. Pascal may be named as the *syntax's*
 lineage, never as the language's identity.
 
-**v0.5.3.** The language is **stable, not closed**: it changes only on measured
+**v0.5.4.** The language is **stable, not closed**: it changes only on measured
 demand from a project using it, and the measurement goes in the proposal. That
 is the whole policy, and it replaces the sentence this file used to carry about
 the language being done — which had to be rewritten at every release that
 disproved it.
+
+v0.5.4 is **a name is visible or it is not**, and nothing in the language
+changed: four defects `prism` found building its GUI and its save file, and
+three of them one mistake at different scopes. [CLS-019]'s step 3 is a visible
+**variable** and two processors read it as any visible declaration, so a field
+lost to an imported subprogram, a class or an enumeration's member — and the
+WRITE went to the import, which left another unit unable to call its own
+function. A `const` in a unit reached only through others refused an
+assignment three files away, in all three processors. A class and another
+unit's procedure of one name emitted C that would not build, at four sites
+rather than the one reported. And a field holding a subprogram could not be
+called compiled, by any spelling. `conformance/0234`–`0237` are the cases.
 
 v0.5.3 is **a nested subprogram can call itself**, and nothing in the
 language changed: two more defects `prism` found by porting itself, both in
@@ -608,10 +620,73 @@ arity warning would have diverged every case with a wrong-count call in it,
 
   ⚠️ **A bare name inside a method is a VARIABLE first and a member of `this`
   second — except that a BUILT-IN comes last.** The full order is **[CLS-019]**,
-  pinned by `conformance/0213`: a local, a capture, a **visible global**, a
+  pinned by `conformance/0213`: a local, a capture, a **visible variable**, a
   **field of the receiver**, then a built-in. A declared variable beats a field;
   a built-in loses to one, because a built-in is the only name in that list
   nobody wrote down in this program.
+
+  ⚠️ **STEP 3 IS A `var` OR A `const` AND NOTHING WIDER, and both the tree
+  walker and the machine read it as "any visible declaration".** A subprogram,
+  a class and an enumeration's member are each a visible NAME and not one of
+  them is a visible VARIABLE, so a field outranks all three exactly as it
+  outranks a built-in. The C back end was the only processor right about it,
+  and only because `Globals`/`GlobalsIn` hold `VarStmt` and `VarGroupStmt`
+  names alone while `Declared`/`DeclaredIn` hold every kind — two tables where
+  the other two had one. `prism`'s P-8, `conformance/0234`.
+
+  ⚠️ **THE VALUE'S KIND CANNOT ANSWER IT, which is why this needed the
+  Resolver.** `var F := Length;` is a variable holding a built-in and
+  `var H := Hello;` one holding a subprogram, so testing what the lookup FOUND
+  prefers the field in exactly the cases where step 3 should win. Only the
+  DECLARATION's kind decides, which the environment does not carry — so
+  `Resolver.GlobalVariables` answers it and `VariableExpr.FieldFirst` carries
+  the answer to the interpreter on the node, beside `AssignExpr.Declared`,
+  which is on a node for the same reason. `Found is Native` stays as its own
+  test because a `Native` can only ever BE a built-in.
+
+  ⚠️ **A CALL RANKS THEM DIFFERENTLY FROM A READ, and conflating the two would
+  have broken 0212.** A bare call reaches a visible top-level subprogram ahead
+  of a member [MOD-017]; a bare READ is a field read, where that subprogram is
+  no variable at all [CLS-019]. So `Resolver.ResolveBare` takes an `AsCallee`
+  argument and `VisitCall` is the one caller that passes True — an argument
+  rather than a flag, because a flag left set across an argument list is a
+  rediscovery waiting to happen. On the machine the same split is two
+  functions: `VariableSlot` for step 3 and `VisibleSlot` for what `BareSlot`
+  needs, since narrowing the one in place left a perfectly good bare call
+  unresolved.
+
+  ⚠️ **THE WRITE IS WHERE IT DID DAMAGE, and the damage landed in another
+  file.** A field named after an imported subprogram had its write go to the
+  IMPORT, so constructing one instance left the exporting unit unable to call
+  its own function — reported at that unit's own line, in a file nothing had
+  touched. Where the name is a class, the class itself is overwritten and
+  nothing constructs one afterwards. A wrong read is silent from inside the
+  class, because the constructor's write and the method's read agree with each
+  other; it shows only from outside, as a field that is forever nil.
+
+  ⚠️ **A `const` IN A UNIT REACHED ONLY THROUGH OTHERS REFUSED AN ASSIGNMENT
+  THREE FILES AWAY, in all three processors at once.**
+  `Resolver.GlobalConstants` was ONE map for the whole program, keyed by bare
+  folded name — where `Units` and `Extensions` sit in the same class and are
+  **saved and replaced** around every `ModuleStmt` precisely so that
+  qualification and extension visibility stay non-transitive [MOD-009]. Both
+  carry doc comments saying so; the constants table had never been given the
+  same treatment, so a field named after a constant it could not see was
+  `Can't assign to constant 'Whole'.` `prism`'s P-9, `conformance/0234`.
+
+  ⚠️ **ONLY THE WRITE, which is worth knowing before hunting the read.** All
+  three processors answered the FIELD for a bare read of that same name — the
+  refusal lives in `VisitAssignExpr` alone, and `IsConstant` is its only
+  caller. So the symptom is a correct program refused rather than a wrong
+  answer, which is the better half of the two.
+
+  ⚠️ **THE TABLE IS FILLED BY A PRE-PASS, not in resolution order.** A class
+  declared above a `var` still reaches it, so a running tally would make a
+  field of that name win above the declaration and lose below it. `BindingsOf`
+  walks a file's top-level statements, `PublicBindings` drops what the unit
+  keeps `private` [MOD-007], and `ExportedBindings` records it per unit so a
+  RE-import hands over what the first import did — which is `Exported`'s own
+  shape for extensions, and for its reason.
 
   The interpreter looks the variable up and reaches for `this` when that
   *raises* (`ThisField`) — and, since this was fixed, **also when it succeeds
@@ -1882,13 +1957,15 @@ the released body is never handed back at its own size class, which is case
   answer over the callee by hand.** The callee still sits beneath its
   arguments, where a subprogram's `OP_RETURN` would truncate to `Base - 1`.
 
-  ⚠️ **Calling a subprogram held in a FIELD is a separate wrong answer, and it
-  was found by probing this one.** `X.F := Up; X.F ('ab')` reports
-  `C has no method f.` where the interpreter answers — the machine emits
-  `OP_INVOKE` and `InvokeMember` never falls back to a field holding a
-  callable. It fails identically for a plain subprogram, so it is nothing to
-  do with built-ins; `var G := X.F; G ('ab')` works, which is what localises
-  it to the invoke path.
+  ⚠️ **Calling a subprogram held in a FIELD was a separate wrong answer here
+  and is FIXED on the machine; the C back end was the one that still had it.**
+  `X.F := Up; X.F ('ab')` reported `C has no method f.` where the interpreter
+  answers, because `InvokeMember` never fell back to a field holding a
+  callable. `var G := X.F; G ('ab')` always worked, which is what localised it
+  to the invoke path. The compiled back end's `alg_invoke` had the identical
+  gap in **three** spellings at once — a bare call inside a method, through
+  `this.`, and from outside the class — and `prism`'s P-7 reported only the
+  first. `conformance/0235`.
 
   ⚠️ **A guest object renders through `ToString`, and without one the host
   says `<Class> instance`.** `as_text` invokes a `ToString` it finds, which is
@@ -2047,6 +2124,49 @@ the released body is never handed back at its own size class, which is case
   `DeclaredIn` and `VisibleDeclared` are the per-unit tables that answer it;
   `Declared` stays program-wide and now answers only `MissingName`'s
   program-wide question. See [MOD-016], [MOD-017] and `defects.sh`.
+
+  ⚠️ **A CLASS WAS THE KIND THAT WENT UNASKED, in BOTH spellings of a call,
+  and `VisibleClasses` was already sitting there.** The call site tested the
+  program-wide `Classes`, so a class anywhere took a bare call that meant an
+  imported procedure — and `ClassHandle` then mangled the `k_` symbol through
+  `Renames`, which in that file resolves the name to the unit the PROCEDURE
+  came from. The result names a class handle for a unit that declares no class:
+  `use of undeclared identifier 'k_shape__geometry'`. The table existed for
+  `ResolvedClass`'s sake and the construction test had never adopted it.
+  `prism`'s P-6, `conformance/0236`.
+
+  ⚠️ **THE QUALIFIED SPELLING WANTED A DIFFERENT QUESTION, not the same one.**
+  `geometry.Shape (1, 2)` means geometry's declaration and nothing else, so
+  `VisibleClasses` — which is about this FILE — is the wrong table there;
+  `ClassDeclaredIn (Unit, Name)` reads `ClassesIn` for the unit actually
+  named. Reachable from a single file with two imports, where the bare shape
+  needs a chain of three, so it is the easier of the two to write and was not
+  what the report carried.
+
+  ⚠️ **IT WAS FOUR SITES AND THE REPORT NAMED ONE, found by grepping the
+  remaining `Classes.Contains` rather than by another report.** A class-like
+  name is reached by a bare call, a qualified call, a qualified **value** read
+  (`var F := Sizer.Size;`) and — the same three again — as a **singleton**, so
+  `ObjectsIn` and `VisibleObjects` now mirror `ClassesIn` and
+  `VisibleClasses`. Two guards there are deliberately left program-wide: the
+  ones that only ever SUPPRESS a warning, where over-approximating declines to
+  warn and can never emit a wrong symbol.
+
+  ⚠️ **THE TWO SHAPES MASK EACH OTHER, so they are two cases.** A class of the
+  name is decided before a singleton of it, so a program declaring both fails
+  in the class arm and the singleton arm is never reached — `conformance/0236`
+  covers the class and `0237` the singleton with no class of that name in
+  sight. Worth knowing before trying to write one case for a chain of arms.
+
+  ⚠️ **AND THE FRONT END WARNED ABOUT IT ON ALL THREE PROCESSORS, which the
+  report read as a back-end fault.** `TypeChecker.Overloads` is one map of
+  top-level subprograms for the whole program, so a class's own construction
+  was measured against a procedure of its name in a unit the file cannot see:
+  `'Shape' is called with 3 argument(s), which no declaration of it takes.`
+  about a correct program. `WarnIfNoArity` now leaves any name the program
+  declares as a TYPE alone — suppressing is the safe direction, which is what
+  makes a program-wide table good enough there, and it is the reasoning the
+  guard beside it already carried for a method.
 
   ⚠️ **Four Buffer and Char traps, all of which compile and then misbehave.**
   `Str (B)` on a Buffer answers its PRINTED form, so use `B.Text`; `Buffer (N)`
@@ -3111,6 +3231,26 @@ works alone, and adopting one without the other is not injective.
 as a separator. Join composite symbols by escaping each part and putting a raw
 separator between them — never escape a string that already contains one.
 
+⚠️ **`alg_invoke` FALLS BACK TO A FIELD HOLDING A CALLABLE, and not having
+done so was three wrong answers.** An instance member call ended at
+`find_method(...) == NULL → undefined("property", name)`, where both other
+processors read the member and call what it answers — the only call path either
+has. So a handler kept in a field failed compiled as
+`Undefined variable 'OnClick'` bare, `Undefined property 'OnClick'` through
+`this.`, and the same from outside the class, while `var G := X.F; G ()`
+worked. A method still wins where a class declares both, which is why this is
+the fallback arm; a field holding something uncallable then reports
+`Can only call functions and classes.` from `alg_call`, naming the fault rather
+than the name. `conformance/0235`.
+
+⚠️ **The BARE spelling needed the emitter as well as the runtime**, because the
+name never reached an invoke at all: `CEmitter`'s implicit-`this` arm tested
+`VisibleMethods` alone, so a field fell past it to the `Undefined variable`
+stub. `VisibleFields` was already maintained beside it, for the field READ.
+The `not VisibleSubprogram (Name)` guard on that arm stays exactly as it was —
+that is [MOD-017], and widening the arm without it would have taken calls a
+visible subprogram must answer.
+
 `algol.h` is the contract between emitter and runtime and is heavily commented —
 read it before touching either side. Values are tagged (`Value` with a C11
 anonymous union) because the checker is gradual and most expressions have no
@@ -3165,6 +3305,25 @@ from the COMMITTED seed — `git archive HEAD bootstrap | tar -x -C DIR` and
 binary so `RuntimeFolder` finds them. That is the cheap way to get a pre-fix
 compiler without disturbing the working tree, and it is worth doing: a
 regression case that has only ever been green proves nothing.
+
+⚠️ **A NAME QUESTION IS ASKED AT A SCOPE AND ABOUT A KIND, and getting
+either wrong is the same defect wearing a different coat.** Four reports in one
+round — `prism`'s P-6 to P-9 — and three were this: *any class anywhere*
+where the rule says a **visible** class, *any visible declaration* where it
+says a visible **variable**, *any constant anywhere* where it says a visible
+constant. The right table usually exists already and the wrong one is simply
+nearer to hand — `VisibleClasses` was being used for `is`, `GlobalsIn` for the
+C back end's own step 3, and `Units` and `Extensions` were being swapped per
+module while the constants beside them were not. So when a name resolves to
+something a file cannot see, look for the narrow table before writing one.
+
+⚠️ **AND THE REPORT'S PROCESSOR IS A GUESS, THREE TIMES OUT OF FOUR.** P-7 was
+filed against the C back end and is also three spellings rather than the one
+reported; P-8 was filed against the machine and the tree walker had it
+identically; P-6 was filed against the C back end and its warning half fires
+on all three. Run every shape on all three processors before believing the
+heading — `algc`, `algvm`, and `--compile` plus `cc` — because a report is
+written from where the program happened to be run.
 
 ⚠️ **ONE REPORT WAS THREE DEFECTS, IN TWO PROCESSORS, and the report named
 only the first.** P-1 described the missing table; sweeping the reset block

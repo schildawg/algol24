@@ -228,6 +228,23 @@ var
     /// form is the lookup key.
     Name : Token;
 
+    /// Whether a FIELD of the receiver outranks whatever else this name could
+    /// reach, filled in by the Resolver.
+    ///
+    /// [CLS-019] step 3 is a visible VARIABLE -- a file-scope 'var' or 'const'
+    /// -- and a subprogram, a class and an enumeration's member are none of
+    /// those, so a field beats all three.  Only the Resolver can tell them
+    /// apart: the environment holds values, and a 'var' holding a subprogram is
+    /// still a variable, so the value's own kind answers nothing.
+    ///
+    /// It does not promise the field EXISTS, which is why its reader falls back
+    /// rather than refusing.
+    ///
+    /// # Satisfies
+    ///
+    /// [CLS-019]
+    FieldFirst : Boolean := False;
+
 begin
     /// Makes a variable expression.
     constructor Init(Name : Token);
@@ -268,6 +285,19 @@ var
     /// nothing: where this equals Declared, alg_widen can only range-check, so
     /// a Declared that is not a subrange makes the call the identity.
     Actual : String := '';
+
+    /// Whether a FIELD of the receiver is what this name means, filled in by
+    /// the Resolver exactly as VariableExpr.FieldFirst is.
+    ///
+    /// The write needs it more than the read does: writing to the name the
+    /// lookup found overwrote an imported subprogram or a class, program-wide,
+    /// so constructing one instance left a blameless unit unable to call its
+    /// own function.
+    ///
+    /// # Satisfies
+    ///
+    /// [CLS-019]
+    FieldFirst : Boolean := False;
 
 begin
     /// Makes an assign expression.

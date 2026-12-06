@@ -330,6 +330,24 @@ var
     /// unit, exactly as VisibleDeclared is.
     VisibleClasses : Set;
 
+    /// Which singletons each unit declares, to ClassesIn's pattern.
+    ///
+    /// A singleton's handle is a 'k_' symbol like a class's and is reached by
+    /// the same call and value paths, so it needs the same per-unit question:
+    /// asking the program-wide Objects emitted 'alg_singleton(k_keeper__teller)'
+    /// for a call that meant teller's own subprogram, naming a handle nothing
+    /// declares.  Kept apart from the classes rather than folded in with them,
+    /// because one unit may declare a class under the name another declares a
+    /// singleton under and the two are called differently.
+    ///
+    /// # Satisfies
+    ///
+    /// MOD-009
+    ObjectsIn      : Map;
+
+    /// The folded names of the singletons visible in the file being emitted.
+    VisibleObjects : Set;
+
     /// Numbers the slots 'and' and 'or' hold their left operand in, so each
     /// occurrence gets its own and nesting cannot make two share one.
     Logicals     : Integer := 0;
@@ -600,6 +618,8 @@ begin
         this.ClassesIn := Map();
         this.ClassCounts := Map();
         this.VisibleClasses := Set();
+        this.ObjectsIn := Map();
+        this.VisibleObjects := Set();
         this.TopLevel := Set();
         this.UnitExports := Map();
         this.UnitAll := Map();
@@ -1159,6 +1179,12 @@ begin
         for var TheUnit in Units do
         begin
             var Mine := Set();
+            var MineObjects := Set();
+
+            for var TheStmt in TheUnit.Statements do
+                if TheStmt is ObjectStmt then MineObjects.Add (Str (TheStmt.Name.Lexeme));
+
+            ObjectsIn.Put (Str (TheUnit.Name), MineObjects);
 
             for var TheStmt in TheUnit.Statements do
                 if TheStmt is ClassStmt then
@@ -1441,6 +1467,29 @@ begin
                     for var J := 0; J < Theirs.Length; J := J + 1 do
                         if Shown.Contains (Theirs[J]) then
                             VisibleClasses.Add (FoldCase (Str (Theirs[J])));
+                end
+
+            // And the same two halves for the singletons, whose handle is the
+            // same kind of symbol and is reached the same two ways.
+            VisibleObjects := Set();
+
+            if ObjectsIn.Contains (Str (Unit.Name)) then
+            begin
+                var MyObjects := (ObjectsIn.Get (Str (Unit.Name)) as Set).ToList();
+                for var I := 0; I < MyObjects.Length; I := I + 1 do
+                    VisibleObjects.Add (FoldCase (Str (MyObjects[I])));
+            end
+
+            for var TheImport in Unit.Imports do
+                if ObjectsIn.Contains (Str (TheImport))
+                        and UnitExports.Contains (Str (TheImport)) then
+                begin
+                    var Theirs := (ObjectsIn.Get (Str (TheImport)) as Set).ToList();
+                    var Shown  := UnitExports.Get (Str (TheImport)) as Set;
+
+                    for var J := 0; J < Theirs.Length; J := J + 1 do
+                        if Shown.Contains (Theirs[J]) then
+                            VisibleObjects.Add (FoldCase (Str (Theirs[J])));
                 end
 
             // Which counts those same declarations took, walked from the
@@ -3854,6 +3903,51 @@ begin
         Exit VisibleDeclared.Contains (Name);
     end
 
+    /// Whether a NAMED unit declares a top-level class of this name.
+    ///
+    /// The question a QUALIFIED call asks, where a bare one asks
+    /// VisibleClasses: 'geometry.Shape (1, 2)' means geometry's declaration and
+    /// nothing else, so a class of that name in another unit must not decide
+    /// it.  Asking the program-wide Classes instead emitted a class handle for
+    /// a unit that declares no class, and the C did not build.
+    ///
+    /// # Satisfies
+    ///
+    /// MOD-010
+    function ClassDeclaredIn (Unit : String, Name : String) : Boolean;
+    begin
+        Exit NamedIn (ClassesIn, Unit, Name);
+    end
+
+    /// The same, for a singleton.
+    ///
+    /// # Satisfies
+    ///
+    /// MOD-010
+    function SingletonDeclaredIn (Unit : String, Name : String) : Boolean;
+    begin
+        Exit NamedIn (ObjectsIn, Unit, Name);
+    end
+
+    /// Whether one of these per-unit name sets holds a name, folded.
+    ///
+    /// The sets keep the spelling each declaration used, so the comparison
+    /// folds both sides rather than keying on either.
+    function NamedIn (Where : Map, Unit : String, Name : String) : Boolean;
+    var
+        Mine : List;
+
+    begin
+        if not Where.Contains (Unit) then Exit False;
+
+        Mine := (Where.Get (Unit) as Set).ToList();
+
+        for var I := 0; I < Mine.Length; I := I + 1 do
+            if FoldCase (Str (Mine[I])) = FoldCase (Name) then Exit True;
+
+        Exit False;
+    end
+
     /// Emits the stub for a name that cannot be reached from here, and WARNS
     /// about it.
     ///
@@ -4842,7 +4936,7 @@ begin
         Renames := RenamesOf (Unit, Name);
 
         var Built := '';
-        if Classes.Contains (FoldCase (Name)) then
+        if ClassDeclaredIn (Unit, Name) then
             Built := Constructing (ClassHandle (Name), Arguments, Names);
         else if Declared.Contains (Name) and Overloaded.Contains (Name) then
             Built := Calling (SetName (Name), Arguments, Names);
@@ -5049,10 +5143,17 @@ begin
             Exit '(alg_error(' + QuoteC ('No matching signature for ' + Name + '.')
                + '), alg_nil())';
 
-        if Classes.Contains (FoldCase (Name)) then
+        // VISIBLE rather than declared anywhere, which is the same correction
+        // VisibleSubprogram and VisibleGlobal already carry: a class in a unit
+        // this file never imported is not in scope here, and treating it as
+        // though it were emitted a construction for a perfectly good call to
+        // an imported procedure of that name -- with a 'k_' handle mangled for
+        // the unit the procedure came from, so the generated C named a symbol
+        // nothing declares.  Both spellings of the call had it.
+        if VisibleClasses.Contains (FoldCase (Name)) then
             Exit Constructing (ClassHandle (Name), Arguments, TheExpr.ArgumentNames);
 
-        if Objects.Contains (FoldCase (Name)) then
+        if VisibleObjects.Contains (FoldCase (Name)) then
             Exit Calling ('alg_singleton(' + ClassHandle (Name) + ')', Arguments,
                           TheExpr.ArgumentNames);
 
@@ -5068,8 +5169,16 @@ begin
         // whether any unit declares one made a unit's own method unreachable
         // the moment an unrelated unit grew a subprogram of the name, and the
         // complaint was emitted into the blameless unit's own C.
+        // A FIELD of the class answers a bare call too, where it holds
+        // something callable: a handler kept in a field and called as
+        // `OnClick ()` is how a widget is written, and both other processors
+        // run it, because reading the member and calling the answer is the
+        // only call path either has.  Asked of the same implicit `this`, so
+        // alg_invoke decides between a method and a field of one name rather
+        // than this emitter choosing [CLS-007].
         if CurrentClass <> '' and not VisibleSubprogram (Name)
-                              and VisibleMethods.Contains (FoldCase (Name)) then
+                              and (VisibleMethods.Contains (FoldCase (Name))
+                                or VisibleFields.Contains (FoldCase (Name))) then
             Exit Invoking (ThisRef (), Name, Arguments, TheExpr.ArgumentNames);
 
         if Declared.Contains (Name) and not ShadowNames.Contains (Name) then
@@ -5413,8 +5522,11 @@ begin
         if EnumMembers.Contains (Name) then
             Built := EnumMemberName (Str (EnumMembers.Get (Name)), Name);
         else if EnumTypes.Contains (Name) then Built := EnumTypeName (Name);
-        else if Objects.Contains (FoldCase (Name)) then Built := 'alg_singleton(' + ClassHandle (Name) + ')';
-        else if Classes.Contains (FoldCase (Name)) then Built := ClassHandle (Name);
+        // The unit NAMED decides, for the reason UnitCall's own construction
+        // arm gives: a class or a singleton of this name in another unit
+        // emitted a 'k_' handle mangled for this one, which declares neither.
+        else if SingletonDeclaredIn (Unit, Name) then Built := 'alg_singleton(' + ClassHandle (Name) + ')';
+        else if ClassDeclaredIn (Unit, Name) then Built := ClassHandle (Name);
         else if Declared.Contains (Name)  then Built := SubprogramValue (Name);
         else if Globals.Contains (Name)   then Built := Guarded (Name, VariableName (Name));
 

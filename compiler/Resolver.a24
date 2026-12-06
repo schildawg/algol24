@@ -41,7 +41,47 @@ var
 
    /// The same, for names declared at the top level, where there is no scope to
    /// push.
+   ///
+   /// Saved and REPLACED around a module exactly as Units and Extensions are,
+   /// because a constant is visible where a name is [MOD-009]. One map for the
+   /// whole program made a 'const' in a unit reached only through others refuse
+   /// an assignment three files away -- to a FIELD of that name, in a file that
+   /// cannot see the constant and whose program is correct.
+   ///
+   /// # Satisfies
+   ///
+   /// [MOD-009], [VAR-013]
    GlobalConstants : Map;
+
+   /// The folded names of the file-scope 'var's and 'const's VISIBLE in the
+   /// file being resolved -- its own, plus what a unit it imported exports.
+   ///
+   /// This is [CLS-019]'s step 3 and nothing wider. A subprogram, a class and
+   /// an enumeration's member are each a visible NAME and not one of them is a
+   /// visible VARIABLE, so a field of the receiver outranks all three -- which
+   /// is what the C back end has always answered, from a table of exactly this
+   /// shape, and what the other two processors did not.
+   ///
+   /// Filled by a PRE-PASS rather than in resolution order, because a class
+   /// declared above a 'var' still reaches it: a running tally would let a
+   /// field win above the declaration and lose below it.
+   ///
+   /// # Satisfies
+   ///
+   /// [CLS-019]
+   GlobalVariables : Set;
+
+   /// What each unit's own public 'var's and 'const's are, by unit name, so a
+   /// RE-import hands over what the first import did.
+   ///
+   /// Exported's role for extensions, and for its reason: a second import
+   /// answers an empty module node, and that importer must still see what the
+   /// file exports.
+   ///
+   /// # Satisfies
+   ///
+   /// [MOD-009]
+   ExportedBindings : Map;
 
    /// The kind of subprogram being walked, or FUN_NONE outside one.
    CurrentFunction : FunctionType;
@@ -125,6 +165,8 @@ begin
         this.Scopes := Stack();
         this.Constants := Stack();
         this.GlobalConstants := Map();
+        this.GlobalVariables := Set();
+        this.ExportedBindings := Map();
         this.CurrentFunction := FUN_NONE;
         this.CurrentClass := CLASS_NONE;
         this.Units := Set();
@@ -427,6 +469,8 @@ begin
         Outer     : Map;
         Inner     : Map;
         Unit      : String;
+        WasConst  : Map;
+        WasVar    : Set;
 
     begin
         Unit := FoldCase (Stmt.UnitName);
@@ -435,6 +479,7 @@ begin
         begin
             Units.Add (Unit);
             AdoptExtensions (Unit);
+            AdoptBindingsOf (Unit);
 
             Exit;
         end
@@ -447,6 +492,16 @@ begin
         Extensions := Map();
         CollectExtensions (Stmt.Statements, '');
 
+        // Its own bindings and nothing of its importer's, replaced rather than
+        // added to for the reason Units is: a unit sees what it declares and
+        // what it imported, never what imported IT.
+        WasConst := GlobalConstants;
+        WasVar   := GlobalVariables;
+
+        GlobalConstants := Map();
+        GlobalVariables := Set();
+        AdoptBindings (BindingsOf (Stmt.Statements));
+
         ResolveAll (Stmt.Statements);
 
         Inner := Extensions;
@@ -454,9 +509,15 @@ begin
         Units := Enclosing;
         Units.Add (Unit);
 
+        GlobalConstants := WasConst;
+        GlobalVariables := WasVar;
+
         Extensions := Outer;
         Exported.Put (Unit, OwnExtensions (Inner, Stmt, Unit));
         AdoptExtensions (Unit);
+
+        ExportedBindings.Put (Unit, PublicBindings (Stmt));
+        AdoptBindingsOf (Unit);
     end
 
     /// Resolves 'for X in C do', with the loop variable in a scope of its own.
@@ -584,7 +645,12 @@ begin
     /// [VAR-013]
     procedure VisitAssignExpr (TheExpr : AssignExpr);
     begin
-        if IsConstant (TheExpr.Name) then
+        // Decided BEFORE the refusal, because a write to a field is not a write
+        // to anything a declaration constrains: a field named after a constant
+        // this file cannot see is the field's own name and nothing else.
+        TheExpr.FieldFirst := FieldFirstFor (TheExpr.Name);
+
+        if not TheExpr.FieldFirst and IsConstant (TheExpr.Name) then
             raise 'Can''t assign to constant ''' + TheExpr.Name.Lexeme + '''.';
 
         Resolve (TheExpr.Value);
@@ -614,7 +680,13 @@ begin
     /// Resolves the callee and every argument.
     procedure VisitCall (TheExpr : CallExpr);
     begin
-        Resolve (TheExpr.Callee);
+        // A bare CALLEE is resolved as a call rather than as a read, which is
+        // what keeps [MOD-017] and [CLS-019] apart: `AtEnd ()` inside a class
+        // may be a visible subprogram where a bare `AtEnd` could only be a
+        // field.
+        if TheExpr.Callee is VariableExpr then ResolveBare (TheExpr.Callee, True);
+        else Resolve (TheExpr.Callee);
+
         for var Argument in TheExpr.Arguments do
         begin
             Resolve(Argument);
@@ -757,10 +829,26 @@ begin
     /// Resolves a bare name to the scope it came from.
     function VisitVariableExpr (TheExpr : VariableExpr);
     begin
+        ResolveBare (TheExpr, False);
+    end
+
+    /// Resolves a bare name, recording whether a field of the receiver is what
+    /// it means.
+    ///
+    /// AsCallee is what tells a READ from a CALL, and the two rank a visible
+    /// subprogram differently: a call reaches one ahead of a member [MOD-017],
+    /// while a read of a bare name is a field read and a subprogram is no
+    /// visible variable [CLS-019]. VisitCall comes through here so the
+    /// distinction is made in one place rather than by a flag left set across
+    /// an argument list.
+    procedure ResolveBare (TheExpr : VariableExpr, AsCallee : Boolean);
+    begin
         if Not Scopes.IsEmpty and Scopes.Peek().Get(FoldCase (TheExpr.Name.Lexeme)) = False then
         begin
            raise 'Can''t read local variable in its own initializer.';
         end
+
+        if not AsCallee then TheExpr.FieldFirst := FieldFirstFor (TheExpr.Name);
 
         ResolveLocal (TheExpr, TheExpr.Name);
     end
@@ -1006,6 +1094,7 @@ begin
             Collected := True;
             CollectDottable (Statements);
             CollectExtensions (Statements, '');
+            AdoptBindings (BindingsOf (Statements));
             CheckDuplicates (Statements);
             CheckInheritance (Statements);
         end
@@ -1192,6 +1281,113 @@ begin
         if GlobalConstants.Contains (FoldCase (Lexeme)) then Exit GlobalConstants.Get (FoldCase (Lexeme));
 
         Exit False;
+    end
+
+    /// The file-scope 'var's and 'const's a statement list declares, folded
+    /// name to whether it is constant.
+    ///
+    /// The top level only, and deliberately not through a module: a module's
+    /// own bindings are handed over as its export, which is what keeps them
+    /// non-transitive [MOD-009].
+    function BindingsOf (Statements : List) : Map;
+    var
+        Found : Map;
+
+    begin
+        Found := Map();
+
+        for var TheStmt in Statements do
+        begin
+            if TheStmt is VarStmt then
+                Found.Put (FoldCase (TheStmt.Name.Lexeme), TheStmt.IsConstant);
+
+            if TheStmt is VarGroupStmt then
+                for var TheName in TheStmt.Names do
+                    Found.Put (FoldCase (TheName.Lexeme), TheStmt.IsConstant);
+        end
+
+        Exit Found;
+    end
+
+    /// The same, for a module, less what it keeps private.
+    ///
+    /// A private binding is invisible to an importer [MOD-007], so a field of
+    /// its name in that importer is the importer's own business.
+    function PublicBindings (Stmt : ModuleStmt) : Map;
+    var
+        Hidden : Set;
+        Mine   : Map;
+        Result : Map;
+
+    begin
+        Hidden := Set();
+        for var TheName in Stmt.PrivateNames do
+            Hidden.Add (FoldCase (TheName));
+
+        Mine := BindingsOf (Stmt.Statements);
+        Result := Map();
+
+        for var Key in Mine.Keys () do
+            if not Hidden.Contains (Key) then Result.Put (Key, Mine.Get (Key));
+
+        Exit Result;
+    end
+
+    /// Gives the file being resolved a set of bindings -- its own, or what a
+    /// unit it imported exports.
+    procedure AdoptBindings (Theirs : Map);
+    begin
+        for var Key in Theirs.Keys () do
+        begin
+            GlobalVariables.Add (Str (Key));
+            GlobalConstants.Put (Str (Key), Theirs.Get (Key));
+        end
+    end
+
+    /// Gives it what a unit exports, from the record kept for a re-import.
+    procedure AdoptBindingsOf (Unit : String);
+    begin
+        if not ExportedBindings.Contains (Unit) then Exit;
+
+        AdoptBindings (ExportedBindings.Get (Unit) as Map);
+    end
+
+    /// Whether a name is bound in some open scope -- a local, a parameter or a
+    /// capture.
+    ///
+    /// ResolveLocal's own walk, asked rather than acted on. A class body pushes
+    /// 'this' and 'super' and never its fields, so a field name is in no scope
+    /// and this answers about [CLS-019]'s first two steps exactly.
+    function InAScope (Name : Token) : Boolean;
+    begin
+        for var I : Integer := Scopes.Length - 1; I >= 0; I := I - 1 do
+            if Scopes[I].Contains (FoldCase (Name.Lexeme)) then Exit True;
+
+        Exit False;
+    end
+
+    /// Whether a FIELD of the receiver outranks whatever else a bare name could
+    /// reach [CLS-019].
+    ///
+    /// Inside a class, past a local and a capture, and not a visible variable:
+    /// what is left for the name to have found is a subprogram, a class or an
+    /// enumeration's member, and a field beats each of them. It does not ask
+    /// whether the class HAS such a field, because the processor that reads this
+    /// tries the field and falls back -- which is the shape the built-in step
+    /// already had.
+    ///
+    /// A CALL is a different question and must not come here: a visible
+    /// top-level subprogram beats a member [MOD-017], where a READ does not.
+    ///
+    /// # Satisfies
+    ///
+    /// [CLS-019]
+    function FieldFirstFor (Name : Token) : Boolean;
+    begin
+        if CurrentClass = CLASS_NONE then Exit False;
+        if InAScope (Name)           then Exit False;
+
+        Exit not GlobalVariables.Contains (FoldCase (Name.Lexeme));
     end
 
     /// Marks a declared name as finished, so it may now be read.

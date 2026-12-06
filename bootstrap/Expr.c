@@ -433,6 +433,7 @@ static Value i_variableexpr(Value v_this, Value *args, int32_t count) {
     int32_t rt_base = alg_root_top;
     alg_root(&v_this, 1);
     alg_set_property(v_this, "Name", alg_nil());
+    alg_set_property(v_this, "FieldFirst", alg_widen(alg_bool(false), "Boolean"));
     alg_root_top = rt_base;
     return alg_nil();
 }
@@ -479,6 +480,7 @@ static Value i_assignexpr(Value v_this, Value *args, int32_t count) {
     alg_set_property(v_this, "Value", alg_nil());
     alg_set_property(v_this, "Declared", alg_widen(alg_literal(""), "String"));
     alg_set_property(v_this, "Actual", alg_widen(alg_literal(""), "String"));
+    alg_set_property(v_this, "FieldFirst", alg_widen(alg_bool(false), "Boolean"));
     alg_root_top = rt_base;
     return alg_nil();
 }
@@ -967,6 +969,7 @@ void init_Expr(void) {
     alg_class_method(k_literalexpr, "Accept", m_literalexpr_accept_1, 1, t_literalexpr_accept_1);
     alg_class_super(k_variableexpr, k_expr);
     alg_class_field(k_variableexpr, "Name", "Token");
+    alg_class_field(k_variableexpr, "FieldFirst", "Boolean");
     alg_class_initializer(k_variableexpr, i_variableexpr);
     alg_class_method(k_variableexpr, "Init", m_variableexpr_init_1_token, 1, t_variableexpr_init_1_token);
     alg_class_method(k_variableexpr, "Accept", m_variableexpr_accept_1, 1, t_variableexpr_accept_1);
@@ -975,6 +978,7 @@ void init_Expr(void) {
     alg_class_field(k_assignexpr, "Value", "Expr");
     alg_class_field(k_assignexpr, "Declared", "String");
     alg_class_field(k_assignexpr, "Actual", "String");
+    alg_class_field(k_assignexpr, "FieldFirst", "Boolean");
     alg_class_initializer(k_assignexpr, i_assignexpr);
     alg_class_method(k_assignexpr, "Init", m_assignexpr_init_2_token_expr, 2, t_assignexpr_init_2_token_expr);
     alg_class_method(k_assignexpr, "Accept", m_assignexpr_accept_1, 1, t_assignexpr_accept_1);

@@ -1380,7 +1380,14 @@ begin
             on e : String do Exit ThisField (TheExpr.Name, e);
         end
 
-        if Found is Native then
+        // A BUILT-IN is reached past the same way a subprogram, a class and an
+        // enumeration's member are: none of the four is a visible VARIABLE, so
+        // a field of the receiver outranks all of them [CLS-019].  The
+        // Resolver decides which, since a 'var' holding a subprogram IS a
+        // variable and the value's own kind cannot tell the two apart -- while
+        // 'Found is Native' can only ever be a built-in, so it stands as its
+        // own answer.
+        if Found is Native or TheExpr.FieldFirst then
             try
                 Exit ReceiverField (TheExpr.Name);
             except
@@ -1442,6 +1449,33 @@ begin
             Obj.Set (Name, Value);
         except
             on e : String do raise Original;
+        end
+    end
+
+    /// Writes a bare name as a field of the receiver where a FIELD is what the
+    /// name means, answering whether there was one to write.
+    ///
+    /// Separate from SetThisField because this one is tried FIRST and must be
+    /// able to decline: the fallback is the ordinary assignment, not a
+    /// diagnostic.  Writing to whatever the lookup found instead overwrote an
+    /// imported subprogram or a class -- so one construction left another unit
+    /// unable to call its own function, and the fault was reported there.
+    ///
+    /// # Satisfies
+    ///
+    /// [CLS-019]
+    function SetReceiverField (Name : Token, Value : Any) : Boolean;
+    var
+        Obj : Any;
+
+    begin
+        try
+            Obj := Env.Get (Token (TOKEN_THIS, 'this', Nil, Name.LineNumber));
+            Obj.Set (Name, Value);
+
+            Exit True;
+        except
+            on e : String do Exit False;
         end
     end
 
@@ -2976,6 +3010,12 @@ begin
     begin
         Value := Widen (Evaluate (Expr.Value), Str (Expr.Declared));
         Distance := Locals.Get (Expr) as Integer;
+
+        // [CLS-019] step 4, ahead of a name the lookup would find but that is
+        // no visible VARIABLE.  A local is never one of those, so this cannot
+        // reach the branch below it.
+        if Expr.FieldFirst then
+            if SetReceiverField (Expr.Name, Value) then Exit Value;
 
         if Distance <> Nil then
         begin

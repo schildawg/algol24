@@ -1,0 +1,31 @@
+// A fixture for chapter 15, not a conformance case.
+//
+// Its class names a FIELD after the subprogram the unit it imports exports, so
+// a bare read inside the class must reach the field [CLS-019].  Measured calls
+// that subprogram, which is what shows whether the field's write went to the
+// import instead.
+
+unit Signage;
+
+uses 'Sizer';
+
+class Sign;
+public:
+var Size : String;
+
+begin
+    constructor Init (Written : String);
+    begin
+        Size := Written;
+    end
+
+    function Shout () : String;
+    begin
+        Exit Size + '!';
+    end
+end
+
+function Measured () : Integer;
+begin
+    Exit Size (7);
+end
