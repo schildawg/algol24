@@ -355,6 +355,21 @@ const QUOTE := Str (Char (39));
 /// root name and a unit's name of one spelling stay distinct.
 var DECLARED_NAMES := Map ();
 
+/// Every unit's file-scope `var` and `const` names, folded, keyed the same
+/// way.
+///
+/// [CLS-019]'s step 3 is a visible VARIABLE and nothing wider, which is why
+/// this is kept apart from DECLARED_NAMES -- that one holds every declaration
+/// of every kind. Answering step 3 from it made an imported FUNCTION, a class
+/// and an enumeration's member each take a field's place inside a method, and
+/// the WRITE then went to the import: constructing one instance left a unit
+/// nothing had touched unable to call its own function.
+///
+/// # Satisfies
+///
+/// [CLS-019]
+var UNIT_VARIABLES := Map ();
+
 /// Every unit's `private` names, folded.
 ///
 /// A private name is declared and takes a slot -- its own unit calls it -- and
@@ -532,6 +547,20 @@ begin
     if not DECLARED_NAMES.Contains (Unit) then Exit False;
 
     Exit (DECLARED_NAMES.Get (Unit) as Set).Contains (Folded);
+end
+
+/// Whether a unit declares a file-scope `var` or `const` of a name.
+///
+/// The narrow half of DeclaredIn, and the only one [CLS-019]'s step 3 may ask.
+///
+/// # Satisfies
+///
+/// [CLS-019]
+function VariableIn (Unit : String, Folded : String) : Boolean;
+begin
+    if not UNIT_VARIABLES.Contains (Unit) then Exit False;
+
+    Exit (UNIT_VARIABLES.Get (Unit) as Set).Contains (Folded);
 end
 
 /// The lowest argument count a declaration GATHERS at, or -1 if it does not.
@@ -903,6 +932,44 @@ begin
 
     if Owners.Length = 1 then
         Exit Script.QualifiedSlot (Str (Owners[0]), Name.Lexeme);
+
+    Exit -1;
+end
+
+/// The slot a bare name resolves to as a file-scope `var` or `const`, or -1.
+///
+/// [CLS-019]'s step 3 exactly, where VisibleSlot answers the wider question
+/// BareSlot needs -- a bare call reaches a visible subprogram through that one,
+/// so narrowing it in place would have left a perfectly good call unresolved.
+/// Two questions rather than one, because a READ ranks them differently from a
+/// CALL: a field beats a subprogram where a call does not [MOD-017].
+///
+/// Its own unit answers ALONE where it declares the name at all: a file's own
+/// declaration is what it means by a name [MOD-016], so a FUNCTION of this
+/// unit's leaves the name no variable rather than letting an import's variable
+/// answer for it.
+///
+/// # Satisfies
+///
+/// [CLS-019], [MOD-016]
+function VariableSlot (Name : Any) : Integer;
+begin
+    var Folded := ToLower (Str (Name.Lexeme)) as String;
+
+    if AMBIGUOUS_MEMBERS.Contains (CurrentUnit + ':' + Folded) then Exit -1;
+
+    if DeclaredIn (CurrentUnit, Folded) then
+    begin
+        if not VariableIn (CurrentUnit, Folded) then Exit -1;
+
+        Exit Script.QualifiedSlot (CurrentUnit, Name.Lexeme);
+    end
+
+    var Owners := OwnersOf (Folded);
+
+    if Owners.Length = 1 then
+        if VariableIn (Str (Owners[0]), Folded) then
+            Exit Script.QualifiedSlot (Str (Owners[0]), Name.Lexeme);
 
     Exit -1;
 end
@@ -1514,11 +1581,14 @@ begin
             Into.EmitIndexed (OP_GET_CELL, CapturedSlot (TheExpr.Name.Lexeme));
         else
         begin
-            // A VARIABLE first.  A name that is no variable may still be a
-            // field of the receiver, written without `this.` -- which the
-            // interpreter reaches only after the variable lookup raises, so a
-            // global of the name wins over a field of it.
-            var Slot := VisibleSlot (TheExpr.Name);
+            // [CLS-019] in order: a visible VARIABLE, then a field of the
+            // receiver, then anything else the name can reach here -- a
+            // subprogram, a class, an enumeration's member.  The third step is
+            // what the first used to swallow: asking VisibleSlot for step 3
+            // answered about every declaration of every kind, so an imported
+            // function took a field's place and the field was never read.
+            var Slot  := VariableSlot (TheExpr.Name);
+            var Wider := VisibleSlot (TheExpr.Name);
 
             if Slot >= 0 then
                 EmitGlobal (OP_GET_GLOBAL, OP_GET_GLOBAL_LONG, Slot);
@@ -1529,8 +1599,11 @@ begin
                 Into.EmitIndexed (OP_GET_FIELD, ClassNameConstant (TheExpr.Name));
             end
 
-            // Neither, so BareSlot says why -- a visibility fault reported
-            // where the read would have been, or a refusal by name.
+            else if Wider >= 0 then
+                EmitGlobal (OP_GET_GLOBAL, OP_GET_GLOBAL_LONG, Wider);
+
+            // None of them, so BareSlot says why -- a visibility fault
+            // reported where the read would have been, or a refusal by name.
             else if BareSlot (TheExpr.Name) >= 0 then
                 Refuse ('A reference to ' + QUOTE + Str (TheExpr.Name.Lexeme)
                       + QUOTE);
@@ -1542,11 +1615,16 @@ begin
     if Kind = 'AssignExpr' then
     begin
         // Decided BEFORE the value is emitted, because OP_SET_FIELD wants the
-        // receiver underneath it -- which is why VisibleSlot exists as a
+        // receiver underneath it -- which is why VariableSlot exists as a
         // question separate from BareSlot's answer.
+        //
+        // VariableSlot and not VisibleSlot, for the reason the read above
+        // gives: a name this file reaches as a subprogram or a class is no
+        // visible variable, so a field of it is what a bare write means.
+        // Writing to the declaration instead OVERWROTE it, program-wide.
         if LocalSlot (TheExpr.Name.Lexeme) < 0
                and CapturedSlot (TheExpr.Name.Lexeme) < 0
-               and VisibleSlot (TheExpr.Name) < 0
+               and VariableSlot (TheExpr.Name) < 0
                and MemberOfReceiver (CLASS_FIELDS, TheExpr.Name) then
         begin
             EmitReceiver ();
@@ -3790,10 +3868,10 @@ begin
             continue;
         end
 
-        if Kind = 'VarStmt' then ClaimTotal (Unit, Mine, TheStmt.Name);
+        if Kind = 'VarStmt' then ClaimVariable (Unit, Mine, TheStmt.Name);
 
         if Kind = 'VarGroupStmt' then
-            for var TheName in TheStmt.Names do ClaimTotal (Unit, Mine, TheName);
+            for var TheName in TheStmt.Names do ClaimVariable (Unit, Mine, TheName);
 
         // An ObjectStmt is refused when it is EMITTED, and emission stops the
         // compile -- so claiming its name here cannot produce a wrong answer,
@@ -3938,6 +4016,23 @@ begin
     // Recorded as answering from a count of ZERO, which is every count: the
     // name is simply bound, so no call of it can reach the built-in.
     GATHERED_FROM.Put (Unit + ':' + (ToLower (Str (Name.Lexeme)) as String), 0);
+end
+
+/// Claims a slot for a file-scope `var` or `const`, recording that the name is
+/// a VARIABLE and not merely declared.
+///
+/// # Satisfies
+///
+/// [CLS-019]
+procedure ClaimVariable (Unit : String, Mine : Set, Name : Any);
+begin
+    ClaimTotal (Unit, Mine, Name);
+
+    if not UNIT_VARIABLES.Contains (Unit) then UNIT_VARIABLES.Put (Unit, Set ());
+
+    var Vars := UNIT_VARIABLES.Get (Unit) as Set;
+
+    Vars.Add (ToLower (Str (Name.Lexeme)));
 end
 
 /// Claims a slot for one declaration of a unit and records the name as its own.
@@ -4394,6 +4489,7 @@ begin
     MEMBER_OWNER      := Map ();
     TryNesting    := 0;
     DECLARED_NAMES  := Map ();
+    UNIT_VARIABLES  := Map ();
     HIDDEN_NAMES    := Map ();
     UNIT_IMPORTS   := Map ();
     UNIT_SPELLING   := Map ();

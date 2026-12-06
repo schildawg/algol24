@@ -154,8 +154,22 @@ reproduces it. `spec/HISTORY.md` holds how the language arrived.
 
 ## Status
 
-**v0.5.3.** The language is **stable, not closed**: it changes only on measured
+**v0.5.4.** The language is **stable, not closed**: it changes only on measured
 demand from a project using it, and the measurement goes in the proposal.
+
+v0.5.4 is **a name is visible or it is not**, and nothing in the language
+changed. Four more defects from the voxel engine, three of them one mistake
+wearing different coats: a question about a name answered at the wrong scope,
+or about the wrong kind of declaration. A field named after an imported
+subprogram, a class or an enumeration's member lost to that declaration in the
+tree walker and the machine, where [CLS-019] gives the field everything but a
+visible `var` or `const` — and the write went to the import, so constructing
+one instance left another unit unable to call its own function. A `const` in a
+unit reached only through others refused an assignment three files away. A
+class in one unit and a procedure of its name in another emitted C that would
+not build, in four places rather than the one reported. And a field holding a
+subprogram could not be called compiled, by any spelling, where both other
+processors ran it.
 
 v0.5.3 is **a nested subprogram can call itself**, and nothing in the language
 changed. A recursive helper kept local to the function that uses it answered

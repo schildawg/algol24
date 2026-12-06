@@ -1,0 +1,13 @@
+// A fixture for chapter 15, not a conformance case.
+//
+// Imports Sizer and calls its subprogram by the bare name, where Gauge
+// declares a class of that name -- a unit Plotter has never heard of.
+
+unit Plotter;
+
+uses 'Sizer';
+
+function Plotted () : Integer;
+begin
+    Exit Size (5);
+end

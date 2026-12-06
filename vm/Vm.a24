@@ -2847,6 +2847,33 @@ begin
 
     if Self is VmInstance then
     begin
+        // A FIELD of the name holding a callable is called, which is
+        // `X.F := Up; X.F ('ab')` -- a subprogram is a value [FUN-011] and a
+        // field holds values like any other.  Guarded on there being no method
+        // of the name at all, so where a class declares BOTH the method wins,
+        // which is what all three processors answer [CLS-007].
+        //
+        // Decided BEFORE the arrangement rather than with the rest of the
+        // fallback below, because ArrangeMethod arranges against the CLASS's
+        // own candidates and RAISES where there are none -- so a NAMED call of
+        // such a field died there, reporting a selection failure for a member
+        // the class never declared.  The names belong to whatever the field
+        // holds [FUN-016], so ArrangeCall is what arranges them.
+        //
+        // The field's value goes where the receiver sat, as a bound member's
+        // does, so the one path that knows how to call a value finds it.
+        if Self.Klass.FindMethod (Name) = Nil and Self.Fields.Contains (Name) then
+        begin
+            var Held := Self.Fields.Get (Name);
+
+            Slots[SP - Count - 1] := Held;
+
+            ArrangeCall (Held, Count, Names);
+            CallValue (Held, Count);
+
+            Exit;
+        end
+
         // Arranged BEFORE selection, because the arrangement decides the arity
         // that selection then sees.
         ArrangeMethod (Self.Klass, Name, Count, Names);
@@ -2862,27 +2889,8 @@ begin
         begin
             if Self.Klass.FindMethod (Name) = Nil then
             begin
-                // A FIELD of the name holding a callable is called, which is
-                // `X.F := Up; X.F ('ab')` -- a subprogram is a value [FUN-011]
-                // and a field holds values like any other.  Reached only where
-                // no method of the name exists at all: where BOTH are
-                // declared the method wins, which is the compiled back end's
-                // answer and not the interpreter's, and that disagreement is
-                // left standing rather than settled here.
-                //
-                // The field's value goes where the receiver sat, as a bound
-                // member's does, so the one path that knows how to call a
-                // value finds it.
-                if Self.Fields.Contains (Name) then
-                begin
-                    var Held := Self.Fields.Get (Name);
-
-                    Slots[SP - Count - 1] := Held;
-
-                    CallValue (Held, Count);
-
-                    Exit;
-                end
+                // A FIELD of the name was taken above, before the
+                // arrangement, so nothing reaching here can be one.
 
                 // ⚠️ `<Class> has no method <name>.` was this machine's own
                 // invention and was never right: both other processors say

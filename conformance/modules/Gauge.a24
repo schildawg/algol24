@@ -1,0 +1,23 @@
+// A fixture for chapter 15, not a conformance case.
+//
+// Declares a CLASS under the name Sizer exports a subprogram under, and
+// imports nothing -- so Sizer's declaration is not visible here and its own
+// construction is what a bare call means [MOD-009].
+
+unit Gauge;
+
+class Size;
+public:
+var Span : Integer;
+
+begin
+    constructor Init (A : Integer, B : Integer, C : Integer);
+    begin
+        Span := A + B + C;
+    end
+end
+
+function Spanned () : Integer;
+begin
+    Exit Size (1, 2, 3).Span;
+end

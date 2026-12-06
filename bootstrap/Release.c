@@ -10,8 +10,8 @@ static Value *roots_Release[] = {
 
 void init_Release(void) {
     alg_roots(roots_Release, 1);
-    int32_t rh_1279 = alg_hold_top;
-    v_version = alg_literal("0.5.3");
+    int32_t rh_1304 = alg_hold_top;
+    v_version = alg_literal("0.5.4");
     d_version = true;
-    alg_hold_top = rh_1279;
+    alg_hold_top = rh_1304;
 }

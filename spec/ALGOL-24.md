@@ -10113,6 +10113,83 @@ I am pretty
 I am pretty
 ```
 
+**A FIELD HOLDING A SUBPROGRAM is called with parentheses too**, which is the
+one shape where a field and a call meet. A subprogram's name used without a
+call is a value [FUN-011], so a field may hold one, and calling the member is
+reading it and calling what it answers — the only call path there is. So the
+call finds the field wherever a method of that name does not answer, whether
+the receiver is written, implicit [CLS-019], or another expression entirely.
+
+**A METHOD of the name still wins, so this is a fallback and not a
+preference.** A class may declare both, and `T.Act ()` is the method; the field
+is reached by a call only where no method answers.
+
+**A field holding something uncallable then names the fault and not the
+name** — `Can only call functions and classes.` rather than a missing member,
+because the member was found and is simply not callable.
+
+    conformance  0235-a-field-holding-a-subprogram-is-called.a24
+
+##### conformance/0235-a-field-holding-a-subprogram-is-called.a24
+
+```algol24
+// CLS-007: a handler kept in a field and called is how a widget is written.
+class Button;
+public:
+var OnClick;
+begin
+    constructor Init ();   begin OnClick := Nil; end
+
+    // Bare, which is an implicit 'this' [CLS-019].
+    procedure Click ();    begin if OnClick <> Nil then OnClick (); end
+
+    // And written out.
+    procedure Press ();    begin if this.OnClick <> Nil then this.OnClick (); end
+end
+
+procedure Hello (); begin WriteLn ('clicked'); end
+
+var B := Button ();
+B.OnClick := Hello;
+B.Click ();
+B.Press ();
+
+// From outside the class as well, where the receiver is an ordinary variable.
+B.OnClick ();
+
+// A METHOD of the name wins, so the field is a fallback and not a preference.
+class Twin;
+public:
+var Act;
+begin
+    constructor Init ();   begin Act := Nil; end
+    procedure Act ();      begin WriteLn ('the method'); end
+end
+
+Twin ().Act ();
+
+// The call passes its arguments and answers what the held subprogram answers.
+function Shout (Word : String) : String; begin Exit ToUpper (Word); end
+
+class Carrier;
+public:
+var Spoke;
+begin
+    constructor Init (); begin Spoke := Shout; end
+end
+
+WriteLn (Carrier ().Spoke ('loud'));
+```
+
+```console
+$ algc conformance/0235-a-field-holding-a-subprogram-is-called.a24
+clicked
+clicked
+clicked
+the method
+LOUD
+```
+
 **[CLS-008]**  Every instance answers `ClassName`, and does so **ahead of its
 fields**: the name belongs to the language, so a field of that name cannot take
 it.
@@ -10846,6 +10923,122 @@ field     : 7
 control   : 9
 qualified : 42
 this. method  : 99
+```
+
+**STEP 3 IS A VARIABLE AND NOTHING WIDER, which is the half the step's own
+wording carries and two processors did not.** A subprogram, a class and an
+enumeration's member are each a visible **name**, and not one of them is a
+visible **variable** — so a field outranks all three, exactly as it outranks a
+built-in. The kind of the declaration decides it and the kind of the *value*
+cannot: a `var` holding a subprogram is still a variable.
+
+**It is silent from inside the class and shows only from outside.** A
+constructor's write and a method's read go to the same wrong binding, so the
+class behaves correctly and the field is simply never set — `nil` to every
+reader but itself.
+
+**And the WRITE is where it does damage, because the binding it lands on
+belongs to somebody else.** A field named after an imported subprogram
+overwrote that subprogram program-wide, so constructing one instance left the
+unit that exported it unable to call its own function, and the fault was
+reported *there* — in a file nothing had touched. Where the name is a class,
+the class itself is overwritten and nothing can construct one afterwards.
+
+**A constant reached through no import of this file is not visible either**
+[MOD-009], so a field of its name is the field's own name. Refusing the write
+as an assignment to that constant named a declaration the file cannot see,
+about a program that is correct — and refused it in all three processors,
+since the question was asked from one table for the whole program.
+
+    conformance  0234-a-field-beats-a-name-that-is-no-variable.a24
+
+##### conformance/0234-a-field-beats-a-name-that-is-no-variable.a24
+
+```algol24
+uses 'modules/Signage';
+uses 'modules/Named';
+uses 'modules/Mid';
+
+// CLS-019: Signage imports Sizer, which exports a top-level 'Size', and names
+// a FIELD after it.  A subprogram is no visible VARIABLE, so step 4 answers
+// and the field is what the class reads and writes.
+var S := Sign ('hello');
+WriteLn (S.Shout ());
+
+// Seen from outside, which is the only place the confusion showed: the
+// constructor and the method agreed with each other and with nothing else.
+WriteLn (S.Size);
+
+// And the write stayed inside the instance.  Reaching the import instead
+// overwrote it, so this call into Signage's own 'uses' failed in Signage.
+WriteLn (Str (Measured ()));
+
+// An enumeration's MEMBER is no variable either [ENU-002].
+class Lamp;
+public:
+var Idle : String;
+begin
+    constructor Init ();            begin Idle := 'the field'; end
+    function Shows () : String;     begin Exit Idle; end
+end
+
+var L := Lamp ();
+WriteLn (L.Shows ());
+WriteLn (L.Idle);
+
+// Nor is a CLASS, where the write is worse than a wrong read: it replaced the
+// class, so the second construction below could not be made at all.
+class Team;
+public:
+var Size : Integer := 0;
+begin
+    constructor Init (N : Integer); begin Size := N; end
+end
+
+class Player (Team);
+public:
+var Team : List;
+begin
+    constructor Init (Mates : List);
+    begin
+        super.Init (1);
+        Team := Mates;
+        Team.Add (this);
+    end
+end
+
+var Squad := [];
+var P := Player (Squad);
+WriteLn (Str (Squad.Length));
+WriteLn (Str (Team (3).Size));
+
+// MOD-009: Deep declares a 'const Reach' and this file imports Mid, not Deep
+// -- so the constant is exported to nobody here and a field of its name is the
+// field.  Refusing this write named a constant three files away.
+class Reader;
+public:
+var Reach : Boolean := False;
+begin
+    constructor Init (); begin Reach := True; end
+end
+
+WriteLn (Str (Reader ().Reach));
+
+// Mid still answers, so nothing was taken from it on the way.
+WriteLn (MidName ());
+```
+
+```console
+$ algc conformance/0234-a-field-beats-a-name-that-is-no-variable.a24
+hello!
+hello
+7
+the field
+the field
+1
+3
+true
+from Mid
 ```
 
 ---
@@ -12110,6 +12303,109 @@ from Mid
 from Deep
 Uncaught: Undefined variable 'DeepName'. Unit 'Deep' exports it; this file has no 'uses' for it.
 exit: 70
+```
+
+**IT HOLDS FOR EVERY KIND OF DECLARATION ALIKE, which is [MOD-016]'s sentence
+read the other way round.** A file's own declaration beats an import whatever
+the two kinds are; a declaration in a unit the file never imported does not
+enter the question at all, whatever ITS kind. So one unit may declare a class
+under the name another declares a procedure under, and each unit's bare call
+means its own — neither can see the other.
+
+**Asking whether a declaration EXISTS rather than whether it is VISIBLE is a
+defect, and a class was the kind that went unasked.** A class anywhere in the
+program took a bare call that meant an imported procedure, and the diagnostic
+was not about the call: the construction was emitted with a class handle
+mangled for the unit the *procedure* came from, so the name belonged to nothing
+and the generated C did not compile. [MOD-017] records the same correction for
+a subprogram against a member.
+
+**And the arity warning [ERR-010] measured the wrong declaration for it.** A
+construction's candidates are the class's constructors, so comparing one
+against a subprogram of that name in a unit the file cannot see warned about a
+program that is correct. A name the program declares as a type is left alone
+there: giving up a warning costs nothing, and a false one costs the reader's
+trust in the rest.
+
+    conformance  0236-a-class-is-visible-or-it-is-not.a24
+
+##### conformance/0236-a-class-is-visible-or-it-is-not.a24
+
+```algol24
+uses 'modules/Gauge';
+uses 'modules/Plotter';
+uses 'modules/Sizer';
+
+// MOD-009: Gauge declares a class Size and imports nothing, so Sizer's
+// top-level Size is invisible there and its own construction is what the bare
+// call means -- 6, the three arguments.
+WriteLn (Str (Spanned ()));
+
+// Plotter imports Sizer and declares no class at all, so the same bare name
+// there is Sizer's subprogram -- 5, its argument.  Gauge's class is in a unit
+// Plotter has never heard of and must not reach this call.
+WriteLn (Str (Plotted ()));
+
+// Qualified, where the unit named is the whole of the question [MOD-010]: a
+// class of the name in another unit decided this one too, and the emitted
+// construction named a symbol nothing declares.
+WriteLn (Str (Sizer.Size (7)));
+WriteLn (Str (Gauge.Size (1, 2, 3).Span));
+```
+
+```console
+$ algc conformance/0236-a-class-is-visible-or-it-is-not.a24
+6
+5
+7
+6
+```
+
+**A SINGLETON AND A NAME READ AS A VALUE ARE THE SAME QUESTION**, and each was
+asked program-wide too. A singleton's handle is the same kind of symbol a
+class's is, and both are reached by a call and by a bare read — four sites in
+all, where only the first was reported. A separate case because the shapes
+mask each other: a class of the name is decided before a singleton of it, so
+one program cannot show both.
+
+    conformance  0237-a-singleton-is-visible-or-it-is-not.a24
+
+##### conformance/0237-a-singleton-is-visible-or-it-is-not.a24
+
+```algol24
+uses 'modules/Plotter';
+uses 'modules/Sizer';
+
+// This file declares a singleton under the name Sizer exports a subprogram
+// under, which its own declaration wins [MOD-016].  Plotter imports Sizer and
+// not this file, so its bare call is the subprogram -- 5, its argument.
+//
+// MOD-009: a singleton in a file Plotter cannot see decided that call, and the
+// emitted 'alg_singleton' named a handle Sizer does not declare.
+object Size;
+public:
+var Span : Integer := 11;
+begin
+    function Named () : String; begin Exit 'the singleton'; end
+end
+
+WriteLn (Str (Plotted ()));
+
+// And here the singleton is what the name means.
+WriteLn (Size.Named ());
+
+// A qualified name read as a VALUE [FUN-011] resolves by the unit named, as a
+// qualified call does [MOD-010]: this is Sizer's subprogram and not the
+// singleton of that name declared above.
+var F := Sizer.Size;
+WriteLn (Str (F (7)));
+```
+
+```console
+$ algc conformance/0237-a-singleton-is-visible-or-it-is-not.a24
+5
+the singleton
+7
 ```
 
 **[MOD-015]**  An extension [FUN-015] is found only among those **visible in

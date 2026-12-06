@@ -1198,6 +1198,21 @@ begin
         if Lookup.CurrentClassName <> '' then
             if DeclaresMember (Str (Lookup.CurrentClassName), Folded) <> '' then Exit;
 
+        // A name the program declares as a TYPE is left alone for the same
+        // reason, one step along: such a call may be a CONSTRUCTION, whose
+        // candidates are the class's constructors, and Overloads holds
+        // subprograms alone.  So a class in one unit and a procedure of its
+        // name in another made the class's own construction report the
+        // procedure's arity -- in a file that cannot see the procedure, about a
+        // program that is correct.  Measuring a construction against a
+        // subprogram is comparing it with the wrong declaration entirely.
+        //
+        // Suppressing is the safe direction here, which is what makes a
+        // program-wide table good enough: giving up a warning costs nothing,
+        // while a false one on a correct program costs the reader's trust in
+        // every other warning.
+        if Lookup.DeclaredTypes.Contains (Folded) then Exit;
+
         Count := TheExpr.Arguments.Length as Integer;
 
         if CandidatesFor (Folded, Count) > 0 then Exit;

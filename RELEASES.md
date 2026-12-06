@@ -14,6 +14,87 @@ go stale.
 
 ---
 
+## v0.5.4 — a name is visible or it is not
+
+Nothing in the language changed. `prism` reported four more defects while
+building its GUI and its save file, and three of them were one mistake wearing
+different coats: a question about a NAME answered at the wrong scope, or about
+the wrong KIND of declaration.
+
+**A field may be named after anything a declaration elsewhere already uses.**
+
+```algol24
+unit shapes;
+uses helpers;        // exports a function Words
+
+class Sign;
+public:
+var Words : String;  // a field of that name, which is this class's own
+begin
+    constructor Init (S : String); begin Words := S; end
+end
+```
+
+[CLS-019] has always said a bare name inside a method resolves to a local, a
+capture, a visible **variable**, then a **field of the receiver** — and a
+subprogram is no variable. The tree walker and the machine both read step 3 as
+*any* visible declaration, so the field was never reached: `S.Words` answered
+`nil` from outside while the class behaved correctly, because the constructor's
+write and the method's read went to the same wrong binding. A class name and an
+imported enumeration's member were taken the same way.
+
+⚠️ **The WRITE was the damaging half, and the damage landed in another file.**
+Because the write went to the import, constructing one `Sign` left `helpers`
+unable to call its own `Words` — reported at a line in `helpers`, a unit
+nothing had touched. Where the name was a class, the class itself was
+overwritten and nothing could construct one afterwards.
+
+**And a `const` in a unit reached only through others refused an assignment
+three files away.** `uses` is not transitive [MOD-009], so such a constant is
+exported to nobody — yet a field of its name was `Can't assign to constant`,
+in all three processors, because the question was asked from one table for the
+whole program. Only the write was affected; every processor read the field
+correctly.
+
+**A class in one unit and a procedure of its name in another no longer
+collide.** Neither unit can see the other, so each bare call means its own —
+but the C back end emitted a construction for a perfectly good call to the
+imported procedure, with a class handle mangled for the unit the *procedure*
+came from, so the generated C named a symbol nothing declares. The same
+question went unasked for a qualified call, for a name read as a value, and for
+singletons in all three of those places.
+
+⚠️ **The arity warning was measuring the wrong declaration for it**, on every
+processor: a construction's candidates are the class's constructors, so
+comparing one against a subprogram of that name warned about a correct program.
+A name the program declares as a type is now left alone — giving up a warning
+costs nothing, and a false one costs the reader's trust in the rest.
+
+**A field holding a subprogram can be called.**
+
+```algol24
+B.OnClick := Hello;
+B.Click ();          // the method's body is: if OnClick <> Nil then OnClick ();
+```
+
+A handler kept in a field is how a widget is written, and both other processors
+ran it, because reading the member and calling what it answers is the only call
+path any of them has. Compiled, it was `Undefined variable 'OnClick'` bare and
+`Undefined property` through `this.` — and from outside the class as well,
+which the report did not cover. A method of the name still wins where a class
+declares both, and a field holding something uncallable now names the fault
+rather than the name.
+
+Every one of these reached further than its report: three were filed against
+one processor and present in another, the field call was three spellings rather
+than one plus a fourth with named arguments, and the field-beats-a-name fix
+covers enumeration members that nobody had reported at all.
+
+An image written by 0.5.3 is refused by this release, as its header says it
+would be. Re-emit with `algvm --emit`.
+
+---
+
 ## v0.5.3 — a nested subprogram can call itself
 
 Nothing in the language changed; two more defects `prism` found by porting

@@ -3,3 +3,10 @@
 unit Deep;
 
 function DeepName (); begin Exit 'from Deep'; end
+
+// Reached only through Mid, so nothing this unit declares is exported to Mid's
+// importers [MOD-009] -- which is what makes a field named Reach in such a file
+// the field's own name and nothing of this constant's.
+const Reach := 99;
+
+function Reaches () : Integer; begin Exit Reach; end
