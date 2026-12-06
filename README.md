@@ -154,8 +154,17 @@ reproduces it. `spec/HISTORY.md` holds how the language arrived.
 
 ## Status
 
-**v0.5.5.** The language is **stable, not closed**: it changes only on measured
+**v0.5.6.** The language is **stable, not closed**: it changes only on measured
 demand from a project using it, and the measurement goes in the proposal.
+
+v0.5.6 is **a nested name belongs to its body**, and nothing in the language
+changed. It is the other half of what 0.5.5 was about: a method calling
+another method of its class answered `Undefined variable` compiled when a
+nested subprogram *anywhere in the unit* shared that name, because the pass
+that gathers a unit's declarations claimed every nested one as though it were
+top-level. A nested subprogram is a local — nothing outside its declaring body
+can name it — so it cannot enter a bare call made elsewhere. Both other
+processors always ran such a program.
 
 v0.5.5 is **a body is a body**, and nothing in the language changed. Three
 more defects from the voxel engine, each one something that treated a place

@@ -155,6 +155,7 @@ static Value or_132;
 static Value or_133;
 static Value or_134;
 static Value or_135;
+static Value or_136;
 static const char *t_cemitter_unsupported_1[] = { "Construct : Any" };
 static const char *t_cemitter_line_1[] = { "Text : Any" };
 static const char *t_cemitter_mangle_2_string_string[] = { "Prefix : String", "Name : String" };
@@ -182,7 +183,7 @@ static const char *t_cemitter_exported_1_string[] = { "Name : String" };
 static const char *t_cemitter_declarevalue_2_string_string[] = { "Symbol : String", "Name : String" };
 static const char *t_cemitter_declarevariable_2_string_string[] = { "Symbol : String", "Name : String" };
 static const char *t_cemitter_istest_1[] = { "TheStmt : Any" };
-static const char *t_cemitter_collectfunctions_1_list[] = { "Statements : List" };
+static const char *t_cemitter_collectfunctions_2_list_boolean[] = { "Statements : List", "TopLevel : Boolean" };
 static const char *t_cemitter_collectglobals_1_list[] = { "Statements : List" };
 static const char *t_cemitter_compilingfile_1_string[] = { "Name : String" };
 static const char *t_cemitter_emit_2_list_string[] = { "Statements : List", "Stem : String" };
@@ -1549,15 +1550,18 @@ static Value m_cemitter_istest_1(Value v_this, Value *args, int32_t count) {
     return ret_62;
 }
 
-static Value m_cemitter_collectfunctions_1_list(Value v_this, Value *args, int32_t count) {
+static Value m_cemitter_collectfunctions_2_list_boolean(Value v_this, Value *args, int32_t count) {
     (void)v_this; (void)args; (void)count;
-    Value q_0, q_1, q_2, q_3, q_4, q_5, q_6, q_7, q_8, q_9, q_10, q_11, q_12, q_13, q_14, q_15, q_16, q_17, q_18, q_19, q_20;
+    Value q_0, q_1, q_2, q_3, q_4, q_5, q_6, q_7, q_8, q_9, q_10, q_11, q_12, q_13, q_14, q_15, q_16, q_17, q_18, q_19, q_20, q_21;
     int32_t rt_base = alg_root_top;
     alg_root(&v_this, 1);
     alg_root(args, count);
     Value v_statements = alg_widen(args[0], "List");
     (void)v_statements;
     alg_root(&v_statements, 1);
+    Value v_toplevel = alg_widen(args[1], "Boolean");
+    (void)v_toplevel;
+    alg_root(&v_toplevel, 1);
     int32_t rh_1605 = alg_hold_top;
     {
         int32_t rt_1606 = alg_root_top;
@@ -1575,7 +1579,7 @@ static Value m_cemitter_collectfunctions_1_list(Value v_this, Value *args, int32
                 if (alg_truthy(alg_is_class(v_thestmt, k_functionstmt))) {
                     {
                         int32_t rh_1609 = alg_hold_top;
-                        if (alg_truthy(alg_hold(alg_not(alg_hold(alg_invoke(v_this, "IsTest", (Value[]){v_thestmt}, 1)))))) {
+                        if (alg_truthy(alg_hold((or_16 = v_toplevel, !alg_truthy(or_16) ? or_16 : alg_hold(alg_not(alg_hold(alg_invoke(v_this, "IsTest", (Value[]){v_thestmt}, 1)))))))) {
                             {
                                 int32_t rh_1610 = alg_hold_top;
                                 (void)(alg_hold((q_0 = alg_hold(alg_property(v_this, "Declared")), alg_invoke(q_0, "Add", (Value[]){alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(v_thestmt, "Name")), "Lexeme"))))}, 1))));
@@ -1587,7 +1591,7 @@ static Value m_cemitter_collectfunctions_1_list(Value v_this, Value *args, int32
                             }
                         }
                         alg_hold_top = rh_1609;
-                        (void)(alg_hold(alg_invoke(v_this, "CollectFunctions", (Value[]){alg_hold(alg_property(v_thestmt, "Body"))}, 1)));
+                        (void)(alg_hold(alg_invoke(v_this, "CollectFunctions", (Value[]){alg_hold(alg_property(v_thestmt, "Body")), alg_bool(false)}, 2)));
                         alg_hold_top = rh_1609;
                     }
                 }
@@ -1658,7 +1662,7 @@ static Value m_cemitter_collectfunctions_1_list(Value v_this, Value *args, int32
                 }
                 alg_hold_top = rh_1608;
                 if (alg_truthy(alg_is_class(v_thestmt, k_blockstmt))) {
-                    (void)(alg_hold(alg_invoke(v_this, "CollectFunctions", (Value[]){alg_hold(alg_property(v_thestmt, "Statements"))}, 1)));
+                    (void)(alg_hold((q_21 = alg_hold(alg_property(v_thestmt, "Statements")), alg_invoke(v_this, "CollectFunctions", (Value[]){q_21, v_toplevel}, 2))));
                 }
                 alg_hold_top = rh_1608;
             }
@@ -1734,10 +1738,10 @@ static Value m_cemitter_collectglobals_1_list(Value v_this, Value *args, int32_t
                     }
                 }
                 alg_hold_top = rh_1621;
-                if (alg_truthy(alg_hold((or_16 = alg_is_class(v_thestmt, k_functionstmt), !alg_truthy(or_16) ? or_16 : alg_hold(alg_not(alg_hold(alg_invoke(v_this, "IsTest", (Value[]){v_thestmt}, 1)))))))) {
+                if (alg_truthy(alg_hold((or_17 = alg_is_class(v_thestmt, k_functionstmt), !alg_truthy(or_17) ? or_17 : alg_hold(alg_not(alg_hold(alg_invoke(v_this, "IsTest", (Value[]){v_thestmt}, 1)))))))) {
                     {
                         int32_t rh_1626 = alg_hold_top;
-                        if (alg_truthy(alg_hold((or_18 = alg_hold((or_17 = alg_hold((q_8 = alg_hold(alg_property(v_this, "TopLevel")), alg_invoke(q_8, "Contains", (Value[]){alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(v_thestmt, "Name")), "Lexeme"))))}, 1))), alg_truthy(or_17) ? or_17 : alg_hold(alg_invoke(v_this, "Variadic", (Value[]){v_thestmt}, 1)))), alg_truthy(or_18) ? or_18 : alg_hold(alg_greater(alg_hold(alg_property(alg_hold(alg_invoke(v_this, "BuiltinCounts", (Value[]){alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(v_thestmt, "Name")), "Lexeme"))))}, 1)), "Length")), alg_int(0))))))) {
+                        if (alg_truthy(alg_hold((or_19 = alg_hold((or_18 = alg_hold((q_8 = alg_hold(alg_property(v_this, "TopLevel")), alg_invoke(q_8, "Contains", (Value[]){alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(v_thestmt, "Name")), "Lexeme"))))}, 1))), alg_truthy(or_18) ? or_18 : alg_hold(alg_invoke(v_this, "Variadic", (Value[]){v_thestmt}, 1)))), alg_truthy(or_19) ? or_19 : alg_hold(alg_greater(alg_hold(alg_property(alg_hold(alg_invoke(v_this, "BuiltinCounts", (Value[]){alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(v_thestmt, "Name")), "Lexeme"))))}, 1)), "Length")), alg_int(0))))))) {
                             (void)(alg_hold((q_9 = alg_hold(alg_property(v_this, "Overloaded")), alg_invoke(q_9, "Add", (Value[]){alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(v_thestmt, "Name")), "Lexeme"))))}, 1))));
                         }
                         alg_hold_top = rh_1626;
@@ -1863,7 +1867,7 @@ static Value m_cemitter_emit_2_list_string(Value v_this, Value *args, int32_t co
                 int32_t rh_1635 = alg_hold_top;
                 (void)(alg_set_property(v_this, "CollectingInto", alg_hold(alg_set())));
                 alg_hold_top = rh_1635;
-                (void)(alg_hold(alg_invoke(v_this, "CollectFunctions", (Value[]){alg_hold(alg_property(v_theunit, "Statements"))}, 1)));
+                (void)(alg_hold(alg_invoke(v_this, "CollectFunctions", (Value[]){alg_hold(alg_property(v_theunit, "Statements")), alg_bool(true)}, 2)));
                 alg_hold_top = rh_1635;
                 (void)(alg_hold((q_6 = alg_hold(alg_property(v_this, "DeclaredIn")), q_7 = alg_hold(alg_str(alg_hold(alg_property(v_theunit, "Name")))), alg_invoke(q_6, "Put", (Value[]){q_7, alg_property(v_this, "CollectingInto")}, 2))));
                 alg_hold_top = rh_1635;
@@ -2037,7 +2041,7 @@ static Value m_cemitter_emit_2_list_string(Value v_this, Value *args, int32_t co
                                 (void)v_thestmt;
                                 alg_root(&v_thestmt, 1);
                                 alg_hold_top = rh_1657;
-                                if (alg_truthy(alg_hold((or_19 = alg_is_class(v_thestmt, k_functionstmt), !alg_truthy(or_19) ? or_19 : alg_hold(alg_not(alg_hold(alg_invoke(v_this, "IsTest", (Value[]){v_thestmt}, 1)))))))) {
+                                if (alg_truthy(alg_hold((or_20 = alg_is_class(v_thestmt, k_functionstmt), !alg_truthy(or_20) ? or_20 : alg_hold(alg_not(alg_hold(alg_invoke(v_this, "IsTest", (Value[]){v_thestmt}, 1)))))))) {
                                     (void)(alg_hold((q_20 = alg_hold(v_exported), alg_invoke(q_20, "Add", (Value[]){alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(v_thestmt, "Name")), "Lexeme"))))}, 1))));
                                 }
                                 alg_hold_top = rh_1657;
@@ -2287,7 +2291,7 @@ static Value m_cemitter_emit_2_list_string(Value v_this, Value *args, int32_t co
                             Value v_statement = alg_iterable_at(loop_80, at_80);
                             (void)v_statement;
                             alg_root(&v_statement, 1);
-                            if (alg_truthy(alg_hold((or_20 = alg_is_class(v_statement, k_classstmt), alg_truthy(or_20) ? or_20 : alg_is_class(v_statement, k_objectstmt))))) {
+                            if (alg_truthy(alg_hold((or_21 = alg_is_class(v_statement, k_classstmt), alg_truthy(or_21) ? or_21 : alg_is_class(v_statement, k_objectstmt))))) {
                                 (void)(alg_hold((q_44 = alg_hold(alg_property(v_this, "OwnClasses")), alg_invoke(q_44, "Add", (Value[]){alg_hold(f_foldcase(NULL, (Value[]){alg_hold(alg_property(alg_hold(alg_property(v_statement, "Name")), "Lexeme"))}, 1))}, 1))));
                             }
                             alg_root_top = rt_1687;
@@ -2460,7 +2464,7 @@ static Value m_cemitter_emit_2_list_string(Value v_this, Value *args, int32_t co
                                     alg_root(&v_thename, 1);
                                     alg_hold_top = rh_1706;
                                     if (alg_truthy(alg_hold(alg_invoke(v_visible, "Contains", (Value[]){v_thename}, 1)))) {
-                                        if (alg_truthy(alg_hold((or_21 = v_ismain, alg_truthy(or_21) ? or_21 : alg_hold((q_55 = alg_hold(alg_property(v_unit, "PrivateNames")), alg_invoke(q_55, "Contains", (Value[]){v_thename}, 1))))))) {
+                                        if (alg_truthy(alg_hold((or_22 = v_ismain, alg_truthy(or_22) ? or_22 : alg_hold((q_55 = alg_hold(alg_property(v_unit, "PrivateNames")), alg_invoke(q_55, "Contains", (Value[]){v_thename}, 1))))))) {
                                             (void)(alg_hold((q_56 = alg_hold(alg_property(v_this, "Renames")), q_57 = alg_hold(v_thename), alg_invoke(q_56, "Put", (Value[]){q_57, alg_hold(alg_str(alg_hold(alg_property(v_unit, "Name"))))}, 2))));
                                         }
                                     }
@@ -2503,7 +2507,7 @@ static Value m_cemitter_emit_2_list_string(Value v_this, Value *args, int32_t co
                                     (void)v_thename;
                                     alg_root(&v_thename, 1);
                                     alg_hold_top = rh_1711;
-                                    if (alg_truthy(alg_hold((or_22 = alg_hold(alg_invoke(alg_property(v_this, "Renamed"), "Contains", (Value[]){v_thename}, 1)), !alg_truthy(or_22) ? or_22 : alg_hold(alg_not(alg_hold(alg_invoke(alg_property(v_this, "Renames"), "Contains", (Value[]){v_thename}, 1)))))))) {
+                                    if (alg_truthy(alg_hold((or_23 = alg_hold(alg_invoke(alg_property(v_this, "Renamed"), "Contains", (Value[]){v_thename}, 1)), !alg_truthy(or_23) ? or_23 : alg_hold(alg_not(alg_hold(alg_invoke(alg_property(v_this, "Renames"), "Contains", (Value[]){v_thename}, 1)))))))) {
                                         if (alg_truthy(alg_hold(alg_not(alg_hold(alg_invoke(alg_property(v_this, "AmbiguousImports"), "Contains", (Value[]){v_thename}, 1)))))) {
                                             (void)(alg_hold((q_62 = alg_hold(alg_property(v_this, "Renames")), q_63 = alg_hold(v_thename), alg_invoke(q_62, "Put", (Value[]){q_63, alg_hold(alg_str(alg_hold(alg_invoke(v_importowner, "Get", (Value[]){v_thename}, 1))))}, 2))));
                                         }
@@ -2637,7 +2641,7 @@ static Value m_cemitter_emit_2_list_string(Value v_this, Value *args, int32_t co
                             Value v_theimport = alg_iterable_at(loop_84, at_84);
                             (void)v_theimport;
                             alg_root(&v_theimport, 1);
-                            if (alg_truthy(alg_hold((or_23 = alg_hold((q_76 = alg_hold(alg_property(v_this, "DeclaredIn")), alg_invoke(q_76, "Contains", (Value[]){alg_hold(alg_str(v_theimport))}, 1))), !alg_truthy(or_23) ? or_23 : alg_hold((q_77 = alg_hold(alg_property(v_this, "UnitExports")), alg_invoke(q_77, "Contains", (Value[]){alg_hold(alg_str(v_theimport))}, 1))))))) {
+                            if (alg_truthy(alg_hold((or_24 = alg_hold((q_76 = alg_hold(alg_property(v_this, "DeclaredIn")), alg_invoke(q_76, "Contains", (Value[]){alg_hold(alg_str(v_theimport))}, 1))), !alg_truthy(or_24) ? or_24 : alg_hold((q_77 = alg_hold(alg_property(v_this, "UnitExports")), alg_invoke(q_77, "Contains", (Value[]){alg_hold(alg_str(v_theimport))}, 1))))))) {
                                 {
                                     int32_t rt_1731 = alg_root_top;
                                     int32_t rh_1732 = alg_hold_top;
@@ -2720,7 +2724,7 @@ static Value m_cemitter_emit_2_list_string(Value v_this, Value *args, int32_t co
                             Value v_theimport = alg_iterable_at(loop_85, at_85);
                             (void)v_theimport;
                             alg_root(&v_theimport, 1);
-                            if (alg_truthy(alg_hold((or_24 = alg_hold((q_87 = alg_hold(alg_property(v_this, "ClassesIn")), alg_invoke(q_87, "Contains", (Value[]){alg_hold(alg_str(v_theimport))}, 1))), !alg_truthy(or_24) ? or_24 : alg_hold((q_88 = alg_hold(alg_property(v_this, "UnitExports")), alg_invoke(q_88, "Contains", (Value[]){alg_hold(alg_str(v_theimport))}, 1))))))) {
+                            if (alg_truthy(alg_hold((or_25 = alg_hold((q_87 = alg_hold(alg_property(v_this, "ClassesIn")), alg_invoke(q_87, "Contains", (Value[]){alg_hold(alg_str(v_theimport))}, 1))), !alg_truthy(or_25) ? or_25 : alg_hold((q_88 = alg_hold(alg_property(v_this, "UnitExports")), alg_invoke(q_88, "Contains", (Value[]){alg_hold(alg_str(v_theimport))}, 1))))))) {
                                 {
                                     int32_t rt_1743 = alg_root_top;
                                     int32_t rh_1744 = alg_hold_top;
@@ -2803,7 +2807,7 @@ static Value m_cemitter_emit_2_list_string(Value v_this, Value *args, int32_t co
                             Value v_theimport = alg_iterable_at(loop_86, at_86);
                             (void)v_theimport;
                             alg_root(&v_theimport, 1);
-                            if (alg_truthy(alg_hold((or_25 = alg_hold((q_98 = alg_hold(alg_property(v_this, "ObjectsIn")), alg_invoke(q_98, "Contains", (Value[]){alg_hold(alg_str(v_theimport))}, 1))), !alg_truthy(or_25) ? or_25 : alg_hold((q_99 = alg_hold(alg_property(v_this, "UnitExports")), alg_invoke(q_99, "Contains", (Value[]){alg_hold(alg_str(v_theimport))}, 1))))))) {
+                            if (alg_truthy(alg_hold((or_26 = alg_hold((q_98 = alg_hold(alg_property(v_this, "ObjectsIn")), alg_invoke(q_98, "Contains", (Value[]){alg_hold(alg_str(v_theimport))}, 1))), !alg_truthy(or_26) ? or_26 : alg_hold((q_99 = alg_hold(alg_property(v_this, "UnitExports")), alg_invoke(q_99, "Contains", (Value[]){alg_hold(alg_str(v_theimport))}, 1))))))) {
                                 {
                                     int32_t rt_1755 = alg_root_top;
                                     int32_t rh_1756 = alg_hold_top;
@@ -2896,7 +2900,7 @@ static Value m_cemitter_emit_2_list_string(Value v_this, Value *args, int32_t co
                             alg_root(&v_thestmt, 1);
                             {
                                 int32_t rh_1766 = alg_hold_top;
-                                if (alg_truthy(alg_hold((or_26 = alg_is_class(v_thestmt, k_functionstmt), !alg_truthy(or_26) ? or_26 : alg_hold(alg_not(alg_hold(alg_invoke(v_this, "IsTest", (Value[]){v_thestmt}, 1)))))))) {
+                                if (alg_truthy(alg_hold((or_27 = alg_is_class(v_thestmt, k_functionstmt), !alg_truthy(or_27) ? or_27 : alg_hold(alg_not(alg_hold(alg_invoke(v_this, "IsTest", (Value[]){v_thestmt}, 1)))))))) {
                                     {
                                         int32_t rh_1767 = alg_hold_top;
                                         (void)(alg_hold((q_108 = alg_hold(alg_property(v_this, "Declarations")), alg_invoke(q_108, "Append", (Value[]){alg_hold(alg_add(alg_hold(alg_add(alg_hold(alg_invoke(v_this, "Prototype", (Value[]){v_thestmt}, 1)), alg_char_value(59))), alg_char_value(10)))}, 1))));
@@ -2935,7 +2939,7 @@ static Value m_cemitter_emit_2_list_string(Value v_this, Value *args, int32_t co
                             alg_root(&v_thestmt, 1);
                             {
                                 int32_t rh_1770 = alg_hold_top;
-                                if (alg_truthy(alg_hold((or_28 = alg_hold(alg_invoke(v_this, "RunsWhenTesting", (Value[]){v_thestmt}, 1)), alg_truthy(or_28) ? or_28 : alg_hold(alg_not((alg_hold((or_27 = alg_property(v_this, "EmitTests"), !alg_truthy(or_27) ? or_27 : v_ismain))))))))) {
+                                if (alg_truthy(alg_hold((or_29 = alg_hold(alg_invoke(v_this, "RunsWhenTesting", (Value[]){v_thestmt}, 1)), alg_truthy(or_29) ? or_29 : alg_hold(alg_not((alg_hold((or_28 = alg_property(v_this, "EmitTests"), !alg_truthy(or_28) ? or_28 : v_ismain))))))))) {
                                     {
                                         int32_t rh_1771 = alg_hold_top;
                                         if (alg_truthy(alg_hold(alg_invoke(v_this, "OpensAScope", (Value[]){v_thestmt}, 1)))) {
@@ -3484,7 +3488,7 @@ static Value m_cemitter_evaluate_1(Value v_this, Value *args, int32_t count) {
         }
     }
     alg_hold_top = rh_1812;
-    if (alg_truthy(alg_hold((or_29 = alg_hold(alg_invoke(v_this, "NeedsHold", (Value[]){v_theexpr}, 1)), !alg_truthy(or_29) ? or_29 : alg_hold(alg_not(alg_hold(alg_invoke(v_this, "VoidCall", (Value[]){v_text}, 1)))))))) {
+    if (alg_truthy(alg_hold((or_30 = alg_hold(alg_invoke(v_this, "NeedsHold", (Value[]){v_theexpr}, 1)), !alg_truthy(or_30) ? or_30 : alg_hold(alg_not(alg_hold(alg_invoke(v_this, "VoidCall", (Value[]){v_text}, 1)))))))) {
         Value ret_107 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("alg_hold("), v_text)), alg_char_value(41)));
         alg_root_top = rt_base;
         return ret_107;
@@ -3704,7 +3708,7 @@ static Value m_cemitter_refusebarebinding_1(Value v_this, Value *args, int32_t c
     (void)v_body;
     alg_root(&v_body, 1);
     int32_t rh_1820 = alg_hold_top;
-    if (alg_truthy(alg_hold((or_30 = alg_is_class(v_body, k_varstmt), alg_truthy(or_30) ? or_30 : alg_is_class(v_body, k_vargroupstmt))))) {
+    if (alg_truthy(alg_hold((or_31 = alg_is_class(v_body, k_varstmt), alg_truthy(or_31) ? or_31 : alg_is_class(v_body, k_vargroupstmt))))) {
         (void)(alg_hold(alg_invoke(v_this, "Unsupported", (Value[]){alg_literal("A 'var' as an unbraced branch or loop body")}, 1)));
     }
     alg_hold_top = rh_1820;
@@ -3741,25 +3745,25 @@ static Value m_cemitter_declaresnested_1_list(Value v_this, Value *args, int32_t
                     return ret_114;
                 }
                 alg_hold_top = rh_1824;
-                if (alg_truthy(alg_hold((or_31 = alg_is_class(v_thestmt, k_blockstmt), !alg_truthy(or_31) ? or_31 : alg_hold(alg_invoke(v_this, "DeclaresNested", (Value[]){alg_hold(alg_property(v_thestmt, "Statements"))}, 1)))))) {
+                if (alg_truthy(alg_hold((or_32 = alg_is_class(v_thestmt, k_blockstmt), !alg_truthy(or_32) ? or_32 : alg_hold(alg_invoke(v_this, "DeclaresNested", (Value[]){alg_hold(alg_property(v_thestmt, "Statements"))}, 1)))))) {
                     Value ret_115 = alg_bool(true);
                     alg_root_top = rt_base;
                     return ret_115;
                 }
                 alg_hold_top = rh_1824;
-                if (alg_truthy(alg_hold((or_32 = alg_is_class(v_thestmt, k_whilestmt), !alg_truthy(or_32) ? or_32 : alg_hold(alg_invoke(v_this, "DeclaresNested", (Value[]){alg_hold(alg_list_keep(alg_hold(alg_list()), alg_hold(alg_property(v_thestmt, "Body"))))}, 1)))))) {
+                if (alg_truthy(alg_hold((or_33 = alg_is_class(v_thestmt, k_whilestmt), !alg_truthy(or_33) ? or_33 : alg_hold(alg_invoke(v_this, "DeclaresNested", (Value[]){alg_hold(alg_list_keep(alg_hold(alg_list()), alg_hold(alg_property(v_thestmt, "Body"))))}, 1)))))) {
                     Value ret_116 = alg_bool(true);
                     alg_root_top = rt_base;
                     return ret_116;
                 }
                 alg_hold_top = rh_1824;
-                if (alg_truthy(alg_hold((or_33 = alg_is_class(v_thestmt, k_forinstmt), !alg_truthy(or_33) ? or_33 : alg_hold(alg_invoke(v_this, "DeclaresNested", (Value[]){alg_hold(alg_list_keep(alg_hold(alg_list()), alg_hold(alg_property(v_thestmt, "Body"))))}, 1)))))) {
+                if (alg_truthy(alg_hold((or_34 = alg_is_class(v_thestmt, k_forinstmt), !alg_truthy(or_34) ? or_34 : alg_hold(alg_invoke(v_this, "DeclaresNested", (Value[]){alg_hold(alg_list_keep(alg_hold(alg_list()), alg_hold(alg_property(v_thestmt, "Body"))))}, 1)))))) {
                     Value ret_117 = alg_bool(true);
                     alg_root_top = rt_base;
                     return ret_117;
                 }
                 alg_hold_top = rh_1824;
-                if (alg_truthy(alg_hold((or_34 = alg_is_class(v_thestmt, k_labelstmt), !alg_truthy(or_34) ? or_34 : alg_hold(alg_invoke(v_this, "DeclaresNested", (Value[]){alg_hold(alg_list_keep(alg_hold(alg_list()), alg_hold(alg_property(v_thestmt, "Inner"))))}, 1)))))) {
+                if (alg_truthy(alg_hold((or_35 = alg_is_class(v_thestmt, k_labelstmt), !alg_truthy(or_35) ? or_35 : alg_hold(alg_invoke(v_this, "DeclaresNested", (Value[]){alg_hold(alg_list_keep(alg_hold(alg_list()), alg_hold(alg_property(v_thestmt, "Inner"))))}, 1)))))) {
                     Value ret_118 = alg_bool(true);
                     alg_root_top = rt_base;
                     return ret_118;
@@ -3774,7 +3778,7 @@ static Value m_cemitter_declaresnested_1_list(Value v_this, Value *args, int32_t
                             return ret_119;
                         }
                         alg_hold_top = rh_1825;
-                        if (alg_truthy(alg_hold((or_35 = alg_hold(alg_not_equal(alg_hold(alg_property(v_thestmt, "ElseBranch")), alg_nil())), !alg_truthy(or_35) ? or_35 : alg_hold(alg_invoke(v_this, "DeclaresNested", (Value[]){alg_hold(alg_list_keep(alg_hold(alg_list()), alg_hold(alg_property(v_thestmt, "ElseBranch"))))}, 1)))))) {
+                        if (alg_truthy(alg_hold((or_36 = alg_hold(alg_not_equal(alg_hold(alg_property(v_thestmt, "ElseBranch")), alg_nil())), !alg_truthy(or_36) ? or_36 : alg_hold(alg_invoke(v_this, "DeclaresNested", (Value[]){alg_hold(alg_list_keep(alg_hold(alg_list()), alg_hold(alg_property(v_thestmt, "ElseBranch"))))}, 1)))))) {
                             Value ret_120 = alg_bool(true);
                             alg_root_top = rt_base;
                             return ret_120;
@@ -3888,7 +3892,7 @@ static Value m_cemitter_collectbindings_2_list_list(Value v_this, Value *args, i
                     (void)(alg_hold((q_0 = alg_hold(v_names), alg_invoke(v_this, "AddOnce", (Value[]){q_0, alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(v_thestmt, "Name")), "Lexeme"))))}, 2))));
                 }
                 alg_hold_top = rh_1834;
-                if (alg_truthy(alg_hold((or_37 = alg_hold((or_36 = alg_is_class(v_thestmt, k_functionstmt), !alg_truthy(or_36) ? or_36 : alg_hold(alg_not(alg_hold(alg_invoke(v_this, "IsTest", (Value[]){v_thestmt}, 1)))))), !alg_truthy(or_37) ? or_37 : alg_hold(alg_equal(alg_hold(alg_str(alg_hold(alg_property(v_thestmt, "Symbol")))), alg_literal(""))))))) {
+                if (alg_truthy(alg_hold((or_38 = alg_hold((or_37 = alg_is_class(v_thestmt, k_functionstmt), !alg_truthy(or_37) ? or_37 : alg_hold(alg_not(alg_hold(alg_invoke(v_this, "IsTest", (Value[]){v_thestmt}, 1)))))), !alg_truthy(or_38) ? or_38 : alg_hold(alg_equal(alg_hold(alg_str(alg_hold(alg_property(v_thestmt, "Symbol")))), alg_literal(""))))))) {
                     (void)(alg_hold((q_1 = alg_hold(v_names), alg_invoke(v_this, "AddOnce", (Value[]){q_1, alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(v_thestmt, "Name")), "Lexeme"))))}, 2))));
                 }
                 alg_hold_top = rh_1834;
@@ -4002,7 +4006,7 @@ static Value m_cemitter_opensascope_1(Value v_this, Value *args, int32_t count) 
     (void)v_thestmt;
     alg_root(&v_thestmt, 1);
     int32_t rh_1844 = alg_hold_top;
-    Value ret_131 = alg_hold((or_42 = alg_hold((or_41 = alg_hold((or_40 = alg_hold((or_39 = alg_hold((or_38 = alg_is_class(v_thestmt, k_blockstmt), alg_truthy(or_38) ? or_38 : alg_is_class(v_thestmt, k_whilestmt))), alg_truthy(or_39) ? or_39 : alg_is_class(v_thestmt, k_forinstmt))), alg_truthy(or_40) ? or_40 : alg_is_class(v_thestmt, k_ifstmt))), alg_truthy(or_41) ? or_41 : alg_is_class(v_thestmt, k_trystmt))), alg_truthy(or_42) ? or_42 : alg_is_class(v_thestmt, k_labelstmt)));
+    Value ret_131 = alg_hold((or_43 = alg_hold((or_42 = alg_hold((or_41 = alg_hold((or_40 = alg_hold((or_39 = alg_is_class(v_thestmt, k_blockstmt), alg_truthy(or_39) ? or_39 : alg_is_class(v_thestmt, k_whilestmt))), alg_truthy(or_40) ? or_40 : alg_is_class(v_thestmt, k_forinstmt))), alg_truthy(or_41) ? or_41 : alg_is_class(v_thestmt, k_ifstmt))), alg_truthy(or_42) ? or_42 : alg_is_class(v_thestmt, k_trystmt))), alg_truthy(or_43) ? or_43 : alg_is_class(v_thestmt, k_labelstmt)));
     alg_root_top = rt_base;
     return ret_131;
     alg_hold_top = rh_1844;
@@ -4318,19 +4322,19 @@ static Value m_cemitter_containstry_1_list(Value v_this, Value *args, int32_t co
                     return ret_156;
                 }
                 alg_hold_top = rh_1866;
-                if (alg_truthy(alg_hold((or_43 = alg_is_class(v_thestmt, k_blockstmt), !alg_truthy(or_43) ? or_43 : alg_hold(alg_invoke(v_this, "ContainsTry", (Value[]){alg_hold(alg_property(v_thestmt, "Statements"))}, 1)))))) {
+                if (alg_truthy(alg_hold((or_44 = alg_is_class(v_thestmt, k_blockstmt), !alg_truthy(or_44) ? or_44 : alg_hold(alg_invoke(v_this, "ContainsTry", (Value[]){alg_hold(alg_property(v_thestmt, "Statements"))}, 1)))))) {
                     Value ret_157 = alg_bool(true);
                     alg_root_top = rt_base;
                     return ret_157;
                 }
                 alg_hold_top = rh_1866;
-                if (alg_truthy(alg_hold((or_44 = alg_is_class(v_thestmt, k_whilestmt), !alg_truthy(or_44) ? or_44 : alg_hold(alg_invoke(v_this, "ContainsTry", (Value[]){alg_hold(alg_list_keep(alg_hold(alg_list()), alg_hold(alg_property(v_thestmt, "Body"))))}, 1)))))) {
+                if (alg_truthy(alg_hold((or_45 = alg_is_class(v_thestmt, k_whilestmt), !alg_truthy(or_45) ? or_45 : alg_hold(alg_invoke(v_this, "ContainsTry", (Value[]){alg_hold(alg_list_keep(alg_hold(alg_list()), alg_hold(alg_property(v_thestmt, "Body"))))}, 1)))))) {
                     Value ret_158 = alg_bool(true);
                     alg_root_top = rt_base;
                     return ret_158;
                 }
                 alg_hold_top = rh_1866;
-                if (alg_truthy(alg_hold((or_45 = alg_is_class(v_thestmt, k_forinstmt), !alg_truthy(or_45) ? or_45 : alg_hold(alg_invoke(v_this, "ContainsTry", (Value[]){alg_hold(alg_list_keep(alg_hold(alg_list()), alg_hold(alg_property(v_thestmt, "Body"))))}, 1)))))) {
+                if (alg_truthy(alg_hold((or_46 = alg_is_class(v_thestmt, k_forinstmt), !alg_truthy(or_46) ? or_46 : alg_hold(alg_invoke(v_this, "ContainsTry", (Value[]){alg_hold(alg_list_keep(alg_hold(alg_list()), alg_hold(alg_property(v_thestmt, "Body"))))}, 1)))))) {
                     Value ret_159 = alg_bool(true);
                     alg_root_top = rt_base;
                     return ret_159;
@@ -4345,7 +4349,7 @@ static Value m_cemitter_containstry_1_list(Value v_this, Value *args, int32_t co
                             return ret_160;
                         }
                         alg_hold_top = rh_1867;
-                        if (alg_truthy(alg_hold((or_46 = alg_hold(alg_not_equal(alg_hold(alg_property(v_thestmt, "ElseBranch")), alg_nil())), !alg_truthy(or_46) ? or_46 : alg_hold(alg_invoke(v_this, "ContainsTry", (Value[]){alg_hold(alg_list_keep(alg_hold(alg_list()), alg_hold(alg_property(v_thestmt, "ElseBranch"))))}, 1)))))) {
+                        if (alg_truthy(alg_hold((or_47 = alg_hold(alg_not_equal(alg_hold(alg_property(v_thestmt, "ElseBranch")), alg_nil())), !alg_truthy(or_47) ? or_47 : alg_hold(alg_invoke(v_this, "ContainsTry", (Value[]){alg_hold(alg_list_keep(alg_hold(alg_list()), alg_hold(alg_property(v_thestmt, "ElseBranch"))))}, 1)))))) {
                             Value ret_161 = alg_bool(true);
                             alg_root_top = rt_base;
                             return ret_161;
@@ -4730,7 +4734,7 @@ static Value m_cemitter_needshold_1(Value v_this, Value *args, int32_t count) {
     (void)v_theexpr;
     alg_root(&v_theexpr, 1);
     int32_t rh_1884 = alg_hold_top;
-    Value ret_195 = alg_hold(alg_not((alg_hold((or_51 = alg_hold((or_50 = alg_hold((or_49 = alg_hold((or_48 = alg_hold((or_47 = alg_is_class(v_theexpr, k_literalexpr), alg_truthy(or_47) ? or_47 : alg_is_class(v_theexpr, k_variableexpr))), alg_truthy(or_48) ? or_48 : alg_is_class(v_theexpr, k_thisexpr))), alg_truthy(or_49) ? or_49 : alg_is_class(v_theexpr, k_isexpr))), alg_truthy(or_50) ? or_50 : alg_is_class(v_theexpr, k_groupingexpr))), alg_truthy(or_51) ? or_51 : alg_is_class(v_theexpr, k_assignexpr))))));
+    Value ret_195 = alg_hold(alg_not((alg_hold((or_52 = alg_hold((or_51 = alg_hold((or_50 = alg_hold((or_49 = alg_hold((or_48 = alg_is_class(v_theexpr, k_literalexpr), alg_truthy(or_48) ? or_48 : alg_is_class(v_theexpr, k_variableexpr))), alg_truthy(or_49) ? or_49 : alg_is_class(v_theexpr, k_thisexpr))), alg_truthy(or_50) ? or_50 : alg_is_class(v_theexpr, k_isexpr))), alg_truthy(or_51) ? or_51 : alg_is_class(v_theexpr, k_groupingexpr))), alg_truthy(or_52) ? or_52 : alg_is_class(v_theexpr, k_assignexpr))))));
     alg_root_top = rt_base;
     return ret_195;
     alg_hold_top = rh_1884;
@@ -4790,7 +4794,7 @@ static Value m_cemitter_orderpure_1(Value v_this, Value *args, int32_t count) {
         return ret_202;
     }
     alg_hold_top = rh_1886;
-    Value ret_203 = alg_hold((or_53 = alg_hold((or_52 = alg_is_class(v_theexpr, k_literalexpr), alg_truthy(or_52) ? or_52 : alg_is_class(v_theexpr, k_variableexpr))), alg_truthy(or_53) ? or_53 : alg_is_class(v_theexpr, k_thisexpr)));
+    Value ret_203 = alg_hold((or_54 = alg_hold((or_53 = alg_is_class(v_theexpr, k_literalexpr), alg_truthy(or_53) ? or_53 : alg_is_class(v_theexpr, k_variableexpr))), alg_truthy(or_54) ? or_54 : alg_is_class(v_theexpr, k_thisexpr)));
     alg_root_top = rt_base;
     return ret_203;
     alg_hold_top = rh_1886;
@@ -4950,7 +4954,7 @@ static Value m_cemitter_inorder_2_list_list(Value v_this, Value *args, int32_t c
         alg_root_top = rt_1895;
     }
     alg_hold_top = rh_1894;
-    if (alg_truthy(alg_hold((or_54 = alg_hold(alg_less(v_live, alg_int(2))), alg_truthy(or_54) ? or_54 : alg_hold(alg_equal(v_impure, alg_int(0))))))) {
+    if (alg_truthy(alg_hold((or_55 = alg_hold(alg_less(v_live, alg_int(2))), alg_truthy(or_55) ? or_55 : alg_hold(alg_equal(v_impure, alg_int(0))))))) {
         {
             int32_t rh_1900 = alg_hold_top;
             {
@@ -4994,7 +4998,7 @@ static Value m_cemitter_inorder_2_list_list(Value v_this, Value *args, int32_t c
                 alg_safe_point();
                 {
                     int32_t rh_1906 = alg_hold_top;
-                    if (alg_truthy(alg_hold((or_55 = alg_hold(alg_less(v_i, v_last)), !alg_truthy(or_55) ? or_55 : alg_hold(alg_not(alg_hold(alg_invoke(v_this, "OrderConstant", (Value[]){alg_hold(alg_subscript_get(v_operands, v_i))}, 1)))))))) {
+                    if (alg_truthy(alg_hold((or_56 = alg_hold(alg_less(v_i, v_last)), !alg_truthy(or_56) ? or_56 : alg_hold(alg_not(alg_hold(alg_invoke(v_this, "OrderConstant", (Value[]){alg_hold(alg_subscript_get(v_operands, v_i))}, 1)))))))) {
                         {
                             int32_t rt_1907 = alg_root_top;
                             int32_t rh_1908 = alg_hold_top;
@@ -5131,7 +5135,7 @@ static Value m_cemitter_declareslocal_1_list(Value v_this, Value *args, int32_t 
             alg_root(&v_each, 1);
             {
                 int32_t rh_1917 = alg_hold_top;
-                if (alg_truthy(alg_hold((or_56 = alg_is_class(v_each, k_varstmt), alg_truthy(or_56) ? or_56 : alg_is_class(v_each, k_vargroupstmt))))) {
+                if (alg_truthy(alg_hold((or_57 = alg_is_class(v_each, k_varstmt), alg_truthy(or_57) ? or_57 : alg_is_class(v_each, k_vargroupstmt))))) {
                     Value ret_221 = alg_bool(true);
                     alg_root_top = rt_base;
                     return ret_221;
@@ -5143,8 +5147,8 @@ static Value m_cemitter_declareslocal_1_list(Value v_this, Value *args, int32_t 
                     return ret_222;
                 }
                 alg_hold_top = rh_1917;
-                if (alg_truthy(alg_hold((or_57 = alg_is_class(v_each, k_labelstmt), !alg_truthy(or_57) ? or_57 : alg_hold(alg_not_equal(alg_hold(alg_property(v_each, "Inner")), alg_nil())))))) {
-                    if (alg_truthy(alg_hold((or_58 = alg_is_class(alg_hold(alg_property(v_each, "Inner")), k_varstmt), alg_truthy(or_58) ? or_58 : alg_is_class(alg_hold(alg_property(v_each, "Inner")), k_vargroupstmt))))) {
+                if (alg_truthy(alg_hold((or_58 = alg_is_class(v_each, k_labelstmt), !alg_truthy(or_58) ? or_58 : alg_hold(alg_not_equal(alg_hold(alg_property(v_each, "Inner")), alg_nil())))))) {
+                    if (alg_truthy(alg_hold((or_59 = alg_is_class(alg_hold(alg_property(v_each, "Inner")), k_varstmt), alg_truthy(or_59) ? or_59 : alg_is_class(alg_hold(alg_property(v_each, "Inner")), k_vargroupstmt))))) {
                         Value ret_223 = alg_bool(true);
                         alg_root_top = rt_base;
                         return ret_223;
@@ -5225,7 +5229,7 @@ static Value m_cemitter_hoistcells_1_list(Value v_this, Value *args, int32_t cou
             alg_root(&v_thestmt, 1);
             {
                 int32_t rh_1922 = alg_hold_top;
-                if (alg_truthy(alg_hold((or_59 = alg_is_class(v_thestmt, k_varstmt), !alg_truthy(or_59) ? or_59 : alg_hold((q_0 = alg_hold(alg_property(v_this, "Boxed")), alg_invoke(q_0, "Contains", (Value[]){alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(v_thestmt, "Name")), "Lexeme"))))}, 1))))))) {
+                if (alg_truthy(alg_hold((or_60 = alg_is_class(v_thestmt, k_varstmt), !alg_truthy(or_60) ? or_60 : alg_hold((q_0 = alg_hold(alg_property(v_this, "Boxed")), alg_invoke(q_0, "Contains", (Value[]){alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(v_thestmt, "Name")), "Lexeme"))))}, 1))))))) {
                     {
                         int32_t rh_1923 = alg_hold_top;
                         (void)(alg_hold((q_1 = alg_hold(alg_property(v_this, "Locals")), alg_invoke(q_1, "Add", (Value[]){alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(v_thestmt, "Name")), "Lexeme"))))}, 1))));
@@ -5235,7 +5239,7 @@ static Value m_cemitter_hoistcells_1_list(Value v_this, Value *args, int32_t cou
                     }
                 }
                 alg_hold_top = rh_1922;
-                if (alg_truthy(alg_hold((or_62 = alg_hold((or_61 = alg_hold((or_60 = alg_is_class(v_thestmt, k_functionstmt), !alg_truthy(or_60) ? or_60 : alg_hold(alg_not(alg_hold(alg_invoke(v_this, "IsTest", (Value[]){v_thestmt}, 1)))))), !alg_truthy(or_61) ? or_61 : alg_hold(alg_equal(alg_hold(alg_str(alg_hold(alg_property(v_thestmt, "Symbol")))), alg_literal(""))))), !alg_truthy(or_62) ? or_62 : alg_hold((q_2 = alg_hold(alg_property(v_this, "Boxed")), alg_invoke(q_2, "Contains", (Value[]){alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(v_thestmt, "Name")), "Lexeme"))))}, 1))))))) {
+                if (alg_truthy(alg_hold((or_63 = alg_hold((or_62 = alg_hold((or_61 = alg_is_class(v_thestmt, k_functionstmt), !alg_truthy(or_61) ? or_61 : alg_hold(alg_not(alg_hold(alg_invoke(v_this, "IsTest", (Value[]){v_thestmt}, 1)))))), !alg_truthy(or_62) ? or_62 : alg_hold(alg_equal(alg_hold(alg_str(alg_hold(alg_property(v_thestmt, "Symbol")))), alg_literal(""))))), !alg_truthy(or_63) ? or_63 : alg_hold((q_2 = alg_hold(alg_property(v_this, "Boxed")), alg_invoke(q_2, "Contains", (Value[]){alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(v_thestmt, "Name")), "Lexeme"))))}, 1))))))) {
                     {
                         int32_t rh_1924 = alg_hold_top;
                         (void)(alg_hold((q_3 = alg_hold(alg_property(v_this, "Locals")), alg_invoke(q_3, "Add", (Value[]){alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(v_thestmt, "Name")), "Lexeme"))))}, 1))));
@@ -5492,7 +5496,7 @@ static Value m_cemitter_collectshadowarities_2_list_list(Value v_this, Value *ar
             {
                 int32_t rt_1947 = alg_root_top;
                 int32_t rh_1948 = alg_hold_top;
-                Value v_named = alg_hold((or_66 = alg_hold((or_65 = alg_hold((or_64 = alg_hold((or_63 = alg_is_class(v_thestmt, k_functionstmt), alg_truthy(or_63) ? or_63 : alg_is_class(v_thestmt, k_classstmt))), alg_truthy(or_64) ? or_64 : alg_is_class(v_thestmt, k_objectstmt))), alg_truthy(or_65) ? or_65 : alg_is_class(v_thestmt, k_varstmt))), alg_truthy(or_66) ? or_66 : alg_is_class(v_thestmt, k_enumstmt)));
+                Value v_named = alg_hold((or_67 = alg_hold((or_66 = alg_hold((or_65 = alg_hold((or_64 = alg_is_class(v_thestmt, k_functionstmt), alg_truthy(or_64) ? or_64 : alg_is_class(v_thestmt, k_classstmt))), alg_truthy(or_65) ? or_65 : alg_is_class(v_thestmt, k_objectstmt))), alg_truthy(or_66) ? or_66 : alg_is_class(v_thestmt, k_varstmt))), alg_truthy(or_67) ? or_67 : alg_is_class(v_thestmt, k_enumstmt)));
                 (void)v_named;
                 alg_root(&v_named, 1);
                 alg_hold_top = rh_1948;
@@ -5657,7 +5661,7 @@ static Value m_cemitter_variadic_1(Value v_this, Value *args, int32_t count) {
         return ret_246;
     }
     alg_hold_top = rh_1956;
-    Value ret_247 = alg_hold((or_67 = alg_hold(alg_equal(alg_hold(f_canonicaltype(NULL, (Value[]){alg_hold((q_2 = alg_hold(alg_property(v_thestmt, "ParamTypes")), alg_subscript_get(q_2, v_last)))}, 1)), alg_literal("List"))), !alg_truthy(or_67) ? or_67 : alg_hold(alg_not_equal(alg_hold(alg_str(alg_hold((q_3 = alg_hold(alg_property(v_thestmt, "ParamGenerics")), alg_subscript_get(q_3, v_last))))), alg_literal("")))));
+    Value ret_247 = alg_hold((or_68 = alg_hold(alg_equal(alg_hold(f_canonicaltype(NULL, (Value[]){alg_hold((q_2 = alg_hold(alg_property(v_thestmt, "ParamTypes")), alg_subscript_get(q_2, v_last)))}, 1)), alg_literal("List"))), !alg_truthy(or_68) ? or_68 : alg_hold(alg_not_equal(alg_hold(alg_str(alg_hold((q_3 = alg_hold(alg_property(v_thestmt, "ParamGenerics")), alg_subscript_get(q_3, v_last))))), alg_literal("")))));
     alg_root_top = rt_base;
     return ret_247;
     alg_hold_top = rh_1956;
@@ -5981,7 +5985,7 @@ static Value m_cemitter_emitmethod_2_string(Value v_this, Value *args, int32_t c
                             (void)v_declared;
                             alg_root(&v_declared, 1);
                             alg_hold_top = rh_1976;
-                            if (alg_truthy(alg_hold((or_68 = alg_hold(alg_not_equal(v_declared, alg_literal(""))), !alg_truthy(or_68) ? or_68 : alg_hold(alg_not_equal(v_declared, alg_literal("Any"))))))) {
+                            if (alg_truthy(alg_hold((or_69 = alg_hold(alg_not_equal(v_declared, alg_literal(""))), !alg_truthy(or_69) ? or_69 : alg_hold(alg_not_equal(v_declared, alg_literal("Any"))))))) {
                                 (void)((v_slot = alg_hold(alg_add(alg_hold((q_4 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("alg_widen("), v_slot)), alg_literal(", "))), alg_add(q_4, alg_hold(f_quotec(NULL, (Value[]){v_declared}, 1))))), alg_char_value(41)))));
                             }
                             alg_hold_top = rh_1976;
@@ -6182,7 +6186,7 @@ static Value m_cemitter_emitclass_5_string_list_list_boolean(Value v_this, Value
         alg_root_top = rt_1981;
     }
     alg_hold_top = rh_1980;
-    Value v_addid = alg_hold((or_69 = v_isobject, !alg_truthy(or_69) ? or_69 : alg_hold(alg_not(v_declaresid))));
+    Value v_addid = alg_hold((or_70 = v_isobject, !alg_truthy(or_70) ? or_70 : alg_hold(alg_not(v_declaresid))));
     (void)v_addid;
     alg_root(&v_addid, 1);
     alg_hold_top = rh_1980;
@@ -6274,14 +6278,14 @@ static Value m_cemitter_emitclass_5_string_list_list_boolean(Value v_this, Value
     alg_hold_top = rh_1980;
     (void)(alg_hold((q_12 = alg_hold(alg_property(v_this, "Shells")), alg_invoke(q_12, "Append", (Value[]){alg_hold(alg_add(alg_hold(alg_add(alg_hold((q_11 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("    "), v_handle)), alg_literal(" = alg_class("))), alg_add(q_11, alg_hold(f_quotec(NULL, (Value[]){v_name}, 1))))), alg_literal(", alg_nil());"))), alg_char_value(10)))}, 1))));
     alg_hold_top = rh_1980;
-    Value v_hoisted = alg_hold((or_70 = alg_hold(alg_equal(v_supername, alg_literal(""))), alg_truthy(or_70) ? or_70 : alg_hold((q_13 = alg_hold(alg_property(v_this, "OwnClasses")), alg_invoke(q_13, "Contains", (Value[]){alg_hold(f_foldcase(NULL, (Value[]){v_supername}, 1))}, 1)))));
+    Value v_hoisted = alg_hold((or_71 = alg_hold(alg_equal(v_supername, alg_literal(""))), alg_truthy(or_71) ? or_71 : alg_hold((q_13 = alg_hold(alg_property(v_this, "OwnClasses")), alg_invoke(q_13, "Contains", (Value[]){alg_hold(f_foldcase(NULL, (Value[]){v_supername}, 1))}, 1)))));
     (void)v_hoisted;
     alg_root(&v_hoisted, 1);
     alg_hold_top = rh_1980;
     if (alg_truthy(alg_hold(alg_not_equal(v_supername, alg_literal(""))))) {
         {
             int32_t rh_1990 = alg_hold_top;
-            if (alg_truthy(alg_hold((or_71 = alg_hold(alg_not(alg_hold((q_14 = alg_hold(alg_property(v_this, "Classes")), alg_invoke(q_14, "Contains", (Value[]){alg_hold(f_foldcase(NULL, (Value[]){v_supername}, 1))}, 1))))), !alg_truthy(or_71) ? or_71 : alg_hold(alg_not(alg_hold((q_15 = alg_hold(alg_property(v_this, "Objects")), alg_invoke(q_15, "Contains", (Value[]){alg_hold(f_foldcase(NULL, (Value[]){v_supername}, 1))}, 1))))))))) {
+            if (alg_truthy(alg_hold((or_72 = alg_hold(alg_not(alg_hold((q_14 = alg_hold(alg_property(v_this, "Classes")), alg_invoke(q_14, "Contains", (Value[]){alg_hold(f_foldcase(NULL, (Value[]){v_supername}, 1))}, 1))))), !alg_truthy(or_72) ? or_72 : alg_hold(alg_not(alg_hold((q_15 = alg_hold(alg_property(v_this, "Objects")), alg_invoke(q_15, "Contains", (Value[]){alg_hold(f_foldcase(NULL, (Value[]){v_supername}, 1))}, 1))))))))) {
                 alg_raise(alg_hold(alg_add(alg_hold(alg_add(alg_char_value(39), v_supername)), alg_literal("' is not a class."))));
             }
             alg_hold_top = rh_1990;
@@ -7562,7 +7566,7 @@ static Value m_cemitter_visitliteral_1_literalexpr(Value v_this, Value *args, in
     if (alg_truthy(alg_is_kind(v_value, ALG_KIND_INTEGER))) {
         {
             int32_t rh_2069 = alg_hold_top;
-            if (alg_truthy(alg_hold((or_72 = alg_hold(alg_greater(v_value, alg_int(9223372036854775807))), alg_truthy(or_72) ? or_72 : alg_hold((q_0 = alg_hold(v_value), alg_less(q_0, alg_hold(alg_negate(alg_int(9223372036854775807)))))))))) {
+            if (alg_truthy(alg_hold((or_73 = alg_hold(alg_greater(v_value, alg_int(9223372036854775807))), alg_truthy(or_73) ? or_73 : alg_hold((q_0 = alg_hold(v_value), alg_less(q_0, alg_hold(alg_negate(alg_int(9223372036854775807)))))))))) {
                 Value ret_303 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("alg_integer("), alg_hold(f_quotec(NULL, (Value[]){alg_hold(alg_str(v_value))}, 1)))), alg_char_value(41)));
                 alg_root_top = rt_base;
                 return ret_303;
@@ -7616,19 +7620,19 @@ static Value m_cemitter_visitvariableexpr_1_variableexpr(Value v_this, Value *ar
     alg_hold_top = rh_2070;
     (void)((v_name = alg_hold(alg_invoke(v_this, "Spelled", (Value[]){alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(v_theexpr, "Name")), "Lexeme"))))}, 1))));
     alg_hold_top = rh_2070;
-    if (alg_truthy(alg_hold((or_73 = alg_hold(alg_invoke(alg_property(v_this, "Captured"), "Contains", (Value[]){v_name}, 1)), alg_truthy(or_73) ? or_73 : alg_hold(alg_invoke(alg_property(v_this, "Boxed"), "Contains", (Value[]){v_name}, 1)))))) {
+    if (alg_truthy(alg_hold((or_74 = alg_hold(alg_invoke(alg_property(v_this, "Captured"), "Contains", (Value[]){v_name}, 1)), alg_truthy(or_74) ? or_74 : alg_hold(alg_invoke(alg_property(v_this, "Boxed"), "Contains", (Value[]){v_name}, 1)))))) {
         Value ret_309 = alg_hold(alg_invoke(v_this, "Read", (Value[]){v_name}, 1));
         alg_root_top = rt_base;
         return ret_309;
     }
     alg_hold_top = rh_2070;
-    if (alg_truthy(alg_hold((or_76 = alg_hold((or_75 = alg_hold((or_74 = alg_hold(alg_not_equal(alg_property(v_this, "CurrentClass"), alg_literal(""))), !alg_truthy(or_74) ? or_74 : alg_hold(alg_not(alg_hold(alg_invoke(alg_property(v_this, "Locals"), "Contains", (Value[]){v_name}, 1)))))), !alg_truthy(or_75) ? or_75 : alg_hold(alg_not(alg_hold(alg_invoke(v_this, "VisibleGlobal", (Value[]){v_name}, 1)))))), !alg_truthy(or_76) ? or_76 : alg_hold((q_0 = alg_hold(alg_property(v_this, "VisibleFields")), alg_invoke(q_0, "Contains", (Value[]){alg_hold(f_foldcase(NULL, (Value[]){v_name}, 1))}, 1))))))) {
+    if (alg_truthy(alg_hold((or_77 = alg_hold((or_76 = alg_hold((or_75 = alg_hold(alg_not_equal(alg_property(v_this, "CurrentClass"), alg_literal(""))), !alg_truthy(or_75) ? or_75 : alg_hold(alg_not(alg_hold(alg_invoke(alg_property(v_this, "Locals"), "Contains", (Value[]){v_name}, 1)))))), !alg_truthy(or_76) ? or_76 : alg_hold(alg_not(alg_hold(alg_invoke(v_this, "VisibleGlobal", (Value[]){v_name}, 1)))))), !alg_truthy(or_77) ? or_77 : alg_hold((q_0 = alg_hold(alg_property(v_this, "VisibleFields")), alg_invoke(q_0, "Contains", (Value[]){alg_hold(f_foldcase(NULL, (Value[]){v_name}, 1))}, 1))))))) {
         Value ret_310 = alg_hold(alg_add(alg_hold((q_1 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("alg_property("), alg_hold(alg_invoke(v_this, "ThisRef", NULL, 0)))), alg_literal(", "))), alg_add(q_1, alg_hold(f_quotec(NULL, (Value[]){v_name}, 1))))), alg_char_value(41)));
         alg_root_top = rt_base;
         return ret_310;
     }
     alg_hold_top = rh_2070;
-    if (alg_truthy(alg_hold((or_77 = alg_hold(alg_not(alg_hold(alg_invoke(alg_property(v_this, "Locals"), "Contains", (Value[]){v_name}, 1)))), !alg_truthy(or_77) ? or_77 : alg_hold(alg_not(alg_hold(alg_invoke(v_this, "OwnGlobal", (Value[]){v_name}, 1)))))))) {
+    if (alg_truthy(alg_hold((or_78 = alg_hold(alg_not(alg_hold(alg_invoke(alg_property(v_this, "Locals"), "Contains", (Value[]){v_name}, 1)))), !alg_truthy(or_78) ? or_78 : alg_hold(alg_not(alg_hold(alg_invoke(v_this, "OwnGlobal", (Value[]){v_name}, 1)))))))) {
         {
             int32_t rh_2071 = alg_hold_top;
             if (alg_truthy(alg_hold(alg_invoke(alg_property(v_this, "AmbiguousMembers"), "Contains", (Value[]){v_name}, 1)))) {
@@ -7672,7 +7676,7 @@ static Value m_cemitter_visitvariableexpr_1_variableexpr(Value v_this, Value *ar
     alg_hold_top = rh_2070;
     (void)(alg_hold(alg_invoke(v_this, "Unreachable", (Value[]){v_name}, 1)));
     alg_hold_top = rh_2070;
-    if (alg_truthy(alg_hold((or_80 = alg_hold((or_79 = alg_hold((or_78 = alg_hold(alg_not(alg_hold(alg_invoke(alg_property(v_this, "Locals"), "Contains", (Value[]){v_name}, 1)))), !alg_truthy(or_78) ? or_78 : alg_hold(alg_not(alg_hold(alg_invoke(alg_property(v_this, "Globals"), "Contains", (Value[]){v_name}, 1)))))), !alg_truthy(or_79) ? or_79 : alg_hold(alg_not(alg_hold((q_6 = alg_hold(alg_property(v_this, "Classes")), alg_invoke(q_6, "Contains", (Value[]){alg_hold(f_foldcase(NULL, (Value[]){v_name}, 1))}, 1))))))), !alg_truthy(or_80) ? or_80 : alg_hold(alg_not(alg_hold((q_7 = alg_hold(alg_property(v_this, "Objects")), alg_invoke(q_7, "Contains", (Value[]){alg_hold(f_foldcase(NULL, (Value[]){v_name}, 1))}, 1))))))))) {
+    if (alg_truthy(alg_hold((or_81 = alg_hold((or_80 = alg_hold((or_79 = alg_hold(alg_not(alg_hold(alg_invoke(alg_property(v_this, "Locals"), "Contains", (Value[]){v_name}, 1)))), !alg_truthy(or_79) ? or_79 : alg_hold(alg_not(alg_hold(alg_invoke(alg_property(v_this, "Globals"), "Contains", (Value[]){v_name}, 1)))))), !alg_truthy(or_80) ? or_80 : alg_hold(alg_not(alg_hold((q_6 = alg_hold(alg_property(v_this, "Classes")), alg_invoke(q_6, "Contains", (Value[]){alg_hold(f_foldcase(NULL, (Value[]){v_name}, 1))}, 1))))))), !alg_truthy(or_81) ? or_81 : alg_hold(alg_not(alg_hold((q_7 = alg_hold(alg_property(v_this, "Objects")), alg_invoke(q_7, "Contains", (Value[]){alg_hold(f_foldcase(NULL, (Value[]){v_name}, 1))}, 1))))))))) {
         {
             int32_t rh_2072 = alg_hold_top;
             if (alg_truthy(alg_hold(alg_not(alg_hold(alg_invoke(alg_property(v_this, "ShadowNames"), "Contains", (Value[]){v_name}, 1)))))) {
@@ -7700,7 +7704,7 @@ static Value m_cemitter_visitvariableexpr_1_variableexpr(Value v_this, Value *ar
         }
     }
     alg_hold_top = rh_2070;
-    if (alg_truthy(alg_hold((or_82 = alg_hold((or_81 = alg_hold((q_9 = alg_hold(alg_property(v_this, "Classes")), alg_invoke(q_9, "Contains", (Value[]){alg_hold(f_foldcase(NULL, (Value[]){v_name}, 1))}, 1))), !alg_truthy(or_81) ? or_81 : alg_hold(alg_not(alg_hold(alg_invoke(alg_property(v_this, "Locals"), "Contains", (Value[]){v_name}, 1)))))), !alg_truthy(or_82) ? or_82 : alg_hold(alg_not(alg_hold(alg_invoke(alg_property(v_this, "Globals"), "Contains", (Value[]){v_name}, 1)))))))) {
+    if (alg_truthy(alg_hold((or_83 = alg_hold((or_82 = alg_hold((q_9 = alg_hold(alg_property(v_this, "Classes")), alg_invoke(q_9, "Contains", (Value[]){alg_hold(f_foldcase(NULL, (Value[]){v_name}, 1))}, 1))), !alg_truthy(or_82) ? or_82 : alg_hold(alg_not(alg_hold(alg_invoke(alg_property(v_this, "Locals"), "Contains", (Value[]){v_name}, 1)))))), !alg_truthy(or_83) ? or_83 : alg_hold(alg_not(alg_hold(alg_invoke(alg_property(v_this, "Globals"), "Contains", (Value[]){v_name}, 1)))))))) {
         {
             int32_t rh_2075 = alg_hold_top;
             if (alg_truthy(alg_hold((q_10 = alg_hold(alg_property(v_this, "VisibleClasses")), alg_invoke(q_10, "Contains", (Value[]){alg_hold(f_foldcase(NULL, (Value[]){v_name}, 1))}, 1))))) {
@@ -7797,7 +7801,7 @@ static Value m_cemitter_visibleglobal_1_string(Value v_this, Value *args, int32_
         return ret_329;
     }
     alg_hold_top = rh_2078;
-    Value ret_330 = alg_hold((or_83 = alg_hold(alg_invoke(alg_property(v_this, "Globals"), "Contains", (Value[]){v_name}, 1)), !alg_truthy(or_83) ? or_83 : alg_hold(alg_invoke(alg_property(v_this, "ShadowNames"), "Contains", (Value[]){v_name}, 1))));
+    Value ret_330 = alg_hold((or_84 = alg_hold(alg_invoke(alg_property(v_this, "Globals"), "Contains", (Value[]){v_name}, 1)), !alg_truthy(or_84) ? or_84 : alg_hold(alg_invoke(alg_property(v_this, "ShadowNames"), "Contains", (Value[]){v_name}, 1))));
     alg_root_top = rt_base;
     return ret_330;
     alg_hold_top = rh_2078;
@@ -7942,7 +7946,7 @@ static Value m_cemitter_missing_2_string_token(Value v_this, Value *args, int32_
     (void)v_key;
     alg_root(&v_key, 1);
     alg_hold_top = rh_2086;
-    if (alg_truthy(alg_hold((or_84 = alg_hold(alg_not(alg_property(v_this, "EmitTests"))), !alg_truthy(or_84) ? or_84 : alg_hold(alg_invoke(v_this, "IsAssertion", (Value[]){v_name}, 1)))))) {
+    if (alg_truthy(alg_hold((or_85 = alg_hold(alg_not(alg_property(v_this, "EmitTests"))), !alg_truthy(or_85) ? or_85 : alg_hold(alg_invoke(v_this, "IsAssertion", (Value[]){v_name}, 1)))))) {
         Value ret_342 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("(alg_error("), alg_hold(f_quotec(NULL, (Value[]){alg_hold(alg_invoke(v_this, "MissingName", (Value[]){v_name}, 1))}, 1)))), alg_literal("), alg_nil())")));
         alg_root_top = rt_base;
         return ret_342;
@@ -8096,7 +8100,7 @@ static Value m_cemitter_boundvalue_3_string(Value v_this, Value *args, int32_t c
     (void)v_actual;
     alg_root(&v_actual, 1);
     int32_t rh_2093 = alg_hold_top;
-    if (alg_truthy(alg_hold((or_85 = alg_hold(alg_equal(alg_hold(alg_str(v_declared)), alg_literal(""))), alg_truthy(or_85) ? or_85 : alg_hold(alg_equal(alg_hold(alg_str(v_declared)), alg_literal("Any"))))))) {
+    if (alg_truthy(alg_hold((or_86 = alg_hold(alg_equal(alg_hold(alg_str(v_declared)), alg_literal(""))), alg_truthy(or_86) ? or_86 : alg_hold(alg_equal(alg_hold(alg_str(v_declared)), alg_literal("Any"))))))) {
         Value ret_357 = alg_hold(alg_str(v_value));
         alg_root_top = rt_base;
         return ret_357;
@@ -8130,7 +8134,7 @@ static Value m_cemitter_elidable_2(Value v_this, Value *args, int32_t count) {
     (void)v_actual;
     alg_root(&v_actual, 1);
     int32_t rh_2094 = alg_hold_top;
-    if (alg_truthy(alg_hold((or_86 = alg_hold(alg_equal(alg_hold(alg_str(v_actual)), alg_literal(""))), alg_truthy(or_86) ? or_86 : alg_hold(alg_equal(alg_hold(alg_str(v_actual)), alg_literal("Any"))))))) {
+    if (alg_truthy(alg_hold((or_87 = alg_hold(alg_equal(alg_hold(alg_str(v_actual)), alg_literal(""))), alg_truthy(or_87) ? or_87 : alg_hold(alg_equal(alg_hold(alg_str(v_actual)), alg_literal("Any"))))))) {
         Value ret_361 = alg_bool(false);
         alg_root_top = rt_base;
         return ret_361;
@@ -8171,13 +8175,13 @@ static Value m_cemitter_visitassignexpr_1_assignexpr(Value v_this, Value *args, 
     (void)v_written;
     alg_root(&v_written, 1);
     alg_hold_top = rh_2095;
-    if (alg_truthy(alg_hold((or_87 = alg_hold(alg_invoke(alg_property(v_this, "Captured"), "Contains", (Value[]){v_name}, 1)), alg_truthy(or_87) ? or_87 : alg_hold(alg_invoke(alg_property(v_this, "Boxed"), "Contains", (Value[]){v_name}, 1)))))) {
+    if (alg_truthy(alg_hold((or_88 = alg_hold(alg_invoke(alg_property(v_this, "Captured"), "Contains", (Value[]){v_name}, 1)), alg_truthy(or_88) ? or_88 : alg_hold(alg_invoke(alg_property(v_this, "Boxed"), "Contains", (Value[]){v_name}, 1)))))) {
         Value ret_365 = alg_hold(alg_add(alg_hold((q_2 = alg_hold(alg_add(alg_hold(alg_add(alg_char_value(40), alg_hold(alg_invoke(v_this, "Read", (Value[]){v_name}, 1)))), alg_literal(" = "))), alg_add(q_2, v_written))), alg_char_value(41)));
         alg_root_top = rt_base;
         return ret_365;
     }
     alg_hold_top = rh_2095;
-    if (alg_truthy(alg_hold((or_90 = alg_hold((or_89 = alg_hold((or_88 = alg_hold(alg_not_equal(alg_property(v_this, "CurrentClass"), alg_literal(""))), !alg_truthy(or_88) ? or_88 : alg_hold(alg_not(alg_hold(alg_invoke(alg_property(v_this, "Locals"), "Contains", (Value[]){v_name}, 1)))))), !alg_truthy(or_89) ? or_89 : alg_hold(alg_not(alg_hold(alg_invoke(v_this, "VisibleGlobal", (Value[]){v_name}, 1)))))), !alg_truthy(or_90) ? or_90 : alg_hold((q_3 = alg_hold(alg_property(v_this, "VisibleFields")), alg_invoke(q_3, "Contains", (Value[]){alg_hold(f_foldcase(NULL, (Value[]){v_name}, 1))}, 1))))))) {
+    if (alg_truthy(alg_hold((or_91 = alg_hold((or_90 = alg_hold((or_89 = alg_hold(alg_not_equal(alg_property(v_this, "CurrentClass"), alg_literal(""))), !alg_truthy(or_89) ? or_89 : alg_hold(alg_not(alg_hold(alg_invoke(alg_property(v_this, "Locals"), "Contains", (Value[]){v_name}, 1)))))), !alg_truthy(or_90) ? or_90 : alg_hold(alg_not(alg_hold(alg_invoke(v_this, "VisibleGlobal", (Value[]){v_name}, 1)))))), !alg_truthy(or_91) ? or_91 : alg_hold((q_3 = alg_hold(alg_property(v_this, "VisibleFields")), alg_invoke(q_3, "Contains", (Value[]){alg_hold(f_foldcase(NULL, (Value[]){v_name}, 1))}, 1))))))) {
         Value ret_366 = alg_hold(alg_add(alg_hold((q_5 = alg_hold(alg_add(alg_hold((q_4 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("alg_set_property("), alg_hold(alg_invoke(v_this, "ThisRef", NULL, 0)))), alg_literal(", "))), alg_add(q_4, alg_hold(f_quotec(NULL, (Value[]){v_name}, 1))))), alg_literal(", "))), alg_add(q_5, v_written))), alg_char_value(41)));
         alg_root_top = rt_base;
         return ret_366;
@@ -9026,7 +9030,7 @@ static Value m_cemitter_isassertion_1_string(Value v_this, Value *args, int32_t 
     alg_hold_top = rh_2135;
     (void)((v_folded = alg_hold(f_foldcase(NULL, (Value[]){v_name}, 1))));
     alg_hold_top = rh_2135;
-    Value ret_431 = alg_hold((or_92 = alg_hold((or_91 = alg_hold(alg_equal(v_folded, alg_literal("asserttrue"))), alg_truthy(or_91) ? or_91 : alg_hold(alg_equal(v_folded, alg_literal("assertequal"))))), alg_truthy(or_92) ? or_92 : alg_hold(alg_equal(v_folded, alg_literal("fail")))));
+    Value ret_431 = alg_hold((or_93 = alg_hold((or_92 = alg_hold(alg_equal(v_folded, alg_literal("asserttrue"))), alg_truthy(or_92) ? or_92 : alg_hold(alg_equal(v_folded, alg_literal("assertequal"))))), alg_truthy(or_93) ? or_93 : alg_hold(alg_equal(v_folded, alg_literal("fail")))));
     alg_root_top = rt_base;
     return ret_431;
     alg_hold_top = rh_2135;
@@ -9108,7 +9112,7 @@ static Value m_cemitter_emitbuiltinthunk_3_string_string_list(Value v_this, Valu
     alg_hold_top = rh_2138;
     (void)(alg_hold((q_1 = alg_hold(alg_property(v_this, "Functions")), alg_invoke(q_1, "Append", (Value[]){alg_hold(alg_add(alg_literal("    (void)cells;"), alg_char_value(10)))}, 1))));
     alg_hold_top = rh_2138;
-    if (alg_truthy(alg_hold((or_94 = alg_hold((or_93 = alg_hold(alg_equal(v_folded, alg_literal("write"))), alg_truthy(or_93) ? or_93 : alg_hold(alg_equal(v_folded, alg_literal("writeln"))))), alg_truthy(or_94) ? or_94 : alg_hold(alg_equal(v_folded, alg_literal("errorln"))))))) {
+    if (alg_truthy(alg_hold((or_95 = alg_hold((or_94 = alg_hold(alg_equal(v_folded, alg_literal("write"))), alg_truthy(or_94) ? or_94 : alg_hold(alg_equal(v_folded, alg_literal("writeln"))))), alg_truthy(or_95) ? or_95 : alg_hold(alg_equal(v_folded, alg_literal("errorln"))))))) {
         {
             int32_t rh_2139 = alg_hold_top;
             if (alg_truthy(alg_hold(alg_equal(v_folded, alg_literal("writeln"))))) {
@@ -9232,7 +9236,7 @@ static Value m_cemitter_voidbuiltin_1_string(Value v_this, Value *args, int32_t 
     alg_hold_top = rh_2149;
     (void)((v_folded = alg_hold(f_foldcase(NULL, (Value[]){v_name}, 1))));
     alg_hold_top = rh_2149;
-    Value ret_438 = alg_hold((or_97 = alg_hold((or_96 = alg_hold((or_95 = alg_hold(alg_equal(v_folded, alg_literal("write"))), alg_truthy(or_95) ? or_95 : alg_hold(alg_equal(v_folded, alg_literal("writeln"))))), alg_truthy(or_96) ? or_96 : alg_hold(alg_equal(v_folded, alg_literal("errorln"))))), alg_truthy(or_97) ? or_97 : alg_hold(alg_equal(v_folded, alg_literal("halt")))));
+    Value ret_438 = alg_hold((or_98 = alg_hold((or_97 = alg_hold((or_96 = alg_hold(alg_equal(v_folded, alg_literal("write"))), alg_truthy(or_96) ? or_96 : alg_hold(alg_equal(v_folded, alg_literal("writeln"))))), alg_truthy(or_97) ? or_97 : alg_hold(alg_equal(v_folded, alg_literal("errorln"))))), alg_truthy(or_98) ? or_98 : alg_hold(alg_equal(v_folded, alg_literal("halt")))));
     alg_root_top = rt_base;
     return ret_438;
     alg_hold_top = rh_2149;
@@ -9528,7 +9532,7 @@ static Value m_cemitter_joiningbuiltin_2_string_list(Value v_this, Value *args, 
     alg_hold_top = rh_2152;
     (void)((v_one = alg_hold(alg_invoke(v_this, "Builtin", (Value[]){v_name, alg_int(1)}, 2))));
     alg_hold_top = rh_2152;
-    if (alg_truthy(alg_hold((or_99 = alg_hold((or_98 = alg_hold(alg_not_equal(v_one, alg_literal("alg_writeln"))), !alg_truthy(or_98) ? or_98 : alg_hold(alg_not_equal(v_one, alg_literal("alg_write"))))), !alg_truthy(or_99) ? or_99 : alg_hold(alg_not_equal(v_one, alg_literal("alg_stderr_line"))))))) {
+    if (alg_truthy(alg_hold((or_100 = alg_hold((or_99 = alg_hold(alg_not_equal(v_one, alg_literal("alg_writeln"))), !alg_truthy(or_99) ? or_99 : alg_hold(alg_not_equal(v_one, alg_literal("alg_write"))))), !alg_truthy(or_100) ? or_100 : alg_hold(alg_not_equal(v_one, alg_literal("alg_stderr_line"))))))) {
         Value ret_481 = alg_literal("");
         alg_root_top = rt_base;
         return ret_481;
@@ -10033,7 +10037,7 @@ static Value m_cemitter_exportednames_1_emitunit(Value v_this, Value *args, int3
             alg_root(&v_thestmt, 1);
             {
                 int32_t rh_2185 = alg_hold_top;
-                if (alg_truthy(alg_hold((or_100 = alg_is_class(v_thestmt, k_functionstmt), !alg_truthy(or_100) ? or_100 : alg_hold(alg_not(alg_hold(alg_invoke(v_this, "IsTest", (Value[]){v_thestmt}, 1)))))))) {
+                if (alg_truthy(alg_hold((or_101 = alg_is_class(v_thestmt, k_functionstmt), !alg_truthy(or_101) ? or_101 : alg_hold(alg_not(alg_hold(alg_invoke(v_this, "IsTest", (Value[]){v_thestmt}, 1)))))))) {
                     (void)(alg_hold((q_0 = alg_hold(v_names), alg_invoke(q_0, "Add", (Value[]){alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(v_thestmt, "Name")), "Lexeme"))))}, 1))));
                 }
                 alg_hold_top = rh_2185;
@@ -10123,55 +10127,55 @@ static Value m_cemitter_constructorfor_3_string_list_string(Value v_this, Value 
     (void)v_joined;
     alg_root(&v_joined, 1);
     int32_t rh_2191 = alg_hold_top;
-    if (alg_truthy(alg_hold((or_101 = alg_hold(alg_equal(v_name, alg_literal("List"))), !alg_truthy(or_101) ? or_101 : alg_hold(alg_equal(alg_hold(alg_property(v_arguments, "Length")), alg_int(0))))))) {
+    if (alg_truthy(alg_hold((or_102 = alg_hold(alg_equal(v_name, alg_literal("List"))), !alg_truthy(or_102) ? or_102 : alg_hold(alg_equal(alg_hold(alg_property(v_arguments, "Length")), alg_int(0))))))) {
         Value ret_525 = alg_literal("alg_list()");
         alg_root_top = rt_base;
         return ret_525;
     }
     alg_hold_top = rh_2191;
-    if (alg_truthy(alg_hold((or_102 = alg_hold(alg_equal(v_name, alg_literal("Map"))), !alg_truthy(or_102) ? or_102 : alg_hold(alg_equal(alg_hold(alg_property(v_arguments, "Length")), alg_int(0))))))) {
+    if (alg_truthy(alg_hold((or_103 = alg_hold(alg_equal(v_name, alg_literal("Map"))), !alg_truthy(or_103) ? or_103 : alg_hold(alg_equal(alg_hold(alg_property(v_arguments, "Length")), alg_int(0))))))) {
         Value ret_526 = alg_literal("alg_map()");
         alg_root_top = rt_base;
         return ret_526;
     }
     alg_hold_top = rh_2191;
-    if (alg_truthy(alg_hold((or_103 = alg_hold(alg_equal(v_name, alg_literal("Stack"))), !alg_truthy(or_103) ? or_103 : alg_hold(alg_equal(alg_hold(alg_property(v_arguments, "Length")), alg_int(0))))))) {
+    if (alg_truthy(alg_hold((or_104 = alg_hold(alg_equal(v_name, alg_literal("Stack"))), !alg_truthy(or_104) ? or_104 : alg_hold(alg_equal(alg_hold(alg_property(v_arguments, "Length")), alg_int(0))))))) {
         Value ret_527 = alg_literal("alg_stack()");
         alg_root_top = rt_base;
         return ret_527;
     }
     alg_hold_top = rh_2191;
-    if (alg_truthy(alg_hold((or_104 = alg_hold(alg_equal(v_name, alg_literal("Set"))), !alg_truthy(or_104) ? or_104 : alg_hold(alg_equal(alg_hold(alg_property(v_arguments, "Length")), alg_int(0))))))) {
+    if (alg_truthy(alg_hold((or_105 = alg_hold(alg_equal(v_name, alg_literal("Set"))), !alg_truthy(or_105) ? or_105 : alg_hold(alg_equal(alg_hold(alg_property(v_arguments, "Length")), alg_int(0))))))) {
         Value ret_528 = alg_literal("alg_set()");
         alg_root_top = rt_base;
         return ret_528;
     }
     alg_hold_top = rh_2191;
-    if (alg_truthy(alg_hold((or_105 = alg_hold(alg_equal(v_name, alg_literal("Set"))), !alg_truthy(or_105) ? or_105 : alg_hold(alg_equal(alg_hold(alg_property(v_arguments, "Length")), alg_int(1))))))) {
+    if (alg_truthy(alg_hold((or_106 = alg_hold(alg_equal(v_name, alg_literal("Set"))), !alg_truthy(or_106) ? or_106 : alg_hold(alg_equal(alg_hold(alg_property(v_arguments, "Length")), alg_int(1))))))) {
         Value ret_529 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("alg_set_of("), v_joined)), alg_char_value(41)));
         alg_root_top = rt_base;
         return ret_529;
     }
     alg_hold_top = rh_2191;
-    if (alg_truthy(alg_hold((or_106 = alg_hold(alg_equal(v_name, alg_literal("Array"))), !alg_truthy(or_106) ? or_106 : alg_hold(alg_equal(alg_hold(alg_property(v_arguments, "Length")), alg_int(1))))))) {
+    if (alg_truthy(alg_hold((or_107 = alg_hold(alg_equal(v_name, alg_literal("Array"))), !alg_truthy(or_107) ? or_107 : alg_hold(alg_equal(alg_hold(alg_property(v_arguments, "Length")), alg_int(1))))))) {
         Value ret_530 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("alg_array("), v_joined)), alg_char_value(41)));
         alg_root_top = rt_base;
         return ret_530;
     }
     alg_hold_top = rh_2191;
-    if (alg_truthy(alg_hold((or_107 = alg_hold(alg_equal(v_name, alg_literal("TextFile"))), !alg_truthy(or_107) ? or_107 : alg_hold(alg_equal(alg_hold(alg_property(v_arguments, "Length")), alg_int(0))))))) {
+    if (alg_truthy(alg_hold((or_108 = alg_hold(alg_equal(v_name, alg_literal("TextFile"))), !alg_truthy(or_108) ? or_108 : alg_hold(alg_equal(alg_hold(alg_property(v_arguments, "Length")), alg_int(0))))))) {
         Value ret_531 = alg_literal("alg_text_file()");
         alg_root_top = rt_base;
         return ret_531;
     }
     alg_hold_top = rh_2191;
-    if (alg_truthy(alg_hold((or_108 = alg_hold(alg_equal(v_name, alg_literal("Buffer"))), !alg_truthy(or_108) ? or_108 : alg_hold(alg_equal(alg_hold(alg_property(v_arguments, "Length")), alg_int(0))))))) {
+    if (alg_truthy(alg_hold((or_109 = alg_hold(alg_equal(v_name, alg_literal("Buffer"))), !alg_truthy(or_109) ? or_109 : alg_hold(alg_equal(alg_hold(alg_property(v_arguments, "Length")), alg_int(0))))))) {
         Value ret_532 = alg_literal("alg_buffer(alg_int(0))");
         alg_root_top = rt_base;
         return ret_532;
     }
     alg_hold_top = rh_2191;
-    if (alg_truthy(alg_hold((or_109 = alg_hold(alg_equal(v_name, alg_literal("Buffer"))), !alg_truthy(or_109) ? or_109 : alg_hold(alg_equal(alg_hold(alg_property(v_arguments, "Length")), alg_int(1))))))) {
+    if (alg_truthy(alg_hold((or_110 = alg_hold(alg_equal(v_name, alg_literal("Buffer"))), !alg_truthy(or_110) ? or_110 : alg_hold(alg_equal(alg_hold(alg_property(v_arguments, "Length")), alg_int(1))))))) {
         Value ret_533 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("alg_buffer("), v_joined)), alg_char_value(41)));
         alg_root_top = rt_base;
         return ret_533;
@@ -10208,7 +10212,7 @@ static Value m_cemitter_unitcall_5_string_string_list_string_list(Value v_this, 
     (void)v_names;
     alg_root(&v_names, 1);
     int32_t rh_2192 = alg_hold_top;
-    if (alg_truthy(alg_hold((or_110 = alg_hold(alg_invoke(alg_property(v_this, "UnitExports"), "Contains", (Value[]){v_unit}, 1)), !alg_truthy(or_110) ? or_110 : alg_hold(alg_not(alg_hold((q_0 = alg_hold((alg_hold(alg_cast_kind(alg_invoke(alg_property(v_this, "UnitExports"), "Get", (Value[]){v_unit}, 1), ALG_KIND_SET, "Set")))), alg_invoke(q_0, "Contains", (Value[]){v_name}, 1))))))))) {
+    if (alg_truthy(alg_hold((or_111 = alg_hold(alg_invoke(alg_property(v_this, "UnitExports"), "Contains", (Value[]){v_unit}, 1)), !alg_truthy(or_111) ? or_111 : alg_hold(alg_not(alg_hold((q_0 = alg_hold((alg_hold(alg_cast_kind(alg_invoke(alg_property(v_this, "UnitExports"), "Get", (Value[]){v_unit}, 1), ALG_KIND_SET, "Set")))), alg_invoke(q_0, "Contains", (Value[]){v_name}, 1))))))))) {
         Value ret_536 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("(alg_error("), alg_hold(f_quotec(NULL, (Value[]){alg_hold(alg_add(alg_hold((q_1 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("Undefined name '"), v_name)), alg_literal("' in unit '"))), alg_add(q_1, v_unit))), alg_literal("'.")))}, 1)))), alg_literal("), alg_nil())")));
         alg_root_top = rt_base;
         return ret_536;
@@ -10267,7 +10271,7 @@ static Value m_cemitter_unitcall_5_string_string_list_string_list(Value v_this, 
     if (alg_truthy(alg_hold(alg_invoke(v_this, "ClassDeclaredIn", (Value[]){v_unit, v_name}, 2)))) {
         (void)((v_built = alg_hold((q_5 = alg_hold(alg_invoke(v_this, "ClassHandle", (Value[]){v_name}, 1)), q_6 = alg_hold(v_arguments), alg_invoke(v_this, "Constructing", (Value[]){q_5, q_6, v_names}, 3)))));
     } else {
-        if (alg_truthy(alg_hold((or_111 = alg_hold(alg_invoke(alg_property(v_this, "Declared"), "Contains", (Value[]){v_name}, 1)), !alg_truthy(or_111) ? or_111 : alg_hold(alg_invoke(alg_property(v_this, "Overloaded"), "Contains", (Value[]){v_name}, 1)))))) {
+        if (alg_truthy(alg_hold((or_112 = alg_hold(alg_invoke(alg_property(v_this, "Declared"), "Contains", (Value[]){v_name}, 1)), !alg_truthy(or_112) ? or_112 : alg_hold(alg_invoke(alg_property(v_this, "Overloaded"), "Contains", (Value[]){v_name}, 1)))))) {
             (void)((v_built = alg_hold((q_7 = alg_hold(alg_invoke(v_this, "SetName", (Value[]){v_name}, 1)), q_8 = alg_hold(v_arguments), alg_invoke(v_this, "Calling", (Value[]){q_7, q_8, v_names}, 3)))));
         } else {
             if (alg_truthy(alg_hold(alg_invoke(alg_property(v_this, "Declared"), "Contains", (Value[]){v_name}, 1)))) {
@@ -10438,7 +10442,7 @@ static Value m_cemitter_calltext_1_callexpr(Value v_this, Value *args, int32_t c
         }
     }
     alg_hold_top = rh_2197;
-    if (alg_truthy(alg_hold((or_112 = alg_is_class(alg_hold(alg_property(v_theexpr, "Callee")), k_getexpr), !alg_truthy(or_112) ? or_112 : alg_hold(alg_not_equal(alg_hold(alg_property(alg_hold(alg_property(v_theexpr, "Callee")), "Unit")), alg_literal(""))))))) {
+    if (alg_truthy(alg_hold((or_113 = alg_is_class(alg_hold(alg_property(v_theexpr, "Callee")), k_getexpr), !alg_truthy(or_113) ? or_113 : alg_hold(alg_not_equal(alg_hold(alg_property(alg_hold(alg_property(v_theexpr, "Callee")), "Unit")), alg_literal(""))))))) {
         {
             int32_t rt_2202 = alg_root_top;
             int32_t rh_2203 = alg_hold_top;
@@ -10717,7 +10721,7 @@ static Value m_cemitter_calltext_1_callexpr(Value v_this, Value *args, int32_t c
     (void)v_name;
     alg_root(&v_name, 1);
     alg_hold_top = rh_2197;
-    if (alg_truthy(alg_hold((or_114 = alg_hold((or_113 = alg_hold(alg_invoke(alg_property(v_this, "Locals"), "Contains", (Value[]){v_name}, 1)), alg_truthy(or_113) ? or_113 : alg_hold(alg_invoke(alg_property(v_this, "Captured"), "Contains", (Value[]){v_name}, 1)))), alg_truthy(or_114) ? or_114 : alg_hold(alg_invoke(alg_property(v_this, "Boxed"), "Contains", (Value[]){v_name}, 1)))))) {
+    if (alg_truthy(alg_hold((or_115 = alg_hold((or_114 = alg_hold(alg_invoke(alg_property(v_this, "Locals"), "Contains", (Value[]){v_name}, 1)), alg_truthy(or_114) ? or_114 : alg_hold(alg_invoke(alg_property(v_this, "Captured"), "Contains", (Value[]){v_name}, 1)))), alg_truthy(or_115) ? or_115 : alg_hold(alg_invoke(alg_property(v_this, "Boxed"), "Contains", (Value[]){v_name}, 1)))))) {
         Value ret_557 = alg_hold((q_38 = alg_hold(alg_invoke(v_this, "Read", (Value[]){v_name}, 1)), q_39 = alg_hold(v_arguments), alg_invoke(v_this, "Calling", (Value[]){q_38, q_39, alg_hold(alg_property(v_theexpr, "ArgumentNames"))}, 3)));
         alg_root_top = rt_base;
         return ret_557;
@@ -10727,7 +10731,7 @@ static Value m_cemitter_calltext_1_callexpr(Value v_this, Value *args, int32_t c
     (void)v_shadowed;
     alg_root(&v_shadowed, 1);
     alg_hold_top = rh_2197;
-    if (alg_truthy(alg_hold((or_116 = alg_hold((or_115 = alg_hold(alg_not(v_shadowed)), !alg_truthy(or_115) ? or_115 : alg_hold(f_anynamed(NULL, (Value[]){alg_hold(alg_property(v_theexpr, "ArgumentNames"))}, 1)))), !alg_truthy(or_116) ? or_116 : alg_hold(alg_greater(alg_hold(alg_property(alg_hold(alg_invoke(v_this, "BuiltinCounts", (Value[]){v_name}, 1)), "Length")), alg_int(0))))))) {
+    if (alg_truthy(alg_hold((or_117 = alg_hold((or_116 = alg_hold(alg_not(v_shadowed)), !alg_truthy(or_116) ? or_116 : alg_hold(f_anynamed(NULL, (Value[]){alg_hold(alg_property(v_theexpr, "ArgumentNames"))}, 1)))), !alg_truthy(or_117) ? or_117 : alg_hold(alg_greater(alg_hold(alg_property(alg_hold(alg_invoke(v_this, "BuiltinCounts", (Value[]){v_name}, 1)), "Length")), alg_int(0))))))) {
         Value ret_558 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("(alg_error("), alg_hold(f_quotec(NULL, (Value[]){alg_literal("A built-in has no named parameters.")}, 1)))), alg_literal("), alg_nil())")));
         alg_root_top = rt_base;
         return ret_558;
@@ -10787,7 +10791,7 @@ static Value m_cemitter_calltext_1_callexpr(Value v_this, Value *args, int32_t c
         }
     }
     alg_hold_top = rh_2197;
-    if (alg_truthy(alg_hold((or_118 = alg_hold((or_117 = alg_hold(alg_invoke(alg_property(v_this, "Declared"), "Contains", (Value[]){v_name}, 1)), !alg_truthy(or_117) ? or_117 : alg_hold(alg_not(v_shadowed)))), !alg_truthy(or_118) ? or_118 : alg_hold(alg_greater(alg_hold(alg_property(alg_hold(alg_invoke(v_this, "BuiltinCounts", (Value[]){v_name}, 1)), "Length")), alg_int(0))))))) {
+    if (alg_truthy(alg_hold((or_119 = alg_hold((or_118 = alg_hold(alg_invoke(alg_property(v_this, "Declared"), "Contains", (Value[]){v_name}, 1)), !alg_truthy(or_118) ? or_118 : alg_hold(alg_not(v_shadowed)))), !alg_truthy(or_119) ? or_119 : alg_hold(alg_greater(alg_hold(alg_property(alg_hold(alg_invoke(v_this, "BuiltinCounts", (Value[]){v_name}, 1)), "Length")), alg_int(0))))))) {
         Value ret_562 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("(alg_error("), alg_hold(f_quotec(NULL, (Value[]){alg_hold(alg_add(alg_hold(alg_add(alg_literal("No matching signature for "), v_name)), alg_char_value(46)))}, 1)))), alg_literal("), alg_nil())")));
         alg_root_top = rt_base;
         return ret_562;
@@ -10811,19 +10815,19 @@ static Value m_cemitter_calltext_1_callexpr(Value v_this, Value *args, int32_t c
         return ret_565;
     }
     alg_hold_top = rh_2197;
-    if (alg_truthy(alg_hold((or_121 = alg_hold((or_119 = alg_hold(alg_not_equal(alg_property(v_this, "CurrentClass"), alg_literal(""))), !alg_truthy(or_119) ? or_119 : alg_hold(alg_not(alg_hold(alg_invoke(v_this, "VisibleSubprogram", (Value[]){v_name}, 1)))))), !alg_truthy(or_121) ? or_121 : (alg_hold((or_120 = alg_hold((q_50 = alg_hold(alg_property(v_this, "VisibleMethods")), alg_invoke(q_50, "Contains", (Value[]){alg_hold(f_foldcase(NULL, (Value[]){v_name}, 1))}, 1))), alg_truthy(or_120) ? or_120 : alg_hold((q_51 = alg_hold(alg_property(v_this, "VisibleFields")), alg_invoke(q_51, "Contains", (Value[]){alg_hold(f_foldcase(NULL, (Value[]){v_name}, 1))}, 1)))))))))) {
+    if (alg_truthy(alg_hold((or_122 = alg_hold((or_120 = alg_hold(alg_not_equal(alg_property(v_this, "CurrentClass"), alg_literal(""))), !alg_truthy(or_120) ? or_120 : alg_hold(alg_not(alg_hold(alg_invoke(v_this, "VisibleSubprogram", (Value[]){v_name}, 1)))))), !alg_truthy(or_122) ? or_122 : (alg_hold((or_121 = alg_hold((q_50 = alg_hold(alg_property(v_this, "VisibleMethods")), alg_invoke(q_50, "Contains", (Value[]){alg_hold(f_foldcase(NULL, (Value[]){v_name}, 1))}, 1))), alg_truthy(or_121) ? or_121 : alg_hold((q_51 = alg_hold(alg_property(v_this, "VisibleFields")), alg_invoke(q_51, "Contains", (Value[]){alg_hold(f_foldcase(NULL, (Value[]){v_name}, 1))}, 1)))))))))) {
         Value ret_566 = alg_hold((q_52 = alg_hold(alg_invoke(v_this, "ThisRef", NULL, 0)), q_53 = alg_hold(v_name), q_54 = alg_hold(v_arguments), alg_invoke(v_this, "Invoking", (Value[]){q_52, q_53, q_54, alg_hold(alg_property(v_theexpr, "ArgumentNames"))}, 4)));
         alg_root_top = rt_base;
         return ret_566;
     }
     alg_hold_top = rh_2197;
-    if (alg_truthy(alg_hold((or_122 = alg_hold(alg_invoke(alg_property(v_this, "Declared"), "Contains", (Value[]){v_name}, 1)), !alg_truthy(or_122) ? or_122 : alg_hold(alg_not(alg_hold(alg_invoke(alg_property(v_this, "ShadowNames"), "Contains", (Value[]){v_name}, 1)))))))) {
+    if (alg_truthy(alg_hold((or_123 = alg_hold(alg_invoke(alg_property(v_this, "Declared"), "Contains", (Value[]){v_name}, 1)), !alg_truthy(or_123) ? or_123 : alg_hold(alg_not(alg_hold(alg_invoke(alg_property(v_this, "ShadowNames"), "Contains", (Value[]){v_name}, 1)))))))) {
         Value ret_567 = alg_hold((q_55 = alg_hold(v_name), alg_invoke(v_this, "Missing", (Value[]){q_55, alg_hold(alg_property(alg_hold(alg_property(v_theexpr, "Callee")), "Name"))}, 2)));
         alg_root_top = rt_base;
         return ret_567;
     }
     alg_hold_top = rh_2197;
-    if (alg_truthy(alg_hold((or_123 = alg_hold(alg_invoke(alg_property(v_this, "Declared"), "Contains", (Value[]){v_name}, 1)), !alg_truthy(or_123) ? or_123 : alg_hold(alg_invoke(v_this, "IsOverloadSet", (Value[]){v_name}, 1)))))) {
+    if (alg_truthy(alg_hold((or_124 = alg_hold(alg_invoke(alg_property(v_this, "Declared"), "Contains", (Value[]){v_name}, 1)), !alg_truthy(or_124) ? or_124 : alg_hold(alg_invoke(v_this, "IsOverloadSet", (Value[]){v_name}, 1)))))) {
         Value ret_568 = alg_hold((q_56 = alg_hold(alg_invoke(v_this, "SetName", (Value[]){v_name}, 1)), q_57 = alg_hold(v_arguments), alg_invoke(v_this, "Calling", (Value[]){q_56, q_57, alg_hold(alg_property(v_theexpr, "ArgumentNames"))}, 3)));
         alg_root_top = rt_base;
         return ret_568;
@@ -10851,7 +10855,7 @@ static Value m_cemitter_calltext_1_callexpr(Value v_this, Value *args, int32_t c
         return ret_571;
     }
     alg_hold_top = rh_2197;
-    if (alg_truthy(alg_hold((or_124 = alg_hold(alg_not(alg_property(v_this, "EmitTests"))), !alg_truthy(or_124) ? or_124 : alg_hold(alg_invoke(v_this, "IsAssertion", (Value[]){v_name}, 1)))))) {
+    if (alg_truthy(alg_hold((or_125 = alg_hold(alg_not(alg_property(v_this, "EmitTests"))), !alg_truthy(or_125) ? or_125 : alg_hold(alg_invoke(v_this, "IsAssertion", (Value[]){v_name}, 1)))))) {
         Value ret_572 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("(alg_error("), alg_hold(f_quotec(NULL, (Value[]){alg_hold(alg_invoke(v_this, "MissingName", (Value[]){v_name}, 1))}, 1)))), alg_literal("), alg_nil())")));
         alg_root_top = rt_base;
         return ret_572;
@@ -10875,7 +10879,7 @@ static Value m_cemitter_calltext_1_callexpr(Value v_this, Value *args, int32_t c
         }
     }
     alg_hold_top = rh_2197;
-    if (alg_truthy(alg_hold((or_131 = alg_hold((or_130 = alg_hold((or_129 = alg_hold((or_128 = alg_hold((or_127 = alg_hold((or_126 = alg_hold((or_125 = alg_hold(alg_not(alg_hold(alg_invoke(alg_property(v_this, "Locals"), "Contains", (Value[]){v_name}, 1)))), !alg_truthy(or_125) ? or_125 : alg_hold(alg_not(alg_hold(alg_invoke(alg_property(v_this, "Globals"), "Contains", (Value[]){v_name}, 1)))))), !alg_truthy(or_126) ? or_126 : alg_hold(alg_not(alg_hold((q_64 = alg_hold(alg_property(v_this, "Classes")), alg_invoke(q_64, "Contains", (Value[]){alg_hold(f_foldcase(NULL, (Value[]){v_name}, 1))}, 1))))))), !alg_truthy(or_127) ? or_127 : alg_hold(alg_not(alg_hold((q_65 = alg_hold(alg_property(v_this, "Objects")), alg_invoke(q_65, "Contains", (Value[]){alg_hold(f_foldcase(NULL, (Value[]){v_name}, 1))}, 1))))))), !alg_truthy(or_128) ? or_128 : alg_hold(alg_not(alg_hold(alg_invoke(alg_property(v_this, "Declared"), "Contains", (Value[]){v_name}, 1)))))), !alg_truthy(or_129) ? or_129 : alg_hold(alg_not(alg_hold(alg_invoke(alg_property(v_this, "EnumTypes"), "Contains", (Value[]){v_name}, 1)))))), !alg_truthy(or_130) ? or_130 : alg_hold(alg_not(alg_hold(alg_invoke(alg_property(v_this, "EnumMembers"), "Contains", (Value[]){v_name}, 1)))))), !alg_truthy(or_131) ? or_131 : alg_hold(alg_not(alg_hold(alg_invoke(alg_property(v_this, "AmbiguousMembers"), "Contains", (Value[]){v_name}, 1)))))))) {
+    if (alg_truthy(alg_hold((or_132 = alg_hold((or_131 = alg_hold((or_130 = alg_hold((or_129 = alg_hold((or_128 = alg_hold((or_127 = alg_hold((or_126 = alg_hold(alg_not(alg_hold(alg_invoke(alg_property(v_this, "Locals"), "Contains", (Value[]){v_name}, 1)))), !alg_truthy(or_126) ? or_126 : alg_hold(alg_not(alg_hold(alg_invoke(alg_property(v_this, "Globals"), "Contains", (Value[]){v_name}, 1)))))), !alg_truthy(or_127) ? or_127 : alg_hold(alg_not(alg_hold((q_64 = alg_hold(alg_property(v_this, "Classes")), alg_invoke(q_64, "Contains", (Value[]){alg_hold(f_foldcase(NULL, (Value[]){v_name}, 1))}, 1))))))), !alg_truthy(or_128) ? or_128 : alg_hold(alg_not(alg_hold((q_65 = alg_hold(alg_property(v_this, "Objects")), alg_invoke(q_65, "Contains", (Value[]){alg_hold(f_foldcase(NULL, (Value[]){v_name}, 1))}, 1))))))), !alg_truthy(or_129) ? or_129 : alg_hold(alg_not(alg_hold(alg_invoke(alg_property(v_this, "Declared"), "Contains", (Value[]){v_name}, 1)))))), !alg_truthy(or_130) ? or_130 : alg_hold(alg_not(alg_hold(alg_invoke(alg_property(v_this, "EnumTypes"), "Contains", (Value[]){v_name}, 1)))))), !alg_truthy(or_131) ? or_131 : alg_hold(alg_not(alg_hold(alg_invoke(alg_property(v_this, "EnumMembers"), "Contains", (Value[]){v_name}, 1)))))), !alg_truthy(or_132) ? or_132 : alg_hold(alg_not(alg_hold(alg_invoke(alg_property(v_this, "AmbiguousMembers"), "Contains", (Value[]){v_name}, 1)))))))) {
         Value ret_574 = alg_hold((q_66 = alg_hold(v_name), alg_invoke(v_this, "Missing", (Value[]){q_66, alg_hold(alg_property(alg_hold(alg_property(v_theexpr, "Callee")), "Name"))}, 2)));
         alg_root_top = rt_base;
         return ret_574;
@@ -10965,7 +10969,7 @@ static Value m_cemitter_boundargument_3_integer(Value v_this, Value *args, int32
     (void)v_declared;
     alg_root(&v_declared, 1);
     alg_hold_top = rh_2243;
-    if (alg_truthy(alg_hold((or_132 = alg_hold(alg_equal(v_declared, alg_literal(""))), alg_truthy(or_132) ? or_132 : alg_hold(alg_equal(v_declared, alg_literal("Any"))))))) {
+    if (alg_truthy(alg_hold((or_133 = alg_hold(alg_equal(v_declared, alg_literal(""))), alg_truthy(or_133) ? or_133 : alg_hold(alg_equal(v_declared, alg_literal("Any"))))))) {
         Value ret_579 = v_slot;
         alg_root_top = rt_base;
         return ret_579;
@@ -11544,7 +11548,7 @@ static Value m_cemitter_unitvalue_2_string_string(Value v_this, Value *args, int
     (void)v_name;
     alg_root(&v_name, 1);
     int32_t rh_2294 = alg_hold_top;
-    if (alg_truthy(alg_hold((or_133 = alg_hold(alg_invoke(alg_property(v_this, "UnitExports"), "Contains", (Value[]){v_unit}, 1)), !alg_truthy(or_133) ? or_133 : alg_hold(alg_not(alg_hold((q_0 = alg_hold((alg_hold(alg_cast_kind(alg_invoke(alg_property(v_this, "UnitExports"), "Get", (Value[]){v_unit}, 1), ALG_KIND_SET, "Set")))), alg_invoke(q_0, "Contains", (Value[]){v_name}, 1))))))))) {
+    if (alg_truthy(alg_hold((or_134 = alg_hold(alg_invoke(alg_property(v_this, "UnitExports"), "Contains", (Value[]){v_unit}, 1)), !alg_truthy(or_134) ? or_134 : alg_hold(alg_not(alg_hold((q_0 = alg_hold((alg_hold(alg_cast_kind(alg_invoke(alg_property(v_this, "UnitExports"), "Get", (Value[]){v_unit}, 1), ALG_KIND_SET, "Set")))), alg_invoke(q_0, "Contains", (Value[]){v_name}, 1))))))))) {
         Value ret_605 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("(alg_error("), alg_hold(f_quotec(NULL, (Value[]){alg_hold(alg_add(alg_hold((q_1 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("Undefined name '"), v_name)), alg_literal("' in unit '"))), alg_add(q_1, v_unit))), alg_literal("'.")))}, 1)))), alg_literal("), alg_nil())")));
         alg_root_top = rt_base;
         return ret_605;
@@ -11664,13 +11668,13 @@ static Value m_cemitter_visitsetexpr_1_setexpr(Value v_this, Value *args, int32_
             (void)v_name;
             alg_root(&v_name, 1);
             alg_hold_top = rh_2298;
-            if (alg_truthy(alg_hold((or_134 = alg_hold(alg_invoke(alg_property(v_this, "UnitExports"), "Contains", (Value[]){v_unit}, 1)), !alg_truthy(or_134) ? or_134 : alg_hold(alg_not(alg_hold((q_0 = alg_hold((alg_hold(alg_cast_kind(alg_invoke(alg_property(v_this, "UnitExports"), "Get", (Value[]){v_unit}, 1), ALG_KIND_SET, "Set")))), alg_invoke(q_0, "Contains", (Value[]){v_name}, 1))))))))) {
+            if (alg_truthy(alg_hold((or_135 = alg_hold(alg_invoke(alg_property(v_this, "UnitExports"), "Contains", (Value[]){v_unit}, 1)), !alg_truthy(or_135) ? or_135 : alg_hold(alg_not(alg_hold((q_0 = alg_hold((alg_hold(alg_cast_kind(alg_invoke(alg_property(v_this, "UnitExports"), "Get", (Value[]){v_unit}, 1), ALG_KIND_SET, "Set")))), alg_invoke(q_0, "Contains", (Value[]){v_name}, 1))))))))) {
                 Value ret_613 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("(alg_error("), alg_hold(f_quotec(NULL, (Value[]){alg_hold(alg_add(alg_hold((q_1 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("Undefined name '"), v_name)), alg_literal("' in unit '"))), alg_add(q_1, v_unit))), alg_literal("'.")))}, 1)))), alg_literal("), alg_nil())")));
                 alg_root_top = rt_base;
                 return ret_613;
             }
             alg_hold_top = rh_2298;
-            if (alg_truthy(alg_hold((or_135 = alg_hold(alg_not_equal(v_unit, alg_literal("System"))), !alg_truthy(or_135) ? or_135 : alg_hold(alg_invoke(alg_property(v_this, "Globals"), "Contains", (Value[]){v_name}, 1)))))) {
+            if (alg_truthy(alg_hold((or_136 = alg_hold(alg_not_equal(v_unit, alg_literal("System"))), !alg_truthy(or_136) ? or_136 : alg_hold(alg_invoke(alg_property(v_this, "Globals"), "Contains", (Value[]){v_name}, 1)))))) {
                 Value ret_614 = alg_hold((q_3 = alg_hold(v_name), alg_invoke(v_this, "Guarded", (Value[]){q_3, alg_hold(alg_add(alg_hold((q_2 = alg_hold(alg_add(alg_hold(alg_add(alg_char_value(40), alg_hold(alg_invoke(v_this, "VariableName", (Value[]){v_name}, 1)))), alg_literal(" = "))), alg_add(q_2, v_written))), alg_char_value(41)))}, 2)));
                 alg_root_top = rt_base;
                 return ret_614;
@@ -12687,7 +12691,7 @@ void init_CEmitter(void) {
     alg_class_method(k_cemitter, "DeclareValue", m_cemitter_declarevalue_2_string_string, 2, t_cemitter_declarevalue_2_string_string);
     alg_class_method(k_cemitter, "DeclareVariable", m_cemitter_declarevariable_2_string_string, 2, t_cemitter_declarevariable_2_string_string);
     alg_class_method(k_cemitter, "IsTest", m_cemitter_istest_1, 1, t_cemitter_istest_1);
-    alg_class_method(k_cemitter, "CollectFunctions", m_cemitter_collectfunctions_1_list, 1, t_cemitter_collectfunctions_1_list);
+    alg_class_method(k_cemitter, "CollectFunctions", m_cemitter_collectfunctions_2_list_boolean, 2, t_cemitter_collectfunctions_2_list_boolean);
     alg_class_method(k_cemitter, "CollectGlobals", m_cemitter_collectglobals_1_list, 1, t_cemitter_collectglobals_1_list);
     alg_class_method(k_cemitter, "CompilingFile", m_cemitter_compilingfile_1_string, 1, t_cemitter_compilingfile_1_string);
     alg_class_method(k_cemitter, "WithTests", m_cemitter_withtests_0, 0, NULL);

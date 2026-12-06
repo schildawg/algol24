@@ -12496,6 +12496,42 @@ abab
 from Deep
 ```
 
+**A NESTED SUBPROGRAM IS NOT A TOP-LEVEL ONE and does not enter the question
+at all.** It is a local of the body that declares it [FUN-012], so nothing
+outside that body can name it — which makes it invisible to every file,
+including its own. A processor that gathers declarations before emitting has to
+claim the top-level ones only: claiming a nested name as well made a class's
+own method lose its bare call to a subprogram that exists nowhere a caller can
+reach, and the call became a diagnostic for a program that is correct.
+
+**A test block's nested declarations are the same thing**, since a test block
+is a block [TST-001] — and so are an ordinary subprogram's, which is the half
+the report of this did not cover.
+
+    conformance  0241-a-nested-subprogram-is-not-visible.a24
+
+##### conformance/0241-a-nested-subprogram-is-not-visible.a24
+
+```algol24
+uses 'modules/Acting';
+
+// MOD-017: Acting's Box calls its own Changed by the bare name, and both a
+// test block and an ordinary procedure in that unit declare a nested
+// procedure of that name.  Neither is a top-level declaration, so neither
+// enters the call and the method answers -- twice, so that a method which ran
+// once by luck would still be wrong here.
+var B := Box ();
+B.Act ();
+B.Act ();
+
+WriteLn (Str (B.N));
+```
+
+```console
+$ algc conformance/0241-a-nested-subprogram-is-not-visible.a24
+2
+```
+
 ### 15.3 Visibility
 
 **[MOD-009]**  `uses` is **not transitive**. If `A` imports `B` and `B`

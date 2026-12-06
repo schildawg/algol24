@@ -16,11 +16,18 @@ an old thing, when the old-looking surface is the deliberate part and the
 capability behind it is the point. Pascal may be named as the *syntax's*
 lineage, never as the language's identity.
 
-**v0.5.5.** The language is **stable, not closed**: it changes only on measured
+**v0.5.6.** The language is **stable, not closed**: it changes only on measured
 demand from a project using it, and the measurement goes in the proposal. That
 is the whole policy, and it replaces the sentence this file used to carry about
 the language being done — which had to be rewritten at every release that
 disproved it.
+
+v0.5.6 is **a nested name belongs to its body**, and nothing in the language
+changed: the other half of 0.5.5's sentence. `CollectFunctions` claimed every
+nested subprogram as one of its unit's declarations, so `VisibleSubprogram`
+answered true for a name no caller can reach and a method lost its own bare
+call [MOD-017] to an `alg_error` stub. The C back end alone, and a diagnostic
+rather than a wrong answer. `conformance/0241` is the case.
 
 v0.5.5 is **a body is a body**, and nothing in the language changed: three
 defects `prism` found building its editor, each one something treating a place
@@ -3896,6 +3903,22 @@ whole script would send a subprogram declared DIRECTLY at the top level down
 the closure path — where the slot is -1 and the overload set the plain path
 gathers is never built. `EmitTopLevel` therefore decides it per container
 statement, which is also the shape `CEmitter` already had.
+
+⚠️ **A NESTED SUBPROGRAM IS NOT ONE OF ITS UNIT'S DECLARATIONS, and
+`CollectFunctions` claimed every one as though it were.** The pre-pass recurses
+into a body so that a class, a singleton or an enumeration declared there gets
+its tables — and its `FunctionStmt` arm claimed the name too, so `Declared`
+held names no caller can reach. `VisibleSubprogram` then answered true inside
+a class, the implicit-`this` arm was skipped [MOD-017], and the method's own
+bare call fell through to an `alg_error("Undefined variable ...")` stub for a
+program both other processors run. `prism`'s P-13, `conformance/0241`.
+
+⚠️ **THE TEST BLOCK IN THE REPORT WAS INCIDENTAL, and an ordinary subprogram
+does it identically.** `IsTest` already kept the test's OWN name out of
+`Declared`, which is what made a test block look like the special case — the
+recursion into its body claimed its nested procedures all the same, exactly as
+it did for any subprogram's. So the fix is a `TopLevel` argument on the walk
+rather than anything about tests, and the case covers both shapes.
 
 ⚠️ **`LabelStmt` WAS MISSING FROM `CEmitter`'s PAIR, found by auditing rather
 than reported.** `CollectBindings` and `DeclaresNested` walked blocks, loops,
