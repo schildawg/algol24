@@ -32,7 +32,7 @@ var HOST_METHODS := ['pop', 'peek', 'keys', 'values', 'tolist', 'tostring',
                      'push', 'remove', 'removeat', 'fill', 'resize', 'assign',
                      'rename', 'write', 'writeln', 'put', 'set', 'insert',
                      'putint', 'putword', 'putdouble', 'gettext', 'load',
-                     'save'];
+                     'save', 'putsingle', 'getsingle'];
 
 /// Whether a host receiver has a member of a name, which depends on its KIND.
 ///
@@ -80,6 +80,7 @@ begin
         Exit Named = 'append'    or Named = 'putint'    or Named = 'getint'
           or Named = 'putword'   or Named = 'getword'
           or Named = 'putdouble' or Named = 'getdouble'
+          or Named = 'putsingle' or Named = 'getsingle'
           or Named = 'gettext'   or Named = 'load'      or Named = 'save'
           or Named = 'resize'    or Named = 'free';
 
@@ -2906,6 +2907,7 @@ begin
         if Name = 'getint'    then begin Push (Self.GetInt (A));   Exit; end
         if Name = 'getword'   then begin Push (Self.GetWord (A));  Exit; end
         if Name = 'getdouble' then begin Push (Self.GetDouble (A)); Exit; end
+        if Name = 'getsingle' then begin Push (Self.GetSingle (A)); Exit; end
         if Name = 'add'       then begin Push (Self.Add (A)); Exit; end
         if Name = 'push'      then begin Push (Self.Push (A)); Exit; end
         if Name = 'remove'    then begin Push (Self.Remove (A)); Exit; end
@@ -2929,6 +2931,7 @@ begin
         if Name = 'putint'    then begin Push (Self.PutInt (A, B)); Exit; end
         if Name = 'putword'   then begin Push (Self.PutWord (A, B)); Exit; end
         if Name = 'putdouble' then begin Push (Self.PutDouble (A, B)); Exit; end
+        if Name = 'putsingle' then begin Push (Self.PutSingle (A, B)); Exit; end
         if Name = 'gettext'   then begin Push (Self.GetText (A, B)); Exit; end
     end
 

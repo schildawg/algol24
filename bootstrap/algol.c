@@ -6,6 +6,7 @@
 _Static_assert (ALG_RUNTIME_VERSION == 500,
                 "algol.c and algol.h are from different releases");
 
+#include <float.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -3839,6 +3840,57 @@ static double buffer_get_double(ObjBuffer *buffer, size_t at) {
     return value;
 }
 
+/* Four bytes of IEEE 754 binary32, least significant first -- written out byte
+   by byte for the reason buffer_put_double is, so that a record written on one
+   machine reads the same on another. */
+static void buffer_put_single(ObjBuffer *buffer, size_t at, float value) {
+    uint32_t bits;
+    memcpy(&bits, &value, sizeof bits);
+
+    for (int i = 0; i < 4; i++)
+        buffer->bytes[at + i] = (char)((bits >> (8 * i)) & 0xFFu);
+}
+
+static float buffer_get_single(ObjBuffer *buffer, size_t at) {
+    uint32_t bits = 0;
+
+    for (int i = 0; i < 4; i++)
+        bits |= (uint32_t)(unsigned char)buffer->bytes[at + i] << (8 * i);
+
+    float value;
+    memcpy(&value, &bits, sizeof value);
+
+    return value;
+}
+
+/* A Double narrowed to binary32: rounded to nearest, ties to even, by the
+   cast the hardware already does.
+
+   ⚠️ OVERFLOW REFUSES WHERE UNDERFLOW DOES NOT, and the asymmetry is the rule
+   rather than an omission.  A value too small for binary32 becomes zero, which
+   is the precision loss the rounding does anyway; a FINITE value becoming
+   Infinity is a change of KIND, and turning a mistake into a value is what
+   this language declines to do elsewhere.  The sentence is as_integer's own,
+   because refusing a number that will not fit a machine width is one rule and
+   should read as one.
+
+   Infinity and NaN pass through as themselves: they are exactly representable
+   in binary32, so they are not out of range. */
+static float as_single(Value v, const char *what) {
+    if (!is_number(v)) alg_error(what);
+
+    /* as_double widens an Integer, as every other assignment context does. */
+    double value = as_double(v);
+
+    if (isfinite(value) && (value > (double)FLT_MAX || value < -(double)FLT_MAX)) {
+        char message[128];
+        snprintf(message, sizeof message, "Double %s is too large to use here.",
+                 as_text(alg_double(value)));
+        alg_error(message);
+    }
+    return (float)value;
+}
+
 /* ⚠️ READ STRAIGHT INTO THE BUFFER, and keep no block of one's own.  The first
    version of this read into a `char block[65536]` and appended, which put a 64
    KB frame on `buffer_method` -- a function generated code calls for EVERY
@@ -3957,6 +4009,23 @@ static bool buffer_method(Value receiver, const char *name, Value *args, int32_t
                                                buffer_offset(buffer, args[0], 8)));
         return true;
     }
+    if (alg_stricmp(name, "PutSingle") == 0) {
+        ObjBuffer *buffer = as_buffer(receiver, "PutSingle");
+        size_t     at     = buffer_offset(buffer, args[0], 4);
+
+        buffer_put_single(buffer, at, as_single(args[1], "PutSingle takes a Double."));
+
+        *result = alg_nil();
+        return true;
+    }
+    /* Exact, and needing no rounding of its own: every binary32 is a Double. */
+    if (alg_stricmp(name, "GetSingle") == 0) {
+        ObjBuffer *buffer = as_buffer(receiver, "GetSingle");
+
+        *result = alg_double((double)buffer_get_single(buffer,
+                                                       buffer_offset(buffer, args[0], 4)));
+        return true;
+    }
     /* ⚠️ NO ZERO-BYTE GUARD HERE, unlike `Text`, and that is the point of it.
        A String carries its own length and holds a zero byte perfectly well --
        the specification says so where it explains that it was the Buffer in
@@ -4056,6 +4125,7 @@ static const Member *member_of(Value receiver, const char *name) {
     static const Member buffer[] = { {"Append", 1}, {"PutInt", 2}, {"GetInt", 1},
                                      {"PutWord", 2}, {"GetWord", 1},
                                      {"PutDouble", 2}, {"GetDouble", 1},
+                                     {"PutSingle", 2}, {"GetSingle", 1},
                                      {"GetText", 2}, {"Load", 1}, {"Save", 1},
                                      {"Resize", 1}, {"Free", 0}, {NULL, 0} };
     static const Member file[]   = { {"Assign", 1}, {"Reset", 0}, {"Rewrite", 0},
@@ -7025,6 +7095,12 @@ static ffi_type *foreign_type(const char *declared) {
     split_type(declared, base, sizeof base);
 
     if (alg_stricmp(base, "Double") == 0)  return &ffi_type_double;
+    /* ⚠️ THE ONE PLACE `Single` MEANS ANYTHING.  It is a C float and not a
+       type of the language, so it is written in an `external` and refused
+       everywhere else -- without this arm it fell through to the sint64
+       default below and a float parameter was marshalled as a machine word,
+       silently. */
+    if (alg_stricmp(base, "Single") == 0)  return &ffi_type_float;
     if (alg_stricmp(base, "String") == 0)  return &ffi_type_pointer;
     if (alg_stricmp(base, "Pointer") == 0) return &ffi_type_pointer;
     if (alg_stricmp(base, "") == 0)        return &ffi_type_void;
@@ -7156,6 +7232,7 @@ Value alg_foreign(const char *symbol, const char *library, const char **types,
 
     int64_t words[8];
     double  reals[8];
+    float   singles[8];
     const char *texts[8];
     void   *values[8];
 
@@ -7167,6 +7244,12 @@ Value alg_foreign(const char *symbol, const char *library, const char **types,
         if (arg_types[i] == &ffi_type_double) {
             reals[i]  = as_double(args[i]);
             values[i] = &reals[i];
+        }
+        /* Rounded on the way out by the same rule a Buffer writes one with,
+           because a parameter is an assignment context [VAR-017]. */
+        else if (arg_types[i] == &ffi_type_float) {
+            singles[i] = as_single(args[i], "A Single argument takes a Double.");
+            values[i]  = &singles[i];
         }
         else if (is_text(args[i])) {
             texts[i]  = as_text(args[i]);
@@ -7199,6 +7282,16 @@ Value alg_foreign(const char *symbol, const char *library, const char **types,
         ffi_call(&cif, FFI_FN(fn), &answer, values);
 
         return alg_double(answer);
+    }
+
+    /* Widened on the way back exactly, every binary32 being a Double -- and it
+       needs an arm of its own because libffi writes four bytes here, where the
+       ffi_arg path below would read a word. */
+    if (ret_type == &ffi_type_float) {
+        float answer = 0;
+        ffi_call(&cif, FFI_FN(fn), &answer, values);
+
+        return alg_double((double)answer);
     }
 
     if (ret_type == &ffi_type_void) {

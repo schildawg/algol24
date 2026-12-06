@@ -1932,6 +1932,46 @@ the released body is never handed back at its own size class, which is case
   which is the inverse `Append` never had, and it answers a zero byte where
   `Text` refuses the whole buffer.
 
+  ⚠️ **FOUR BYTES IS `PutSingle`/`GetSingle` AND `Single` IS NOT A TYPE**
+  [RT-022], [TYP-014], [FUN-014]. IEEE binary32 is the format at the boundary
+  with C — a GPU vertex, a GL uniform, an SDL 3 coordinate — and assembling one
+  by hand was measured at **17×** the cost of writing it (1052 ns against 62,
+  compiled, where `PutDouble` is 63). So the four bytes are a Buffer member,
+  and `Single` is a name for that format in the only two places it IS the
+  format: those members, and a foreign declaration's parameter or return type,
+  where it means `ffi_type_float`.
+
+  ⚠️ **IT IS REFUSED EVERYWHERE ELSE, AND THAT IS THE FEATURE.** `var S : Single`
+  would read as a precision and hold a Double, so the Parser answers
+  `'Single' may be written only in an external declaration.` [VAR-018] gives
+  the reason in its own words — choosing how to lose precision is not a
+  decision a declaration should make silently. `finished/PROPOSAL-SINGLE.md`
+  declined the type and took the format, and the answer is at the end of it.
+
+  ⚠️ **`Single` MUST NOT GO IN `TYPE_SPELLINGS`, and that is what makes it
+  work at all.** The **Parser** canonicalises a written type where it reads
+  one, so an entry there would replace `Single` with whatever it mapped to
+  before the declaration could carry the written name to `foreign_type` — and
+  the written name is the whole of how a C float is asked for. It goes in
+  `UnderlyingType` instead, which is the one function both `Assignable` and
+  `ObjFunction.FitsAt` consult, so a Double satisfies a `Single` parameter in
+  the checker and in selection without any processor learning a new type.
+
+  ⚠️ **AN EXTERNAL'S SIGNATURE IS READ BEFORE THE CLAUSE THAT JUSTIFIES IT.**
+  `external 'sym'` comes *after* the parameters and the return type, so
+  `ParameterType` cannot know whether `Single` is allowed where it sees it. It
+  lets the word through and `ParseFunction` refuses it on the path that has a
+  body — the same split an operator needs, since an operator is never external.
+  An element type is refused outright, including in an external: a foreign
+  type is read from the BASE name, so `List of Single` asks for a float nowhere.
+
+  ⚠️ **OVERFLOW REFUSES AND UNDERFLOW DOES NOT.** A finite Double past
+  binary32's largest finite is `Double 1.0E39 is too large to use here.` —
+  `as_integer`'s own sentence, because refusing a number that will not fit a
+  machine width is one rule. Underflow to zero is the precision loss the
+  rounding does anyway; a finite value becoming `Infinity` is a change of
+  kind. `Infinity` and `NaN` pass through, being exactly representable.
+
   ⚠️ **`Append` TAKES A VALUE'S TEXT AND NOT ITS BYTES**, so `Char (200)`
   appends the TWO bytes of its UTF-8 and there is no way to append one
   arbitrary byte at all. A fixed-width field is written by reserving that many

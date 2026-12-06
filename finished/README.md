@@ -23,6 +23,8 @@ repository root. Those are live documents; these are not.
 | `PROPOSAL-COLLECTABLE-TEXT.md` | v0.3.0 — every String and Char is swept | the value representation, which this deliberately did not change |
 | `PROPOSAL-DIRECTORY-LISTING.md` | v0.4.0 — `Entries`, [RT-026]'s fifth directory built-in | whether the library's three `external`s come out, which is its own call |
 | `PROPOSAL-LIBRARY-PATH.md` | v0.2.1 for the module path, v0.4.0 for the shims [FUN-017] | whether `--compile` copies a used unit's shims, and a `--where` flag |
+| `PROPOSAL-BYTECODE-IMAGE.md` | v0.5.0 — a compiled program as a file | nothing checks an image against its source's age, and the whole file is in memory twice while it decodes |
+| `PROPOSAL-SINGLE.md` | v0.5.1 — the binary32 **format**, and not a type | whether `var S : Single` ever earns its place, and whether `Half` follows |
 | `PLAN-0.1.6.md` | v0.1.6 — four items | nothing |
 | `PLAN-0.2.4.md` | v0.2.4 — sixteen defects, all closed | nothing |
 

@@ -118,6 +118,8 @@ begin
         if Member = 'getword'   then Exit BufferMethod (this, TheName, 1);
         if Member = 'putdouble' then Exit BufferMethod (this, TheName, 2);
         if Member = 'getdouble' then Exit BufferMethod (this, TheName, 1);
+        if Member = 'putsingle' then Exit BufferMethod (this, TheName, 2);
+        if Member = 'getsingle' then Exit BufferMethod (this, TheName, 1);
         if Member = 'gettext'   then Exit BufferMethod (this, TheName, 2);
 
         if Member = 'load' then Exit BufferMethod (this, TheName, 1);
@@ -152,6 +154,8 @@ begin
         if Name = 'getword'   then Exit Handle.GetWord (Arguments[0]);
         if Name = 'putdouble' then Exit Handle.PutDouble (Arguments[0], Arguments[1]);
         if Name = 'getdouble' then Exit Handle.GetDouble (Arguments[0]);
+        if Name = 'putsingle' then Exit Handle.PutSingle (Arguments[0], Arguments[1]);
+        if Name = 'getsingle' then Exit Handle.GetSingle (Arguments[0]);
         if Name = 'gettext'   then Exit Handle.GetText (Arguments[0], Arguments[1]);
 
         if Name = 'load' then Exit Handle.Load (Arguments[0]);
