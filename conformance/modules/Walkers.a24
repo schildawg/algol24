@@ -1,0 +1,28 @@
+// A fixture for chapter 15, not a conformance case.
+//
+// Declares a class under a name another unit also uses for a class, whose
+// method declares a nested function under a name that unit's method also
+// uses.  Both halves are needed: a nested subprogram's C symbol is qualified
+// by its enclosing METHOD, and a method's own symbol carries its class and
+// not its unit -- so two units' copies met at the LINK rather than in one
+// file.
+
+unit Walkers;
+
+class Reel;
+public:
+var Hook;
+
+begin
+    constructor Init ();
+    begin
+        function Heard () : String; begin Exit 'walkers'; end
+
+        Hook := Heard;
+    end
+end
+
+function MadeWalker () : Any;
+begin
+    Exit Reel ();
+end

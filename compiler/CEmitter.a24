@@ -954,8 +954,22 @@ begin
         Lead : String;
 
     begin
+        // ⚠️ A NESTED subprogram is STATIC whatever its unit exports, and
+        // asking Exported about one gave it external linkage.  That question
+        // is about a TOP-LEVEL name -- whether another unit may link to it --
+        // and a nested subprogram has no such name: it cannot be referenced
+        // from outside the body that declares it.  So two units each
+        // declaring a class of one name, whose methods each declared a nested
+        // procedure of one name, collided at LINK time rather than inside one
+        // file: `duplicate symbol '_f_heard'`.
+        //
+        // NestedIn is '' exactly when nothing encloses this one -- it is
+        // restored before the prototype is written, for the reason stated
+        // there -- which is the same question FunctionSymbol asks in order to
+        // qualify the symbol.
         Lead := 'static Value ';
-        if Exported (Str (TheStmt.Name.Lexeme)) then Lead := 'Value ';
+
+        if NestedIn = '' and Exported (Str (TheStmt.Name.Lexeme)) then Lead := 'Value ';
 
         Exit Lead + FunctionSymbol (TheStmt)
            + '(Value **cells, Value *args, int32_t count)';
@@ -1528,10 +1542,26 @@ begin
 
                 if RunsWhenTesting (TheStmt) or not (EmitTests and IsMain) then
                 begin
-                    if TheStmt is BlockStmt then
+                    // EVERY statement that opens a SCOPE, not just a plain
+                    // block.  A subprogram declared in a loop body at the top
+                    // level captures that body's locals exactly as one inside
+                    // a procedure does -- and this tested for BlockStmt alone,
+                    // so `while`, `for ... in`, an `if` arm and a `try` got no
+                    // cells and the read was refused by name.
+                    //
+                    // A counted `for` is parsed as a BlockStmt wrapping the
+                    // loop, to scope its variable, which is why that one form
+                    // worked and a plain `while` did not: the discriminator
+                    // was the parse shape rather than anything about loops.
+                    //
+                    // A top-level DECLARATION is deliberately not one of
+                    // these. A subprogram declared directly at the top level
+                    // is a global and captures nothing, so boxing its name
+                    // would give it a cell nothing fills.
+                    if OpensAScope (TheStmt) then
                     begin
-                        Volatiles := ContainsTry (TheStmt.Statements);
-                        Boxed     := BoxesFor (TheStmt.Statements);
+                        Volatiles := ContainsTry ([TheStmt]);
+                        Boxed     := BoxesFor ([TheStmt]);
                         Cells     := List();
 
                         ExecuteHeld (TheStmt, Holds);
@@ -1927,6 +1957,7 @@ begin
             if TheStmt is BlockStmt and DeclaresNested (TheStmt.Statements) then Exit True;
             if TheStmt is WhileStmt and DeclaresNested ([TheStmt.Body]) then Exit True;
             if TheStmt is ForInStmt and DeclaresNested ([TheStmt.Body]) then Exit True;
+            if TheStmt is LabelStmt and DeclaresNested ([TheStmt.Inner]) then Exit True;
 
             if TheStmt is IfStmt then
             begin
@@ -1993,6 +2024,12 @@ begin
             if TheStmt is BlockStmt then CollectBindings (TheStmt.Statements, Names);
             if TheStmt is WhileStmt then CollectBindings ([TheStmt.Body], Names);
 
+            // A LabelStmt WRAPS what it labels, so missing it misses
+            // everything under a label: `Outer: for ... do` left the loop's
+            // own locals unboxed, and a nested subprogram capturing one was
+            // refused as a read it could not reach.
+            if TheStmt is LabelStmt then CollectBindings ([TheStmt.Inner], Names);
+
             if TheStmt is IfStmt then
             begin
                 CollectBindings ([TheStmt.ThenBranch], Names);
@@ -2013,6 +2050,17 @@ begin
                 end
             end
         end
+    end
+
+    /// Whether a statement opens a scope that may hold declarations of its own.
+    ///
+    /// The kinds CollectBindings and DeclaresNested walk INTO, which is what
+    /// makes the three agree: a statement this answers False for cannot hold a
+    /// binding those two would find.
+    function OpensAScope (TheStmt : Any) : Boolean;
+    begin
+        Exit TheStmt is BlockStmt or TheStmt is WhileStmt or TheStmt is ForInStmt
+          or TheStmt is IfStmt    or TheStmt is TryStmt   or TheStmt is LabelStmt;
     end
 
     /// Gets the names one statement binds.
@@ -2799,6 +2847,19 @@ begin
         var EnclosingVolatiles := Volatiles;
         Volatiles := ContainsTry (TheMethod.Body);
 
+        // ⚠️ A METHOD IS AN ENCLOSURE AND DID NOT SAY SO, which is the same
+        // qualifier bug `EmitTest` had.  FunctionSymbol appends `_in_` and
+        // whatever NestedIn holds, so a nested subprogram is told apart by
+        // what it is nested in -- and this procedure saved and restored a
+        // dozen pieces of state without that one.  So two classes whose
+        // methods each declared a `Heard` both emitted `f_heard`:
+        // `error: redefinition of 'f_heard'`, where both other processors run
+        // it.  The method's own symbol carries its owner and its whole
+        // signature, so it is unique by construction and was sitting right
+        // there.  prism's P-12.
+        var EnclosingNestedIn := NestedIn;
+        NestedIn := MethodSymbol (Owner, TheMethod);
+
         // The frame's base, before anything is registered against it.  The
         // receiver is a C parameter like any other and is rooted as one: a
         // method body may allocate, and nothing else holds the instance while
@@ -2895,6 +2956,7 @@ begin
         TryDepth := EnclosingTryDepth;
         LoopTryDepth := EnclosingLoopTry;
         FrameRoots := EnclosingFrameRoots;
+        NestedIn := EnclosingNestedIn;
     end
 
     /// Emits a class: its shell, then its link to its parent, then its fields

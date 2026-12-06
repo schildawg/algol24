@@ -3458,6 +3458,14 @@ begin
         PushScope ();
         OpenLabels (TheStmt.Statements);
 
+        // Reserved before any of them is emitted, for the reason the three
+        // subprogram bodies do it: reserving each slot at its own declaration
+        // reaches a LATER sibling with nothing bound, so a block's two mutually
+        // recursive subprograms answered `Undefined variable` one way round.
+        // Both other processors run that, the C back end because HoistCells is
+        // a pre-pass over the whole block.
+        HoistNested (TheStmt.Statements);
+
         for var Inner in TheStmt.Statements do EmitStmt (Inner);
 
         CloseLabels ();
@@ -3817,7 +3825,7 @@ begin
             begin
                 if not Hoisted (Inner) then
                     if RunsUnderTest (Inner) or not TESTS_WANTED then
-                        EmitStmt (Inner);
+                        EmitTopLevel (Inner);
 
                 if KindOf (Inner) = 'ClassStmt' then EmitInheritance (Inner);
             end
@@ -4302,6 +4310,55 @@ begin
         Into.Emit (OP_POP);
 end
 
+/// Whether a statement opens a scope that may hold declarations of its own.
+///
+/// The kinds DeclaresNested walks INTO, which is what makes the two agree: a
+/// statement this answers False for cannot hold a binding that one would find.
+function OpensAScope (TheStmt : Any) : Boolean;
+begin
+    var Kind := KindOf (TheStmt) as String;
+
+    Exit Kind = 'BlockStmt' or Kind = 'WhileStmt' or Kind = 'ForInStmt'
+      or Kind = 'IfStmt'    or Kind = 'TryStmt'   or Kind = 'LabelStmt';
+end
+
+/// Emits one TOP-LEVEL statement, deciding its own boxing.
+///
+/// The script's frame has no locals of its own -- a top-level `var` is a
+/// GLOBAL slot [0044] -- so the only locals it can hold are a BLOCK's, and a
+/// subprogram declared inside such a block is a nested one that captures
+/// them. For the machine's whole life CompileProgram left `Boxing` False, so
+/// those locals were never boxed and the nested body answered
+/// `Undefined variable` for a name the program had declared perfectly well.
+/// prism's P-11.
+///
+/// Decided per container statement rather than once for the script, which is
+/// forced: `Boxing` is frame-wide, and set for the whole script it would send
+/// a subprogram declared DIRECTLY at the top level down the closure path --
+/// where `Slot` is -1 and the overload set the plain path gathers is never
+/// built.
+///
+/// # Satisfies
+///
+/// [FUN-009], [FUN-010]
+procedure EmitTopLevel (TheStmt : Any);
+begin
+    if not OpensAScope (TheStmt) then
+    begin
+        EmitStmt (TheStmt);
+
+        Exit;
+    end
+
+    var SavedBoxing := Boxing;
+
+    Boxing := DeclaresNested ([TheStmt]);
+
+    EmitStmt (TheStmt);
+
+    Boxing := SavedBoxing;
+end
+
 /// Whether a body declares a subprogram of its own.
 ///
 /// Decides whether the enclosing subprogram's locals are boxed, so it has to
@@ -4553,7 +4610,7 @@ begin
         // declarations run, which is what makes the main block not execute.
         if not Hoisted (TheStmt) then
             if RunsUnderTest (TheStmt) or not TESTS_WANTED then
-                EmitStmt (TheStmt);
+                EmitTopLevel (TheStmt);
 
         // A hoisted class's PARENT is attached here, in source order, for the
         // reason EmitInheritance gives.

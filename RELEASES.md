@@ -14,6 +14,84 @@ go stale.
 
 ---
 
+## v0.5.5 — a body is a body
+
+Nothing in the language changed. Three more defects `prism` reported while
+building its editor, and what they have in common is a body: a method, a test
+block, a loop body at a program's top level — each is a place declarations
+live, and each had something that treated it as less than one.
+
+**A subprogram declared in a scope at the top level can capture that scope.**
+
+```algol24
+var Calls := [];
+
+for var Word in ['first', 'second'] do
+begin
+    var Named := Word;
+
+    procedure Say (); begin WriteLn (Named); end
+
+    Calls.Add (Say);
+end
+```
+
+Collecting closures in a loop and calling them afterwards is the ordinary
+reason to write that, and the tree walker ran it from the start. The machine
+answered `Undefined variable 'Named'` and the C back end refused the read by
+name — because neither treated a scope opened at the top level as a frame that
+might be captured. A top-level `var` is a *global*, so there is nothing to
+capture there; only a block, a loop body or an `if` arm has locals at all,
+which is why the decision belongs to the scope rather than to the program.
+
+⚠️ **One form worked and the rest did not, and the difference was the parse
+rather than the loop.** A counted `for` is a block wrapping a loop, to scope
+its variable, so that spelling compiled while a plain `while`, a `for … in`,
+an `if` arm and a `try` were refused. Auditing it turned up a third shape
+nobody had reported: a **labelled** loop failed the same way *inside an
+ordinary procedure*, because a label wraps what it labels and the walk did not
+look inside one.
+
+**A nested subprogram in a block can now call a later sibling**, which closes
+a gap this file has carried as a known issue for several releases. Everything
+declared directly in a body was covered in 0.5.3; a block, a loop body and an
+`if` arm are covered now, in all three processors, self-recursion and mutual
+recursion alike.
+
+**Two methods may each declare a nested subprogram of one name.**
+
+```algol24
+class Left;  … constructor Init (); begin function Heard () … end
+class Right; … constructor Init (); begin function Heard () … end
+```
+
+A nested subprogram is a local declaration of the body that makes it, and
+nothing about a method makes it less of a body — but the C back end qualified
+such a name by its enclosing *procedure* and not by its enclosing *method*, so
+these emitted two C functions of one name and the file did not build. The same
+mistake was fixed for two test blocks in 0.5.2; this is it one body along.
+
+⚠️ **AND IT REACHED ACROSS UNITS, which the qualifier alone did not fix.** Two
+units may each declare a class of one name, so the same pair met at the *link*
+rather than inside a file. The cause there was linkage: a nested subprogram was
+given external linkage in a unit, on a question about top-level names that a
+nested one has not got. It cannot be named from outside the body that declares
+it, so it is `static` now — which is what the root file's always were, and why
+this looked like a nesting problem alone.
+
+**And a subprogram another unit cannot see no longer types a method's call.**
+Every processor already *resolved* such a call correctly — a `private`
+subprogram, or one in a unit reached only through others, never took the call
+at run time. The checker did, so a class whose method answers an Integer was
+refused as `Expected Integer, found String.` for the other declaration's
+return type. A correct program refused, rather than a wrong answer: removing
+the type clash made the same program run and give the method's answer.
+
+An image written by 0.5.4 is refused by this release, as its header says it
+would be. Re-emit with `algvm --emit`.
+
+---
+
 ## v0.5.4 — a name is visible or it is not
 
 Nothing in the language changed. `prism` reported four more defects while
