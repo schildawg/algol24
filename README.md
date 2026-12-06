@@ -154,8 +154,19 @@ reproduces it. `spec/HISTORY.md` holds how the language arrived.
 
 ## Status
 
-**v0.5.2.** The language is **stable, not closed**: it changes only on measured
+**v0.5.3.** The language is **stable, not closed**: it changes only on measured
 demand from a project using it, and the measurement goes in the proposal.
+
+v0.5.3 is **a nested subprogram can call itself**, and nothing in the language
+changed. A recursive helper kept local to the function that uses it answered
+`Undefined variable` on the machine and compiled, where the tree walker ran it:
+a top-level subprogram recurses because a global is bound before any body runs,
+and a nested one is a local that both emitters bound *after* compiling its
+body. Self-recursion, siblings in either direction, two levels deep and genuine
+mutual recursion now agree across all three processors. A compiled `test` block
+also left its locals registered as collector roots, which is a crash inside the
+collector arbitrarily later; a body that leaves any behind is now named rather
+than tolerated.
 
 v0.5.2 is **five defects behind three reports**, and nothing in the language
 changed. A voxel engine being ported to Algol-24 reported three while

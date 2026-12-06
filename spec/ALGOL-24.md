@@ -1,6 +1,6 @@
 # The Algol-24 Programming Language Specification
 
-> **Algol-24 v0.5.2.** Nineteen chapters and three annexes. Every rule is
+> **Algol-24 v0.5.3.** Nineteen chapters and three annexes. Every rule is
 > decided — what the language should do — and every rule is claimed by a case: a
 > program in `conformance/`, a refusal in `refusals/`, or a reproduction in
 > `defects/`. `spec/spec.sh` prints how many there are and checks that each
@@ -5100,6 +5100,99 @@ true
 > This is why mutual recursion works even under the current implementation,
 > where [DCL-006] does not: the *call* inside a body is resolved late, so only a
 > call at the top level, above the declaration, meets the missing binding.
+
+**A NESTED subprogram is resolved the same way**, which is worth its own case
+because the two back ends had to be taught it. A top-level subprogram is
+reachable from inside its own body by being a global, bound before any body
+runs; a nested one is a local, and a local bound *after* its body is emitted
+is in no capture list — so a nested subprogram could not call itself, and in
+the C back end could not call a sibling either. `prism` reported the first of
+those. The rule needs no qualification: a nested subprogram's name is
+available to its own body and to its siblings' bodies, whichever order they
+are written in.
+
+##### conformance/0233-a-nested-subprogram-is-hoisted.a24
+
+```algol24
+// DCL-007: a free name in a body is resolved when the body RUNS, so a nested
+// subprogram's own name is available to it -- and to its siblings, whichever
+// order they are written in.  That is the hoisting a top-level subprogram
+// gets for free by being a global [0044].
+function Count (N : Integer) : Integer;
+begin
+    function Down (K : Integer) : Integer;
+    begin
+        if K = 0 then Exit 0;
+
+        Exit 1 + Down (K - 1);
+    end
+
+    Exit Down (N);
+end
+
+// A sibling declared ABOVE, which has always worked, beside one declared
+// BELOW -- the direction that needs the hoisting rather than mere ordering.
+function Both (N : Integer) : Integer;
+begin
+    function Doubled (K : Integer) : Integer; begin Exit Later (K) * 2; end
+    function Later   (K : Integer) : Integer; begin Exit K + 1; end
+
+    Exit Doubled (N);
+end
+
+// Mutual recursion, which is the same rule asked of two names at once.
+function EvenAt (N : Integer) : Boolean;
+begin
+    function Even? (K : Integer) : Boolean;
+    begin
+        if K = 0 then Exit True;
+
+        Exit Odd? (K - 1);
+    end
+
+    function Odd? (K : Integer) : Boolean;
+    begin
+        if K = 0 then Exit False;
+
+        Exit Even? (K - 1);
+    end
+
+    Exit Even? (N);
+end
+
+// And two deep, where the inner one's own name has to reach past a frame.
+function Deeply (N : Integer) : Integer;
+begin
+    function Middle (K : Integer) : Integer;
+    begin
+        function Inner (J : Integer) : Integer;
+        begin
+            if J = 0 then Exit 0;
+
+            Exit 1 + Inner (J - 1);
+        end
+
+        Exit Inner (K);
+    end
+
+    Exit Middle (N);
+end
+
+WriteLn (Count (3));
+WriteLn (Both (3));
+WriteLn (EvenAt (4));
+WriteLn (EvenAt (5));
+WriteLn (Deeply (6));
+```
+
+```console
+$ algc conformance/0233-a-nested-subprogram-is-hoisted.a24
+3
+8
+true
+false
+6
+```
 
 ### 8.4 Loop variables
 

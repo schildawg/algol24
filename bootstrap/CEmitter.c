@@ -141,6 +141,11 @@ static Value or_118;
 static Value or_119;
 static Value or_120;
 static Value or_121;
+static Value or_122;
+static Value or_123;
+static Value or_124;
+static Value or_125;
+static Value or_126;
 static const char *t_cemitter_unsupported_1[] = { "Construct : Any" };
 static const char *t_cemitter_line_1[] = { "Text : Any" };
 static const char *t_cemitter_mangle_2_string_string[] = { "Prefix : String", "Name : String" };
@@ -3369,7 +3374,7 @@ static Value m_cemitter_evaluate_1(Value v_this, Value *args, int32_t count) {
 
 static Value m_cemitter_emittest_1(Value v_this, Value *args, int32_t count) {
     (void)v_this; (void)args; (void)count;
-    Value q_0, q_1, q_2, q_3, q_4;
+    Value q_0, q_1, q_2, q_3, q_4, q_5, q_6;
     int32_t rt_base = alg_root_top;
     alg_root(&v_this, 1);
     alg_root(args, count);
@@ -3426,6 +3431,12 @@ static Value m_cemitter_emittest_1(Value v_this, Value *args, int32_t count) {
     Value v_enclosingcells = alg_property(v_this, "Cells");
     (void)v_enclosingcells;
     alg_root(&v_enclosingcells, 1);
+    alg_hold_top = rh_1752;
+    Value v_enclosingframeroots = alg_property(v_this, "FrameRoots");
+    (void)v_enclosingframeroots;
+    alg_root(&v_enclosingframeroots, 1);
+    alg_hold_top = rh_1752;
+    (void)(alg_set_property(v_this, "FrameRoots", alg_literal("rt_base")));
     alg_hold_top = rh_1752;
     (void)(alg_set_property(v_this, "Target", alg_literal("body")));
     alg_hold_top = rh_1752;
@@ -3530,17 +3541,27 @@ static Value m_cemitter_emittest_1(Value v_this, Value *args, int32_t count) {
     alg_hold_top = rh_1752;
     (void)(alg_set_property(v_this, "NestedIn", v_enclosingnestedin));
     alg_hold_top = rh_1752;
+    Value v_base = alg_property(v_this, "FrameRoots");
+    (void)v_base;
+    alg_root(&v_base, 1);
+    alg_hold_top = rh_1752;
+    (void)(alg_set_property(v_this, "FrameRoots", v_enclosingframeroots));
+    alg_hold_top = rh_1752;
     (void)(alg_hold((q_1 = alg_hold(alg_property(v_this, "Declarations")), alg_invoke(q_1, "Append", (Value[]){alg_hold(alg_add(alg_hold(alg_add(alg_hold(alg_add(alg_literal("Value "), v_symbol)), alg_literal("(Value **cells, Value *args, int32_t count);"))), alg_char_value(10)))}, 1))));
     alg_hold_top = rh_1752;
     (void)(alg_hold((q_2 = alg_hold(alg_property(v_this, "Functions")), alg_invoke(q_2, "Append", (Value[]){alg_hold(alg_add(alg_hold(alg_add(alg_hold(alg_add(alg_literal("Value "), v_symbol)), alg_literal("(Value **cells, Value *args, int32_t count) {"))), alg_char_value(10)))}, 1))));
     alg_hold_top = rh_1752;
     (void)(alg_hold((q_3 = alg_hold(alg_property(v_this, "Functions")), alg_invoke(q_3, "Append", (Value[]){alg_hold(alg_add(alg_literal("    (void)cells; (void)args; (void)count;"), alg_char_value(10)))}, 1))));
     alg_hold_top = rh_1752;
+    (void)(alg_hold((q_4 = alg_hold(alg_property(v_this, "Functions")), alg_invoke(q_4, "Append", (Value[]){alg_hold(alg_add(alg_hold(alg_add(alg_hold(alg_add(alg_literal("    int32_t "), v_base)), alg_literal(" = alg_root_top;"))), alg_char_value(10)))}, 1))));
+    alg_hold_top = rh_1752;
     (void)(alg_hold(alg_invoke(alg_property(v_this, "Functions"), "Append", (Value[]){v_orderdeclaration}, 1)));
     alg_hold_top = rh_1752;
     (void)(alg_hold(alg_invoke(alg_property(v_this, "Functions"), "Append", (Value[]){v_written}, 1)));
     alg_hold_top = rh_1752;
-    (void)(alg_hold((q_4 = alg_hold(alg_property(v_this, "Functions")), alg_invoke(q_4, "Append", (Value[]){alg_hold(alg_add(alg_hold(alg_add(alg_hold(alg_add(alg_hold(alg_add(alg_literal("    return alg_nil();"), alg_char_value(10))), alg_char_value(125))), alg_char_value(10))), alg_char_value(10)))}, 1))));
+    (void)(alg_hold((q_5 = alg_hold(alg_property(v_this, "Functions")), alg_invoke(q_5, "Append", (Value[]){alg_hold(alg_add(alg_hold(alg_add(alg_hold(alg_add(alg_literal("    alg_root_top = "), v_base)), alg_char_value(59))), alg_char_value(10)))}, 1))));
+    alg_hold_top = rh_1752;
+    (void)(alg_hold((q_6 = alg_hold(alg_property(v_this, "Functions")), alg_invoke(q_6, "Append", (Value[]){alg_hold(alg_add(alg_hold(alg_add(alg_hold(alg_add(alg_hold(alg_add(alg_literal("    return alg_nil();"), alg_char_value(10))), alg_char_value(125))), alg_char_value(10))), alg_char_value(10)))}, 1))));
     alg_hold_top = rh_1752;
     Value ret_109 = alg_nil();
     alg_root_top = rt_base;
@@ -3706,7 +3727,7 @@ static Value m_cemitter_addonce_2_list_string(Value v_this, Value *args, int32_t
 
 static Value m_cemitter_collectbindings_2_list_list(Value v_this, Value *args, int32_t count) {
     (void)v_this; (void)args; (void)count;
-    Value q_0, q_1, q_2, q_3, q_4, q_5, q_6, q_7, q_8, q_9, q_10;
+    Value q_0, q_1, q_2, q_3, q_4, q_5, q_6, q_7, q_8, q_9, q_10, q_11;
     int32_t rt_base = alg_root_top;
     alg_root(&v_this, 1);
     alg_root(args, count);
@@ -3734,6 +3755,10 @@ static Value m_cemitter_collectbindings_2_list_list(Value v_this, Value *args, i
                     (void)(alg_hold((q_0 = alg_hold(v_names), alg_invoke(v_this, "AddOnce", (Value[]){q_0, alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(v_thestmt, "Name")), "Lexeme"))))}, 2))));
                 }
                 alg_hold_top = rh_1769;
+                if (alg_truthy(alg_hold((or_34 = alg_hold((or_33 = alg_is_class(v_thestmt, k_functionstmt), !alg_truthy(or_33) ? or_33 : alg_hold(alg_not(alg_hold(alg_invoke(v_this, "IsTest", (Value[]){v_thestmt}, 1)))))), !alg_truthy(or_34) ? or_34 : alg_hold(alg_equal(alg_hold(alg_str(alg_hold(alg_property(v_thestmt, "Symbol")))), alg_literal(""))))))) {
+                    (void)(alg_hold((q_1 = alg_hold(v_names), alg_invoke(v_this, "AddOnce", (Value[]){q_1, alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(v_thestmt, "Name")), "Lexeme"))))}, 2))));
+                }
+                alg_hold_top = rh_1769;
                 if (alg_truthy(alg_is_class(v_thestmt, k_vargroupstmt))) {
                     {
                         int32_t rt_1770 = alg_root_top;
@@ -3746,7 +3771,7 @@ static Value m_cemitter_collectbindings_2_list_list(Value v_this, Value *args, i
                             Value v_thename = alg_iterable_at(loop_125, at_125);
                             (void)v_thename;
                             alg_root(&v_thename, 1);
-                            (void)(alg_hold((q_1 = alg_hold(v_names), alg_invoke(v_this, "AddOnce", (Value[]){q_1, alg_hold(alg_str(alg_hold(alg_property(v_thename, "Lexeme"))))}, 2))));
+                            (void)(alg_hold((q_2 = alg_hold(v_names), alg_invoke(v_this, "AddOnce", (Value[]){q_2, alg_hold(alg_str(alg_hold(alg_property(v_thename, "Lexeme"))))}, 2))));
                             alg_root_top = rt_1771;
                         }
                         alg_root_top = rt_1770;
@@ -3756,28 +3781,28 @@ static Value m_cemitter_collectbindings_2_list_list(Value v_this, Value *args, i
                 if (alg_truthy(alg_is_class(v_thestmt, k_forinstmt))) {
                     {
                         int32_t rh_1772 = alg_hold_top;
-                        (void)(alg_hold((q_2 = alg_hold(v_names), alg_invoke(v_this, "AddOnce", (Value[]){q_2, alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(v_thestmt, "Name")), "Lexeme"))))}, 2))));
+                        (void)(alg_hold((q_3 = alg_hold(v_names), alg_invoke(v_this, "AddOnce", (Value[]){q_3, alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(v_thestmt, "Name")), "Lexeme"))))}, 2))));
                         alg_hold_top = rh_1772;
-                        (void)(alg_hold((q_3 = alg_hold(alg_list_keep(alg_hold(alg_list()), alg_hold(alg_property(v_thestmt, "Body")))), alg_invoke(v_this, "CollectBindings", (Value[]){q_3, v_names}, 2))));
+                        (void)(alg_hold((q_4 = alg_hold(alg_list_keep(alg_hold(alg_list()), alg_hold(alg_property(v_thestmt, "Body")))), alg_invoke(v_this, "CollectBindings", (Value[]){q_4, v_names}, 2))));
                         alg_hold_top = rh_1772;
                     }
                 }
                 alg_hold_top = rh_1769;
                 if (alg_truthy(alg_is_class(v_thestmt, k_blockstmt))) {
-                    (void)(alg_hold((q_4 = alg_hold(alg_property(v_thestmt, "Statements")), alg_invoke(v_this, "CollectBindings", (Value[]){q_4, v_names}, 2))));
+                    (void)(alg_hold((q_5 = alg_hold(alg_property(v_thestmt, "Statements")), alg_invoke(v_this, "CollectBindings", (Value[]){q_5, v_names}, 2))));
                 }
                 alg_hold_top = rh_1769;
                 if (alg_truthy(alg_is_class(v_thestmt, k_whilestmt))) {
-                    (void)(alg_hold((q_5 = alg_hold(alg_list_keep(alg_hold(alg_list()), alg_hold(alg_property(v_thestmt, "Body")))), alg_invoke(v_this, "CollectBindings", (Value[]){q_5, v_names}, 2))));
+                    (void)(alg_hold((q_6 = alg_hold(alg_list_keep(alg_hold(alg_list()), alg_hold(alg_property(v_thestmt, "Body")))), alg_invoke(v_this, "CollectBindings", (Value[]){q_6, v_names}, 2))));
                 }
                 alg_hold_top = rh_1769;
                 if (alg_truthy(alg_is_class(v_thestmt, k_ifstmt))) {
                     {
                         int32_t rh_1773 = alg_hold_top;
-                        (void)(alg_hold((q_6 = alg_hold(alg_list_keep(alg_hold(alg_list()), alg_hold(alg_property(v_thestmt, "ThenBranch")))), alg_invoke(v_this, "CollectBindings", (Value[]){q_6, v_names}, 2))));
+                        (void)(alg_hold((q_7 = alg_hold(alg_list_keep(alg_hold(alg_list()), alg_hold(alg_property(v_thestmt, "ThenBranch")))), alg_invoke(v_this, "CollectBindings", (Value[]){q_7, v_names}, 2))));
                         alg_hold_top = rh_1773;
                         if (alg_truthy(alg_hold(alg_not_equal(alg_hold(alg_property(v_thestmt, "ElseBranch")), alg_nil())))) {
-                            (void)(alg_hold((q_7 = alg_hold(alg_list_keep(alg_hold(alg_list()), alg_hold(alg_property(v_thestmt, "ElseBranch")))), alg_invoke(v_this, "CollectBindings", (Value[]){q_7, v_names}, 2))));
+                            (void)(alg_hold((q_8 = alg_hold(alg_list_keep(alg_hold(alg_list()), alg_hold(alg_property(v_thestmt, "ElseBranch")))), alg_invoke(v_this, "CollectBindings", (Value[]){q_8, v_names}, 2))));
                         }
                         alg_hold_top = rh_1773;
                     }
@@ -3787,7 +3812,7 @@ static Value m_cemitter_collectbindings_2_list_list(Value v_this, Value *args, i
                     {
                         int32_t rt_1774 = alg_root_top;
                         int32_t rh_1775 = alg_hold_top;
-                        (void)(alg_hold((q_8 = alg_hold(alg_list_keep(alg_hold(alg_list()), alg_hold(alg_property(v_thestmt, "TryBlock")))), alg_invoke(v_this, "CollectBindings", (Value[]){q_8, v_names}, 2))));
+                        (void)(alg_hold((q_9 = alg_hold(alg_list_keep(alg_hold(alg_list()), alg_hold(alg_property(v_thestmt, "TryBlock")))), alg_invoke(v_this, "CollectBindings", (Value[]){q_9, v_names}, 2))));
                         alg_hold_top = rh_1775;
                         Value v_handlers = alg_hold(alg_invoke(alg_hold(alg_property(v_thestmt, "Handlers")), "Values", NULL, 0));
                         (void)v_handlers;
@@ -3806,9 +3831,9 @@ static Value m_cemitter_collectbindings_2_list_list(Value v_this, Value *args, i
                                 alg_root(&v_handler, 1);
                                 {
                                     int32_t rh_1778 = alg_hold_top;
-                                    (void)(alg_hold((q_9 = alg_hold(v_names), alg_invoke(v_this, "AddOnce", (Value[]){q_9, alg_hold(alg_str(alg_hold(alg_property(v_handler, "Name"))))}, 2))));
+                                    (void)(alg_hold((q_10 = alg_hold(v_names), alg_invoke(v_this, "AddOnce", (Value[]){q_10, alg_hold(alg_str(alg_hold(alg_property(v_handler, "Name"))))}, 2))));
                                     alg_hold_top = rh_1778;
-                                    (void)(alg_hold((q_10 = alg_hold(alg_list_keep(alg_hold(alg_list()), alg_hold(alg_property(v_handler, "Body")))), alg_invoke(v_this, "CollectBindings", (Value[]){q_10, v_names}, 2))));
+                                    (void)(alg_hold((q_11 = alg_hold(alg_list_keep(alg_hold(alg_list()), alg_hold(alg_property(v_handler, "Body")))), alg_invoke(v_this, "CollectBindings", (Value[]){q_11, v_names}, 2))));
                                     alg_hold_top = rh_1778;
                                 }
                                 alg_root_top = rt_1777;
@@ -4138,19 +4163,19 @@ static Value m_cemitter_containstry_1_list(Value v_this, Value *args, int32_t co
                     return ret_151;
                 }
                 alg_hold_top = rh_1800;
-                if (alg_truthy(alg_hold((or_33 = alg_is_class(v_thestmt, k_blockstmt), !alg_truthy(or_33) ? or_33 : alg_hold(alg_invoke(v_this, "ContainsTry", (Value[]){alg_hold(alg_property(v_thestmt, "Statements"))}, 1)))))) {
+                if (alg_truthy(alg_hold((or_35 = alg_is_class(v_thestmt, k_blockstmt), !alg_truthy(or_35) ? or_35 : alg_hold(alg_invoke(v_this, "ContainsTry", (Value[]){alg_hold(alg_property(v_thestmt, "Statements"))}, 1)))))) {
                     Value ret_152 = alg_bool(true);
                     alg_root_top = rt_base;
                     return ret_152;
                 }
                 alg_hold_top = rh_1800;
-                if (alg_truthy(alg_hold((or_34 = alg_is_class(v_thestmt, k_whilestmt), !alg_truthy(or_34) ? or_34 : alg_hold(alg_invoke(v_this, "ContainsTry", (Value[]){alg_hold(alg_list_keep(alg_hold(alg_list()), alg_hold(alg_property(v_thestmt, "Body"))))}, 1)))))) {
+                if (alg_truthy(alg_hold((or_36 = alg_is_class(v_thestmt, k_whilestmt), !alg_truthy(or_36) ? or_36 : alg_hold(alg_invoke(v_this, "ContainsTry", (Value[]){alg_hold(alg_list_keep(alg_hold(alg_list()), alg_hold(alg_property(v_thestmt, "Body"))))}, 1)))))) {
                     Value ret_153 = alg_bool(true);
                     alg_root_top = rt_base;
                     return ret_153;
                 }
                 alg_hold_top = rh_1800;
-                if (alg_truthy(alg_hold((or_35 = alg_is_class(v_thestmt, k_forinstmt), !alg_truthy(or_35) ? or_35 : alg_hold(alg_invoke(v_this, "ContainsTry", (Value[]){alg_hold(alg_list_keep(alg_hold(alg_list()), alg_hold(alg_property(v_thestmt, "Body"))))}, 1)))))) {
+                if (alg_truthy(alg_hold((or_37 = alg_is_class(v_thestmt, k_forinstmt), !alg_truthy(or_37) ? or_37 : alg_hold(alg_invoke(v_this, "ContainsTry", (Value[]){alg_hold(alg_list_keep(alg_hold(alg_list()), alg_hold(alg_property(v_thestmt, "Body"))))}, 1)))))) {
                     Value ret_154 = alg_bool(true);
                     alg_root_top = rt_base;
                     return ret_154;
@@ -4165,7 +4190,7 @@ static Value m_cemitter_containstry_1_list(Value v_this, Value *args, int32_t co
                             return ret_155;
                         }
                         alg_hold_top = rh_1801;
-                        if (alg_truthy(alg_hold((or_36 = alg_hold(alg_not_equal(alg_hold(alg_property(v_thestmt, "ElseBranch")), alg_nil())), !alg_truthy(or_36) ? or_36 : alg_hold(alg_invoke(v_this, "ContainsTry", (Value[]){alg_hold(alg_list_keep(alg_hold(alg_list()), alg_hold(alg_property(v_thestmt, "ElseBranch"))))}, 1)))))) {
+                        if (alg_truthy(alg_hold((or_38 = alg_hold(alg_not_equal(alg_hold(alg_property(v_thestmt, "ElseBranch")), alg_nil())), !alg_truthy(or_38) ? or_38 : alg_hold(alg_invoke(v_this, "ContainsTry", (Value[]){alg_hold(alg_list_keep(alg_hold(alg_list()), alg_hold(alg_property(v_thestmt, "ElseBranch"))))}, 1)))))) {
                             Value ret_156 = alg_bool(true);
                             alg_root_top = rt_base;
                             return ret_156;
@@ -4550,7 +4575,7 @@ static Value m_cemitter_needshold_1(Value v_this, Value *args, int32_t count) {
     (void)v_theexpr;
     alg_root(&v_theexpr, 1);
     int32_t rh_1818 = alg_hold_top;
-    Value ret_190 = alg_hold(alg_not((alg_hold((or_41 = alg_hold((or_40 = alg_hold((or_39 = alg_hold((or_38 = alg_hold((or_37 = alg_is_class(v_theexpr, k_literalexpr), alg_truthy(or_37) ? or_37 : alg_is_class(v_theexpr, k_variableexpr))), alg_truthy(or_38) ? or_38 : alg_is_class(v_theexpr, k_thisexpr))), alg_truthy(or_39) ? or_39 : alg_is_class(v_theexpr, k_isexpr))), alg_truthy(or_40) ? or_40 : alg_is_class(v_theexpr, k_groupingexpr))), alg_truthy(or_41) ? or_41 : alg_is_class(v_theexpr, k_assignexpr))))));
+    Value ret_190 = alg_hold(alg_not((alg_hold((or_43 = alg_hold((or_42 = alg_hold((or_41 = alg_hold((or_40 = alg_hold((or_39 = alg_is_class(v_theexpr, k_literalexpr), alg_truthy(or_39) ? or_39 : alg_is_class(v_theexpr, k_variableexpr))), alg_truthy(or_40) ? or_40 : alg_is_class(v_theexpr, k_thisexpr))), alg_truthy(or_41) ? or_41 : alg_is_class(v_theexpr, k_isexpr))), alg_truthy(or_42) ? or_42 : alg_is_class(v_theexpr, k_groupingexpr))), alg_truthy(or_43) ? or_43 : alg_is_class(v_theexpr, k_assignexpr))))));
     alg_root_top = rt_base;
     return ret_190;
     alg_hold_top = rh_1818;
@@ -4610,7 +4635,7 @@ static Value m_cemitter_orderpure_1(Value v_this, Value *args, int32_t count) {
         return ret_197;
     }
     alg_hold_top = rh_1820;
-    Value ret_198 = alg_hold((or_43 = alg_hold((or_42 = alg_is_class(v_theexpr, k_literalexpr), alg_truthy(or_42) ? or_42 : alg_is_class(v_theexpr, k_variableexpr))), alg_truthy(or_43) ? or_43 : alg_is_class(v_theexpr, k_thisexpr)));
+    Value ret_198 = alg_hold((or_45 = alg_hold((or_44 = alg_is_class(v_theexpr, k_literalexpr), alg_truthy(or_44) ? or_44 : alg_is_class(v_theexpr, k_variableexpr))), alg_truthy(or_45) ? or_45 : alg_is_class(v_theexpr, k_thisexpr)));
     alg_root_top = rt_base;
     return ret_198;
     alg_hold_top = rh_1820;
@@ -4770,7 +4795,7 @@ static Value m_cemitter_inorder_2_list_list(Value v_this, Value *args, int32_t c
         alg_root_top = rt_1829;
     }
     alg_hold_top = rh_1828;
-    if (alg_truthy(alg_hold((or_44 = alg_hold(alg_less(v_live, alg_int(2))), alg_truthy(or_44) ? or_44 : alg_hold(alg_equal(v_impure, alg_int(0))))))) {
+    if (alg_truthy(alg_hold((or_46 = alg_hold(alg_less(v_live, alg_int(2))), alg_truthy(or_46) ? or_46 : alg_hold(alg_equal(v_impure, alg_int(0))))))) {
         {
             int32_t rh_1834 = alg_hold_top;
             {
@@ -4814,7 +4839,7 @@ static Value m_cemitter_inorder_2_list_list(Value v_this, Value *args, int32_t c
                 alg_safe_point();
                 {
                     int32_t rh_1840 = alg_hold_top;
-                    if (alg_truthy(alg_hold((or_45 = alg_hold(alg_less(v_i, v_last)), !alg_truthy(or_45) ? or_45 : alg_hold(alg_not(alg_hold(alg_invoke(v_this, "OrderConstant", (Value[]){alg_hold(alg_subscript_get(v_operands, v_i))}, 1)))))))) {
+                    if (alg_truthy(alg_hold((or_47 = alg_hold(alg_less(v_i, v_last)), !alg_truthy(or_47) ? or_47 : alg_hold(alg_not(alg_hold(alg_invoke(v_this, "OrderConstant", (Value[]){alg_hold(alg_subscript_get(v_operands, v_i))}, 1)))))))) {
                         {
                             int32_t rt_1841 = alg_root_top;
                             int32_t rh_1842 = alg_hold_top;
@@ -4951,7 +4976,7 @@ static Value m_cemitter_declareslocal_1_list(Value v_this, Value *args, int32_t 
             alg_root(&v_each, 1);
             {
                 int32_t rh_1851 = alg_hold_top;
-                if (alg_truthy(alg_hold((or_46 = alg_is_class(v_each, k_varstmt), alg_truthy(or_46) ? or_46 : alg_is_class(v_each, k_vargroupstmt))))) {
+                if (alg_truthy(alg_hold((or_48 = alg_is_class(v_each, k_varstmt), alg_truthy(or_48) ? or_48 : alg_is_class(v_each, k_vargroupstmt))))) {
                     Value ret_216 = alg_bool(true);
                     alg_root_top = rt_base;
                     return ret_216;
@@ -4963,8 +4988,8 @@ static Value m_cemitter_declareslocal_1_list(Value v_this, Value *args, int32_t 
                     return ret_217;
                 }
                 alg_hold_top = rh_1851;
-                if (alg_truthy(alg_hold((or_47 = alg_is_class(v_each, k_labelstmt), !alg_truthy(or_47) ? or_47 : alg_hold(alg_not_equal(alg_hold(alg_property(v_each, "Inner")), alg_nil())))))) {
-                    if (alg_truthy(alg_hold((or_48 = alg_is_class(alg_hold(alg_property(v_each, "Inner")), k_varstmt), alg_truthy(or_48) ? or_48 : alg_is_class(alg_hold(alg_property(v_each, "Inner")), k_vargroupstmt))))) {
+                if (alg_truthy(alg_hold((or_49 = alg_is_class(v_each, k_labelstmt), !alg_truthy(or_49) ? or_49 : alg_hold(alg_not_equal(alg_hold(alg_property(v_each, "Inner")), alg_nil())))))) {
+                    if (alg_truthy(alg_hold((or_50 = alg_is_class(alg_hold(alg_property(v_each, "Inner")), k_varstmt), alg_truthy(or_50) ? or_50 : alg_is_class(alg_hold(alg_property(v_each, "Inner")), k_vargroupstmt))))) {
                         Value ret_218 = alg_bool(true);
                         alg_root_top = rt_base;
                         return ret_218;
@@ -5024,7 +5049,7 @@ static Value m_cemitter_declarecell_2_string_string(Value v_this, Value *args, i
 
 static Value m_cemitter_hoistcells_1_list(Value v_this, Value *args, int32_t count) {
     (void)v_this; (void)args; (void)count;
-    Value q_0, q_1, q_2, q_3;
+    Value q_0, q_1, q_2, q_3, q_4, q_5;
     int32_t rt_base = alg_root_top;
     alg_root(&v_this, 1);
     alg_root(args, count);
@@ -5045,7 +5070,7 @@ static Value m_cemitter_hoistcells_1_list(Value v_this, Value *args, int32_t cou
             alg_root(&v_thestmt, 1);
             {
                 int32_t rh_1856 = alg_hold_top;
-                if (alg_truthy(alg_hold((or_49 = alg_is_class(v_thestmt, k_varstmt), !alg_truthy(or_49) ? or_49 : alg_hold((q_0 = alg_hold(alg_property(v_this, "Boxed")), alg_invoke(q_0, "Contains", (Value[]){alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(v_thestmt, "Name")), "Lexeme"))))}, 1))))))) {
+                if (alg_truthy(alg_hold((or_51 = alg_is_class(v_thestmt, k_varstmt), !alg_truthy(or_51) ? or_51 : alg_hold((q_0 = alg_hold(alg_property(v_this, "Boxed")), alg_invoke(q_0, "Contains", (Value[]){alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(v_thestmt, "Name")), "Lexeme"))))}, 1))))))) {
                     {
                         int32_t rh_1857 = alg_hold_top;
                         (void)(alg_hold((q_1 = alg_hold(alg_property(v_this, "Locals")), alg_invoke(q_1, "Add", (Value[]){alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(v_thestmt, "Name")), "Lexeme"))))}, 1))));
@@ -5055,30 +5080,40 @@ static Value m_cemitter_hoistcells_1_list(Value v_this, Value *args, int32_t cou
                     }
                 }
                 alg_hold_top = rh_1856;
+                if (alg_truthy(alg_hold((or_54 = alg_hold((or_53 = alg_hold((or_52 = alg_is_class(v_thestmt, k_functionstmt), !alg_truthy(or_52) ? or_52 : alg_hold(alg_not(alg_hold(alg_invoke(v_this, "IsTest", (Value[]){v_thestmt}, 1)))))), !alg_truthy(or_53) ? or_53 : alg_hold(alg_equal(alg_hold(alg_str(alg_hold(alg_property(v_thestmt, "Symbol")))), alg_literal(""))))), !alg_truthy(or_54) ? or_54 : alg_hold((q_2 = alg_hold(alg_property(v_this, "Boxed")), alg_invoke(q_2, "Contains", (Value[]){alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(v_thestmt, "Name")), "Lexeme"))))}, 1))))))) {
+                    {
+                        int32_t rh_1858 = alg_hold_top;
+                        (void)(alg_hold((q_3 = alg_hold(alg_property(v_this, "Locals")), alg_invoke(q_3, "Add", (Value[]){alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(v_thestmt, "Name")), "Lexeme"))))}, 1))));
+                        alg_hold_top = rh_1858;
+                        (void)(alg_hold(alg_invoke(v_this, "DeclareCell", (Value[]){alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(v_thestmt, "Name")), "Lexeme")))), alg_literal("alg_nil()")}, 2)));
+                        alg_hold_top = rh_1858;
+                    }
+                }
+                alg_hold_top = rh_1856;
                 if (alg_truthy(alg_is_class(v_thestmt, k_vargroupstmt))) {
                     {
-                        int32_t rt_1858 = alg_root_top;
+                        int32_t rt_1859 = alg_root_top;
                         Value loop_223 = alg_iterable(alg_hold(alg_property(v_thestmt, "Names")));
                         (void)loop_223;
                         alg_root(&loop_223, 1);
                         for (int32_t at_223 = 0; at_223 < alg_iterable_count(loop_223); at_223++) {
                             alg_safe_point();
-                            int32_t rt_1859 = alg_root_top;
+                            int32_t rt_1860 = alg_root_top;
                             Value v_thename = alg_iterable_at(loop_223, at_223);
                             (void)v_thename;
                             alg_root(&v_thename, 1);
-                            if (alg_truthy(alg_hold((q_2 = alg_hold(alg_property(v_this, "Boxed")), alg_invoke(q_2, "Contains", (Value[]){alg_hold(alg_str(alg_hold(alg_property(v_thename, "Lexeme"))))}, 1))))) {
+                            if (alg_truthy(alg_hold((q_4 = alg_hold(alg_property(v_this, "Boxed")), alg_invoke(q_4, "Contains", (Value[]){alg_hold(alg_str(alg_hold(alg_property(v_thename, "Lexeme"))))}, 1))))) {
                                 {
-                                    int32_t rh_1860 = alg_hold_top;
-                                    (void)(alg_hold((q_3 = alg_hold(alg_property(v_this, "Locals")), alg_invoke(q_3, "Add", (Value[]){alg_hold(alg_str(alg_hold(alg_property(v_thename, "Lexeme"))))}, 1))));
-                                    alg_hold_top = rh_1860;
+                                    int32_t rh_1861 = alg_hold_top;
+                                    (void)(alg_hold((q_5 = alg_hold(alg_property(v_this, "Locals")), alg_invoke(q_5, "Add", (Value[]){alg_hold(alg_str(alg_hold(alg_property(v_thename, "Lexeme"))))}, 1))));
+                                    alg_hold_top = rh_1861;
                                     (void)(alg_hold(alg_invoke(v_this, "DeclareCell", (Value[]){alg_hold(alg_str(alg_hold(alg_property(v_thename, "Lexeme")))), alg_literal("alg_nil()")}, 2)));
-                                    alg_hold_top = rh_1860;
+                                    alg_hold_top = rh_1861;
                                 }
                             }
-                            alg_root_top = rt_1859;
+                            alg_root_top = rt_1860;
                         }
-                        alg_root_top = rt_1858;
+                        alg_root_top = rt_1859;
                     }
                 }
                 alg_hold_top = rh_1856;
@@ -5105,41 +5140,41 @@ static Value m_cemitter_emithandlerbody_2_string(Value v_this, Value *args, int3
     Value v_frame = alg_widen(args[1], "String");
     (void)v_frame;
     alg_root(&v_frame, 1);
-    int32_t rh_1861 = alg_hold_top;
+    int32_t rh_1862 = alg_hold_top;
     Value v_mark = alg_hold(alg_invoke(v_this, "OpenScope", NULL, 0));
     (void)v_mark;
     alg_root(&v_mark, 1);
-    alg_hold_top = rh_1861;
+    alg_hold_top = rh_1862;
     (void)(alg_hold(alg_invoke(v_this, "Line", (Value[]){alg_char_value(123)}, 1)));
-    alg_hold_top = rh_1861;
+    alg_hold_top = rh_1862;
     (void)(alg_set_property(v_this, "Depth", alg_hold(alg_add(alg_property(v_this, "Depth"), alg_int(1)))));
-    alg_hold_top = rh_1861;
+    alg_hold_top = rh_1862;
     Value v_roots = alg_hold(alg_invoke(v_this, "OpenRoots", (Value[]){alg_bool(true)}, 1));
     (void)v_roots;
     alg_root(&v_roots, 1);
-    alg_hold_top = rh_1861;
+    alg_hold_top = rh_1862;
     (void)(alg_hold((q_0 = alg_hold(alg_property(v_this, "Locals")), alg_invoke(q_0, "Add", (Value[]){alg_hold(alg_str(alg_hold(alg_property(v_handler, "Name"))))}, 1))));
-    alg_hold_top = rh_1861;
+    alg_hold_top = rh_1862;
     if (alg_truthy(alg_hold((q_1 = alg_hold(alg_property(v_this, "Boxed")), alg_invoke(q_1, "Contains", (Value[]){alg_hold(alg_str(alg_hold(alg_property(v_handler, "Name"))))}, 1))))) {
         (void)(alg_hold((q_2 = alg_hold(alg_str(alg_hold(alg_property(v_handler, "Name")))), alg_invoke(v_this, "DeclareCell", (Value[]){q_2, alg_hold(alg_add(v_frame, alg_literal(".raised")))}, 2))));
     } else {
         {
-            int32_t rh_1862 = alg_hold_top;
+            int32_t rh_1863 = alg_hold_top;
             (void)(alg_hold((q_3 = alg_hold(alg_invoke(v_this, "VariableName", (Value[]){alg_hold(alg_str(alg_hold(alg_property(v_handler, "Name"))))}, 1)), alg_invoke(v_this, "DeclareLocal", (Value[]){q_3, alg_hold(alg_add(v_frame, alg_literal(".raised")))}, 2))));
-            alg_hold_top = rh_1862;
+            alg_hold_top = rh_1863;
         }
     }
-    alg_hold_top = rh_1861;
+    alg_hold_top = rh_1862;
     (void)(alg_hold(alg_invoke(v_this, "Execute", (Value[]){alg_hold(alg_property(v_handler, "Body"))}, 1)));
-    alg_hold_top = rh_1861;
+    alg_hold_top = rh_1862;
     (void)(alg_hold(alg_invoke(v_this, "CloseRoots", (Value[]){v_roots}, 1)));
-    alg_hold_top = rh_1861;
+    alg_hold_top = rh_1862;
     (void)(alg_set_property(v_this, "Depth", alg_hold(alg_subtract(alg_property(v_this, "Depth"), alg_int(1)))));
-    alg_hold_top = rh_1861;
+    alg_hold_top = rh_1862;
     (void)(alg_hold(alg_invoke(v_this, "Line", (Value[]){alg_char_value(125)}, 1)));
-    alg_hold_top = rh_1861;
+    alg_hold_top = rh_1862;
     (void)(alg_hold(alg_invoke(v_this, "CloseScope", (Value[]){v_mark}, 1)));
-    alg_hold_top = rh_1861;
+    alg_hold_top = rh_1862;
     Value ret_225 = alg_nil();
     alg_root_top = rt_base;
     return ret_225;
@@ -5154,49 +5189,49 @@ static Value m_cemitter_declaredtypes_1(Value v_this, Value *args, int32_t count
     Value v_themethod = args[0];
     (void)v_themethod;
     alg_root(&v_themethod, 1);
-    int32_t rh_1863 = alg_hold_top;
+    int32_t rh_1864 = alg_hold_top;
     Value v_types = alg_nil();
     (void)v_types;
     alg_root(&v_types, 1);
-    alg_hold_top = rh_1863;
+    alg_hold_top = rh_1864;
     (void)((v_types = alg_hold(alg_list())));
-    alg_hold_top = rh_1863;
+    alg_hold_top = rh_1864;
     {
-        int32_t rt_1864 = alg_root_top;
-        int32_t rh_1865 = alg_hold_top;
+        int32_t rt_1865 = alg_root_top;
+        int32_t rh_1866 = alg_hold_top;
         Value v_i = alg_int(0);
         (void)v_i;
         alg_root(&v_i, 1);
-        alg_hold_top = rh_1865;
+        alg_hold_top = rh_1866;
         {
-            int32_t rh_1866 = alg_hold_top;
-            for (; (alg_hold_top = rh_1866, alg_truthy(alg_hold((q_0 = alg_hold(v_i), alg_less(q_0, alg_hold(alg_property(alg_hold(alg_property(v_themethod, "Params")), "Length"))))))); (alg_hold_top = rh_1866, (v_i = alg_hold(alg_add(v_i, alg_int(1)))))) {
+            int32_t rh_1867 = alg_hold_top;
+            for (; (alg_hold_top = rh_1867, alg_truthy(alg_hold((q_0 = alg_hold(v_i), alg_less(q_0, alg_hold(alg_property(alg_hold(alg_property(v_themethod, "Params")), "Length"))))))); (alg_hold_top = rh_1867, (v_i = alg_hold(alg_add(v_i, alg_int(1)))))) {
                 alg_safe_point();
                 {
-                    int32_t rt_1867 = alg_root_top;
-                    int32_t rh_1868 = alg_hold_top;
+                    int32_t rt_1868 = alg_root_top;
+                    int32_t rh_1869 = alg_hold_top;
                     Value v_declared = alg_hold(alg_str(alg_hold((q_1 = alg_hold(alg_property(v_themethod, "ParamTypes")), alg_subscript_get(q_1, v_i)))));
                     (void)v_declared;
                     alg_root(&v_declared, 1);
-                    alg_hold_top = rh_1868;
+                    alg_hold_top = rh_1869;
                     if (alg_truthy(alg_hold(alg_equal(v_declared, alg_literal(""))))) {
                         (void)((v_declared = alg_literal("Any")));
                     }
-                    alg_hold_top = rh_1868;
+                    alg_hold_top = rh_1869;
                     (void)(alg_hold(alg_invoke(v_types, "Add", (Value[]){v_declared}, 1)));
-                    alg_hold_top = rh_1868;
-                    alg_root_top = rt_1867;
+                    alg_hold_top = rh_1869;
+                    alg_root_top = rt_1868;
                 }
             }
         }
-        alg_hold_top = rh_1865;
-        alg_root_top = rt_1864;
+        alg_hold_top = rh_1866;
+        alg_root_top = rt_1865;
     }
-    alg_hold_top = rh_1863;
+    alg_hold_top = rh_1864;
     Value ret_226 = v_types;
     alg_root_top = rt_base;
     return ret_226;
-    alg_hold_top = rh_1863;
+    alg_hold_top = rh_1864;
     Value ret_227 = alg_nil();
     alg_root_top = rt_base;
     return ret_227;
@@ -5211,65 +5246,65 @@ static Value m_cemitter_parametertable_1(Value v_this, Value *args, int32_t coun
     Value v_themethod = args[0];
     (void)v_themethod;
     alg_root(&v_themethod, 1);
-    int32_t rh_1869 = alg_hold_top;
+    int32_t rh_1870 = alg_hold_top;
     Value v_written = alg_nil();
     (void)v_written;
     alg_root(&v_written, 1);
-    alg_hold_top = rh_1869;
+    alg_hold_top = rh_1870;
     (void)((v_written = alg_hold(alg_list())));
-    alg_hold_top = rh_1869;
+    alg_hold_top = rh_1870;
     {
-        int32_t rt_1870 = alg_root_top;
-        int32_t rh_1871 = alg_hold_top;
+        int32_t rt_1871 = alg_root_top;
+        int32_t rh_1872 = alg_hold_top;
         Value v_i = alg_int(0);
         (void)v_i;
         alg_root(&v_i, 1);
-        alg_hold_top = rh_1871;
+        alg_hold_top = rh_1872;
         {
-            int32_t rh_1872 = alg_hold_top;
-            for (; (alg_hold_top = rh_1872, alg_truthy(alg_hold((q_0 = alg_hold(v_i), alg_less(q_0, alg_hold(alg_property(alg_hold(alg_property(v_themethod, "Params")), "Length"))))))); (alg_hold_top = rh_1872, (v_i = alg_hold(alg_add(v_i, alg_int(1)))))) {
+            int32_t rh_1873 = alg_hold_top;
+            for (; (alg_hold_top = rh_1873, alg_truthy(alg_hold((q_0 = alg_hold(v_i), alg_less(q_0, alg_hold(alg_property(alg_hold(alg_property(v_themethod, "Params")), "Length"))))))); (alg_hold_top = rh_1873, (v_i = alg_hold(alg_add(v_i, alg_int(1)))))) {
                 alg_safe_point();
                 {
-                    int32_t rt_1873 = alg_root_top;
-                    int32_t rh_1874 = alg_hold_top;
+                    int32_t rt_1874 = alg_root_top;
+                    int32_t rh_1875 = alg_hold_top;
                     Value v_declared = alg_hold(alg_str(alg_hold((q_1 = alg_hold(alg_property(v_themethod, "ParamTypes")), alg_subscript_get(q_1, v_i)))));
                     (void)v_declared;
                     alg_root(&v_declared, 1);
-                    alg_hold_top = rh_1874;
+                    alg_hold_top = rh_1875;
                     if (alg_truthy(alg_hold(alg_equal(v_declared, alg_literal(""))))) {
                         (void)((v_declared = alg_literal("Any")));
                     }
-                    alg_hold_top = rh_1874;
+                    alg_hold_top = rh_1875;
                     if (alg_truthy(alg_hold((q_2 = alg_hold(v_i), alg_less(q_2, alg_hold(alg_property(alg_hold(alg_property(v_themethod, "ParamGenerics")), "Length"))))))) {
                         {
-                            int32_t rt_1875 = alg_root_top;
-                            int32_t rh_1876 = alg_hold_top;
+                            int32_t rt_1876 = alg_root_top;
+                            int32_t rh_1877 = alg_hold_top;
                             Value v_element = alg_hold(alg_str(alg_hold((q_3 = alg_hold(alg_property(v_themethod, "ParamGenerics")), alg_subscript_get(q_3, v_i)))));
                             (void)v_element;
                             alg_root(&v_element, 1);
-                            alg_hold_top = rh_1876;
+                            alg_hold_top = rh_1877;
                             if (alg_truthy(alg_hold(alg_not_equal(v_element, alg_literal(""))))) {
                                 (void)((v_declared = alg_hold((q_4 = alg_hold(alg_add(v_declared, alg_literal(" of "))), alg_add(q_4, v_element)))));
                             }
-                            alg_hold_top = rh_1876;
-                            alg_root_top = rt_1875;
+                            alg_hold_top = rh_1877;
+                            alg_root_top = rt_1876;
                         }
                     }
-                    alg_hold_top = rh_1874;
+                    alg_hold_top = rh_1875;
                     (void)(alg_hold((q_7 = alg_hold(v_written), alg_invoke(q_7, "Add", (Value[]){alg_hold((q_6 = alg_hold(alg_add(alg_hold(alg_str(alg_hold(alg_property(alg_hold((q_5 = alg_hold(alg_property(v_themethod, "Params")), alg_subscript_get(q_5, v_i))), "Lexeme")))), alg_literal(" : "))), alg_add(q_6, v_declared)))}, 1))));
-                    alg_hold_top = rh_1874;
-                    alg_root_top = rt_1873;
+                    alg_hold_top = rh_1875;
+                    alg_root_top = rt_1874;
                 }
             }
         }
-        alg_hold_top = rh_1871;
-        alg_root_top = rt_1870;
+        alg_hold_top = rh_1872;
+        alg_root_top = rt_1871;
     }
-    alg_hold_top = rh_1869;
+    alg_hold_top = rh_1870;
     Value ret_228 = v_written;
     alg_root_top = rt_base;
     return ret_228;
-    alg_hold_top = rh_1869;
+    alg_hold_top = rh_1870;
     Value ret_229 = alg_nil();
     alg_root_top = rt_base;
     return ret_229;
@@ -5287,87 +5322,87 @@ static Value m_cemitter_collectshadowarities_2_list_list(Value v_this, Value *ar
     Value v_hidden = alg_widen(args[1], "List");
     (void)v_hidden;
     alg_root(&v_hidden, 1);
-    int32_t rh_1877 = alg_hold_top;
+    int32_t rh_1878 = alg_hold_top;
     {
-        int32_t rt_1878 = alg_root_top;
+        int32_t rt_1879 = alg_root_top;
         Value loop_230 = alg_iterable(v_statements);
         (void)loop_230;
         alg_root(&loop_230, 1);
         for (int32_t at_230 = 0; at_230 < alg_iterable_count(loop_230); at_230++) {
             alg_safe_point();
-            int32_t rt_1879 = alg_root_top;
+            int32_t rt_1880 = alg_root_top;
             Value v_thestmt = alg_iterable_at(loop_230, at_230);
             (void)v_thestmt;
             alg_root(&v_thestmt, 1);
             {
-                int32_t rt_1880 = alg_root_top;
-                int32_t rh_1881 = alg_hold_top;
-                Value v_named = alg_hold((or_53 = alg_hold((or_52 = alg_hold((or_51 = alg_hold((or_50 = alg_is_class(v_thestmt, k_functionstmt), alg_truthy(or_50) ? or_50 : alg_is_class(v_thestmt, k_classstmt))), alg_truthy(or_51) ? or_51 : alg_is_class(v_thestmt, k_objectstmt))), alg_truthy(or_52) ? or_52 : alg_is_class(v_thestmt, k_varstmt))), alg_truthy(or_53) ? or_53 : alg_is_class(v_thestmt, k_enumstmt)));
+                int32_t rt_1881 = alg_root_top;
+                int32_t rh_1882 = alg_hold_top;
+                Value v_named = alg_hold((or_58 = alg_hold((or_57 = alg_hold((or_56 = alg_hold((or_55 = alg_is_class(v_thestmt, k_functionstmt), alg_truthy(or_55) ? or_55 : alg_is_class(v_thestmt, k_classstmt))), alg_truthy(or_56) ? or_56 : alg_is_class(v_thestmt, k_objectstmt))), alg_truthy(or_57) ? or_57 : alg_is_class(v_thestmt, k_varstmt))), alg_truthy(or_58) ? or_58 : alg_is_class(v_thestmt, k_enumstmt)));
                 (void)v_named;
                 alg_root(&v_named, 1);
-                alg_hold_top = rh_1881;
+                alg_hold_top = rh_1882;
                 if (alg_truthy(alg_hold(alg_not(v_named)))) {
                     continue;
                 }
-                alg_hold_top = rh_1881;
+                alg_hold_top = rh_1882;
                 Value v_thename = alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(v_thestmt, "Name")), "Lexeme"))));
                 (void)v_thename;
                 alg_root(&v_thename, 1);
-                alg_hold_top = rh_1881;
+                alg_hold_top = rh_1882;
                 Value v_privateQ = alg_bool(false);
                 (void)v_privateQ;
                 alg_root(&v_privateQ, 1);
-                alg_hold_top = rh_1881;
+                alg_hold_top = rh_1882;
                 {
-                    int32_t rt_1882 = alg_root_top;
+                    int32_t rt_1883 = alg_root_top;
                     Value loop_231 = alg_iterable(v_hidden);
                     (void)loop_231;
                     alg_root(&loop_231, 1);
                     for (int32_t at_231 = 0; at_231 < alg_iterable_count(loop_231); at_231++) {
                         alg_safe_point();
-                        int32_t rt_1883 = alg_root_top;
+                        int32_t rt_1884 = alg_root_top;
                         Value v_each = alg_iterable_at(loop_231, at_231);
                         (void)v_each;
                         alg_root(&v_each, 1);
                         if (alg_truthy(alg_hold((q_0 = alg_hold(f_foldcase(NULL, (Value[]){alg_hold(alg_str(v_each))}, 1)), alg_equal(q_0, alg_hold(f_foldcase(NULL, (Value[]){v_thename}, 1))))))) {
                             (void)((v_privateQ = alg_bool(true)));
                         }
-                        alg_root_top = rt_1883;
+                        alg_root_top = rt_1884;
                     }
-                    alg_root_top = rt_1882;
+                    alg_root_top = rt_1883;
                 }
-                alg_hold_top = rh_1881;
+                alg_hold_top = rh_1882;
                 if (alg_truthy(v_privateQ)) {
                     continue;
                 }
-                alg_hold_top = rh_1881;
+                alg_hold_top = rh_1882;
                 if (alg_truthy(alg_hold(alg_not((alg_is_class(v_thestmt, k_functionstmt)))))) {
                     {
-                        int32_t rh_1884 = alg_hold_top;
+                        int32_t rh_1885 = alg_hold_top;
                         (void)(alg_hold(alg_invoke(alg_property(v_this, "ShadowWhole"), "Add", (Value[]){v_thename}, 1)));
-                        alg_hold_top = rh_1884;
+                        alg_hold_top = rh_1885;
                         continue;
-                        alg_hold_top = rh_1884;
+                        alg_hold_top = rh_1885;
                     }
                 }
-                alg_hold_top = rh_1881;
+                alg_hold_top = rh_1882;
                 if (alg_truthy(alg_hold(alg_invoke(v_this, "IsTest", (Value[]){v_thestmt}, 1)))) {
                     continue;
                 }
-                alg_hold_top = rh_1881;
+                alg_hold_top = rh_1882;
                 if (alg_truthy(alg_hold(alg_invoke(v_this, "Variadic", (Value[]){v_thestmt}, 1)))) {
                     (void)(alg_hold((q_2 = alg_hold(alg_property(v_this, "ShadowArities")), alg_invoke(q_2, "Add", (Value[]){alg_hold((q_1 = alg_hold(alg_add(v_thename, alg_literal("/~"))), alg_add(q_1, alg_hold(alg_str(alg_hold(alg_subtract(alg_hold(alg_property(alg_hold(alg_property(v_thestmt, "Params")), "Length")), alg_int(1))))))))}, 1))));
                 } else {
                     (void)(alg_hold((q_4 = alg_hold(alg_property(v_this, "ShadowArities")), alg_invoke(q_4, "Add", (Value[]){alg_hold((q_3 = alg_hold(alg_add(v_thename, alg_char_value(47))), alg_add(q_3, alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(v_thestmt, "Params")), "Length")))))))}, 1))));
                 }
-                alg_hold_top = rh_1881;
-                alg_root_top = rt_1880;
+                alg_hold_top = rh_1882;
+                alg_root_top = rt_1881;
             }
-            alg_root_top = rt_1879;
+            alg_root_top = rt_1880;
         }
-        alg_root_top = rt_1878;
+        alg_root_top = rt_1879;
     }
-    alg_hold_top = rh_1877;
+    alg_hold_top = rh_1878;
     Value ret_232 = alg_nil();
     alg_root_top = rt_base;
     return ret_232;
@@ -5385,35 +5420,35 @@ static Value m_cemitter_takesover_2_string_integer(Value v_this, Value *args, in
     Value v_count = alg_widen(args[1], "Integer");
     (void)v_count;
     alg_root(&v_count, 1);
-    int32_t rh_1885 = alg_hold_top;
+    int32_t rh_1886 = alg_hold_top;
     if (alg_truthy(alg_hold(alg_not(alg_hold(alg_invoke(alg_property(v_this, "ShadowNames"), "Contains", (Value[]){v_name}, 1)))))) {
         Value ret_233 = alg_bool(false);
         alg_root_top = rt_base;
         return ret_233;
     }
-    alg_hold_top = rh_1885;
+    alg_hold_top = rh_1886;
     if (alg_truthy(alg_hold(alg_invoke(alg_property(v_this, "ShadowWhole"), "Contains", (Value[]){v_name}, 1)))) {
         Value ret_234 = alg_bool(true);
         alg_root_top = rt_base;
         return ret_234;
     }
-    alg_hold_top = rh_1885;
+    alg_hold_top = rh_1886;
     if (alg_truthy(alg_hold((q_1 = alg_hold(alg_property(v_this, "ShadowArities")), alg_invoke(q_1, "Contains", (Value[]){alg_hold((q_0 = alg_hold(alg_add(v_name, alg_char_value(47))), alg_add(q_0, alg_hold(alg_str(v_count)))))}, 1))))) {
         Value ret_235 = alg_bool(true);
         alg_root_top = rt_base;
         return ret_235;
     }
-    alg_hold_top = rh_1885;
+    alg_hold_top = rh_1886;
     {
-        int32_t rt_1886 = alg_root_top;
-        int32_t rh_1887 = alg_hold_top;
+        int32_t rt_1887 = alg_root_top;
+        int32_t rh_1888 = alg_hold_top;
         Value v_fixed = alg_int(0);
         (void)v_fixed;
         alg_root(&v_fixed, 1);
-        alg_hold_top = rh_1887;
+        alg_hold_top = rh_1888;
         {
-            int32_t rh_1888 = alg_hold_top;
-            for (; (alg_hold_top = rh_1888, alg_truthy(alg_hold(alg_less_equal(v_fixed, v_count)))); (alg_hold_top = rh_1888, (v_fixed = alg_hold(alg_add(v_fixed, alg_int(1)))))) {
+            int32_t rh_1889 = alg_hold_top;
+            for (; (alg_hold_top = rh_1889, alg_truthy(alg_hold(alg_less_equal(v_fixed, v_count)))); (alg_hold_top = rh_1889, (v_fixed = alg_hold(alg_add(v_fixed, alg_int(1)))))) {
                 alg_safe_point();
                 if (alg_truthy(alg_hold((q_3 = alg_hold(alg_property(v_this, "ShadowArities")), alg_invoke(q_3, "Contains", (Value[]){alg_hold((q_2 = alg_hold(alg_add(v_name, alg_literal("/~"))), alg_add(q_2, alg_hold(alg_str(v_fixed)))))}, 1))))) {
                     Value ret_236 = alg_bool(true);
@@ -5422,14 +5457,14 @@ static Value m_cemitter_takesover_2_string_integer(Value v_this, Value *args, in
                 }
             }
         }
-        alg_hold_top = rh_1887;
-        alg_root_top = rt_1886;
+        alg_hold_top = rh_1888;
+        alg_root_top = rt_1887;
     }
-    alg_hold_top = rh_1885;
+    alg_hold_top = rh_1886;
     Value ret_237 = alg_bool(false);
     alg_root_top = rt_base;
     return ret_237;
-    alg_hold_top = rh_1885;
+    alg_hold_top = rh_1886;
     Value ret_238 = alg_nil();
     alg_root_top = rt_base;
     return ret_238;
@@ -5444,33 +5479,33 @@ static Value m_cemitter_variadic_1(Value v_this, Value *args, int32_t count) {
     Value v_thestmt = args[0];
     (void)v_thestmt;
     alg_root(&v_thestmt, 1);
-    int32_t rh_1889 = alg_hold_top;
+    int32_t rh_1890 = alg_hold_top;
     if (alg_truthy(alg_hold(alg_equal(alg_hold(alg_property(alg_hold(alg_property(v_thestmt, "Params")), "Length")), alg_int(0))))) {
         Value ret_239 = alg_bool(false);
         alg_root_top = rt_base;
         return ret_239;
     }
-    alg_hold_top = rh_1889;
+    alg_hold_top = rh_1890;
     Value v_last = alg_hold(alg_subtract(alg_hold(alg_property(alg_hold(alg_property(v_thestmt, "Params")), "Length")), alg_int(1)));
     (void)v_last;
     alg_root(&v_last, 1);
-    alg_hold_top = rh_1889;
+    alg_hold_top = rh_1890;
     if (alg_truthy(alg_hold((q_0 = alg_hold(v_last), alg_greater_equal(q_0, alg_hold(alg_property(alg_hold(alg_property(v_thestmt, "ParamTypes")), "Length"))))))) {
         Value ret_240 = alg_bool(false);
         alg_root_top = rt_base;
         return ret_240;
     }
-    alg_hold_top = rh_1889;
+    alg_hold_top = rh_1890;
     if (alg_truthy(alg_hold((q_1 = alg_hold(v_last), alg_greater_equal(q_1, alg_hold(alg_property(alg_hold(alg_property(v_thestmt, "ParamGenerics")), "Length"))))))) {
         Value ret_241 = alg_bool(false);
         alg_root_top = rt_base;
         return ret_241;
     }
-    alg_hold_top = rh_1889;
-    Value ret_242 = alg_hold((or_54 = alg_hold(alg_equal(alg_hold(f_canonicaltype(NULL, (Value[]){alg_hold((q_2 = alg_hold(alg_property(v_thestmt, "ParamTypes")), alg_subscript_get(q_2, v_last)))}, 1)), alg_literal("List"))), !alg_truthy(or_54) ? or_54 : alg_hold(alg_not_equal(alg_hold(alg_str(alg_hold((q_3 = alg_hold(alg_property(v_thestmt, "ParamGenerics")), alg_subscript_get(q_3, v_last))))), alg_literal("")))));
+    alg_hold_top = rh_1890;
+    Value ret_242 = alg_hold((or_59 = alg_hold(alg_equal(alg_hold(f_canonicaltype(NULL, (Value[]){alg_hold((q_2 = alg_hold(alg_property(v_thestmt, "ParamTypes")), alg_subscript_get(q_2, v_last)))}, 1)), alg_literal("List"))), !alg_truthy(or_59) ? or_59 : alg_hold(alg_not_equal(alg_hold(alg_str(alg_hold((q_3 = alg_hold(alg_property(v_thestmt, "ParamGenerics")), alg_subscript_get(q_3, v_last))))), alg_literal("")))));
     alg_root_top = rt_base;
     return ret_242;
-    alg_hold_top = rh_1889;
+    alg_hold_top = rh_1890;
     Value ret_243 = alg_nil();
     alg_root_top = rt_base;
     return ret_243;
@@ -5488,40 +5523,40 @@ static Value m_cemitter_methodsymbol_2_string(Value v_this, Value *args, int32_t
     Value v_themethod = args[1];
     (void)v_themethod;
     alg_root(&v_themethod, 1);
-    int32_t rh_1890 = alg_hold_top;
+    int32_t rh_1891 = alg_hold_top;
     Value v_symbol = alg_nil();
     (void)v_symbol;
     alg_root(&v_symbol, 1);
-    alg_hold_top = rh_1890;
+    alg_hold_top = rh_1891;
     (void)((v_symbol = alg_hold((q_1 = alg_hold(alg_add(alg_hold((q_0 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("m_"), alg_hold(alg_invoke(v_this, "Escaped", (Value[]){v_owner}, 1)))), alg_char_value(95))), alg_add(q_0, alg_hold(alg_invoke(v_this, "Escaped", (Value[]){alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(v_themethod, "Name")), "Lexeme"))))}, 1))))), alg_char_value(95))), alg_add(q_1, alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(v_themethod, "Params")), "Length")))))))));
-    alg_hold_top = rh_1890;
+    alg_hold_top = rh_1891;
     Value v_types = alg_hold(alg_invoke(v_this, "DeclaredTypes", (Value[]){v_themethod}, 1));
     (void)v_types;
     alg_root(&v_types, 1);
-    alg_hold_top = rh_1890;
+    alg_hold_top = rh_1891;
     {
-        int32_t rt_1891 = alg_root_top;
+        int32_t rt_1892 = alg_root_top;
         Value loop_244 = alg_iterable(v_types);
         (void)loop_244;
         alg_root(&loop_244, 1);
         for (int32_t at_244 = 0; at_244 < alg_iterable_count(loop_244); at_244++) {
             alg_safe_point();
-            int32_t rt_1892 = alg_root_top;
+            int32_t rt_1893 = alg_root_top;
             Value v_thetype = alg_iterable_at(loop_244, at_244);
             (void)v_thetype;
             alg_root(&v_thetype, 1);
             if (alg_truthy(alg_hold(alg_not_equal(v_thetype, alg_literal("Any"))))) {
                 (void)((v_symbol = alg_hold((q_2 = alg_hold(alg_add(v_symbol, alg_char_value(95))), alg_add(q_2, alg_hold(alg_invoke(v_this, "Escaped", (Value[]){alg_hold(alg_str(v_thetype))}, 1)))))));
             }
-            alg_root_top = rt_1892;
+            alg_root_top = rt_1893;
         }
-        alg_root_top = rt_1891;
+        alg_root_top = rt_1892;
     }
-    alg_hold_top = rh_1890;
+    alg_hold_top = rh_1891;
     Value ret_245 = v_symbol;
     alg_root_top = rt_base;
     return ret_245;
-    alg_hold_top = rh_1890;
+    alg_hold_top = rh_1891;
     Value ret_246 = alg_nil();
     alg_root_top = rt_base;
     return ret_246;
@@ -5542,93 +5577,93 @@ static Value m_cemitter_namesvisible_3_string_list_boolean(Value v_this, Value *
     Value v_fields = alg_widen(args[2], "Boolean");
     (void)v_fields;
     alg_root(&v_fields, 1);
-    int32_t rh_1893 = alg_hold_top;
+    int32_t rh_1894 = alg_hold_top;
     Value v_names = alg_nil();
     (void)v_names;
     alg_root(&v_names, 1);
-    alg_hold_top = rh_1893;
+    alg_hold_top = rh_1894;
     Value v_at = alg_nil();
     (void)v_at;
     alg_root(&v_at, 1);
-    alg_hold_top = rh_1893;
+    alg_hold_top = rh_1894;
     (void)((v_names = alg_hold(alg_set())));
-    alg_hold_top = rh_1893;
+    alg_hold_top = rh_1894;
     {
-        int32_t rt_1894 = alg_root_top;
+        int32_t rt_1895 = alg_root_top;
         Value loop_247 = alg_iterable(v_own);
         (void)loop_247;
         alg_root(&loop_247, 1);
         for (int32_t at_247 = 0; at_247 < alg_iterable_count(loop_247); at_247++) {
             alg_safe_point();
-            int32_t rt_1895 = alg_root_top;
+            int32_t rt_1896 = alg_root_top;
             Value v_each = alg_iterable_at(loop_247, at_247);
             (void)v_each;
             alg_root(&v_each, 1);
             (void)(alg_hold((q_0 = alg_hold(v_names), alg_invoke(q_0, "Add", (Value[]){alg_hold(f_foldcase(NULL, (Value[]){alg_hold(alg_property(alg_hold(alg_property(v_each, "Name")), "Lexeme"))}, 1))}, 1))));
-            alg_root_top = rt_1895;
+            alg_root_top = rt_1896;
         }
-        alg_root_top = rt_1894;
+        alg_root_top = rt_1895;
     }
-    alg_hold_top = rh_1893;
+    alg_hold_top = rh_1894;
     (void)((v_at = v_supername));
-    alg_hold_top = rh_1893;
+    alg_hold_top = rh_1894;
     {
-        int32_t rh_1896 = alg_hold_top;
-        while ((alg_hold_top = rh_1896, alg_truthy(alg_hold(alg_not_equal(v_at, alg_literal("")))))) {
+        int32_t rh_1897 = alg_hold_top;
+        while ((alg_hold_top = rh_1897, alg_truthy(alg_hold(alg_not_equal(v_at, alg_literal("")))))) {
             alg_safe_point();
             {
-                int32_t rt_1897 = alg_root_top;
-                int32_t rh_1898 = alg_hold_top;
+                int32_t rt_1898 = alg_root_top;
+                int32_t rh_1899 = alg_hold_top;
                 if (alg_truthy(alg_hold(alg_not(alg_hold((q_1 = alg_hold(alg_property(v_this, "Classes")), alg_invoke(q_1, "Contains", (Value[]){alg_hold(f_foldcase(NULL, (Value[]){v_at}, 1))}, 1))))))) {
                     Value ret_248 = v_names;
                     alg_root_top = rt_base;
                     return ret_248;
                 }
-                alg_hold_top = rh_1898;
+                alg_hold_top = rh_1899;
                 Value v_ancestor = alg_hold((q_2 = alg_hold(alg_property(v_this, "Classes")), alg_invoke(q_2, "Get", (Value[]){alg_hold(f_foldcase(NULL, (Value[]){v_at}, 1))}, 1)));
                 (void)v_ancestor;
                 alg_root(&v_ancestor, 1);
-                alg_hold_top = rh_1898;
+                alg_hold_top = rh_1899;
                 Value v_inherited = alg_hold(alg_property(v_ancestor, "Methods"));
                 (void)v_inherited;
                 alg_root(&v_inherited, 1);
-                alg_hold_top = rh_1898;
+                alg_hold_top = rh_1899;
                 if (alg_truthy(v_fields)) {
                     (void)((v_inherited = alg_hold(alg_property(v_ancestor, "Fields"))));
                 }
-                alg_hold_top = rh_1898;
+                alg_hold_top = rh_1899;
                 {
-                    int32_t rt_1899 = alg_root_top;
+                    int32_t rt_1900 = alg_root_top;
                     Value loop_249 = alg_iterable(v_inherited);
                     (void)loop_249;
                     alg_root(&loop_249, 1);
                     for (int32_t at_249 = 0; at_249 < alg_iterable_count(loop_249); at_249++) {
                         alg_safe_point();
-                        int32_t rt_1900 = alg_root_top;
+                        int32_t rt_1901 = alg_root_top;
                         Value v_item = alg_iterable_at(loop_249, at_249);
                         (void)v_item;
                         alg_root(&v_item, 1);
                         (void)(alg_hold((q_3 = alg_hold(v_names), alg_invoke(q_3, "Add", (Value[]){alg_hold(f_foldcase(NULL, (Value[]){alg_hold(alg_property(alg_hold(alg_property(v_item, "Name")), "Lexeme"))}, 1))}, 1))));
-                        alg_root_top = rt_1900;
+                        alg_root_top = rt_1901;
                     }
-                    alg_root_top = rt_1899;
+                    alg_root_top = rt_1900;
                 }
-                alg_hold_top = rh_1898;
+                alg_hold_top = rh_1899;
                 (void)((v_at = alg_literal("")));
-                alg_hold_top = rh_1898;
+                alg_hold_top = rh_1899;
                 if (alg_truthy(alg_hold(alg_not_equal(alg_hold(alg_property(v_ancestor, "Superclass")), alg_nil())))) {
                     (void)((v_at = alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(alg_hold(alg_property(v_ancestor, "Superclass")), "Name")), "Lexeme"))))));
                 }
-                alg_hold_top = rh_1898;
-                alg_root_top = rt_1897;
+                alg_hold_top = rh_1899;
+                alg_root_top = rt_1898;
             }
         }
     }
-    alg_hold_top = rh_1893;
+    alg_hold_top = rh_1894;
     Value ret_250 = v_names;
     alg_root_top = rt_base;
     return ret_250;
-    alg_hold_top = rh_1893;
+    alg_hold_top = rh_1894;
     Value ret_251 = alg_nil();
     alg_root_top = rt_base;
     return ret_251;
@@ -5646,244 +5681,244 @@ static Value m_cemitter_emitmethod_2_string(Value v_this, Value *args, int32_t c
     Value v_themethod = args[1];
     (void)v_themethod;
     alg_root(&v_themethod, 1);
-    int32_t rh_1901 = alg_hold_top;
+    int32_t rh_1902 = alg_hold_top;
     Value v_enclosinglocals = alg_nil();
     (void)v_enclosinglocals;
     alg_root(&v_enclosinglocals, 1);
-    alg_hold_top = rh_1901;
+    alg_hold_top = rh_1902;
     Value v_enclosingtop = alg_nil();
     (void)v_enclosingtop;
     alg_root(&v_enclosingtop, 1);
-    alg_hold_top = rh_1901;
+    alg_hold_top = rh_1902;
     Value v_enclosingdepth = alg_nil();
     (void)v_enclosingdepth;
     alg_root(&v_enclosingdepth, 1);
-    alg_hold_top = rh_1901;
+    alg_hold_top = rh_1902;
     Value v_opening = alg_nil();
     (void)v_opening;
     alg_root(&v_opening, 1);
-    alg_hold_top = rh_1901;
+    alg_hold_top = rh_1902;
     (void)((v_enclosinglocals = alg_property(v_this, "Locals")));
-    alg_hold_top = rh_1901;
+    alg_hold_top = rh_1902;
     (void)((v_enclosingtop = alg_property(v_this, "AtTopLevel")));
-    alg_hold_top = rh_1901;
+    alg_hold_top = rh_1902;
     (void)((v_enclosingdepth = alg_property(v_this, "Depth")));
-    alg_hold_top = rh_1901;
+    alg_hold_top = rh_1902;
     (void)(alg_set_property(v_this, "Locals", alg_hold(alg_list())));
-    alg_hold_top = rh_1901;
+    alg_hold_top = rh_1902;
     (void)(alg_set_property(v_this, "AtTopLevel", alg_bool(false)));
-    alg_hold_top = rh_1901;
+    alg_hold_top = rh_1902;
     Value v_enclosingtarget = alg_property(v_this, "Target");
     (void)v_enclosingtarget;
     alg_root(&v_enclosingtarget, 1);
-    alg_hold_top = rh_1901;
+    alg_hold_top = rh_1902;
     Value v_enclosingbody = alg_property(v_this, "Body");
     (void)v_enclosingbody;
     alg_root(&v_enclosingbody, 1);
-    alg_hold_top = rh_1901;
+    alg_hold_top = rh_1902;
     (void)(alg_set_property(v_this, "Target", alg_literal("body")));
-    alg_hold_top = rh_1901;
+    alg_hold_top = rh_1902;
     (void)(alg_set_property(v_this, "Body", alg_hold(alg_buffer(alg_int(0)))));
-    alg_hold_top = rh_1901;
+    alg_hold_top = rh_1902;
     Value v_enclosingordertemps = alg_property(v_this, "OrderTemps");
     (void)v_enclosingordertemps;
     alg_root(&v_enclosingordertemps, 1);
-    alg_hold_top = rh_1901;
+    alg_hold_top = rh_1902;
     (void)(alg_set_property(v_this, "OrderTemps", alg_int(0)));
-    alg_hold_top = rh_1901;
+    alg_hold_top = rh_1902;
     (void)(alg_set_property(v_this, "Depth", alg_int(1)));
-    alg_hold_top = rh_1901;
+    alg_hold_top = rh_1902;
     Value v_enclosingvolatiles = alg_property(v_this, "Volatiles");
     (void)v_enclosingvolatiles;
     alg_root(&v_enclosingvolatiles, 1);
-    alg_hold_top = rh_1901;
+    alg_hold_top = rh_1902;
     (void)(alg_set_property(v_this, "Volatiles", alg_hold(alg_invoke(v_this, "ContainsTry", (Value[]){alg_hold(alg_property(v_themethod, "Body"))}, 1))));
-    alg_hold_top = rh_1901;
+    alg_hold_top = rh_1902;
     Value v_enclosingframeroots = alg_property(v_this, "FrameRoots");
     (void)v_enclosingframeroots;
     alg_root(&v_enclosingframeroots, 1);
-    alg_hold_top = rh_1901;
+    alg_hold_top = rh_1902;
     (void)(alg_set_property(v_this, "FrameRoots", alg_literal("rt_base")));
-    alg_hold_top = rh_1901;
+    alg_hold_top = rh_1902;
     (void)(alg_hold(alg_invoke(v_this, "Line", (Value[]){alg_hold(alg_add(alg_hold(alg_add(alg_literal("int32_t "), alg_property(v_this, "FrameRoots"))), alg_literal(" = alg_root_top;")))}, 1)));
-    alg_hold_top = rh_1901;
+    alg_hold_top = rh_1902;
     (void)(alg_hold(alg_invoke(v_this, "Root", (Value[]){alg_literal("&v_this"), alg_char_value(49)}, 2)));
-    alg_hold_top = rh_1901;
+    alg_hold_top = rh_1902;
     (void)(alg_hold(alg_invoke(v_this, "Root", (Value[]){alg_literal("args"), alg_literal("count")}, 2)));
-    alg_hold_top = rh_1901;
+    alg_hold_top = rh_1902;
     Value v_enclosingboxed = alg_property(v_this, "Boxed");
     (void)v_enclosingboxed;
     alg_root(&v_enclosingboxed, 1);
-    alg_hold_top = rh_1901;
+    alg_hold_top = rh_1902;
     Value v_enclosingcaptured = alg_property(v_this, "Captured");
     (void)v_enclosingcaptured;
     alg_root(&v_enclosingcaptured, 1);
-    alg_hold_top = rh_1901;
+    alg_hold_top = rh_1902;
     Value v_enclosingcells = alg_property(v_this, "Cells");
     (void)v_enclosingcells;
     alg_root(&v_enclosingcells, 1);
-    alg_hold_top = rh_1901;
+    alg_hold_top = rh_1902;
     (void)(alg_set_property(v_this, "Boxed", alg_hold(alg_list())));
-    alg_hold_top = rh_1901;
+    alg_hold_top = rh_1902;
     (void)(alg_set_property(v_this, "Captured", alg_hold(alg_map())));
-    alg_hold_top = rh_1901;
+    alg_hold_top = rh_1902;
     (void)(alg_set_property(v_this, "Cells", alg_hold(alg_list())));
-    alg_hold_top = rh_1901;
+    alg_hold_top = rh_1902;
     if (alg_truthy(alg_hold(alg_invoke(v_this, "DeclaresNested", (Value[]){alg_hold(alg_property(v_themethod, "Body"))}, 1)))) {
         {
-            int32_t rh_1902 = alg_hold_top;
+            int32_t rh_1903 = alg_hold_top;
             (void)(alg_set_property(v_this, "Boxed", alg_hold(alg_invoke(v_this, "BoundNames", (Value[]){v_themethod}, 1))));
-            alg_hold_top = rh_1902;
+            alg_hold_top = rh_1903;
             (void)(alg_hold(alg_invoke(v_this, "AddOnce", (Value[]){alg_property(v_this, "Boxed"), alg_literal("this")}, 2)));
-            alg_hold_top = rh_1902;
+            alg_hold_top = rh_1903;
             (void)(alg_hold(alg_invoke(v_this, "DeclareCell", (Value[]){alg_literal("this"), alg_literal("v_this")}, 2)));
-            alg_hold_top = rh_1902;
+            alg_hold_top = rh_1903;
         }
     }
-    alg_hold_top = rh_1901;
+    alg_hold_top = rh_1902;
     Value v_enclosingtrydepth = alg_property(v_this, "TryDepth");
     (void)v_enclosingtrydepth;
     alg_root(&v_enclosingtrydepth, 1);
-    alg_hold_top = rh_1901;
+    alg_hold_top = rh_1902;
     Value v_enclosinglooptry = alg_property(v_this, "LoopTryDepth");
     (void)v_enclosinglooptry;
     alg_root(&v_enclosinglooptry, 1);
-    alg_hold_top = rh_1901;
+    alg_hold_top = rh_1902;
     (void)(alg_set_property(v_this, "TryDepth", alg_int(0)));
-    alg_hold_top = rh_1901;
+    alg_hold_top = rh_1902;
     (void)(alg_set_property(v_this, "LoopTryDepth", alg_int(0)));
-    alg_hold_top = rh_1901;
+    alg_hold_top = rh_1902;
     {
-        int32_t rt_1903 = alg_root_top;
-        int32_t rh_1904 = alg_hold_top;
+        int32_t rt_1904 = alg_root_top;
+        int32_t rh_1905 = alg_hold_top;
         Value v_i = alg_int(0);
         (void)v_i;
         alg_root(&v_i, 1);
-        alg_hold_top = rh_1904;
+        alg_hold_top = rh_1905;
         {
-            int32_t rh_1905 = alg_hold_top;
-            for (; (alg_hold_top = rh_1905, alg_truthy(alg_hold((q_0 = alg_hold(v_i), alg_less(q_0, alg_hold(alg_property(alg_hold(alg_property(v_themethod, "Params")), "Length"))))))); (alg_hold_top = rh_1905, (v_i = alg_hold(alg_add(v_i, alg_int(1)))))) {
+            int32_t rh_1906 = alg_hold_top;
+            for (; (alg_hold_top = rh_1906, alg_truthy(alg_hold((q_0 = alg_hold(v_i), alg_less(q_0, alg_hold(alg_property(alg_hold(alg_property(v_themethod, "Params")), "Length"))))))); (alg_hold_top = rh_1906, (v_i = alg_hold(alg_add(v_i, alg_int(1)))))) {
                 alg_safe_point();
                 {
-                    int32_t rt_1906 = alg_root_top;
-                    int32_t rh_1907 = alg_hold_top;
+                    int32_t rt_1907 = alg_root_top;
+                    int32_t rh_1908 = alg_hold_top;
                     Value v_name = alg_hold(alg_str(alg_hold(alg_property(alg_hold((q_1 = alg_hold(alg_property(v_themethod, "Params")), alg_subscript_get(q_1, v_i))), "Lexeme"))));
                     (void)v_name;
                     alg_root(&v_name, 1);
-                    alg_hold_top = rh_1907;
+                    alg_hold_top = rh_1908;
                     (void)(alg_hold(alg_invoke(alg_property(v_this, "Locals"), "Add", (Value[]){v_name}, 1)));
-                    alg_hold_top = rh_1907;
+                    alg_hold_top = rh_1908;
                     Value v_slot = alg_hold(alg_add(alg_hold(alg_add(alg_literal("args["), alg_hold(alg_str(v_i)))), alg_char_value(93)));
                     (void)v_slot;
                     alg_root(&v_slot, 1);
-                    alg_hold_top = rh_1907;
+                    alg_hold_top = rh_1908;
                     if (alg_truthy(alg_hold((q_2 = alg_hold(v_i), alg_less(q_2, alg_hold(alg_property(alg_hold(alg_property(v_themethod, "ParamTypes")), "Length"))))))) {
                         {
-                            int32_t rt_1908 = alg_root_top;
-                            int32_t rh_1909 = alg_hold_top;
+                            int32_t rt_1909 = alg_root_top;
+                            int32_t rh_1910 = alg_hold_top;
                             Value v_declared = alg_hold(alg_str(alg_hold((q_3 = alg_hold(alg_property(v_themethod, "ParamTypes")), alg_subscript_get(q_3, v_i)))));
                             (void)v_declared;
                             alg_root(&v_declared, 1);
-                            alg_hold_top = rh_1909;
-                            if (alg_truthy(alg_hold((or_55 = alg_hold(alg_not_equal(v_declared, alg_literal(""))), !alg_truthy(or_55) ? or_55 : alg_hold(alg_not_equal(v_declared, alg_literal("Any"))))))) {
+                            alg_hold_top = rh_1910;
+                            if (alg_truthy(alg_hold((or_60 = alg_hold(alg_not_equal(v_declared, alg_literal(""))), !alg_truthy(or_60) ? or_60 : alg_hold(alg_not_equal(v_declared, alg_literal("Any"))))))) {
                                 (void)((v_slot = alg_hold(alg_add(alg_hold((q_4 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("alg_widen("), v_slot)), alg_literal(", "))), alg_add(q_4, alg_hold(f_quotec(NULL, (Value[]){v_declared}, 1))))), alg_char_value(41)))));
                             }
-                            alg_hold_top = rh_1909;
-                            alg_root_top = rt_1908;
+                            alg_hold_top = rh_1910;
+                            alg_root_top = rt_1909;
                         }
                     }
-                    alg_hold_top = rh_1907;
+                    alg_hold_top = rh_1908;
                     if (alg_truthy(alg_hold(alg_invoke(alg_property(v_this, "Boxed"), "Contains", (Value[]){v_name}, 1)))) {
                         (void)(alg_hold(alg_invoke(v_this, "DeclareCell", (Value[]){v_name, v_slot}, 2)));
                     } else {
                         {
-                            int32_t rh_1910 = alg_hold_top;
+                            int32_t rh_1911 = alg_hold_top;
                             (void)(alg_hold((q_5 = alg_hold(alg_invoke(v_this, "VariableName", (Value[]){v_name}, 1)), alg_invoke(v_this, "DeclareLocal", (Value[]){q_5, v_slot}, 2))));
-                            alg_hold_top = rh_1910;
+                            alg_hold_top = rh_1911;
                         }
                     }
-                    alg_hold_top = rh_1907;
-                    alg_root_top = rt_1906;
+                    alg_hold_top = rh_1908;
+                    alg_root_top = rt_1907;
                 }
             }
         }
-        alg_hold_top = rh_1904;
-        alg_root_top = rt_1903;
+        alg_hold_top = rh_1905;
+        alg_root_top = rt_1904;
     }
-    alg_hold_top = rh_1901;
+    alg_hold_top = rh_1902;
     (void)(alg_hold(alg_invoke(v_this, "HoistCells", (Value[]){alg_hold(alg_property(v_themethod, "Body"))}, 1)));
-    alg_hold_top = rh_1901;
+    alg_hold_top = rh_1902;
     (void)(alg_hold(alg_invoke(v_this, "PushLabels", (Value[]){alg_hold(alg_property(v_themethod, "Body"))}, 1)));
-    alg_hold_top = rh_1901;
+    alg_hold_top = rh_1902;
     Value v_holds = alg_hold(alg_invoke(v_this, "OpenHolds", NULL, 0));
     (void)v_holds;
     alg_root(&v_holds, 1);
-    alg_hold_top = rh_1901;
+    alg_hold_top = rh_1902;
     {
-        int32_t rt_1911 = alg_root_top;
+        int32_t rt_1912 = alg_root_top;
         Value loop_252 = alg_iterable(alg_hold(alg_property(v_themethod, "Body")));
         (void)loop_252;
         alg_root(&loop_252, 1);
         for (int32_t at_252 = 0; at_252 < alg_iterable_count(loop_252); at_252++) {
             alg_safe_point();
-            int32_t rt_1912 = alg_root_top;
+            int32_t rt_1913 = alg_root_top;
             Value v_each = alg_iterable_at(loop_252, at_252);
             (void)v_each;
             alg_root(&v_each, 1);
             (void)(alg_hold(alg_invoke(v_this, "ExecuteHeld", (Value[]){v_each, v_holds}, 2)));
-            alg_root_top = rt_1912;
+            alg_root_top = rt_1913;
         }
-        alg_root_top = rt_1911;
+        alg_root_top = rt_1912;
     }
-    alg_hold_top = rh_1901;
+    alg_hold_top = rh_1902;
     (void)(alg_hold(alg_invoke(v_this, "PopLabels", NULL, 0)));
-    alg_hold_top = rh_1901;
+    alg_hold_top = rh_1902;
     (void)(alg_hold(alg_invoke(v_this, "EmitReturn", (Value[]){alg_literal("alg_nil()")}, 1)));
-    alg_hold_top = rh_1901;
+    alg_hold_top = rh_1902;
     Value v_written = alg_hold(alg_property(alg_property(v_this, "Body"), "Text"));
     (void)v_written;
     alg_root(&v_written, 1);
-    alg_hold_top = rh_1901;
+    alg_hold_top = rh_1902;
     Value v_orderdeclaration = alg_hold(alg_invoke(v_this, "OrderTempDeclaration", (Value[]){alg_property(v_this, "OrderTemps")}, 1));
     (void)v_orderdeclaration;
     alg_root(&v_orderdeclaration, 1);
-    alg_hold_top = rh_1901;
+    alg_hold_top = rh_1902;
     (void)(alg_set_property(v_this, "OrderTemps", v_enclosingordertemps));
-    alg_hold_top = rh_1901;
+    alg_hold_top = rh_1902;
     (void)(alg_set_property(v_this, "Target", v_enclosingtarget));
-    alg_hold_top = rh_1901;
+    alg_hold_top = rh_1902;
     (void)(alg_set_property(v_this, "Body", v_enclosingbody));
-    alg_hold_top = rh_1901;
+    alg_hold_top = rh_1902;
     (void)(alg_hold((q_6 = alg_hold(alg_property(v_this, "Functions")), alg_invoke(q_6, "Append", (Value[]){alg_hold(alg_add(alg_hold(alg_add(alg_hold(alg_add(alg_literal("static Value "), alg_hold(alg_invoke(v_this, "MethodSymbol", (Value[]){v_owner, v_themethod}, 2)))), alg_literal("(Value v_this, Value *args, int32_t count) {"))), alg_char_value(10)))}, 1))));
-    alg_hold_top = rh_1901;
+    alg_hold_top = rh_1902;
     (void)(alg_hold((q_7 = alg_hold(alg_property(v_this, "Functions")), alg_invoke(q_7, "Append", (Value[]){alg_hold(alg_add(alg_literal("    (void)v_this; (void)args; (void)count;"), alg_char_value(10)))}, 1))));
-    alg_hold_top = rh_1901;
+    alg_hold_top = rh_1902;
     (void)(alg_hold(alg_invoke(alg_property(v_this, "Functions"), "Append", (Value[]){v_orderdeclaration}, 1)));
-    alg_hold_top = rh_1901;
+    alg_hold_top = rh_1902;
     (void)(alg_hold(alg_invoke(alg_property(v_this, "Functions"), "Append", (Value[]){v_written}, 1)));
-    alg_hold_top = rh_1901;
+    alg_hold_top = rh_1902;
     (void)(alg_hold((q_8 = alg_hold(alg_property(v_this, "Functions")), alg_invoke(q_8, "Append", (Value[]){alg_hold(alg_add(alg_hold(alg_add(alg_char_value(125), alg_char_value(10))), alg_char_value(10)))}, 1))));
-    alg_hold_top = rh_1901;
+    alg_hold_top = rh_1902;
     (void)(alg_set_property(v_this, "Depth", v_enclosingdepth));
-    alg_hold_top = rh_1901;
+    alg_hold_top = rh_1902;
     (void)(alg_set_property(v_this, "AtTopLevel", v_enclosingtop));
-    alg_hold_top = rh_1901;
+    alg_hold_top = rh_1902;
     (void)(alg_set_property(v_this, "Locals", v_enclosinglocals));
-    alg_hold_top = rh_1901;
+    alg_hold_top = rh_1902;
     (void)(alg_set_property(v_this, "Volatiles", v_enclosingvolatiles));
-    alg_hold_top = rh_1901;
+    alg_hold_top = rh_1902;
     (void)(alg_set_property(v_this, "Boxed", v_enclosingboxed));
-    alg_hold_top = rh_1901;
+    alg_hold_top = rh_1902;
     (void)(alg_set_property(v_this, "Captured", v_enclosingcaptured));
-    alg_hold_top = rh_1901;
+    alg_hold_top = rh_1902;
     (void)(alg_set_property(v_this, "Cells", v_enclosingcells));
-    alg_hold_top = rh_1901;
+    alg_hold_top = rh_1902;
     (void)(alg_set_property(v_this, "TryDepth", v_enclosingtrydepth));
-    alg_hold_top = rh_1901;
+    alg_hold_top = rh_1902;
     (void)(alg_set_property(v_this, "LoopTryDepth", v_enclosinglooptry));
-    alg_hold_top = rh_1901;
+    alg_hold_top = rh_1902;
     (void)(alg_set_property(v_this, "FrameRoots", v_enclosingframeroots));
-    alg_hold_top = rh_1901;
+    alg_hold_top = rh_1902;
     Value ret_253 = alg_nil();
     alg_root_top = rt_base;
     return ret_253;
@@ -5910,300 +5945,300 @@ static Value m_cemitter_emitclass_5_string_list_list_boolean(Value v_this, Value
     Value v_isobject = alg_widen(args[4], "Boolean");
     (void)v_isobject;
     alg_root(&v_isobject, 1);
-    int32_t rh_1913 = alg_hold_top;
+    int32_t rh_1914 = alg_hold_top;
     Value v_handle = alg_nil();
     (void)v_handle;
     alg_root(&v_handle, 1);
-    alg_hold_top = rh_1913;
+    alg_hold_top = rh_1914;
     Value v_supername = alg_nil();
     (void)v_supername;
     alg_root(&v_supername, 1);
-    alg_hold_top = rh_1913;
+    alg_hold_top = rh_1914;
     Value v_applied = alg_nil();
     (void)v_applied;
     alg_root(&v_applied, 1);
-    alg_hold_top = rh_1913;
+    alg_hold_top = rh_1914;
     Value v_initializer = alg_nil();
     (void)v_initializer;
     alg_root(&v_initializer, 1);
-    alg_hold_top = rh_1913;
+    alg_hold_top = rh_1914;
     Value v_enclosingclass = alg_nil();
     (void)v_enclosingclass;
     alg_root(&v_enclosingclass, 1);
-    alg_hold_top = rh_1913;
+    alg_hold_top = rh_1914;
     Value v_enclosingfields = alg_nil();
     (void)v_enclosingfields;
     alg_root(&v_enclosingfields, 1);
-    alg_hold_top = rh_1913;
+    alg_hold_top = rh_1914;
     Value v_enclosingmethods = alg_nil();
     (void)v_enclosingmethods;
     alg_root(&v_enclosingmethods, 1);
-    alg_hold_top = rh_1913;
+    alg_hold_top = rh_1914;
     (void)((v_handle = alg_hold(alg_invoke(v_this, "ClassHandle", (Value[]){v_name}, 1))));
-    alg_hold_top = rh_1913;
+    alg_hold_top = rh_1914;
     (void)(alg_hold(alg_invoke(v_this, "DeclareValue", (Value[]){v_handle, v_name}, 2)));
-    alg_hold_top = rh_1913;
+    alg_hold_top = rh_1914;
     (void)((v_enclosingclass = alg_property(v_this, "CurrentClass")));
-    alg_hold_top = rh_1913;
+    alg_hold_top = rh_1914;
     (void)((v_enclosingfields = alg_property(v_this, "VisibleFields")));
-    alg_hold_top = rh_1913;
+    alg_hold_top = rh_1914;
     (void)((v_enclosingmethods = alg_property(v_this, "VisibleMethods")));
-    alg_hold_top = rh_1913;
+    alg_hold_top = rh_1914;
     (void)((v_supername = alg_literal("")));
-    alg_hold_top = rh_1913;
+    alg_hold_top = rh_1914;
     if (alg_truthy(alg_hold(alg_not_equal(v_superclass, alg_nil())))) {
         (void)((v_supername = alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(v_superclass, "Name")), "Lexeme"))))));
     }
-    alg_hold_top = rh_1913;
+    alg_hold_top = rh_1914;
     (void)(alg_set_property(v_this, "CurrentClass", v_name));
-    alg_hold_top = rh_1913;
+    alg_hold_top = rh_1914;
     (void)(alg_set_property(v_this, "VisibleFields", alg_hold(alg_invoke(v_this, "NamesVisible", (Value[]){v_supername, v_fields, alg_bool(true)}, 3))));
-    alg_hold_top = rh_1913;
+    alg_hold_top = rh_1914;
     (void)(alg_set_property(v_this, "VisibleMethods", alg_hold(alg_invoke(v_this, "NamesVisible", (Value[]){v_supername, v_methods, alg_bool(false)}, 3))));
-    alg_hold_top = rh_1913;
+    alg_hold_top = rh_1914;
     Value v_declaresid = alg_bool(false);
     (void)v_declaresid;
     alg_root(&v_declaresid, 1);
-    alg_hold_top = rh_1913;
+    alg_hold_top = rh_1914;
     {
-        int32_t rt_1914 = alg_root_top;
+        int32_t rt_1915 = alg_root_top;
         Value loop_254 = alg_iterable(v_fields);
         (void)loop_254;
         alg_root(&loop_254, 1);
         for (int32_t at_254 = 0; at_254 < alg_iterable_count(loop_254); at_254++) {
             alg_safe_point();
-            int32_t rt_1915 = alg_root_top;
+            int32_t rt_1916 = alg_root_top;
             Value v_field = alg_iterable_at(loop_254, at_254);
             (void)v_field;
             alg_root(&v_field, 1);
             if (alg_truthy(alg_hold(alg_equal(alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(v_field, "Name")), "Lexeme")))), alg_literal("Id"))))) {
                 (void)((v_declaresid = alg_bool(true)));
             }
-            alg_root_top = rt_1915;
+            alg_root_top = rt_1916;
         }
-        alg_root_top = rt_1914;
+        alg_root_top = rt_1915;
     }
-    alg_hold_top = rh_1913;
-    Value v_addid = alg_hold((or_56 = v_isobject, !alg_truthy(or_56) ? or_56 : alg_hold(alg_not(v_declaresid))));
+    alg_hold_top = rh_1914;
+    Value v_addid = alg_hold((or_61 = v_isobject, !alg_truthy(or_61) ? or_61 : alg_hold(alg_not(v_declaresid))));
     (void)v_addid;
     alg_root(&v_addid, 1);
-    alg_hold_top = rh_1913;
+    alg_hold_top = rh_1914;
     if (alg_truthy(v_addid)) {
         (void)(alg_hold((q_0 = alg_hold(alg_property(v_this, "VisibleFields")), alg_invoke(q_0, "Add", (Value[]){alg_hold(f_foldcase(NULL, (Value[]){alg_literal("Id")}, 1))}, 1))));
     }
-    alg_hold_top = rh_1913;
+    alg_hold_top = rh_1914;
     (void)((v_applied = alg_literal("")));
-    alg_hold_top = rh_1913;
+    alg_hold_top = rh_1914;
     {
-        int32_t rt_1916 = alg_root_top;
+        int32_t rt_1917 = alg_root_top;
         Value loop_255 = alg_iterable(v_fields);
         (void)loop_255;
         alg_root(&loop_255, 1);
         for (int32_t at_255 = 0; at_255 < alg_iterable_count(loop_255); at_255++) {
             alg_safe_point();
-            int32_t rt_1917 = alg_root_top;
+            int32_t rt_1918 = alg_root_top;
             Value v_thefield = alg_iterable_at(loop_255, at_255);
             (void)v_thefield;
             alg_root(&v_thefield, 1);
             {
-                int32_t rt_1918 = alg_root_top;
-                int32_t rh_1919 = alg_hold_top;
+                int32_t rt_1919 = alg_root_top;
+                int32_t rh_1920 = alg_hold_top;
                 Value v_value = alg_literal("alg_nil()");
                 (void)v_value;
                 alg_root(&v_value, 1);
-                alg_hold_top = rh_1919;
+                alg_hold_top = rh_1920;
                 if (alg_truthy(alg_hold(alg_not_equal(alg_hold(alg_property(v_thefield, "Initializer")), alg_nil())))) {
                     {
-                        int32_t rh_1920 = alg_hold_top;
+                        int32_t rh_1921 = alg_hold_top;
                         (void)((v_value = alg_hold(alg_invoke(v_this, "Evaluate", (Value[]){alg_hold(alg_property(v_thefield, "Initializer"))}, 1))));
-                        alg_hold_top = rh_1920;
+                        alg_hold_top = rh_1921;
                         (void)((v_value = alg_hold((q_1 = alg_hold(alg_property(v_thefield, "TypeName")), alg_invoke(v_this, "BoundValue", (Value[]){q_1, v_value, alg_literal("")}, 3)))));
-                        alg_hold_top = rh_1920;
+                        alg_hold_top = rh_1921;
                     }
                 }
-                alg_hold_top = rh_1919;
+                alg_hold_top = rh_1920;
                 (void)((v_applied = alg_hold(alg_add(alg_hold(alg_add(alg_hold((q_3 = alg_hold(alg_add(alg_hold((q_2 = alg_hold(alg_add(v_applied, alg_literal("    alg_set_property(v_this, "))), alg_add(q_2, alg_hold(f_quotec(NULL, (Value[]){alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(v_thefield, "Name")), "Lexeme"))))}, 1))))), alg_literal(", "))), alg_add(q_3, v_value))), alg_literal(");"))), alg_char_value(10)))));
-                alg_hold_top = rh_1919;
-                alg_root_top = rt_1918;
+                alg_hold_top = rh_1920;
+                alg_root_top = rt_1919;
             }
-            alg_root_top = rt_1917;
+            alg_root_top = rt_1918;
         }
-        alg_root_top = rt_1916;
+        alg_root_top = rt_1917;
     }
-    alg_hold_top = rh_1913;
+    alg_hold_top = rh_1914;
     if (alg_truthy(v_addid)) {
         (void)((v_applied = alg_hold(alg_add(alg_hold(alg_add(alg_hold((q_4 = alg_hold(alg_add(v_applied, alg_literal("    alg_set_property(v_this, \"Id\", alg_literal("))), alg_add(q_4, alg_hold(f_quotec(NULL, (Value[]){v_name}, 1))))), alg_literal("));"))), alg_char_value(10)))));
     }
-    alg_hold_top = rh_1913;
+    alg_hold_top = rh_1914;
     (void)((v_initializer = alg_hold(alg_invoke(v_this, "InitName", (Value[]){v_name}, 1))));
-    alg_hold_top = rh_1913;
+    alg_hold_top = rh_1914;
     (void)(alg_hold((q_5 = alg_hold(alg_property(v_this, "Functions")), alg_invoke(q_5, "Append", (Value[]){alg_hold(alg_add(alg_hold(alg_add(alg_hold(alg_add(alg_literal("static Value "), v_initializer)), alg_literal("(Value v_this, Value *args, int32_t count) {"))), alg_char_value(10)))}, 1))));
-    alg_hold_top = rh_1913;
+    alg_hold_top = rh_1914;
     (void)(alg_hold((q_6 = alg_hold(alg_property(v_this, "Functions")), alg_invoke(q_6, "Append", (Value[]){alg_hold(alg_add(alg_literal("    (void)v_this; (void)args; (void)count;"), alg_char_value(10)))}, 1))));
-    alg_hold_top = rh_1913;
+    alg_hold_top = rh_1914;
     (void)(alg_hold((q_7 = alg_hold(alg_property(v_this, "Functions")), alg_invoke(q_7, "Append", (Value[]){alg_hold(alg_add(alg_literal("    int32_t rt_base = alg_root_top;"), alg_char_value(10)))}, 1))));
-    alg_hold_top = rh_1913;
+    alg_hold_top = rh_1914;
     (void)(alg_hold((q_8 = alg_hold(alg_property(v_this, "Functions")), alg_invoke(q_8, "Append", (Value[]){alg_hold(alg_add(alg_literal("    alg_root(&v_this, 1);"), alg_char_value(10)))}, 1))));
-    alg_hold_top = rh_1913;
+    alg_hold_top = rh_1914;
     (void)(alg_hold(alg_invoke(alg_property(v_this, "Functions"), "Append", (Value[]){v_applied}, 1)));
-    alg_hold_top = rh_1913;
+    alg_hold_top = rh_1914;
     (void)(alg_hold((q_9 = alg_hold(alg_property(v_this, "Functions")), alg_invoke(q_9, "Append", (Value[]){alg_hold(alg_add(alg_literal("    alg_root_top = rt_base;"), alg_char_value(10)))}, 1))));
-    alg_hold_top = rh_1913;
+    alg_hold_top = rh_1914;
     (void)(alg_hold((q_10 = alg_hold(alg_property(v_this, "Functions")), alg_invoke(q_10, "Append", (Value[]){alg_hold(alg_add(alg_hold(alg_add(alg_hold(alg_add(alg_hold(alg_add(alg_literal("    return alg_nil();"), alg_char_value(10))), alg_char_value(125))), alg_char_value(10))), alg_char_value(10)))}, 1))));
-    alg_hold_top = rh_1913;
+    alg_hold_top = rh_1914;
     {
-        int32_t rt_1921 = alg_root_top;
+        int32_t rt_1922 = alg_root_top;
         Value loop_256 = alg_iterable(v_methods);
         (void)loop_256;
         alg_root(&loop_256, 1);
         for (int32_t at_256 = 0; at_256 < alg_iterable_count(loop_256); at_256++) {
             alg_safe_point();
-            int32_t rt_1922 = alg_root_top;
+            int32_t rt_1923 = alg_root_top;
             Value v_method = alg_iterable_at(loop_256, at_256);
             (void)v_method;
             alg_root(&v_method, 1);
             (void)(alg_hold(alg_invoke(v_this, "EmitMethod", (Value[]){v_name, v_method}, 2)));
-            alg_root_top = rt_1922;
+            alg_root_top = rt_1923;
         }
-        alg_root_top = rt_1921;
+        alg_root_top = rt_1922;
     }
-    alg_hold_top = rh_1913;
+    alg_hold_top = rh_1914;
     (void)(alg_set_property(v_this, "CurrentClass", v_enclosingclass));
-    alg_hold_top = rh_1913;
+    alg_hold_top = rh_1914;
     (void)(alg_set_property(v_this, "VisibleFields", v_enclosingfields));
-    alg_hold_top = rh_1913;
+    alg_hold_top = rh_1914;
     (void)(alg_set_property(v_this, "VisibleMethods", v_enclosingmethods));
-    alg_hold_top = rh_1913;
+    alg_hold_top = rh_1914;
     (void)(alg_hold((q_12 = alg_hold(alg_property(v_this, "Shells")), alg_invoke(q_12, "Append", (Value[]){alg_hold(alg_add(alg_hold(alg_add(alg_hold((q_11 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("    "), v_handle)), alg_literal(" = alg_class("))), alg_add(q_11, alg_hold(f_quotec(NULL, (Value[]){v_name}, 1))))), alg_literal(", alg_nil());"))), alg_char_value(10)))}, 1))));
-    alg_hold_top = rh_1913;
-    Value v_hoisted = alg_hold((or_57 = alg_hold(alg_equal(v_supername, alg_literal(""))), alg_truthy(or_57) ? or_57 : alg_hold((q_13 = alg_hold(alg_property(v_this, "OwnClasses")), alg_invoke(q_13, "Contains", (Value[]){alg_hold(f_foldcase(NULL, (Value[]){v_supername}, 1))}, 1)))));
+    alg_hold_top = rh_1914;
+    Value v_hoisted = alg_hold((or_62 = alg_hold(alg_equal(v_supername, alg_literal(""))), alg_truthy(or_62) ? or_62 : alg_hold((q_13 = alg_hold(alg_property(v_this, "OwnClasses")), alg_invoke(q_13, "Contains", (Value[]){alg_hold(f_foldcase(NULL, (Value[]){v_supername}, 1))}, 1)))));
     (void)v_hoisted;
     alg_root(&v_hoisted, 1);
-    alg_hold_top = rh_1913;
+    alg_hold_top = rh_1914;
     if (alg_truthy(alg_hold(alg_not_equal(v_supername, alg_literal(""))))) {
         {
-            int32_t rh_1923 = alg_hold_top;
-            if (alg_truthy(alg_hold((or_58 = alg_hold(alg_not(alg_hold((q_14 = alg_hold(alg_property(v_this, "Classes")), alg_invoke(q_14, "Contains", (Value[]){alg_hold(f_foldcase(NULL, (Value[]){v_supername}, 1))}, 1))))), !alg_truthy(or_58) ? or_58 : alg_hold(alg_not(alg_hold((q_15 = alg_hold(alg_property(v_this, "Objects")), alg_invoke(q_15, "Contains", (Value[]){alg_hold(f_foldcase(NULL, (Value[]){v_supername}, 1))}, 1))))))))) {
+            int32_t rh_1924 = alg_hold_top;
+            if (alg_truthy(alg_hold((or_63 = alg_hold(alg_not(alg_hold((q_14 = alg_hold(alg_property(v_this, "Classes")), alg_invoke(q_14, "Contains", (Value[]){alg_hold(f_foldcase(NULL, (Value[]){v_supername}, 1))}, 1))))), !alg_truthy(or_63) ? or_63 : alg_hold(alg_not(alg_hold((q_15 = alg_hold(alg_property(v_this, "Objects")), alg_invoke(q_15, "Contains", (Value[]){alg_hold(f_foldcase(NULL, (Value[]){v_supername}, 1))}, 1))))))))) {
                 alg_raise(alg_hold(alg_add(alg_hold(alg_add(alg_char_value(39), v_supername)), alg_literal("' is not a class."))));
             }
-            alg_hold_top = rh_1923;
+            alg_hold_top = rh_1924;
             if (alg_truthy(alg_hold((q_16 = alg_hold(alg_property(v_this, "Classes")), alg_invoke(q_16, "Contains", (Value[]){alg_hold(f_foldcase(NULL, (Value[]){v_supername}, 1))}, 1))))) {
                 (void)((v_supername = alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(alg_hold((q_17 = alg_hold(alg_property(v_this, "Classes")), alg_invoke(q_17, "Get", (Value[]){alg_hold(f_foldcase(NULL, (Value[]){v_supername}, 1))}, 1))), "Name")), "Lexeme"))))));
             }
-            alg_hold_top = rh_1923;
+            alg_hold_top = rh_1924;
             if (alg_truthy(alg_hold(alg_not(v_hoisted)))) {
                 (void)(alg_hold((q_19 = alg_hold(v_hoisted), alg_invoke(v_this, "Built", (Value[]){q_19, alg_hold(alg_add(alg_hold((q_18 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("alg_class_declared("), alg_hold(alg_invoke(v_this, "ClassHandle", (Value[]){v_supername}, 1)))), alg_literal(", "))), alg_add(q_18, alg_hold(f_quotec(NULL, (Value[]){v_supername}, 1))))), alg_literal(");")))}, 2))));
             }
-            alg_hold_top = rh_1923;
+            alg_hold_top = rh_1924;
             (void)(alg_hold((q_21 = alg_hold(v_hoisted), alg_invoke(v_this, "Built", (Value[]){q_21, alg_hold(alg_add(alg_hold((q_20 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("alg_class_super("), v_handle)), alg_literal(", "))), alg_add(q_20, alg_hold(alg_invoke(v_this, "ClassHandle", (Value[]){v_supername}, 1))))), alg_literal(");")))}, 2))));
-            alg_hold_top = rh_1923;
+            alg_hold_top = rh_1924;
         }
     }
-    alg_hold_top = rh_1913;
+    alg_hold_top = rh_1914;
     {
-        int32_t rt_1924 = alg_root_top;
+        int32_t rt_1925 = alg_root_top;
         Value loop_257 = alg_iterable(v_fields);
         (void)loop_257;
         alg_root(&loop_257, 1);
         for (int32_t at_257 = 0; at_257 < alg_iterable_count(loop_257); at_257++) {
             alg_safe_point();
-            int32_t rt_1925 = alg_root_top;
+            int32_t rt_1926 = alg_root_top;
             Value v_eachfield = alg_iterable_at(loop_257, at_257);
             (void)v_eachfield;
             alg_root(&v_eachfield, 1);
             (void)(alg_hold((q_24 = alg_hold(v_hoisted), alg_invoke(v_this, "Built", (Value[]){q_24, alg_hold(alg_add(alg_hold((q_23 = alg_hold(alg_add(alg_hold((q_22 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("alg_class_field("), v_handle)), alg_literal(", "))), alg_add(q_22, alg_hold(f_quotec(NULL, (Value[]){alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(v_eachfield, "Name")), "Lexeme"))))}, 1))))), alg_literal(", "))), alg_add(q_23, alg_hold(f_quotec(NULL, (Value[]){alg_hold(f_canonicaltype(NULL, (Value[]){alg_hold(alg_str(alg_hold(alg_property(v_eachfield, "TypeName"))))}, 1))}, 1))))), alg_literal(");")))}, 2))));
-            alg_root_top = rt_1925;
+            alg_root_top = rt_1926;
         }
-        alg_root_top = rt_1924;
+        alg_root_top = rt_1925;
     }
-    alg_hold_top = rh_1913;
+    alg_hold_top = rh_1914;
     if (alg_truthy(v_addid)) {
         (void)(alg_hold((q_25 = alg_hold(v_hoisted), alg_invoke(v_this, "Built", (Value[]){q_25, alg_hold(alg_add(alg_hold(alg_add(alg_literal("alg_class_field("), v_handle)), alg_literal(", \"Id\", \"String\");")))}, 2))));
     }
-    alg_hold_top = rh_1913;
+    alg_hold_top = rh_1914;
     (void)(alg_hold((q_27 = alg_hold(v_hoisted), alg_invoke(v_this, "Built", (Value[]){q_27, alg_hold(alg_add(alg_hold((q_26 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("alg_class_initializer("), v_handle)), alg_literal(", "))), alg_add(q_26, v_initializer))), alg_literal(");")))}, 2))));
-    alg_hold_top = rh_1913;
+    alg_hold_top = rh_1914;
     {
-        int32_t rt_1926 = alg_root_top;
+        int32_t rt_1927 = alg_root_top;
         Value loop_258 = alg_iterable(v_methods);
         (void)loop_258;
         alg_root(&loop_258, 1);
         for (int32_t at_258 = 0; at_258 < alg_iterable_count(loop_258); at_258++) {
             alg_safe_point();
-            int32_t rt_1927 = alg_root_top;
+            int32_t rt_1928 = alg_root_top;
             Value v_themethod = alg_iterable_at(loop_258, at_258);
             (void)v_themethod;
             alg_root(&v_themethod, 1);
             {
-                int32_t rt_1928 = alg_root_top;
-                int32_t rh_1929 = alg_hold_top;
+                int32_t rt_1929 = alg_root_top;
+                int32_t rh_1930 = alg_hold_top;
                 Value v_types = alg_hold(alg_invoke(v_this, "ParameterTable", (Value[]){v_themethod}, 1));
                 (void)v_types;
                 alg_root(&v_types, 1);
-                alg_hold_top = rh_1929;
+                alg_hold_top = rh_1930;
                 Value v_table = alg_literal("NULL");
                 (void)v_table;
                 alg_root(&v_table, 1);
-                alg_hold_top = rh_1929;
+                alg_hold_top = rh_1930;
                 if (alg_truthy(alg_hold(alg_greater(alg_hold(alg_property(v_types, "Length")), alg_int(0))))) {
                     {
-                        int32_t rt_1930 = alg_root_top;
-                        int32_t rh_1931 = alg_hold_top;
+                        int32_t rt_1931 = alg_root_top;
+                        int32_t rh_1932 = alg_hold_top;
                         (void)((v_table = alg_hold(alg_add(alg_literal("t_"), alg_hold((q_28 = alg_hold(alg_invoke(v_this, "MethodSymbol", (Value[]){v_name, v_themethod}, 2)), alg_copy(q_28, alg_int(2), alg_hold(alg_subtract(alg_hold(alg_text_length(alg_hold(alg_invoke(v_this, "MethodSymbol", (Value[]){v_name, v_themethod}, 2)))), alg_int(2))))))))));
-                        alg_hold_top = rh_1931;
+                        alg_hold_top = rh_1932;
                         Value v_quoted = alg_literal("");
                         (void)v_quoted;
                         alg_root(&v_quoted, 1);
-                        alg_hold_top = rh_1931;
+                        alg_hold_top = rh_1932;
                         {
-                            int32_t rt_1932 = alg_root_top;
-                            int32_t rh_1933 = alg_hold_top;
+                            int32_t rt_1933 = alg_root_top;
+                            int32_t rh_1934 = alg_hold_top;
                             Value v_j = alg_int(0);
                             (void)v_j;
                             alg_root(&v_j, 1);
-                            alg_hold_top = rh_1933;
+                            alg_hold_top = rh_1934;
                             {
-                                int32_t rh_1934 = alg_hold_top;
-                                for (; (alg_hold_top = rh_1934, alg_truthy(alg_hold((q_29 = alg_hold(v_j), alg_less(q_29, alg_hold(alg_property(v_types, "Length"))))))); (alg_hold_top = rh_1934, (v_j = alg_hold(alg_add(v_j, alg_int(1)))))) {
+                                int32_t rh_1935 = alg_hold_top;
+                                for (; (alg_hold_top = rh_1935, alg_truthy(alg_hold((q_29 = alg_hold(v_j), alg_less(q_29, alg_hold(alg_property(v_types, "Length"))))))); (alg_hold_top = rh_1935, (v_j = alg_hold(alg_add(v_j, alg_int(1)))))) {
                                     alg_safe_point();
                                     {
-                                        int32_t rh_1935 = alg_hold_top;
+                                        int32_t rh_1936 = alg_hold_top;
                                         if (alg_truthy(alg_hold(alg_greater(v_j, alg_int(0))))) {
                                             (void)((v_quoted = alg_hold(alg_add(v_quoted, alg_literal(", ")))));
                                         }
-                                        alg_hold_top = rh_1935;
+                                        alg_hold_top = rh_1936;
                                         (void)((v_quoted = alg_hold((q_30 = alg_hold(v_quoted), alg_add(q_30, alg_hold(f_quotec(NULL, (Value[]){alg_hold(alg_str(alg_hold(alg_subscript_get(v_types, v_j))))}, 1)))))));
-                                        alg_hold_top = rh_1935;
+                                        alg_hold_top = rh_1936;
                                     }
                                 }
                             }
-                            alg_hold_top = rh_1933;
-                            alg_root_top = rt_1932;
+                            alg_hold_top = rh_1934;
+                            alg_root_top = rt_1933;
                         }
-                        alg_hold_top = rh_1931;
+                        alg_hold_top = rh_1932;
                         (void)(alg_hold((q_32 = alg_hold(alg_property(v_this, "Declarations")), alg_invoke(q_32, "Append", (Value[]){alg_hold(alg_add(alg_hold(alg_add(alg_hold((q_31 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("static const char *"), v_table)), alg_literal("[] = { "))), alg_add(q_31, v_quoted))), alg_literal(" };"))), alg_char_value(10)))}, 1))));
-                        alg_hold_top = rh_1931;
-                        alg_root_top = rt_1930;
+                        alg_hold_top = rh_1932;
+                        alg_root_top = rt_1931;
                     }
                 }
-                alg_hold_top = rh_1929;
+                alg_hold_top = rh_1930;
                 if (alg_truthy(alg_hold(alg_property(v_themethod, "IsProperty")))) {
                     (void)(alg_hold((q_35 = alg_hold(v_hoisted), alg_invoke(v_this, "Built", (Value[]){q_35, alg_hold(alg_add(alg_hold((q_34 = alg_hold(alg_add(alg_hold((q_33 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("alg_class_property("), v_handle)), alg_literal(", "))), alg_add(q_33, alg_hold(f_quotec(NULL, (Value[]){alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(v_themethod, "Name")), "Lexeme"))))}, 1))))), alg_literal(", "))), alg_add(q_34, alg_hold(alg_invoke(v_this, "MethodSymbol", (Value[]){v_name, v_themethod}, 2))))), alg_literal(");")))}, 2))));
                 } else {
                     (void)(alg_hold((q_40 = alg_hold(v_hoisted), alg_invoke(v_this, "Built", (Value[]){q_40, alg_hold(alg_add(alg_hold((q_39 = alg_hold(alg_add(alg_hold((q_38 = alg_hold(alg_add(alg_hold((q_37 = alg_hold(alg_add(alg_hold((q_36 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("alg_class_method("), v_handle)), alg_literal(", "))), alg_add(q_36, alg_hold(f_quotec(NULL, (Value[]){alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(v_themethod, "Name")), "Lexeme"))))}, 1))))), alg_literal(", "))), alg_add(q_37, alg_hold(alg_invoke(v_this, "MethodSymbol", (Value[]){v_name, v_themethod}, 2))))), alg_literal(", "))), alg_add(q_38, alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(v_themethod, "Params")), "Length"))))))), alg_literal(", "))), alg_add(q_39, v_table))), alg_literal(");")))}, 2))));
                 }
-                alg_hold_top = rh_1929;
-                alg_root_top = rt_1928;
+                alg_hold_top = rh_1930;
+                alg_root_top = rt_1929;
             }
-            alg_root_top = rt_1927;
+            alg_root_top = rt_1928;
         }
-        alg_root_top = rt_1926;
+        alg_root_top = rt_1927;
     }
-    alg_hold_top = rh_1913;
+    alg_hold_top = rh_1914;
     if (alg_truthy(v_isobject)) {
         (void)(alg_hold((q_41 = alg_hold(v_hoisted), alg_invoke(v_this, "Built", (Value[]){q_41, alg_hold(alg_add(alg_hold(alg_add(alg_literal("alg_class_is_object("), v_handle)), alg_literal(");")))}, 2))));
     }
-    alg_hold_top = rh_1913;
+    alg_hold_top = rh_1914;
     Value ret_259 = alg_nil();
     alg_root_top = rt_base;
     return ret_259;
@@ -6221,13 +6256,13 @@ static Value m_cemitter_built_2_boolean_string(Value v_this, Value *args, int32_
     Value v_text = alg_widen(args[1], "String");
     (void)v_text;
     alg_root(&v_text, 1);
-    int32_t rh_1936 = alg_hold_top;
+    int32_t rh_1937 = alg_hold_top;
     if (alg_truthy(v_hoisted)) {
         (void)(alg_hold((q_0 = alg_hold(alg_property(v_this, "Setup")), alg_invoke(q_0, "Append", (Value[]){alg_hold(alg_add(alg_hold(alg_add(alg_literal("    "), v_text)), alg_char_value(10)))}, 1))));
     } else {
         (void)(alg_hold(alg_invoke(v_this, "Line", (Value[]){v_text}, 1)));
     }
-    alg_hold_top = rh_1936;
+    alg_hold_top = rh_1937;
     Value ret_260 = alg_nil();
     alg_root_top = rt_base;
     return ret_260;
@@ -6242,55 +6277,55 @@ static Value m_cemitter_visitvarstmt_1_varstmt(Value v_this, Value *args, int32_
     Value v_thestmt = alg_widen(args[0], "VarStmt");
     (void)v_thestmt;
     alg_root(&v_thestmt, 1);
-    int32_t rh_1937 = alg_hold_top;
+    int32_t rh_1938 = alg_hold_top;
     Value v_value = alg_nil();
     (void)v_value;
     alg_root(&v_value, 1);
-    alg_hold_top = rh_1937;
+    alg_hold_top = rh_1938;
     (void)((v_value = alg_literal("alg_nil()")));
-    alg_hold_top = rh_1937;
+    alg_hold_top = rh_1938;
     if (alg_truthy(alg_hold(alg_not_equal(alg_hold(alg_property(v_thestmt, "Initializer")), alg_nil())))) {
         {
-            int32_t rh_1938 = alg_hold_top;
+            int32_t rh_1939 = alg_hold_top;
             (void)((v_value = alg_hold(alg_invoke(v_this, "Evaluate", (Value[]){alg_hold(alg_property(v_thestmt, "Initializer"))}, 1))));
-            alg_hold_top = rh_1938;
+            alg_hold_top = rh_1939;
             (void)((v_value = alg_hold((q_0 = alg_hold(alg_property(v_thestmt, "TypeName")), q_1 = alg_hold(v_value), alg_invoke(v_this, "BoundValue", (Value[]){q_0, q_1, alg_hold(alg_property(v_thestmt, "Actual"))}, 3)))));
-            alg_hold_top = rh_1938;
+            alg_hold_top = rh_1939;
         }
     }
-    alg_hold_top = rh_1937;
+    alg_hold_top = rh_1938;
     if (alg_truthy(alg_property(v_this, "AtTopLevel"))) {
         {
-            int32_t rh_1939 = alg_hold_top;
+            int32_t rh_1940 = alg_hold_top;
             (void)(alg_hold((q_2 = alg_hold(alg_invoke(v_this, "VariableName", (Value[]){alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(v_thestmt, "Name")), "Lexeme"))))}, 1)), alg_invoke(v_this, "DeclareVariable", (Value[]){q_2, alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(v_thestmt, "Name")), "Lexeme"))))}, 2))));
-            alg_hold_top = rh_1939;
+            alg_hold_top = rh_1940;
             (void)(alg_hold(alg_invoke(v_this, "Line", (Value[]){alg_hold(alg_add(alg_hold((q_3 = alg_hold(alg_add(alg_hold(alg_invoke(v_this, "VariableName", (Value[]){alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(v_thestmt, "Name")), "Lexeme"))))}, 1)), alg_literal(" = "))), alg_add(q_3, v_value))), alg_char_value(59)))}, 1)));
-            alg_hold_top = rh_1939;
+            alg_hold_top = rh_1940;
             (void)(alg_hold(alg_invoke(v_this, "Line", (Value[]){alg_hold(alg_add(alg_hold(alg_invoke(v_this, "DeclaredFlag", (Value[]){alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(v_thestmt, "Name")), "Lexeme"))))}, 1)), alg_literal(" = true;")))}, 1)));
-            alg_hold_top = rh_1939;
+            alg_hold_top = rh_1940;
         }
     } else {
         if (alg_truthy(alg_hold((q_4 = alg_hold(alg_property(v_this, "Boxed")), alg_invoke(q_4, "Contains", (Value[]){alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(v_thestmt, "Name")), "Lexeme"))))}, 1))))) {
             {
-                int32_t rh_1940 = alg_hold_top;
+                int32_t rh_1941 = alg_hold_top;
                 (void)(alg_hold(alg_invoke(v_this, "RequireCell", (Value[]){alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(v_thestmt, "Name")), "Lexeme"))))}, 1)));
-                alg_hold_top = rh_1940;
+                alg_hold_top = rh_1941;
                 (void)(alg_hold((q_5 = alg_hold(alg_property(v_this, "Locals")), alg_invoke(q_5, "Add", (Value[]){alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(v_thestmt, "Name")), "Lexeme"))))}, 1))));
-                alg_hold_top = rh_1940;
+                alg_hold_top = rh_1941;
                 (void)(alg_hold(alg_invoke(v_this, "Line", (Value[]){alg_hold(alg_add(alg_hold((q_6 = alg_hold(alg_add(alg_hold(alg_add(alg_char_value(42), alg_hold(alg_invoke(v_this, "Cell", (Value[]){alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(v_thestmt, "Name")), "Lexeme"))))}, 1)))), alg_literal(" = "))), alg_add(q_6, v_value))), alg_char_value(59)))}, 1)));
-                alg_hold_top = rh_1940;
+                alg_hold_top = rh_1941;
             }
         } else {
             {
-                int32_t rh_1941 = alg_hold_top;
+                int32_t rh_1942 = alg_hold_top;
                 (void)(alg_hold((q_7 = alg_hold(alg_property(v_this, "Locals")), alg_invoke(q_7, "Add", (Value[]){alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(v_thestmt, "Name")), "Lexeme"))))}, 1))));
-                alg_hold_top = rh_1941;
+                alg_hold_top = rh_1942;
                 (void)(alg_hold((q_8 = alg_hold(alg_invoke(v_this, "VariableName", (Value[]){alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(v_thestmt, "Name")), "Lexeme"))))}, 1)), alg_invoke(v_this, "DeclareLocal", (Value[]){q_8, v_value}, 2))));
-                alg_hold_top = rh_1941;
+                alg_hold_top = rh_1942;
             }
         }
     }
-    alg_hold_top = rh_1937;
+    alg_hold_top = rh_1938;
     Value ret_261 = alg_nil();
     alg_root_top = rt_base;
     return ret_261;
@@ -6304,9 +6339,9 @@ static Value m_cemitter_visitexpressionstmt_1_expressionstmt(Value v_this, Value
     Value v_thestmt = alg_widen(args[0], "ExpressionStmt");
     (void)v_thestmt;
     alg_root(&v_thestmt, 1);
-    int32_t rh_1942 = alg_hold_top;
+    int32_t rh_1943 = alg_hold_top;
     (void)(alg_hold(alg_invoke(v_this, "Line", (Value[]){alg_hold(alg_add(alg_hold(alg_add(alg_literal("(void)("), alg_hold(alg_invoke(v_this, "Evaluate", (Value[]){alg_hold(alg_property(v_thestmt, "Expression"))}, 1)))), alg_literal(");")))}, 1)));
-    alg_hold_top = rh_1942;
+    alg_hold_top = rh_1943;
     Value ret_262 = alg_nil();
     alg_root_top = rt_base;
     return ret_262;
@@ -6321,34 +6356,34 @@ static Value m_cemitter_pushlabels_1_list(Value v_this, Value *args, int32_t cou
     Value v_statements = alg_widen(args[0], "List");
     (void)v_statements;
     alg_root(&v_statements, 1);
-    int32_t rh_1943 = alg_hold_top;
+    int32_t rh_1944 = alg_hold_top;
     Value v_here = alg_nil();
     (void)v_here;
     alg_root(&v_here, 1);
-    alg_hold_top = rh_1943;
+    alg_hold_top = rh_1944;
     (void)((v_here = alg_hold(alg_map())));
-    alg_hold_top = rh_1943;
+    alg_hold_top = rh_1944;
     {
-        int32_t rt_1944 = alg_root_top;
+        int32_t rt_1945 = alg_root_top;
         Value loop_263 = alg_iterable(v_statements);
         (void)loop_263;
         alg_root(&loop_263, 1);
         for (int32_t at_263 = 0; at_263 < alg_iterable_count(loop_263); at_263++) {
             alg_safe_point();
-            int32_t rt_1945 = alg_root_top;
+            int32_t rt_1946 = alg_root_top;
             Value v_statement = alg_iterable_at(loop_263, at_263);
             (void)v_statement;
             alg_root(&v_statement, 1);
             if (alg_truthy(alg_is_class(v_statement, k_labelstmt))) {
                 (void)(alg_hold((q_0 = alg_hold(v_here), q_1 = alg_hold(f_foldcase(NULL, (Value[]){alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(v_statement, "Name")), "Lexeme"))))}, 1)), alg_invoke(q_0, "Put", (Value[]){q_1, alg_property(v_this, "TryDepth")}, 2))));
             }
-            alg_root_top = rt_1945;
+            alg_root_top = rt_1946;
         }
-        alg_root_top = rt_1944;
+        alg_root_top = rt_1945;
     }
-    alg_hold_top = rh_1943;
+    alg_hold_top = rh_1944;
     (void)(alg_hold(alg_invoke(alg_property(v_this, "LabelDepths"), "Add", (Value[]){v_here}, 1)));
-    alg_hold_top = rh_1943;
+    alg_hold_top = rh_1944;
     Value ret_264 = alg_nil();
     alg_root_top = rt_base;
     return ret_264;
@@ -6360,9 +6395,9 @@ static Value m_cemitter_poplabels_0(Value v_this, Value *args, int32_t count) {
     int32_t rt_base = alg_root_top;
     alg_root(&v_this, 1);
     alg_root(args, count);
-    int32_t rh_1946 = alg_hold_top;
+    int32_t rh_1947 = alg_hold_top;
     (void)(alg_hold((q_0 = alg_hold(alg_property(v_this, "LabelDepths")), alg_invoke(q_0, "RemoveAt", (Value[]){alg_hold(alg_subtract(alg_hold(alg_property(alg_property(v_this, "LabelDepths"), "Length")), alg_int(1)))}, 1))));
-    alg_hold_top = rh_1946;
+    alg_hold_top = rh_1947;
     Value ret_265 = alg_nil();
     alg_root_top = rt_base;
     return ret_265;
@@ -6377,23 +6412,23 @@ static Value m_cemitter_depthoflabel_1_string(Value v_this, Value *args, int32_t
     Value v_thelabel = alg_widen(args[0], "String");
     (void)v_thelabel;
     alg_root(&v_thelabel, 1);
-    int32_t rh_1947 = alg_hold_top;
+    int32_t rh_1948 = alg_hold_top;
     Value v_folded = alg_nil();
     (void)v_folded;
     alg_root(&v_folded, 1);
-    alg_hold_top = rh_1947;
+    alg_hold_top = rh_1948;
     (void)((v_folded = alg_hold(f_foldcase(NULL, (Value[]){v_thelabel}, 1))));
-    alg_hold_top = rh_1947;
+    alg_hold_top = rh_1948;
     {
-        int32_t rt_1948 = alg_root_top;
-        int32_t rh_1949 = alg_hold_top;
+        int32_t rt_1949 = alg_root_top;
+        int32_t rh_1950 = alg_hold_top;
         Value v_s = alg_hold(alg_subtract(alg_hold(alg_property(alg_property(v_this, "LabelDepths"), "Length")), alg_int(1)));
         (void)v_s;
         alg_root(&v_s, 1);
-        alg_hold_top = rh_1949;
+        alg_hold_top = rh_1950;
         {
-            int32_t rh_1950 = alg_hold_top;
-            for (; (alg_hold_top = rh_1950, alg_truthy(alg_hold(alg_greater_equal(v_s, alg_int(0))))); (alg_hold_top = rh_1950, (v_s = alg_hold(alg_subtract(v_s, alg_int(1)))))) {
+            int32_t rh_1951 = alg_hold_top;
+            for (; (alg_hold_top = rh_1951, alg_truthy(alg_hold(alg_greater_equal(v_s, alg_int(0))))); (alg_hold_top = rh_1951, (v_s = alg_hold(alg_subtract(v_s, alg_int(1)))))) {
                 alg_safe_point();
                 if (alg_truthy(alg_hold((q_0 = alg_hold(alg_subscript_get(alg_property(v_this, "LabelDepths"), v_s)), alg_invoke(q_0, "Contains", (Value[]){v_folded}, 1))))) {
                     Value ret_266 = alg_hold(alg_cast_kind((q_1 = alg_hold(alg_subscript_get(alg_property(v_this, "LabelDepths"), v_s)), alg_invoke(q_1, "Get", (Value[]){v_folded}, 1)), ALG_KIND_INTEGER, "Integer"));
@@ -6402,14 +6437,14 @@ static Value m_cemitter_depthoflabel_1_string(Value v_this, Value *args, int32_t
                 }
             }
         }
-        alg_hold_top = rh_1949;
-        alg_root_top = rt_1948;
+        alg_hold_top = rh_1950;
+        alg_root_top = rt_1949;
     }
-    alg_hold_top = rh_1947;
+    alg_hold_top = rh_1948;
     Value ret_267 = alg_property(v_this, "TryDepth");
     alg_root_top = rt_base;
     return ret_267;
-    alg_hold_top = rh_1947;
+    alg_hold_top = rh_1948;
     Value ret_268 = alg_nil();
     alg_root_top = rt_base;
     return ret_268;
@@ -6423,11 +6458,11 @@ static Value m_cemitter_gototarget_1_string(Value v_this, Value *args, int32_t c
     Value v_thelabel = alg_widen(args[0], "String");
     (void)v_thelabel;
     alg_root(&v_thelabel, 1);
-    int32_t rh_1951 = alg_hold_top;
+    int32_t rh_1952 = alg_hold_top;
     Value ret_269 = alg_hold(alg_add(alg_literal("lg_"), alg_hold(alg_invoke(v_this, "Escaped", (Value[]){alg_hold(f_foldcase(NULL, (Value[]){v_thelabel}, 1))}, 1))));
     alg_root_top = rt_base;
     return ret_269;
-    alg_hold_top = rh_1951;
+    alg_hold_top = rh_1952;
     Value ret_270 = alg_nil();
     alg_root_top = rt_base;
     return ret_270;
@@ -6441,11 +6476,11 @@ static Value m_cemitter_visitgotostmt_1_gotostmt(Value v_this, Value *args, int3
     Value v_thestmt = alg_widen(args[0], "GotoStmt");
     (void)v_thestmt;
     alg_root(&v_thestmt, 1);
-    int32_t rh_1952 = alg_hold_top;
+    int32_t rh_1953 = alg_hold_top;
     (void)(alg_hold(alg_invoke(v_this, "PopFramesTo", (Value[]){alg_hold(alg_invoke(v_this, "DepthOfLabel", (Value[]){alg_hold(alg_property(v_thestmt, "Label"))}, 1))}, 1)));
-    alg_hold_top = rh_1952;
+    alg_hold_top = rh_1953;
     (void)(alg_hold(alg_invoke(v_this, "Line", (Value[]){alg_hold(alg_add(alg_hold(alg_add(alg_literal("goto "), alg_hold(alg_invoke(v_this, "GotoTarget", (Value[]){alg_hold(alg_property(v_thestmt, "Label"))}, 1)))), alg_char_value(59)))}, 1)));
-    alg_hold_top = rh_1952;
+    alg_hold_top = rh_1953;
     Value ret_271 = alg_nil();
     alg_root_top = rt_base;
     return ret_271;
@@ -6459,62 +6494,62 @@ static Value m_cemitter_visitblockstmt_1_blockstmt(Value v_this, Value *args, in
     Value v_thestmt = alg_widen(args[0], "BlockStmt");
     (void)v_thestmt;
     alg_root(&v_thestmt, 1);
-    int32_t rh_1953 = alg_hold_top;
+    int32_t rh_1954 = alg_hold_top;
     Value v_mark = alg_hold(alg_invoke(v_this, "OpenScope", NULL, 0));
     (void)v_mark;
     alg_root(&v_mark, 1);
-    alg_hold_top = rh_1953;
+    alg_hold_top = rh_1954;
     Value v_enclosingtop = alg_property(v_this, "AtTopLevel");
     (void)v_enclosingtop;
     alg_root(&v_enclosingtop, 1);
-    alg_hold_top = rh_1953;
+    alg_hold_top = rh_1954;
     (void)(alg_set_property(v_this, "AtTopLevel", alg_bool(false)));
-    alg_hold_top = rh_1953;
+    alg_hold_top = rh_1954;
     (void)(alg_hold(alg_invoke(v_this, "Line", (Value[]){alg_char_value(123)}, 1)));
-    alg_hold_top = rh_1953;
+    alg_hold_top = rh_1954;
     (void)(alg_set_property(v_this, "Depth", alg_hold(alg_add(alg_property(v_this, "Depth"), alg_int(1)))));
-    alg_hold_top = rh_1953;
+    alg_hold_top = rh_1954;
     Value v_roots = alg_hold(alg_invoke(v_this, "OpenRoots", (Value[]){alg_hold(alg_invoke(v_this, "DeclaresLocal", (Value[]){alg_hold(alg_property(v_thestmt, "Statements"))}, 1))}, 1));
     (void)v_roots;
     alg_root(&v_roots, 1);
-    alg_hold_top = rh_1953;
+    alg_hold_top = rh_1954;
     (void)(alg_hold(alg_invoke(v_this, "HoistCells", (Value[]){alg_hold(alg_property(v_thestmt, "Statements"))}, 1)));
-    alg_hold_top = rh_1953;
+    alg_hold_top = rh_1954;
     (void)(alg_hold(alg_invoke(v_this, "PushLabels", (Value[]){alg_hold(alg_property(v_thestmt, "Statements"))}, 1)));
-    alg_hold_top = rh_1953;
+    alg_hold_top = rh_1954;
     Value v_holds = alg_hold(alg_invoke(v_this, "OpenHolds", NULL, 0));
     (void)v_holds;
     alg_root(&v_holds, 1);
-    alg_hold_top = rh_1953;
+    alg_hold_top = rh_1954;
     {
-        int32_t rt_1954 = alg_root_top;
+        int32_t rt_1955 = alg_root_top;
         Value loop_272 = alg_iterable(alg_hold(alg_property(v_thestmt, "Statements")));
         (void)loop_272;
         alg_root(&loop_272, 1);
         for (int32_t at_272 = 0; at_272 < alg_iterable_count(loop_272); at_272++) {
             alg_safe_point();
-            int32_t rt_1955 = alg_root_top;
+            int32_t rt_1956 = alg_root_top;
             Value v_statement = alg_iterable_at(loop_272, at_272);
             (void)v_statement;
             alg_root(&v_statement, 1);
             (void)(alg_hold(alg_invoke(v_this, "ExecuteHeld", (Value[]){v_statement, v_holds}, 2)));
-            alg_root_top = rt_1955;
+            alg_root_top = rt_1956;
         }
-        alg_root_top = rt_1954;
+        alg_root_top = rt_1955;
     }
-    alg_hold_top = rh_1953;
+    alg_hold_top = rh_1954;
     (void)(alg_hold(alg_invoke(v_this, "PopLabels", NULL, 0)));
-    alg_hold_top = rh_1953;
+    alg_hold_top = rh_1954;
     (void)(alg_hold(alg_invoke(v_this, "CloseRoots", (Value[]){v_roots}, 1)));
-    alg_hold_top = rh_1953;
+    alg_hold_top = rh_1954;
     (void)(alg_set_property(v_this, "Depth", alg_hold(alg_subtract(alg_property(v_this, "Depth"), alg_int(1)))));
-    alg_hold_top = rh_1953;
+    alg_hold_top = rh_1954;
     (void)(alg_hold(alg_invoke(v_this, "Line", (Value[]){alg_char_value(125)}, 1)));
-    alg_hold_top = rh_1953;
+    alg_hold_top = rh_1954;
     (void)(alg_set_property(v_this, "AtTopLevel", v_enclosingtop));
-    alg_hold_top = rh_1953;
+    alg_hold_top = rh_1954;
     (void)(alg_hold(alg_invoke(v_this, "CloseScope", (Value[]){v_mark}, 1)));
-    alg_hold_top = rh_1953;
+    alg_hold_top = rh_1954;
     Value ret_273 = alg_nil();
     alg_root_top = rt_base;
     return ret_273;
@@ -6528,45 +6563,45 @@ static Value m_cemitter_visitifstmt_1_ifstmt(Value v_this, Value *args, int32_t 
     Value v_thestmt = alg_widen(args[0], "IfStmt");
     (void)v_thestmt;
     alg_root(&v_thestmt, 1);
-    int32_t rh_1956 = alg_hold_top;
+    int32_t rh_1957 = alg_hold_top;
     (void)(alg_hold(alg_invoke(v_this, "RefuseBareBinding", (Value[]){alg_hold(alg_property(v_thestmt, "ThenBranch"))}, 1)));
-    alg_hold_top = rh_1956;
+    alg_hold_top = rh_1957;
     if (alg_truthy(alg_hold(alg_not_equal(alg_hold(alg_property(v_thestmt, "ElseBranch")), alg_nil())))) {
         (void)(alg_hold(alg_invoke(v_this, "RefuseBareBinding", (Value[]){alg_hold(alg_property(v_thestmt, "ElseBranch"))}, 1)));
     }
-    alg_hold_top = rh_1956;
+    alg_hold_top = rh_1957;
     Value v_mark = alg_hold(alg_invoke(v_this, "OpenScope", NULL, 0));
     (void)v_mark;
     alg_root(&v_mark, 1);
-    alg_hold_top = rh_1956;
+    alg_hold_top = rh_1957;
     (void)(alg_hold(alg_invoke(v_this, "Line", (Value[]){alg_hold(alg_add(alg_hold(alg_add(alg_literal("if (alg_truthy("), alg_hold(alg_invoke(v_this, "Evaluate", (Value[]){alg_hold(alg_property(v_thestmt, "Condition"))}, 1)))), alg_literal(")) {")))}, 1)));
-    alg_hold_top = rh_1956;
+    alg_hold_top = rh_1957;
     (void)(alg_set_property(v_this, "Depth", alg_hold(alg_add(alg_property(v_this, "Depth"), alg_int(1)))));
-    alg_hold_top = rh_1956;
+    alg_hold_top = rh_1957;
     (void)(alg_hold(alg_invoke(v_this, "Execute", (Value[]){alg_hold(alg_property(v_thestmt, "ThenBranch"))}, 1)));
-    alg_hold_top = rh_1956;
+    alg_hold_top = rh_1957;
     (void)(alg_set_property(v_this, "Depth", alg_hold(alg_subtract(alg_property(v_this, "Depth"), alg_int(1)))));
-    alg_hold_top = rh_1956;
+    alg_hold_top = rh_1957;
     (void)(alg_hold(alg_invoke(v_this, "CloseScope", (Value[]){v_mark}, 1)));
-    alg_hold_top = rh_1956;
+    alg_hold_top = rh_1957;
     if (alg_truthy(alg_hold(alg_not_equal(alg_hold(alg_property(v_thestmt, "ElseBranch")), alg_nil())))) {
         {
-            int32_t rh_1957 = alg_hold_top;
+            int32_t rh_1958 = alg_hold_top;
             (void)(alg_hold(alg_invoke(v_this, "Line", (Value[]){alg_literal("} else {")}, 1)));
-            alg_hold_top = rh_1957;
+            alg_hold_top = rh_1958;
             (void)(alg_set_property(v_this, "Depth", alg_hold(alg_add(alg_property(v_this, "Depth"), alg_int(1)))));
-            alg_hold_top = rh_1957;
+            alg_hold_top = rh_1958;
             (void)(alg_hold(alg_invoke(v_this, "Execute", (Value[]){alg_hold(alg_property(v_thestmt, "ElseBranch"))}, 1)));
-            alg_hold_top = rh_1957;
+            alg_hold_top = rh_1958;
             (void)(alg_set_property(v_this, "Depth", alg_hold(alg_subtract(alg_property(v_this, "Depth"), alg_int(1)))));
-            alg_hold_top = rh_1957;
+            alg_hold_top = rh_1958;
             (void)(alg_hold(alg_invoke(v_this, "CloseScope", (Value[]){v_mark}, 1)));
-            alg_hold_top = rh_1957;
+            alg_hold_top = rh_1958;
         }
     }
-    alg_hold_top = rh_1956;
+    alg_hold_top = rh_1957;
     (void)(alg_hold(alg_invoke(v_this, "Line", (Value[]){alg_char_value(125)}, 1)));
-    alg_hold_top = rh_1956;
+    alg_hold_top = rh_1957;
     Value ret_274 = alg_nil();
     alg_root_top = rt_base;
     return ret_274;
@@ -6581,67 +6616,67 @@ static Value m_cemitter_visitwhilestmt_1_whilestmt(Value v_this, Value *args, in
     Value v_thestmt = alg_widen(args[0], "WhileStmt");
     (void)v_thestmt;
     alg_root(&v_thestmt, 1);
-    int32_t rh_1958 = alg_hold_top;
+    int32_t rh_1959 = alg_hold_top;
     (void)(alg_hold(alg_invoke(v_this, "RefuseBareBinding", (Value[]){alg_hold(alg_property(v_thestmt, "Body"))}, 1)));
-    alg_hold_top = rh_1958;
+    alg_hold_top = rh_1959;
     Value v_mark = alg_hold(alg_invoke(v_this, "OpenScope", NULL, 0));
     (void)v_mark;
     alg_root(&v_mark, 1);
-    alg_hold_top = rh_1958;
+    alg_hold_top = rh_1959;
     (void)(alg_hold(alg_invoke(v_this, "Line", (Value[]){alg_char_value(123)}, 1)));
-    alg_hold_top = rh_1958;
+    alg_hold_top = rh_1959;
     (void)(alg_set_property(v_this, "Depth", alg_hold(alg_add(alg_property(v_this, "Depth"), alg_int(1)))));
-    alg_hold_top = rh_1958;
+    alg_hold_top = rh_1959;
     Value v_holds = alg_hold(alg_invoke(v_this, "OpenHolds", NULL, 0));
     (void)v_holds;
     alg_root(&v_holds, 1);
-    alg_hold_top = rh_1958;
+    alg_hold_top = rh_1959;
     Value v_reset = alg_hold(alg_add(alg_hold(alg_add(alg_literal("(alg_hold_top = "), v_holds)), alg_literal(", ")));
     (void)v_reset;
     alg_root(&v_reset, 1);
-    alg_hold_top = rh_1958;
+    alg_hold_top = rh_1959;
     if (alg_truthy(alg_hold(alg_not_equal(alg_hold(alg_property(v_thestmt, "Increment")), alg_nil())))) {
         (void)(alg_hold(alg_invoke(v_this, "Line", (Value[]){alg_hold(alg_add(alg_hold((q_2 = alg_hold((q_1 = alg_hold(alg_add(alg_hold((q_0 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("for (; "), v_reset)), alg_literal("alg_truthy("))), alg_add(q_0, alg_hold(alg_invoke(v_this, "Evaluate", (Value[]){alg_hold(alg_property(v_thestmt, "Condition"))}, 1))))), alg_literal(")); "))), alg_add(q_1, v_reset))), alg_add(q_2, alg_hold(alg_invoke(v_this, "Evaluate", (Value[]){alg_hold(alg_property(v_thestmt, "Increment"))}, 1))))), alg_literal(")) {")))}, 1)));
     } else {
         (void)(alg_hold(alg_invoke(v_this, "Line", (Value[]){alg_hold(alg_add(alg_hold((q_3 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("while ("), v_reset)), alg_literal("alg_truthy("))), alg_add(q_3, alg_hold(alg_invoke(v_this, "Evaluate", (Value[]){alg_hold(alg_property(v_thestmt, "Condition"))}, 1))))), alg_literal("))) {")))}, 1)));
     }
-    alg_hold_top = rh_1958;
+    alg_hold_top = rh_1959;
     (void)(alg_set_property(v_this, "Depth", alg_hold(alg_add(alg_property(v_this, "Depth"), alg_int(1)))));
-    alg_hold_top = rh_1958;
+    alg_hold_top = rh_1959;
     (void)(alg_hold(alg_invoke(v_this, "EmitSafePoint", NULL, 0)));
-    alg_hold_top = rh_1958;
+    alg_hold_top = rh_1959;
     Value v_enclosingloopdepth = alg_property(v_this, "LoopTryDepth");
     (void)v_enclosingloopdepth;
     alg_root(&v_enclosingloopdepth, 1);
-    alg_hold_top = rh_1958;
+    alg_hold_top = rh_1959;
     (void)(alg_set_property(v_this, "LoopTryDepth", alg_property(v_this, "TryDepth")));
-    alg_hold_top = rh_1958;
+    alg_hold_top = rh_1959;
     (void)(alg_hold((q_4 = alg_hold(alg_property(v_this, "LoopLabels")), alg_invoke(q_4, "Add", (Value[]){alg_hold(alg_property(v_thestmt, "Label"))}, 1))));
-    alg_hold_top = rh_1958;
+    alg_hold_top = rh_1959;
     (void)(alg_hold(alg_invoke(alg_property(v_this, "LoopDepths"), "Add", (Value[]){alg_property(v_this, "TryDepth")}, 1)));
-    alg_hold_top = rh_1958;
+    alg_hold_top = rh_1959;
     (void)(alg_hold(alg_invoke(v_this, "Execute", (Value[]){alg_hold(alg_property(v_thestmt, "Body"))}, 1)));
-    alg_hold_top = rh_1958;
+    alg_hold_top = rh_1959;
     (void)(alg_hold((q_5 = alg_hold(alg_property(v_this, "LoopLabels")), alg_invoke(q_5, "RemoveAt", (Value[]){alg_hold(alg_subtract(alg_hold(alg_property(alg_property(v_this, "LoopLabels"), "Length")), alg_int(1)))}, 1))));
-    alg_hold_top = rh_1958;
+    alg_hold_top = rh_1959;
     (void)(alg_hold((q_6 = alg_hold(alg_property(v_this, "LoopDepths")), alg_invoke(q_6, "RemoveAt", (Value[]){alg_hold(alg_subtract(alg_hold(alg_property(alg_property(v_this, "LoopDepths"), "Length")), alg_int(1)))}, 1))));
-    alg_hold_top = rh_1958;
+    alg_hold_top = rh_1959;
     (void)(alg_set_property(v_this, "LoopTryDepth", v_enclosingloopdepth));
-    alg_hold_top = rh_1958;
+    alg_hold_top = rh_1959;
     (void)(alg_hold(alg_invoke(v_this, "EmitContinueTarget", (Value[]){alg_hold(alg_property(v_thestmt, "Label"))}, 1)));
-    alg_hold_top = rh_1958;
+    alg_hold_top = rh_1959;
     (void)(alg_set_property(v_this, "Depth", alg_hold(alg_subtract(alg_property(v_this, "Depth"), alg_int(1)))));
-    alg_hold_top = rh_1958;
+    alg_hold_top = rh_1959;
     (void)(alg_hold(alg_invoke(v_this, "Line", (Value[]){alg_char_value(125)}, 1)));
-    alg_hold_top = rh_1958;
+    alg_hold_top = rh_1959;
     (void)(alg_hold(alg_invoke(v_this, "EmitBreakTarget", (Value[]){alg_hold(alg_property(v_thestmt, "Label"))}, 1)));
-    alg_hold_top = rh_1958;
+    alg_hold_top = rh_1959;
     (void)(alg_set_property(v_this, "Depth", alg_hold(alg_subtract(alg_property(v_this, "Depth"), alg_int(1)))));
-    alg_hold_top = rh_1958;
+    alg_hold_top = rh_1959;
     (void)(alg_hold(alg_invoke(v_this, "Line", (Value[]){alg_char_value(125)}, 1)));
-    alg_hold_top = rh_1958;
+    alg_hold_top = rh_1959;
     (void)(alg_hold(alg_invoke(v_this, "CloseScope", (Value[]){v_mark}, 1)));
-    alg_hold_top = rh_1958;
+    alg_hold_top = rh_1959;
     Value ret_275 = alg_nil();
     alg_root_top = rt_base;
     return ret_275;
@@ -6656,21 +6691,21 @@ static Value m_cemitter_emitcontinuetarget_1_string(Value v_this, Value *args, i
     Value v_thelabel = alg_widen(args[0], "String");
     (void)v_thelabel;
     alg_root(&v_thelabel, 1);
-    int32_t rh_1959 = alg_hold_top;
+    int32_t rh_1960 = alg_hold_top;
     if (alg_truthy(alg_hold(alg_equal(v_thelabel, alg_literal(""))))) {
         Value ret_276 = alg_nil();
         alg_root_top = rt_base;
         return ret_276;
     }
-    alg_hold_top = rh_1959;
+    alg_hold_top = rh_1960;
     if (alg_truthy(alg_hold(alg_not(alg_hold((q_0 = alg_hold(alg_property(v_this, "Jumped")), alg_invoke(q_0, "Contains", (Value[]){alg_hold(alg_invoke(v_this, "ContinueTarget", (Value[]){v_thelabel}, 1))}, 1))))))) {
         Value ret_277 = alg_nil();
         alg_root_top = rt_base;
         return ret_277;
     }
-    alg_hold_top = rh_1959;
+    alg_hold_top = rh_1960;
     (void)(alg_hold(alg_invoke(v_this, "Line", (Value[]){alg_hold(alg_add(alg_hold(alg_invoke(v_this, "ContinueTarget", (Value[]){v_thelabel}, 1)), alg_literal(": ;")))}, 1)));
-    alg_hold_top = rh_1959;
+    alg_hold_top = rh_1960;
     Value ret_278 = alg_nil();
     alg_root_top = rt_base;
     return ret_278;
@@ -6685,21 +6720,21 @@ static Value m_cemitter_emitbreaktarget_1_string(Value v_this, Value *args, int3
     Value v_thelabel = alg_widen(args[0], "String");
     (void)v_thelabel;
     alg_root(&v_thelabel, 1);
-    int32_t rh_1960 = alg_hold_top;
+    int32_t rh_1961 = alg_hold_top;
     if (alg_truthy(alg_hold(alg_equal(v_thelabel, alg_literal(""))))) {
         Value ret_279 = alg_nil();
         alg_root_top = rt_base;
         return ret_279;
     }
-    alg_hold_top = rh_1960;
+    alg_hold_top = rh_1961;
     if (alg_truthy(alg_hold(alg_not(alg_hold((q_0 = alg_hold(alg_property(v_this, "Jumped")), alg_invoke(q_0, "Contains", (Value[]){alg_hold(alg_invoke(v_this, "BreakTarget", (Value[]){v_thelabel}, 1))}, 1))))))) {
         Value ret_280 = alg_nil();
         alg_root_top = rt_base;
         return ret_280;
     }
-    alg_hold_top = rh_1960;
+    alg_hold_top = rh_1961;
     (void)(alg_hold(alg_invoke(v_this, "Line", (Value[]){alg_hold(alg_add(alg_hold(alg_invoke(v_this, "BreakTarget", (Value[]){v_thelabel}, 1)), alg_literal(": ;")))}, 1)));
-    alg_hold_top = rh_1960;
+    alg_hold_top = rh_1961;
     Value ret_281 = alg_nil();
     alg_root_top = rt_base;
     return ret_281;
@@ -6714,61 +6749,61 @@ static Value m_cemitter_visitreturnstmt_1_returnstmt(Value v_this, Value *args, 
     Value v_thestmt = alg_widen(args[0], "ReturnStmt");
     (void)v_thestmt;
     alg_root(&v_thestmt, 1);
-    int32_t rh_1961 = alg_hold_top;
+    int32_t rh_1962 = alg_hold_top;
     Value v_value = alg_nil();
     (void)v_value;
     alg_root(&v_value, 1);
-    alg_hold_top = rh_1961;
+    alg_hold_top = rh_1962;
     (void)((v_value = alg_literal("alg_nil()")));
-    alg_hold_top = rh_1961;
+    alg_hold_top = rh_1962;
     if (alg_truthy(alg_hold(alg_not_equal(alg_hold(alg_property(v_thestmt, "Value")), alg_nil())))) {
         (void)((v_value = alg_hold(alg_invoke(v_this, "Evaluate", (Value[]){alg_hold(alg_property(v_thestmt, "Value"))}, 1))));
     }
-    alg_hold_top = rh_1961;
+    alg_hold_top = rh_1962;
     if (alg_truthy(alg_hold(alg_equal(alg_property(v_this, "TryDepth"), alg_int(0))))) {
         {
-            int32_t rh_1962 = alg_hold_top;
+            int32_t rh_1963 = alg_hold_top;
             (void)(alg_hold(alg_invoke(v_this, "EmitReturn", (Value[]){v_value}, 1)));
-            alg_hold_top = rh_1962;
+            alg_hold_top = rh_1963;
             Value ret_282 = alg_nil();
             alg_root_top = rt_base;
             return ret_282;
-            alg_hold_top = rh_1962;
+            alg_hold_top = rh_1963;
         }
     }
-    alg_hold_top = rh_1961;
+    alg_hold_top = rh_1962;
     Value v_slot = alg_hold(alg_add(alg_literal("ret_"), alg_hold(alg_str(alg_property(v_this, "Loops")))));
     (void)v_slot;
     alg_root(&v_slot, 1);
-    alg_hold_top = rh_1961;
+    alg_hold_top = rh_1962;
     (void)(alg_set_property(v_this, "Loops", alg_hold(alg_add(alg_property(v_this, "Loops"), alg_int(1)))));
-    alg_hold_top = rh_1961;
+    alg_hold_top = rh_1962;
     (void)(alg_hold(alg_invoke(v_this, "Line", (Value[]){alg_hold(alg_add(alg_hold((q_1 = alg_hold(alg_add(alg_hold((q_0 = alg_hold(alg_invoke(v_this, "Local", NULL, 0)), alg_add(q_0, v_slot))), alg_literal(" = "))), alg_add(q_1, v_value))), alg_char_value(59)))}, 1)));
-    alg_hold_top = rh_1961;
+    alg_hold_top = rh_1962;
     {
-        int32_t rt_1963 = alg_root_top;
-        int32_t rh_1964 = alg_hold_top;
+        int32_t rt_1964 = alg_root_top;
+        int32_t rh_1965 = alg_hold_top;
         Value v_i = alg_int(0);
         (void)v_i;
         alg_root(&v_i, 1);
-        alg_hold_top = rh_1964;
+        alg_hold_top = rh_1965;
         {
-            int32_t rh_1965 = alg_hold_top;
-            for (; (alg_hold_top = rh_1965, alg_truthy(alg_hold(alg_less(v_i, alg_property(v_this, "TryDepth"))))); (alg_hold_top = rh_1965, (v_i = alg_hold(alg_add(v_i, alg_int(1)))))) {
+            int32_t rh_1966 = alg_hold_top;
+            for (; (alg_hold_top = rh_1966, alg_truthy(alg_hold(alg_less(v_i, alg_property(v_this, "TryDepth"))))); (alg_hold_top = rh_1966, (v_i = alg_hold(alg_add(v_i, alg_int(1)))))) {
                 alg_safe_point();
                 (void)(alg_hold(alg_invoke(v_this, "Line", (Value[]){alg_literal("alg_pop_frame();")}, 1)));
             }
         }
-        alg_hold_top = rh_1964;
-        alg_root_top = rt_1963;
+        alg_hold_top = rh_1965;
+        alg_root_top = rt_1964;
     }
-    alg_hold_top = rh_1961;
+    alg_hold_top = rh_1962;
     if (alg_truthy(alg_hold(alg_not_equal(alg_property(v_this, "FrameRoots"), alg_literal(""))))) {
         (void)(alg_hold(alg_invoke(v_this, "Line", (Value[]){alg_hold(alg_add(alg_hold(alg_add(alg_literal("alg_root_top = "), alg_property(v_this, "FrameRoots"))), alg_char_value(59)))}, 1)));
     }
-    alg_hold_top = rh_1961;
+    alg_hold_top = rh_1962;
     (void)(alg_hold(alg_invoke(v_this, "Line", (Value[]){alg_hold(alg_add(alg_hold(alg_add(alg_literal("return "), v_slot)), alg_char_value(59)))}, 1)));
-    alg_hold_top = rh_1961;
+    alg_hold_top = rh_1962;
     Value ret_283 = alg_nil();
     alg_root_top = rt_base;
     return ret_283;
@@ -6783,71 +6818,71 @@ static Value m_cemitter_emitforeign_1_functionstmt(Value v_this, Value *args, in
     Value v_thestmt = alg_widen(args[0], "FunctionStmt");
     (void)v_thestmt;
     alg_root(&v_thestmt, 1);
-    int32_t rh_1966 = alg_hold_top;
+    int32_t rh_1967 = alg_hold_top;
     Value v_symbol = alg_nil();
     (void)v_symbol;
     alg_root(&v_symbol, 1);
-    alg_hold_top = rh_1966;
+    alg_hold_top = rh_1967;
     (void)((v_symbol = alg_hold(alg_invoke(v_this, "FunctionSymbol", (Value[]){v_thestmt}, 1))));
-    alg_hold_top = rh_1966;
+    alg_hold_top = rh_1967;
     Value v_table = alg_hold((q_0 = alg_hold(v_symbol), alg_invoke(v_this, "TypeTable", (Value[]){q_0, alg_hold(alg_invoke(v_this, "ParameterTable", (Value[]){v_thestmt}, 1))}, 2)));
     (void)v_table;
     alg_root(&v_table, 1);
-    alg_hold_top = rh_1966;
+    alg_hold_top = rh_1967;
     (void)(alg_hold((q_1 = alg_hold(alg_property(v_this, "Functions")), alg_invoke(q_1, "Append", (Value[]){alg_hold(alg_add(alg_hold(alg_add(alg_hold(alg_add(alg_literal("Value "), v_symbol)), alg_literal("(Value **cells, Value *args, int32_t count) {"))), alg_char_value(10)))}, 1))));
-    alg_hold_top = rh_1966;
+    alg_hold_top = rh_1967;
     (void)(alg_hold((q_2 = alg_hold(alg_property(v_this, "Functions")), alg_invoke(q_2, "Append", (Value[]){alg_hold(alg_add(alg_literal("    (void)cells; (void)count;"), alg_char_value(10)))}, 1))));
-    alg_hold_top = rh_1966;
+    alg_hold_top = rh_1967;
     (void)(alg_hold((q_7 = alg_hold(alg_property(v_this, "Functions")), alg_invoke(q_7, "Append", (Value[]){alg_hold(alg_add(alg_hold(alg_add(alg_hold((q_6 = alg_hold(alg_add(alg_hold((q_5 = alg_hold(alg_add(alg_hold((q_4 = alg_hold(alg_add(alg_hold((q_3 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("    return alg_foreign("), alg_hold(f_quotec(NULL, (Value[]){alg_hold(alg_str(alg_hold(alg_property(v_thestmt, "Symbol"))))}, 1)))), alg_literal(", "))), alg_add(q_3, alg_hold(f_quotec(NULL, (Value[]){alg_hold(alg_str(alg_hold(alg_property(v_thestmt, "Library"))))}, 1))))), alg_literal(", "))), alg_add(q_4, v_table))), alg_literal(", "))), alg_add(q_5, alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(v_thestmt, "Params")), "Length"))))))), alg_literal(", "))), alg_add(q_6, alg_hold(f_quotec(NULL, (Value[]){alg_hold(alg_str(alg_hold(alg_property(v_thestmt, "ReturnType"))))}, 1))))), alg_literal(", args);"))), alg_char_value(10)))}, 1))));
-    alg_hold_top = rh_1966;
+    alg_hold_top = rh_1967;
     (void)(alg_hold((q_8 = alg_hold(alg_property(v_this, "Functions")), alg_invoke(q_8, "Append", (Value[]){alg_hold(alg_add(alg_hold(alg_add(alg_char_value(125), alg_char_value(10))), alg_char_value(10)))}, 1))));
-    alg_hold_top = rh_1966;
+    alg_hold_top = rh_1967;
     Value v_name = alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(v_thestmt, "Name")), "Lexeme"))));
     (void)v_name;
     alg_root(&v_name, 1);
-    alg_hold_top = rh_1966;
+    alg_hold_top = rh_1967;
     if (alg_truthy(alg_hold(alg_not(alg_property(v_this, "AtTopLevel"))))) {
         {
-            int32_t rh_1967 = alg_hold_top;
+            int32_t rh_1968 = alg_hold_top;
             (void)(alg_hold(alg_invoke(alg_property(v_this, "Locals"), "Add", (Value[]){v_name}, 1)));
-            alg_hold_top = rh_1967;
+            alg_hold_top = rh_1968;
             (void)(alg_hold((q_12 = alg_hold(alg_invoke(v_this, "VariableName", (Value[]){v_name}, 1)), alg_invoke(v_this, "DeclareLocal", (Value[]){q_12, alg_hold(alg_add(alg_hold((q_11 = alg_hold(alg_add(alg_hold((q_10 = alg_hold(alg_add(alg_hold((q_9 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("alg_closure("), alg_hold(f_quotec(NULL, (Value[]){v_name}, 1)))), alg_literal(", "))), alg_add(q_9, v_symbol))), alg_literal(", NULL, 0, "))), alg_add(q_10, alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(v_thestmt, "Params")), "Length"))))))), alg_literal(", "))), alg_add(q_11, v_table))), alg_char_value(41)))}, 2))));
-            alg_hold_top = rh_1967;
+            alg_hold_top = rh_1968;
             Value ret_284 = alg_nil();
             alg_root_top = rt_base;
             return ret_284;
-            alg_hold_top = rh_1967;
+            alg_hold_top = rh_1968;
         }
     }
-    alg_hold_top = rh_1966;
+    alg_hold_top = rh_1967;
     if (alg_truthy(alg_hold(alg_invoke(alg_property(v_this, "Overloaded"), "Contains", (Value[]){v_name}, 1)))) {
         {
-            int32_t rh_1968 = alg_hold_top;
+            int32_t rh_1969 = alg_hold_top;
             if (alg_truthy(alg_hold(alg_not(alg_hold(alg_invoke(alg_property(v_this, "SetsBuilt"), "Contains", (Value[]){v_name}, 1)))))) {
                 {
-                    int32_t rh_1969 = alg_hold_top;
+                    int32_t rh_1970 = alg_hold_top;
                     (void)(alg_hold(alg_invoke(alg_property(v_this, "SetsBuilt"), "Add", (Value[]){v_name}, 1)));
-                    alg_hold_top = rh_1969;
+                    alg_hold_top = rh_1970;
                     (void)(alg_hold((q_13 = alg_hold(alg_invoke(v_this, "SetName", (Value[]){v_name}, 1)), alg_invoke(v_this, "DeclareValue", (Value[]){q_13, v_name}, 2))));
-                    alg_hold_top = rh_1969;
+                    alg_hold_top = rh_1970;
                     (void)(alg_hold((q_15 = alg_hold(alg_property(v_this, "Setup")), alg_invoke(q_15, "Append", (Value[]){alg_hold(alg_add(alg_hold(alg_add(alg_hold((q_14 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("    "), alg_hold(alg_invoke(v_this, "SetName", (Value[]){v_name}, 1)))), alg_literal(" = alg_overloads("))), alg_add(q_14, alg_hold(f_quotec(NULL, (Value[]){v_name}, 1))))), alg_literal(");"))), alg_char_value(10)))}, 1))));
-                    alg_hold_top = rh_1969;
+                    alg_hold_top = rh_1970;
                 }
             }
-            alg_hold_top = rh_1968;
+            alg_hold_top = rh_1969;
             (void)(alg_hold((q_19 = alg_hold(alg_property(v_this, "Setup")), alg_invoke(q_19, "Append", (Value[]){alg_hold(alg_add(alg_hold(alg_add(alg_hold((q_18 = alg_hold(alg_add(alg_hold((q_17 = alg_hold(alg_add(alg_hold((q_16 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("    alg_overload("), alg_hold(alg_invoke(v_this, "SetName", (Value[]){v_name}, 1)))), alg_literal(", "))), alg_add(q_16, v_symbol))), alg_literal(", "))), alg_add(q_17, alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(v_thestmt, "Params")), "Length"))))))), alg_literal(", "))), alg_add(q_18, v_table))), alg_literal(");"))), alg_char_value(10)))}, 1))));
-            alg_hold_top = rh_1968;
+            alg_hold_top = rh_1969;
             Value ret_285 = alg_nil();
             alg_root_top = rt_base;
             return ret_285;
-            alg_hold_top = rh_1968;
+            alg_hold_top = rh_1969;
         }
     }
-    alg_hold_top = rh_1966;
+    alg_hold_top = rh_1967;
     (void)(alg_hold((q_20 = alg_hold(alg_invoke(v_this, "HandleName", (Value[]){v_name}, 1)), alg_invoke(v_this, "DeclareValue", (Value[]){q_20, v_name}, 2))));
-    alg_hold_top = rh_1966;
+    alg_hold_top = rh_1967;
     (void)(alg_hold((q_25 = alg_hold(alg_property(v_this, "Setup")), alg_invoke(q_25, "Append", (Value[]){alg_hold(alg_add(alg_hold(alg_add(alg_hold((q_24 = alg_hold(alg_add(alg_hold((q_23 = alg_hold(alg_add(alg_hold((q_22 = alg_hold(alg_add(alg_hold((q_21 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("    "), alg_hold(alg_invoke(v_this, "HandleName", (Value[]){v_name}, 1)))), alg_literal(" = alg_closure("))), alg_add(q_21, alg_hold(f_quotec(NULL, (Value[]){v_name}, 1))))), alg_literal(", "))), alg_add(q_22, v_symbol))), alg_literal(", NULL, 0, "))), alg_add(q_23, alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(v_thestmt, "Params")), "Length"))))))), alg_literal(", "))), alg_add(q_24, v_table))), alg_literal(");"))), alg_char_value(10)))}, 1))));
-    alg_hold_top = rh_1966;
+    alg_hold_top = rh_1967;
     Value ret_286 = alg_nil();
     alg_root_top = rt_base;
     return ret_286;
@@ -6855,391 +6890,399 @@ static Value m_cemitter_emitforeign_1_functionstmt(Value v_this, Value *args, in
 
 static Value m_cemitter_visitfunctionstmt_1_functionstmt(Value v_this, Value *args, int32_t count) {
     (void)v_this; (void)args; (void)count;
-    Value q_0, q_1, q_2, q_3, q_4, q_5, q_6, q_7, q_8, q_9, q_10, q_11, q_12, q_13, q_14, q_15, q_16, q_17, q_18, q_19, q_20, q_21, q_22, q_23, q_24, q_25, q_26, q_27, q_28;
+    Value q_0, q_1, q_2, q_3, q_4, q_5, q_6, q_7, q_8, q_9, q_10, q_11, q_12, q_13, q_14, q_15, q_16, q_17, q_18, q_19, q_20, q_21, q_22, q_23, q_24, q_25, q_26, q_27, q_28, q_29;
     int32_t rt_base = alg_root_top;
     alg_root(&v_this, 1);
     alg_root(args, count);
     Value v_thestmt = alg_widen(args[0], "FunctionStmt");
     (void)v_thestmt;
     alg_root(&v_thestmt, 1);
-    int32_t rh_1970 = alg_hold_top;
+    int32_t rh_1971 = alg_hold_top;
     Value v_enclosinglocals = alg_nil();
     (void)v_enclosinglocals;
     alg_root(&v_enclosinglocals, 1);
-    alg_hold_top = rh_1970;
+    alg_hold_top = rh_1971;
     Value v_enclosingtop = alg_nil();
     (void)v_enclosingtop;
     alg_root(&v_enclosingtop, 1);
-    alg_hold_top = rh_1970;
+    alg_hold_top = rh_1971;
     Value v_enclosingdepth = alg_nil();
     (void)v_enclosingdepth;
     alg_root(&v_enclosingdepth, 1);
-    alg_hold_top = rh_1970;
+    alg_hold_top = rh_1971;
     if (alg_truthy(alg_hold(alg_invoke(v_this, "IsTest", (Value[]){v_thestmt}, 1)))) {
         {
-            int32_t rh_1971 = alg_hold_top;
+            int32_t rh_1972 = alg_hold_top;
             if (alg_truthy(alg_property(v_this, "EmitTests"))) {
                 (void)(alg_hold(alg_invoke(v_this, "EmitTest", (Value[]){v_thestmt}, 1)));
             }
-            alg_hold_top = rh_1971;
+            alg_hold_top = rh_1972;
             Value ret_287 = alg_nil();
             alg_root_top = rt_base;
             return ret_287;
-            alg_hold_top = rh_1971;
+            alg_hold_top = rh_1972;
         }
     }
-    alg_hold_top = rh_1970;
+    alg_hold_top = rh_1971;
     if (alg_truthy(alg_hold(alg_not_equal(alg_hold(alg_property(v_thestmt, "Symbol")), alg_literal(""))))) {
         {
-            int32_t rh_1972 = alg_hold_top;
+            int32_t rh_1973 = alg_hold_top;
             (void)(alg_hold(alg_invoke(v_this, "EmitForeign", (Value[]){v_thestmt}, 1)));
-            alg_hold_top = rh_1972;
+            alg_hold_top = rh_1973;
             Value ret_288 = alg_nil();
             alg_root_top = rt_base;
             return ret_288;
-            alg_hold_top = rh_1972;
+            alg_hold_top = rh_1973;
         }
     }
-    alg_hold_top = rh_1970;
+    alg_hold_top = rh_1971;
     Value v_nested = alg_hold(alg_not(alg_property(v_this, "AtTopLevel")));
     (void)v_nested;
     alg_root(&v_nested, 1);
-    alg_hold_top = rh_1970;
+    alg_hold_top = rh_1971;
     Value v_enclosingsymbol = alg_hold(alg_invoke(v_this, "FunctionSymbol", (Value[]){v_thestmt}, 1));
     (void)v_enclosingsymbol;
     alg_root(&v_enclosingsymbol, 1);
-    alg_hold_top = rh_1970;
+    alg_hold_top = rh_1971;
     (void)((v_enclosinglocals = alg_property(v_this, "Locals")));
-    alg_hold_top = rh_1970;
+    alg_hold_top = rh_1971;
     (void)((v_enclosingtop = alg_property(v_this, "AtTopLevel")));
-    alg_hold_top = rh_1970;
+    alg_hold_top = rh_1971;
     (void)((v_enclosingdepth = alg_property(v_this, "Depth")));
-    alg_hold_top = rh_1970;
+    alg_hold_top = rh_1971;
     Value v_enclosingboxed = alg_property(v_this, "Boxed");
     (void)v_enclosingboxed;
     alg_root(&v_enclosingboxed, 1);
-    alg_hold_top = rh_1970;
+    alg_hold_top = rh_1971;
     Value v_enclosingcaptured = alg_property(v_this, "Captured");
     (void)v_enclosingcaptured;
     alg_root(&v_enclosingcaptured, 1);
-    alg_hold_top = rh_1970;
+    alg_hold_top = rh_1971;
     Value v_enclosingcells = alg_property(v_this, "Cells");
     (void)v_enclosingcells;
     alg_root(&v_enclosingcells, 1);
-    alg_hold_top = rh_1970;
+    alg_hold_top = rh_1971;
     Value v_enclosingnested = alg_property(v_this, "InsideNested");
     (void)v_enclosingnested;
     alg_root(&v_enclosingnested, 1);
-    alg_hold_top = rh_1970;
+    alg_hold_top = rh_1971;
     Value v_enclosingnestedin = alg_property(v_this, "NestedIn");
     (void)v_enclosingnestedin;
     alg_root(&v_enclosingnestedin, 1);
-    alg_hold_top = rh_1970;
+    alg_hold_top = rh_1971;
     (void)(alg_set_property(v_this, "NestedIn", v_enclosingsymbol));
-    alg_hold_top = rh_1970;
+    alg_hold_top = rh_1971;
     (void)(alg_set_property(v_this, "Locals", alg_hold(alg_list())));
-    alg_hold_top = rh_1970;
+    alg_hold_top = rh_1971;
     Value v_inherited = alg_hold(alg_invoke(v_this, "VisibleCells", (Value[]){alg_property(v_this, "Captured"), v_enclosingcells}, 2));
     (void)v_inherited;
     alg_root(&v_inherited, 1);
-    alg_hold_top = rh_1970;
+    alg_hold_top = rh_1971;
     if (alg_truthy(v_nested)) {
         {
-            int32_t rt_1973 = alg_root_top;
-            int32_t rh_1974 = alg_hold_top;
+            int32_t rt_1974 = alg_root_top;
+            int32_t rh_1975 = alg_hold_top;
             Value v_index = alg_hold(alg_map());
             (void)v_index;
             alg_root(&v_index, 1);
-            alg_hold_top = rh_1974;
+            alg_hold_top = rh_1975;
             {
-                int32_t rt_1975 = alg_root_top;
-                int32_t rh_1976 = alg_hold_top;
+                int32_t rt_1976 = alg_root_top;
+                int32_t rh_1977 = alg_hold_top;
                 Value v_i = alg_int(0);
                 (void)v_i;
                 alg_root(&v_i, 1);
-                alg_hold_top = rh_1976;
+                alg_hold_top = rh_1977;
                 {
-                    int32_t rh_1977 = alg_hold_top;
-                    for (; (alg_hold_top = rh_1977, alg_truthy(alg_hold((q_0 = alg_hold(v_i), alg_less(q_0, alg_hold(alg_property(v_inherited, "Length"))))))); (alg_hold_top = rh_1977, (v_i = alg_hold(alg_add(v_i, alg_int(1)))))) {
+                    int32_t rh_1978 = alg_hold_top;
+                    for (; (alg_hold_top = rh_1978, alg_truthy(alg_hold((q_0 = alg_hold(v_i), alg_less(q_0, alg_hold(alg_property(v_inherited, "Length"))))))); (alg_hold_top = rh_1978, (v_i = alg_hold(alg_add(v_i, alg_int(1)))))) {
                         alg_safe_point();
                         (void)(alg_hold((q_1 = alg_hold(v_index), q_2 = alg_hold(alg_str(alg_hold(alg_subscript_get(v_inherited, v_i)))), alg_invoke(q_1, "Put", (Value[]){q_2, v_i}, 2))));
                     }
                 }
-                alg_hold_top = rh_1976;
-                alg_root_top = rt_1975;
+                alg_hold_top = rh_1977;
+                alg_root_top = rt_1976;
             }
-            alg_hold_top = rh_1974;
+            alg_hold_top = rh_1975;
             (void)(alg_set_property(v_this, "Captured", v_index));
-            alg_hold_top = rh_1974;
+            alg_hold_top = rh_1975;
             (void)(alg_set_property(v_this, "InsideNested", alg_bool(true)));
-            alg_hold_top = rh_1974;
-            alg_root_top = rt_1973;
+            alg_hold_top = rh_1975;
+            alg_root_top = rt_1974;
         }
     } else {
         (void)(alg_set_property(v_this, "Captured", alg_hold(alg_map())));
     }
-    alg_hold_top = rh_1970;
+    alg_hold_top = rh_1971;
     (void)(alg_set_property(v_this, "Cells", alg_hold(alg_list())));
-    alg_hold_top = rh_1970;
+    alg_hold_top = rh_1971;
     Value v_enclosingvolatiles = alg_property(v_this, "Volatiles");
     (void)v_enclosingvolatiles;
     alg_root(&v_enclosingvolatiles, 1);
-    alg_hold_top = rh_1970;
+    alg_hold_top = rh_1971;
     (void)(alg_set_property(v_this, "Volatiles", alg_hold(alg_invoke(v_this, "ContainsTry", (Value[]){alg_hold(alg_property(v_thestmt, "Body"))}, 1))));
-    alg_hold_top = rh_1970;
+    alg_hold_top = rh_1971;
     Value v_enclosingtrydepth = alg_property(v_this, "TryDepth");
     (void)v_enclosingtrydepth;
     alg_root(&v_enclosingtrydepth, 1);
-    alg_hold_top = rh_1970;
+    alg_hold_top = rh_1971;
     Value v_enclosinglooptry = alg_property(v_this, "LoopTryDepth");
     (void)v_enclosinglooptry;
     alg_root(&v_enclosinglooptry, 1);
-    alg_hold_top = rh_1970;
+    alg_hold_top = rh_1971;
     (void)(alg_set_property(v_this, "TryDepth", alg_int(0)));
-    alg_hold_top = rh_1970;
+    alg_hold_top = rh_1971;
     (void)(alg_set_property(v_this, "LoopTryDepth", alg_int(0)));
-    alg_hold_top = rh_1970;
+    alg_hold_top = rh_1971;
     (void)(alg_set_property(v_this, "Boxed", alg_hold(alg_list())));
-    alg_hold_top = rh_1970;
+    alg_hold_top = rh_1971;
     if (alg_truthy(alg_hold(alg_invoke(v_this, "DeclaresNested", (Value[]){alg_hold(alg_property(v_thestmt, "Body"))}, 1)))) {
         (void)(alg_set_property(v_this, "Boxed", alg_hold(alg_invoke(v_this, "BoundNames", (Value[]){v_thestmt}, 1))));
     }
-    alg_hold_top = rh_1970;
+    alg_hold_top = rh_1971;
     (void)(alg_set_property(v_this, "AtTopLevel", alg_bool(false)));
-    alg_hold_top = rh_1970;
+    alg_hold_top = rh_1971;
     Value v_enclosingtarget = alg_property(v_this, "Target");
     (void)v_enclosingtarget;
     alg_root(&v_enclosingtarget, 1);
-    alg_hold_top = rh_1970;
+    alg_hold_top = rh_1971;
     Value v_enclosingbody = alg_property(v_this, "Body");
     (void)v_enclosingbody;
     alg_root(&v_enclosingbody, 1);
-    alg_hold_top = rh_1970;
+    alg_hold_top = rh_1971;
     (void)(alg_set_property(v_this, "Target", alg_literal("body")));
-    alg_hold_top = rh_1970;
+    alg_hold_top = rh_1971;
     (void)(alg_set_property(v_this, "Body", alg_hold(alg_buffer(alg_int(0)))));
-    alg_hold_top = rh_1970;
+    alg_hold_top = rh_1971;
     Value v_enclosingordertemps = alg_property(v_this, "OrderTemps");
     (void)v_enclosingordertemps;
     alg_root(&v_enclosingordertemps, 1);
-    alg_hold_top = rh_1970;
+    alg_hold_top = rh_1971;
     (void)(alg_set_property(v_this, "OrderTemps", alg_int(0)));
-    alg_hold_top = rh_1970;
+    alg_hold_top = rh_1971;
     (void)(alg_set_property(v_this, "Depth", alg_int(1)));
-    alg_hold_top = rh_1970;
+    alg_hold_top = rh_1971;
     if (alg_truthy(alg_hold(alg_not(v_nested)))) {
         (void)(alg_hold(alg_invoke(v_this, "Line", (Value[]){alg_hold(alg_add(alg_hold(alg_add(alg_literal("alg_arity(count, "), alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(v_thestmt, "Params")), "Length")))))), alg_literal(");")))}, 1)));
     }
-    alg_hold_top = rh_1970;
+    alg_hold_top = rh_1971;
     Value v_enclosingframeroots = alg_property(v_this, "FrameRoots");
     (void)v_enclosingframeroots;
     alg_root(&v_enclosingframeroots, 1);
-    alg_hold_top = rh_1970;
+    alg_hold_top = rh_1971;
     (void)(alg_set_property(v_this, "FrameRoots", alg_literal("rt_base")));
-    alg_hold_top = rh_1970;
+    alg_hold_top = rh_1971;
     (void)(alg_hold(alg_invoke(v_this, "Line", (Value[]){alg_hold(alg_add(alg_hold(alg_add(alg_literal("int32_t "), alg_property(v_this, "FrameRoots"))), alg_literal(" = alg_root_top;")))}, 1)));
-    alg_hold_top = rh_1970;
+    alg_hold_top = rh_1971;
     (void)(alg_hold(alg_invoke(v_this, "Root", (Value[]){alg_literal("args"), alg_literal("count")}, 2)));
-    alg_hold_top = rh_1970;
+    alg_hold_top = rh_1971;
     if (alg_truthy(v_nested)) {
         {
-            int32_t rt_1978 = alg_root_top;
-            int32_t rh_1979 = alg_hold_top;
+            int32_t rt_1979 = alg_root_top;
+            int32_t rh_1980 = alg_hold_top;
             Value v_i = alg_int(0);
             (void)v_i;
             alg_root(&v_i, 1);
-            alg_hold_top = rh_1979;
+            alg_hold_top = rh_1980;
             {
-                int32_t rh_1980 = alg_hold_top;
-                for (; (alg_hold_top = rh_1980, alg_truthy(alg_hold((q_3 = alg_hold(v_i), alg_less(q_3, alg_hold(alg_property(v_inherited, "Length"))))))); (alg_hold_top = rh_1980, (v_i = alg_hold(alg_add(v_i, alg_int(1)))))) {
+                int32_t rh_1981 = alg_hold_top;
+                for (; (alg_hold_top = rh_1981, alg_truthy(alg_hold((q_3 = alg_hold(v_i), alg_less(q_3, alg_hold(alg_property(v_inherited, "Length"))))))); (alg_hold_top = rh_1981, (v_i = alg_hold(alg_add(v_i, alg_int(1)))))) {
                     alg_safe_point();
                     (void)(alg_hold(alg_invoke(v_this, "Root", (Value[]){alg_hold(alg_add(alg_hold(alg_add(alg_literal("cells["), alg_hold(alg_str(v_i)))), alg_char_value(93))), alg_char_value(49)}, 2)));
                 }
             }
-            alg_hold_top = rh_1979;
-            alg_root_top = rt_1978;
+            alg_hold_top = rh_1980;
+            alg_root_top = rt_1979;
         }
     }
-    alg_hold_top = rh_1970;
+    alg_hold_top = rh_1971;
     {
-        int32_t rt_1981 = alg_root_top;
-        int32_t rh_1982 = alg_hold_top;
+        int32_t rt_1982 = alg_root_top;
+        int32_t rh_1983 = alg_hold_top;
         Value v_i = alg_int(0);
         (void)v_i;
         alg_root(&v_i, 1);
-        alg_hold_top = rh_1982;
+        alg_hold_top = rh_1983;
         {
-            int32_t rh_1983 = alg_hold_top;
-            for (; (alg_hold_top = rh_1983, alg_truthy(alg_hold((q_4 = alg_hold(v_i), alg_less(q_4, alg_hold(alg_property(alg_hold(alg_property(v_thestmt, "Params")), "Length"))))))); (alg_hold_top = rh_1983, (v_i = alg_hold(alg_add(v_i, alg_int(1)))))) {
+            int32_t rh_1984 = alg_hold_top;
+            for (; (alg_hold_top = rh_1984, alg_truthy(alg_hold((q_4 = alg_hold(v_i), alg_less(q_4, alg_hold(alg_property(alg_hold(alg_property(v_thestmt, "Params")), "Length"))))))); (alg_hold_top = rh_1984, (v_i = alg_hold(alg_add(v_i, alg_int(1)))))) {
                 alg_safe_point();
                 {
-                    int32_t rt_1984 = alg_root_top;
-                    int32_t rh_1985 = alg_hold_top;
+                    int32_t rt_1985 = alg_root_top;
+                    int32_t rh_1986 = alg_hold_top;
                     Value v_paramname = alg_hold(alg_str(alg_hold(alg_property(alg_hold((q_5 = alg_hold(alg_property(v_thestmt, "Params")), alg_subscript_get(q_5, v_i))), "Lexeme"))));
                     (void)v_paramname;
                     alg_root(&v_paramname, 1);
-                    alg_hold_top = rh_1985;
+                    alg_hold_top = rh_1986;
                     (void)(alg_hold(alg_invoke(alg_property(v_this, "Locals"), "Add", (Value[]){v_paramname}, 1)));
-                    alg_hold_top = rh_1985;
+                    alg_hold_top = rh_1986;
                     if (alg_truthy(alg_hold(alg_invoke(alg_property(v_this, "Boxed"), "Contains", (Value[]){v_paramname}, 1)))) {
                         {
-                            int32_t rt_1986 = alg_root_top;
-                            int32_t rh_1987 = alg_hold_top;
+                            int32_t rt_1987 = alg_root_top;
+                            int32_t rh_1988 = alg_hold_top;
                             Value v_qualifier = alg_literal("Value *");
                             (void)v_qualifier;
                             alg_root(&v_qualifier, 1);
-                            alg_hold_top = rh_1987;
+                            alg_hold_top = rh_1988;
                             if (alg_truthy(alg_property(v_this, "Volatiles"))) {
                                 (void)((v_qualifier = alg_literal("Value *volatile ")));
                             }
-                            alg_hold_top = rh_1987;
+                            alg_hold_top = rh_1988;
                             (void)(alg_hold(alg_invoke(v_this, "Line", (Value[]){alg_hold(alg_add(alg_hold((q_9 = alg_hold(alg_add(alg_hold((q_6 = alg_hold(v_qualifier), alg_add(q_6, alg_hold(alg_invoke(v_this, "Cell", (Value[]){v_paramname}, 1))))), alg_literal(" = alg_cell("))), alg_add(q_9, alg_hold((q_7 = alg_hold(alg_invoke(v_this, "ReportedName", (Value[]){v_thestmt}, 1)), q_8 = alg_hold(alg_property(v_thestmt, "ParamTypes")), alg_invoke(v_this, "BoundArgument", (Value[]){q_7, q_8, v_i}, 3)))))), alg_literal(");")))}, 1)));
-                            alg_hold_top = rh_1987;
+                            alg_hold_top = rh_1988;
                             (void)(alg_hold(alg_invoke(v_this, "Line", (Value[]){alg_hold(alg_add(alg_hold(alg_add(alg_literal("(void)"), alg_hold(alg_invoke(v_this, "Cell", (Value[]){v_paramname}, 1)))), alg_char_value(59)))}, 1)));
-                            alg_hold_top = rh_1987;
+                            alg_hold_top = rh_1988;
                             (void)(alg_hold(alg_invoke(alg_property(v_this, "Cells"), "Add", (Value[]){v_paramname}, 1)));
-                            alg_hold_top = rh_1987;
-                            alg_root_top = rt_1986;
+                            alg_hold_top = rh_1988;
+                            alg_root_top = rt_1987;
                         }
                     } else {
                         {
-                            int32_t rh_1988 = alg_hold_top;
+                            int32_t rh_1989 = alg_hold_top;
                             (void)(alg_hold((q_12 = alg_hold(alg_invoke(v_this, "VariableName", (Value[]){v_paramname}, 1)), alg_invoke(v_this, "DeclareLocal", (Value[]){q_12, alg_hold((q_10 = alg_hold(alg_invoke(v_this, "ReportedName", (Value[]){v_thestmt}, 1)), q_11 = alg_hold(alg_property(v_thestmt, "ParamTypes")), alg_invoke(v_this, "BoundArgument", (Value[]){q_10, q_11, v_i}, 3)))}, 2))));
-                            alg_hold_top = rh_1988;
+                            alg_hold_top = rh_1989;
                         }
                     }
-                    alg_hold_top = rh_1985;
-                    alg_root_top = rt_1984;
+                    alg_hold_top = rh_1986;
+                    alg_root_top = rt_1985;
                 }
             }
         }
-        alg_hold_top = rh_1982;
-        alg_root_top = rt_1981;
+        alg_hold_top = rh_1983;
+        alg_root_top = rt_1982;
     }
-    alg_hold_top = rh_1970;
+    alg_hold_top = rh_1971;
     (void)(alg_hold(alg_invoke(v_this, "HoistCells", (Value[]){alg_hold(alg_property(v_thestmt, "Body"))}, 1)));
-    alg_hold_top = rh_1970;
+    alg_hold_top = rh_1971;
     (void)(alg_hold(alg_invoke(v_this, "PushLabels", (Value[]){alg_hold(alg_property(v_thestmt, "Body"))}, 1)));
-    alg_hold_top = rh_1970;
+    alg_hold_top = rh_1971;
     Value v_holds = alg_hold(alg_invoke(v_this, "OpenHolds", NULL, 0));
     (void)v_holds;
     alg_root(&v_holds, 1);
-    alg_hold_top = rh_1970;
+    alg_hold_top = rh_1971;
     {
-        int32_t rt_1989 = alg_root_top;
+        int32_t rt_1990 = alg_root_top;
         Value loop_289 = alg_iterable(alg_hold(alg_property(v_thestmt, "Body")));
         (void)loop_289;
         alg_root(&loop_289, 1);
         for (int32_t at_289 = 0; at_289 < alg_iterable_count(loop_289); at_289++) {
             alg_safe_point();
-            int32_t rt_1990 = alg_root_top;
+            int32_t rt_1991 = alg_root_top;
             Value v_each = alg_iterable_at(loop_289, at_289);
             (void)v_each;
             alg_root(&v_each, 1);
             (void)(alg_hold(alg_invoke(v_this, "ExecuteHeld", (Value[]){v_each, v_holds}, 2)));
-            alg_root_top = rt_1990;
+            alg_root_top = rt_1991;
         }
-        alg_root_top = rt_1989;
+        alg_root_top = rt_1990;
     }
-    alg_hold_top = rh_1970;
+    alg_hold_top = rh_1971;
     (void)(alg_hold(alg_invoke(v_this, "PopLabels", NULL, 0)));
-    alg_hold_top = rh_1970;
+    alg_hold_top = rh_1971;
     (void)(alg_hold(alg_invoke(v_this, "EmitReturn", (Value[]){alg_literal("alg_nil()")}, 1)));
-    alg_hold_top = rh_1970;
+    alg_hold_top = rh_1971;
     Value v_written = alg_hold(alg_property(alg_property(v_this, "Body"), "Text"));
     (void)v_written;
     alg_root(&v_written, 1);
-    alg_hold_top = rh_1970;
+    alg_hold_top = rh_1971;
     Value v_orderdeclaration = alg_hold(alg_invoke(v_this, "OrderTempDeclaration", (Value[]){alg_property(v_this, "OrderTemps")}, 1));
     (void)v_orderdeclaration;
     alg_root(&v_orderdeclaration, 1);
-    alg_hold_top = rh_1970;
+    alg_hold_top = rh_1971;
     (void)(alg_set_property(v_this, "OrderTemps", v_enclosingordertemps));
-    alg_hold_top = rh_1970;
+    alg_hold_top = rh_1971;
     (void)(alg_set_property(v_this, "Target", v_enclosingtarget));
-    alg_hold_top = rh_1970;
+    alg_hold_top = rh_1971;
     (void)(alg_set_property(v_this, "Body", v_enclosingbody));
-    alg_hold_top = rh_1970;
+    alg_hold_top = rh_1971;
     (void)(alg_set_property(v_this, "NestedIn", v_enclosingnestedin));
-    alg_hold_top = rh_1970;
+    alg_hold_top = rh_1971;
     (void)(alg_hold((q_13 = alg_hold(alg_property(v_this, "Functions")), alg_invoke(q_13, "Append", (Value[]){alg_hold(alg_add(alg_hold(alg_add(alg_hold(alg_invoke(v_this, "Prototype", (Value[]){v_thestmt}, 1)), alg_literal(" {"))), alg_char_value(10)))}, 1))));
-    alg_hold_top = rh_1970;
+    alg_hold_top = rh_1971;
     (void)(alg_hold((q_14 = alg_hold(alg_property(v_this, "Functions")), alg_invoke(q_14, "Append", (Value[]){alg_hold(alg_add(alg_literal("    (void)cells; (void)args; (void)count;"), alg_char_value(10)))}, 1))));
-    alg_hold_top = rh_1970;
+    alg_hold_top = rh_1971;
     (void)(alg_hold(alg_invoke(alg_property(v_this, "Functions"), "Append", (Value[]){v_orderdeclaration}, 1)));
-    alg_hold_top = rh_1970;
+    alg_hold_top = rh_1971;
     (void)(alg_hold(alg_invoke(alg_property(v_this, "Functions"), "Append", (Value[]){v_written}, 1)));
-    alg_hold_top = rh_1970;
+    alg_hold_top = rh_1971;
     (void)(alg_hold((q_15 = alg_hold(alg_property(v_this, "Functions")), alg_invoke(q_15, "Append", (Value[]){alg_hold(alg_add(alg_hold(alg_add(alg_char_value(125), alg_char_value(10))), alg_char_value(10)))}, 1))));
-    alg_hold_top = rh_1970;
+    alg_hold_top = rh_1971;
     Value v_capturedcells = v_inherited;
     (void)v_capturedcells;
     alg_root(&v_capturedcells, 1);
-    alg_hold_top = rh_1970;
+    alg_hold_top = rh_1971;
     (void)(alg_set_property(v_this, "FrameRoots", v_enclosingframeroots));
-    alg_hold_top = rh_1970;
+    alg_hold_top = rh_1971;
     (void)(alg_set_property(v_this, "Depth", v_enclosingdepth));
-    alg_hold_top = rh_1970;
+    alg_hold_top = rh_1971;
     (void)(alg_set_property(v_this, "AtTopLevel", v_enclosingtop));
-    alg_hold_top = rh_1970;
+    alg_hold_top = rh_1971;
     (void)(alg_set_property(v_this, "Locals", v_enclosinglocals));
-    alg_hold_top = rh_1970;
+    alg_hold_top = rh_1971;
     (void)(alg_set_property(v_this, "Volatiles", v_enclosingvolatiles));
-    alg_hold_top = rh_1970;
+    alg_hold_top = rh_1971;
     (void)(alg_set_property(v_this, "Boxed", v_enclosingboxed));
-    alg_hold_top = rh_1970;
+    alg_hold_top = rh_1971;
     (void)(alg_set_property(v_this, "Captured", v_enclosingcaptured));
-    alg_hold_top = rh_1970;
+    alg_hold_top = rh_1971;
     (void)(alg_set_property(v_this, "Cells", v_enclosingcells));
-    alg_hold_top = rh_1970;
+    alg_hold_top = rh_1971;
     (void)(alg_set_property(v_this, "TryDepth", v_enclosingtrydepth));
-    alg_hold_top = rh_1970;
+    alg_hold_top = rh_1971;
     (void)(alg_set_property(v_this, "LoopTryDepth", v_enclosinglooptry));
-    alg_hold_top = rh_1970;
+    alg_hold_top = rh_1971;
     (void)(alg_set_property(v_this, "InsideNested", v_enclosingnested));
-    alg_hold_top = rh_1970;
+    alg_hold_top = rh_1971;
     Value v_name = alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(v_thestmt, "Name")), "Lexeme"))));
     (void)v_name;
     alg_root(&v_name, 1);
-    alg_hold_top = rh_1970;
+    alg_hold_top = rh_1971;
     if (alg_truthy(v_nested)) {
         {
-            int32_t rh_1991 = alg_hold_top;
-            (void)(alg_hold(alg_invoke(alg_property(v_this, "Locals"), "Add", (Value[]){v_name}, 1)));
-            alg_hold_top = rh_1991;
-            (void)(alg_hold((q_16 = alg_hold(alg_invoke(v_this, "VariableName", (Value[]){v_name}, 1)), alg_invoke(v_this, "DeclareLocal", (Value[]){q_16, alg_hold(alg_invoke(v_this, "ClosureOf", (Value[]){v_thestmt, v_capturedcells}, 2))}, 2))));
-            alg_hold_top = rh_1991;
+            int32_t rh_1992 = alg_hold_top;
+            if (alg_truthy(alg_hold(alg_invoke(alg_property(v_this, "Boxed"), "Contains", (Value[]){v_name}, 1)))) {
+                (void)(alg_hold(alg_invoke(v_this, "Line", (Value[]){alg_hold(alg_add(alg_hold((q_16 = alg_hold(alg_add(alg_hold(alg_invoke(v_this, "Read", (Value[]){v_name}, 1)), alg_literal(" = "))), alg_add(q_16, alg_hold(alg_invoke(v_this, "ClosureOf", (Value[]){v_thestmt, v_capturedcells}, 2))))), alg_char_value(59)))}, 1)));
+            } else {
+                {
+                    int32_t rh_1993 = alg_hold_top;
+                    (void)(alg_hold(alg_invoke(alg_property(v_this, "Locals"), "Add", (Value[]){v_name}, 1)));
+                    alg_hold_top = rh_1993;
+                    (void)(alg_hold((q_17 = alg_hold(alg_invoke(v_this, "VariableName", (Value[]){v_name}, 1)), alg_invoke(v_this, "DeclareLocal", (Value[]){q_17, alg_hold(alg_invoke(v_this, "ClosureOf", (Value[]){v_thestmt, v_capturedcells}, 2))}, 2))));
+                    alg_hold_top = rh_1993;
+                }
+            }
+            alg_hold_top = rh_1992;
         }
     } else {
         if (alg_truthy(alg_hold(alg_invoke(alg_property(v_this, "Overloaded"), "Contains", (Value[]){v_name}, 1)))) {
             {
-                int32_t rh_1992 = alg_hold_top;
+                int32_t rh_1994 = alg_hold_top;
                 if (alg_truthy(alg_hold(alg_not(alg_hold(alg_invoke(alg_property(v_this, "SetsBuilt"), "Contains", (Value[]){v_name}, 1)))))) {
                     {
-                        int32_t rh_1993 = alg_hold_top;
+                        int32_t rh_1995 = alg_hold_top;
                         (void)(alg_hold(alg_invoke(alg_property(v_this, "SetsBuilt"), "Add", (Value[]){v_name}, 1)));
-                        alg_hold_top = rh_1993;
-                        (void)(alg_hold((q_17 = alg_hold(alg_invoke(v_this, "SetName", (Value[]){v_name}, 1)), alg_invoke(v_this, "DeclareValue", (Value[]){q_17, v_name}, 2))));
-                        alg_hold_top = rh_1993;
-                        (void)(alg_hold((q_19 = alg_hold(alg_property(v_this, "Setup")), alg_invoke(q_19, "Append", (Value[]){alg_hold(alg_add(alg_hold(alg_add(alg_hold((q_18 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("    "), alg_hold(alg_invoke(v_this, "SetName", (Value[]){v_name}, 1)))), alg_literal(" = alg_overloads("))), alg_add(q_18, alg_hold(f_quotec(NULL, (Value[]){v_name}, 1))))), alg_literal(");"))), alg_char_value(10)))}, 1))));
-                        alg_hold_top = rh_1993;
+                        alg_hold_top = rh_1995;
+                        (void)(alg_hold((q_18 = alg_hold(alg_invoke(v_this, "SetName", (Value[]){v_name}, 1)), alg_invoke(v_this, "DeclareValue", (Value[]){q_18, v_name}, 2))));
+                        alg_hold_top = rh_1995;
+                        (void)(alg_hold((q_20 = alg_hold(alg_property(v_this, "Setup")), alg_invoke(q_20, "Append", (Value[]){alg_hold(alg_add(alg_hold(alg_add(alg_hold((q_19 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("    "), alg_hold(alg_invoke(v_this, "SetName", (Value[]){v_name}, 1)))), alg_literal(" = alg_overloads("))), alg_add(q_19, alg_hold(f_quotec(NULL, (Value[]){v_name}, 1))))), alg_literal(");"))), alg_char_value(10)))}, 1))));
+                        alg_hold_top = rh_1995;
                     }
                 }
-                alg_hold_top = rh_1992;
-                (void)(alg_hold((q_24 = alg_hold(alg_property(v_this, "Setup")), alg_invoke(q_24, "Append", (Value[]){alg_hold(alg_add(alg_hold(alg_add(alg_hold((q_23 = alg_hold(alg_add(alg_hold((q_21 = alg_hold(alg_add(alg_hold((q_20 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("    alg_overload("), alg_hold(alg_invoke(v_this, "SetName", (Value[]){v_name}, 1)))), alg_literal(", "))), alg_add(q_20, alg_hold(alg_invoke(v_this, "FunctionSymbol", (Value[]){v_thestmt}, 1))))), alg_literal(", "))), alg_add(q_21, alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(v_thestmt, "Params")), "Length"))))))), alg_literal(", "))), alg_add(q_23, alg_hold((q_22 = alg_hold(alg_invoke(v_this, "FunctionSymbol", (Value[]){v_thestmt}, 1)), alg_invoke(v_this, "TypeTable", (Value[]){q_22, alg_hold(alg_invoke(v_this, "ParameterTable", (Value[]){v_thestmt}, 1))}, 2)))))), alg_literal(");"))), alg_char_value(10)))}, 1))));
-                alg_hold_top = rh_1992;
+                alg_hold_top = rh_1994;
+                (void)(alg_hold((q_25 = alg_hold(alg_property(v_this, "Setup")), alg_invoke(q_25, "Append", (Value[]){alg_hold(alg_add(alg_hold(alg_add(alg_hold((q_24 = alg_hold(alg_add(alg_hold((q_22 = alg_hold(alg_add(alg_hold((q_21 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("    alg_overload("), alg_hold(alg_invoke(v_this, "SetName", (Value[]){v_name}, 1)))), alg_literal(", "))), alg_add(q_21, alg_hold(alg_invoke(v_this, "FunctionSymbol", (Value[]){v_thestmt}, 1))))), alg_literal(", "))), alg_add(q_22, alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(v_thestmt, "Params")), "Length"))))))), alg_literal(", "))), alg_add(q_24, alg_hold((q_23 = alg_hold(alg_invoke(v_this, "FunctionSymbol", (Value[]){v_thestmt}, 1)), alg_invoke(v_this, "TypeTable", (Value[]){q_23, alg_hold(alg_invoke(v_this, "ParameterTable", (Value[]){v_thestmt}, 1))}, 2)))))), alg_literal(");"))), alg_char_value(10)))}, 1))));
+                alg_hold_top = rh_1994;
             }
         } else {
             {
-                int32_t rh_1994 = alg_hold_top;
-                (void)(alg_hold((q_25 = alg_hold(alg_invoke(v_this, "HandleName", (Value[]){v_name}, 1)), alg_invoke(v_this, "DeclareValue", (Value[]){q_25, v_name}, 2))));
-                alg_hold_top = rh_1994;
-                (void)(alg_hold((q_28 = alg_hold(alg_property(v_this, "Setup")), alg_invoke(q_28, "Append", (Value[]){alg_hold(alg_add(alg_hold(alg_add(alg_hold((q_27 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("    "), alg_hold(alg_invoke(v_this, "HandleName", (Value[]){v_name}, 1)))), alg_literal(" = "))), alg_add(q_27, alg_hold((q_26 = alg_hold(v_thestmt), alg_invoke(v_this, "ClosureOf", (Value[]){q_26, alg_hold(alg_list())}, 2)))))), alg_char_value(59))), alg_char_value(10)))}, 1))));
-                alg_hold_top = rh_1994;
+                int32_t rh_1996 = alg_hold_top;
+                (void)(alg_hold((q_26 = alg_hold(alg_invoke(v_this, "HandleName", (Value[]){v_name}, 1)), alg_invoke(v_this, "DeclareValue", (Value[]){q_26, v_name}, 2))));
+                alg_hold_top = rh_1996;
+                (void)(alg_hold((q_29 = alg_hold(alg_property(v_this, "Setup")), alg_invoke(q_29, "Append", (Value[]){alg_hold(alg_add(alg_hold(alg_add(alg_hold((q_28 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("    "), alg_hold(alg_invoke(v_this, "HandleName", (Value[]){v_name}, 1)))), alg_literal(" = "))), alg_add(q_28, alg_hold((q_27 = alg_hold(v_thestmt), alg_invoke(v_this, "ClosureOf", (Value[]){q_27, alg_hold(alg_list())}, 2)))))), alg_char_value(59))), alg_char_value(10)))}, 1))));
+                alg_hold_top = rh_1996;
             }
         }
     }
-    alg_hold_top = rh_1970;
+    alg_hold_top = rh_1971;
     Value ret_290 = alg_nil();
     alg_root_top = rt_base;
     return ret_290;
@@ -7257,63 +7300,63 @@ static Value m_cemitter_typetable_2_string_list(Value v_this, Value *args, int32
     Value v_types = alg_widen(args[1], "List");
     (void)v_types;
     alg_root(&v_types, 1);
-    int32_t rh_1995 = alg_hold_top;
+    int32_t rh_1997 = alg_hold_top;
     Value v_table = alg_nil();
     (void)v_table;
     alg_root(&v_table, 1);
-    alg_hold_top = rh_1995;
+    alg_hold_top = rh_1997;
     if (alg_truthy(alg_hold(alg_equal(alg_hold(alg_property(v_types, "Length")), alg_int(0))))) {
         Value ret_291 = alg_literal("NULL");
         alg_root_top = rt_base;
         return ret_291;
     }
-    alg_hold_top = rh_1995;
+    alg_hold_top = rh_1997;
     (void)((v_table = alg_hold(alg_add(alg_literal("t_"), v_symbol))));
-    alg_hold_top = rh_1995;
+    alg_hold_top = rh_1997;
     if (alg_truthy(alg_hold(alg_invoke(alg_property(v_this, "Tables"), "Contains", (Value[]){v_table}, 1)))) {
         Value ret_292 = v_table;
         alg_root_top = rt_base;
         return ret_292;
     }
-    alg_hold_top = rh_1995;
+    alg_hold_top = rh_1997;
     (void)(alg_hold(alg_invoke(alg_property(v_this, "Tables"), "Add", (Value[]){v_table}, 1)));
-    alg_hold_top = rh_1995;
+    alg_hold_top = rh_1997;
     Value v_quoted = alg_literal("");
     (void)v_quoted;
     alg_root(&v_quoted, 1);
-    alg_hold_top = rh_1995;
+    alg_hold_top = rh_1997;
     {
-        int32_t rt_1996 = alg_root_top;
-        int32_t rh_1997 = alg_hold_top;
+        int32_t rt_1998 = alg_root_top;
+        int32_t rh_1999 = alg_hold_top;
         Value v_i = alg_int(0);
         (void)v_i;
         alg_root(&v_i, 1);
-        alg_hold_top = rh_1997;
+        alg_hold_top = rh_1999;
         {
-            int32_t rh_1998 = alg_hold_top;
-            for (; (alg_hold_top = rh_1998, alg_truthy(alg_hold((q_0 = alg_hold(v_i), alg_less(q_0, alg_hold(alg_property(v_types, "Length"))))))); (alg_hold_top = rh_1998, (v_i = alg_hold(alg_add(v_i, alg_int(1)))))) {
+            int32_t rh_2000 = alg_hold_top;
+            for (; (alg_hold_top = rh_2000, alg_truthy(alg_hold((q_0 = alg_hold(v_i), alg_less(q_0, alg_hold(alg_property(v_types, "Length"))))))); (alg_hold_top = rh_2000, (v_i = alg_hold(alg_add(v_i, alg_int(1)))))) {
                 alg_safe_point();
                 {
-                    int32_t rh_1999 = alg_hold_top;
+                    int32_t rh_2001 = alg_hold_top;
                     if (alg_truthy(alg_hold(alg_greater(v_i, alg_int(0))))) {
                         (void)((v_quoted = alg_hold(alg_add(v_quoted, alg_literal(", ")))));
                     }
-                    alg_hold_top = rh_1999;
+                    alg_hold_top = rh_2001;
                     (void)((v_quoted = alg_hold((q_1 = alg_hold(v_quoted), alg_add(q_1, alg_hold(f_quotec(NULL, (Value[]){alg_hold(alg_str(alg_hold(alg_subscript_get(v_types, v_i))))}, 1)))))));
-                    alg_hold_top = rh_1999;
+                    alg_hold_top = rh_2001;
                 }
             }
         }
-        alg_hold_top = rh_1997;
-        alg_root_top = rt_1996;
+        alg_hold_top = rh_1999;
+        alg_root_top = rt_1998;
     }
-    alg_hold_top = rh_1995;
+    alg_hold_top = rh_1997;
     (void)(alg_hold((q_3 = alg_hold(alg_property(v_this, "Declarations")), alg_invoke(q_3, "Append", (Value[]){alg_hold(alg_add(alg_hold(alg_add(alg_hold((q_2 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("static const char *"), v_table)), alg_literal("[] = { "))), alg_add(q_2, v_quoted))), alg_literal(" };"))), alg_char_value(10)))}, 1))));
-    alg_hold_top = rh_1995;
+    alg_hold_top = rh_1997;
     Value ret_293 = v_table;
     alg_root_top = rt_base;
     return ret_293;
-    alg_hold_top = rh_1995;
+    alg_hold_top = rh_1997;
     Value ret_294 = alg_nil();
     alg_root_top = rt_base;
     return ret_294;
@@ -7328,67 +7371,67 @@ static Value m_cemitter_visitliteral_1_literalexpr(Value v_this, Value *args, in
     Value v_theexpr = alg_widen(args[0], "LiteralExpr");
     (void)v_theexpr;
     alg_root(&v_theexpr, 1);
-    int32_t rh_2000 = alg_hold_top;
+    int32_t rh_2002 = alg_hold_top;
     Value v_value = alg_nil();
     (void)v_value;
     alg_root(&v_value, 1);
-    alg_hold_top = rh_2000;
+    alg_hold_top = rh_2002;
     (void)((v_value = alg_hold(alg_property(v_theexpr, "Value"))));
-    alg_hold_top = rh_2000;
+    alg_hold_top = rh_2002;
     if (alg_truthy(alg_hold(alg_equal(v_value, alg_nil())))) {
         Value ret_295 = alg_literal("alg_nil()");
         alg_root_top = rt_base;
         return ret_295;
     }
-    alg_hold_top = rh_2000;
+    alg_hold_top = rh_2002;
     if (alg_truthy(alg_hold(alg_equal(v_value, alg_bool(true))))) {
         Value ret_296 = alg_literal("alg_bool(true)");
         alg_root_top = rt_base;
         return ret_296;
     }
-    alg_hold_top = rh_2000;
+    alg_hold_top = rh_2002;
     if (alg_truthy(alg_hold(alg_equal(v_value, alg_bool(false))))) {
         Value ret_297 = alg_literal("alg_bool(false)");
         alg_root_top = rt_base;
         return ret_297;
     }
-    alg_hold_top = rh_2000;
+    alg_hold_top = rh_2002;
     if (alg_truthy(alg_is_kind(v_value, ALG_KIND_INTEGER))) {
         {
-            int32_t rh_2001 = alg_hold_top;
-            if (alg_truthy(alg_hold((or_59 = alg_hold(alg_greater(v_value, alg_int(9223372036854775807))), alg_truthy(or_59) ? or_59 : alg_hold((q_0 = alg_hold(v_value), alg_less(q_0, alg_hold(alg_negate(alg_int(9223372036854775807)))))))))) {
+            int32_t rh_2003 = alg_hold_top;
+            if (alg_truthy(alg_hold((or_64 = alg_hold(alg_greater(v_value, alg_int(9223372036854775807))), alg_truthy(or_64) ? or_64 : alg_hold((q_0 = alg_hold(v_value), alg_less(q_0, alg_hold(alg_negate(alg_int(9223372036854775807)))))))))) {
                 Value ret_298 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("alg_integer("), alg_hold(f_quotec(NULL, (Value[]){alg_hold(alg_str(v_value))}, 1)))), alg_char_value(41)));
                 alg_root_top = rt_base;
                 return ret_298;
             }
-            alg_hold_top = rh_2001;
+            alg_hold_top = rh_2003;
             Value ret_299 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("alg_int("), alg_hold(alg_str(v_value)))), alg_char_value(41)));
             alg_root_top = rt_base;
             return ret_299;
-            alg_hold_top = rh_2001;
+            alg_hold_top = rh_2003;
         }
     }
-    alg_hold_top = rh_2000;
+    alg_hold_top = rh_2002;
     if (alg_truthy(alg_is_kind(v_value, ALG_KIND_DOUBLE))) {
         Value ret_300 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("alg_double("), alg_hold(alg_str(v_value)))), alg_char_value(41)));
         alg_root_top = rt_base;
         return ret_300;
     }
-    alg_hold_top = rh_2000;
+    alg_hold_top = rh_2002;
     if (alg_truthy(alg_is_kind(v_value, ALG_KIND_STRING))) {
         Value ret_301 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("alg_literal("), alg_hold(f_quotec(NULL, (Value[]){alg_hold(alg_str(v_value))}, 1)))), alg_char_value(41)));
         alg_root_top = rt_base;
         return ret_301;
     }
-    alg_hold_top = rh_2000;
+    alg_hold_top = rh_2002;
     if (alg_truthy(alg_is_kind(v_value, ALG_KIND_CHAR))) {
         Value ret_302 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("alg_char_value("), alg_hold(alg_str(alg_hold(alg_ord(v_value)))))), alg_char_value(41)));
         alg_root_top = rt_base;
         return ret_302;
     }
-    alg_hold_top = rh_2000;
+    alg_hold_top = rh_2002;
     (void)(alg_hold(alg_invoke(v_this, "Unsupported", (Value[]){alg_hold(alg_add(alg_literal("A literal of type "), alg_hold(f_typenameof(NULL, (Value[]){v_value}, 1))))}, 1)));
-    alg_hold_top = rh_2000;
+    alg_hold_top = rh_2002;
     Value ret_303 = alg_nil();
     alg_root_top = rt_base;
     return ret_303;
@@ -7403,115 +7446,115 @@ static Value m_cemitter_visitvariableexpr_1_variableexpr(Value v_this, Value *ar
     Value v_theexpr = alg_widen(args[0], "VariableExpr");
     (void)v_theexpr;
     alg_root(&v_theexpr, 1);
-    int32_t rh_2002 = alg_hold_top;
+    int32_t rh_2004 = alg_hold_top;
     Value v_name = alg_nil();
     (void)v_name;
     alg_root(&v_name, 1);
-    alg_hold_top = rh_2002;
+    alg_hold_top = rh_2004;
     (void)((v_name = alg_hold(alg_invoke(v_this, "Spelled", (Value[]){alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(v_theexpr, "Name")), "Lexeme"))))}, 1))));
-    alg_hold_top = rh_2002;
-    if (alg_truthy(alg_hold((or_60 = alg_hold(alg_invoke(alg_property(v_this, "Captured"), "Contains", (Value[]){v_name}, 1)), alg_truthy(or_60) ? or_60 : alg_hold(alg_invoke(alg_property(v_this, "Boxed"), "Contains", (Value[]){v_name}, 1)))))) {
+    alg_hold_top = rh_2004;
+    if (alg_truthy(alg_hold((or_65 = alg_hold(alg_invoke(alg_property(v_this, "Captured"), "Contains", (Value[]){v_name}, 1)), alg_truthy(or_65) ? or_65 : alg_hold(alg_invoke(alg_property(v_this, "Boxed"), "Contains", (Value[]){v_name}, 1)))))) {
         Value ret_304 = alg_hold(alg_invoke(v_this, "Read", (Value[]){v_name}, 1));
         alg_root_top = rt_base;
         return ret_304;
     }
-    alg_hold_top = rh_2002;
-    if (alg_truthy(alg_hold((or_63 = alg_hold((or_62 = alg_hold((or_61 = alg_hold(alg_not_equal(alg_property(v_this, "CurrentClass"), alg_literal(""))), !alg_truthy(or_61) ? or_61 : alg_hold(alg_not(alg_hold(alg_invoke(alg_property(v_this, "Locals"), "Contains", (Value[]){v_name}, 1)))))), !alg_truthy(or_62) ? or_62 : alg_hold(alg_not(alg_hold(alg_invoke(v_this, "VisibleGlobal", (Value[]){v_name}, 1)))))), !alg_truthy(or_63) ? or_63 : alg_hold((q_0 = alg_hold(alg_property(v_this, "VisibleFields")), alg_invoke(q_0, "Contains", (Value[]){alg_hold(f_foldcase(NULL, (Value[]){v_name}, 1))}, 1))))))) {
+    alg_hold_top = rh_2004;
+    if (alg_truthy(alg_hold((or_68 = alg_hold((or_67 = alg_hold((or_66 = alg_hold(alg_not_equal(alg_property(v_this, "CurrentClass"), alg_literal(""))), !alg_truthy(or_66) ? or_66 : alg_hold(alg_not(alg_hold(alg_invoke(alg_property(v_this, "Locals"), "Contains", (Value[]){v_name}, 1)))))), !alg_truthy(or_67) ? or_67 : alg_hold(alg_not(alg_hold(alg_invoke(v_this, "VisibleGlobal", (Value[]){v_name}, 1)))))), !alg_truthy(or_68) ? or_68 : alg_hold((q_0 = alg_hold(alg_property(v_this, "VisibleFields")), alg_invoke(q_0, "Contains", (Value[]){alg_hold(f_foldcase(NULL, (Value[]){v_name}, 1))}, 1))))))) {
         Value ret_305 = alg_hold(alg_add(alg_hold((q_1 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("alg_property("), alg_hold(alg_invoke(v_this, "ThisRef", NULL, 0)))), alg_literal(", "))), alg_add(q_1, alg_hold(f_quotec(NULL, (Value[]){v_name}, 1))))), alg_char_value(41)));
         alg_root_top = rt_base;
         return ret_305;
     }
-    alg_hold_top = rh_2002;
-    if (alg_truthy(alg_hold((or_64 = alg_hold(alg_not(alg_hold(alg_invoke(alg_property(v_this, "Locals"), "Contains", (Value[]){v_name}, 1)))), !alg_truthy(or_64) ? or_64 : alg_hold(alg_not(alg_hold(alg_invoke(v_this, "OwnGlobal", (Value[]){v_name}, 1)))))))) {
+    alg_hold_top = rh_2004;
+    if (alg_truthy(alg_hold((or_69 = alg_hold(alg_not(alg_hold(alg_invoke(alg_property(v_this, "Locals"), "Contains", (Value[]){v_name}, 1)))), !alg_truthy(or_69) ? or_69 : alg_hold(alg_not(alg_hold(alg_invoke(v_this, "OwnGlobal", (Value[]){v_name}, 1)))))))) {
         {
-            int32_t rh_2003 = alg_hold_top;
+            int32_t rh_2005 = alg_hold_top;
             if (alg_truthy(alg_hold(alg_invoke(alg_property(v_this, "AmbiguousMembers"), "Contains", (Value[]){v_name}, 1)))) {
                 Value ret_306 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("(alg_error("), alg_hold(f_quotec(NULL, (Value[]){alg_hold((q_2 = alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(v_theexpr, "Name")), "Lexeme")))), alg_invoke(v_this, "AmbiguousMessage", (Value[]){q_2, alg_hold(alg_str(alg_hold(alg_invoke(alg_property(v_this, "AmbiguousMembers"), "Get", (Value[]){v_name}, 1))))}, 2)))}, 1)))), alg_literal("), alg_nil())")));
                 alg_root_top = rt_base;
                 return ret_306;
             }
-            alg_hold_top = rh_2003;
+            alg_hold_top = rh_2005;
             if (alg_truthy(alg_hold(alg_invoke(alg_property(v_this, "AmbiguousImports"), "Contains", (Value[]){v_name}, 1)))) {
                 Value ret_307 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("(alg_error("), alg_hold(f_quotec(NULL, (Value[]){alg_hold((q_3 = alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(v_theexpr, "Name")), "Lexeme")))), alg_invoke(v_this, "AmbiguousMessage", (Value[]){q_3, alg_hold(alg_str(alg_hold(alg_invoke(alg_property(v_this, "AmbiguousImports"), "Get", (Value[]){v_name}, 1))))}, 2)))}, 1)))), alg_literal("), alg_nil())")));
                 alg_root_top = rt_base;
                 return ret_307;
             }
-            alg_hold_top = rh_2003;
+            alg_hold_top = rh_2005;
             if (alg_truthy(alg_hold(alg_invoke(alg_property(v_this, "EnumMembers"), "Contains", (Value[]){v_name}, 1)))) {
                 Value ret_308 = alg_hold((q_4 = alg_hold(alg_str(alg_hold(alg_invoke(alg_property(v_this, "EnumMembers"), "Get", (Value[]){v_name}, 1)))), alg_invoke(v_this, "EnumMemberName", (Value[]){q_4, v_name}, 2)));
                 alg_root_top = rt_base;
                 return ret_308;
             }
-            alg_hold_top = rh_2003;
+            alg_hold_top = rh_2005;
             if (alg_truthy(alg_hold(alg_invoke(alg_property(v_this, "EnumTypes"), "Contains", (Value[]){v_name}, 1)))) {
                 Value ret_309 = alg_hold(alg_invoke(v_this, "EnumTypeName", (Value[]){v_name}, 1));
                 alg_root_top = rt_base;
                 return ret_309;
             }
-            alg_hold_top = rh_2003;
+            alg_hold_top = rh_2005;
             if (alg_truthy(alg_hold((q_5 = alg_hold(alg_property(v_this, "Objects")), alg_invoke(q_5, "Contains", (Value[]){alg_hold(f_foldcase(NULL, (Value[]){v_name}, 1))}, 1))))) {
                 Value ret_310 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("alg_singleton("), alg_hold(alg_invoke(v_this, "ClassHandle", (Value[]){v_name}, 1)))), alg_char_value(41)));
                 alg_root_top = rt_base;
                 return ret_310;
             }
-            alg_hold_top = rh_2003;
+            alg_hold_top = rh_2005;
             if (alg_truthy(alg_hold(alg_invoke(alg_property(v_this, "Declared"), "Contains", (Value[]){v_name}, 1)))) {
                 Value ret_311 = alg_hold(alg_invoke(v_this, "SubprogramValue", (Value[]){v_name}, 1));
                 alg_root_top = rt_base;
                 return ret_311;
             }
-            alg_hold_top = rh_2003;
+            alg_hold_top = rh_2005;
         }
     }
-    alg_hold_top = rh_2002;
+    alg_hold_top = rh_2004;
     (void)(alg_hold(alg_invoke(v_this, "Unreachable", (Value[]){v_name}, 1)));
-    alg_hold_top = rh_2002;
-    if (alg_truthy(alg_hold((or_67 = alg_hold((or_66 = alg_hold((or_65 = alg_hold(alg_not(alg_hold(alg_invoke(alg_property(v_this, "Locals"), "Contains", (Value[]){v_name}, 1)))), !alg_truthy(or_65) ? or_65 : alg_hold(alg_not(alg_hold(alg_invoke(alg_property(v_this, "Globals"), "Contains", (Value[]){v_name}, 1)))))), !alg_truthy(or_66) ? or_66 : alg_hold(alg_not(alg_hold((q_6 = alg_hold(alg_property(v_this, "Classes")), alg_invoke(q_6, "Contains", (Value[]){alg_hold(f_foldcase(NULL, (Value[]){v_name}, 1))}, 1))))))), !alg_truthy(or_67) ? or_67 : alg_hold(alg_not(alg_hold((q_7 = alg_hold(alg_property(v_this, "Objects")), alg_invoke(q_7, "Contains", (Value[]){alg_hold(f_foldcase(NULL, (Value[]){v_name}, 1))}, 1))))))))) {
+    alg_hold_top = rh_2004;
+    if (alg_truthy(alg_hold((or_72 = alg_hold((or_71 = alg_hold((or_70 = alg_hold(alg_not(alg_hold(alg_invoke(alg_property(v_this, "Locals"), "Contains", (Value[]){v_name}, 1)))), !alg_truthy(or_70) ? or_70 : alg_hold(alg_not(alg_hold(alg_invoke(alg_property(v_this, "Globals"), "Contains", (Value[]){v_name}, 1)))))), !alg_truthy(or_71) ? or_71 : alg_hold(alg_not(alg_hold((q_6 = alg_hold(alg_property(v_this, "Classes")), alg_invoke(q_6, "Contains", (Value[]){alg_hold(f_foldcase(NULL, (Value[]){v_name}, 1))}, 1))))))), !alg_truthy(or_72) ? or_72 : alg_hold(alg_not(alg_hold((q_7 = alg_hold(alg_property(v_this, "Objects")), alg_invoke(q_7, "Contains", (Value[]){alg_hold(f_foldcase(NULL, (Value[]){v_name}, 1))}, 1))))))))) {
         {
-            int32_t rh_2004 = alg_hold_top;
+            int32_t rh_2006 = alg_hold_top;
             if (alg_truthy(alg_hold(alg_not(alg_hold(alg_invoke(alg_property(v_this, "ShadowNames"), "Contains", (Value[]){v_name}, 1)))))) {
                 {
-                    int32_t rt_2005 = alg_root_top;
-                    int32_t rh_2006 = alg_hold_top;
+                    int32_t rt_2007 = alg_root_top;
+                    int32_t rh_2008 = alg_hold_top;
                     Value v_held = alg_hold(alg_invoke(v_this, "BuiltinHandle", (Value[]){v_name}, 1));
                     (void)v_held;
                     alg_root(&v_held, 1);
-                    alg_hold_top = rh_2006;
+                    alg_hold_top = rh_2008;
                     if (alg_truthy(alg_hold(alg_not_equal(v_held, alg_literal(""))))) {
                         Value ret_312 = v_held;
                         alg_root_top = rt_base;
                         return ret_312;
                     }
-                    alg_hold_top = rh_2006;
-                    alg_root_top = rt_2005;
+                    alg_hold_top = rh_2008;
+                    alg_root_top = rt_2007;
                 }
             }
-            alg_hold_top = rh_2004;
+            alg_hold_top = rh_2006;
             Value ret_313 = alg_hold((q_8 = alg_hold(v_name), alg_invoke(v_this, "Missing", (Value[]){q_8, alg_hold(alg_property(v_theexpr, "Name"))}, 2)));
             alg_root_top = rt_base;
             return ret_313;
-            alg_hold_top = rh_2004;
+            alg_hold_top = rh_2006;
         }
     }
-    alg_hold_top = rh_2002;
-    if (alg_truthy(alg_hold((or_69 = alg_hold((or_68 = alg_hold((q_9 = alg_hold(alg_property(v_this, "Classes")), alg_invoke(q_9, "Contains", (Value[]){alg_hold(f_foldcase(NULL, (Value[]){v_name}, 1))}, 1))), !alg_truthy(or_68) ? or_68 : alg_hold(alg_not(alg_hold(alg_invoke(alg_property(v_this, "Locals"), "Contains", (Value[]){v_name}, 1)))))), !alg_truthy(or_69) ? or_69 : alg_hold(alg_not(alg_hold(alg_invoke(alg_property(v_this, "Globals"), "Contains", (Value[]){v_name}, 1)))))))) {
+    alg_hold_top = rh_2004;
+    if (alg_truthy(alg_hold((or_74 = alg_hold((or_73 = alg_hold((q_9 = alg_hold(alg_property(v_this, "Classes")), alg_invoke(q_9, "Contains", (Value[]){alg_hold(f_foldcase(NULL, (Value[]){v_name}, 1))}, 1))), !alg_truthy(or_73) ? or_73 : alg_hold(alg_not(alg_hold(alg_invoke(alg_property(v_this, "Locals"), "Contains", (Value[]){v_name}, 1)))))), !alg_truthy(or_74) ? or_74 : alg_hold(alg_not(alg_hold(alg_invoke(alg_property(v_this, "Globals"), "Contains", (Value[]){v_name}, 1)))))))) {
         {
-            int32_t rh_2007 = alg_hold_top;
+            int32_t rh_2009 = alg_hold_top;
             if (alg_truthy(alg_hold((q_10 = alg_hold(alg_property(v_this, "VisibleClasses")), alg_invoke(q_10, "Contains", (Value[]){alg_hold(f_foldcase(NULL, (Value[]){v_name}, 1))}, 1))))) {
                 Value ret_314 = alg_hold(alg_invoke(v_this, "ClassHandle", (Value[]){v_name}, 1));
                 alg_root_top = rt_base;
                 return ret_314;
             }
-            alg_hold_top = rh_2007;
+            alg_hold_top = rh_2009;
             (void)(alg_hold(alg_invoke(v_this, "Unsupported", (Value[]){alg_literal("A class held as a value where its handle is out of scope")}, 1)));
-            alg_hold_top = rh_2007;
+            alg_hold_top = rh_2009;
         }
     }
-    alg_hold_top = rh_2002;
+    alg_hold_top = rh_2004;
     Value ret_315 = alg_hold((q_11 = alg_hold(v_name), alg_invoke(v_this, "Guarded", (Value[]){q_11, alg_hold(alg_invoke(v_this, "VariableName", (Value[]){v_name}, 1))}, 2)));
     alg_root_top = rt_base;
     return ret_315;
-    alg_hold_top = rh_2002;
+    alg_hold_top = rh_2004;
     Value ret_316 = alg_nil();
     alg_root_top = rt_base;
     return ret_316;
@@ -7529,23 +7572,23 @@ static Value m_cemitter_guarded_2_string_string(Value v_this, Value *args, int32
     Value v_text = alg_widen(args[1], "String");
     (void)v_text;
     alg_root(&v_text, 1);
-    int32_t rh_2008 = alg_hold_top;
+    int32_t rh_2010 = alg_hold_top;
     if (alg_truthy(alg_hold(alg_invoke(alg_property(v_this, "Locals"), "Contains", (Value[]){v_name}, 1)))) {
         Value ret_317 = v_text;
         alg_root_top = rt_base;
         return ret_317;
     }
-    alg_hold_top = rh_2008;
+    alg_hold_top = rh_2010;
     if (alg_truthy(alg_hold(alg_not(alg_hold(alg_invoke(alg_property(v_this, "Globals"), "Contains", (Value[]){v_name}, 1)))))) {
         Value ret_318 = v_text;
         alg_root_top = rt_base;
         return ret_318;
     }
-    alg_hold_top = rh_2008;
+    alg_hold_top = rh_2010;
     Value ret_319 = alg_hold(alg_add(alg_hold((q_1 = alg_hold(alg_add(alg_hold((q_0 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("(alg_declared("), alg_hold(alg_invoke(v_this, "DeclaredFlag", (Value[]){v_name}, 1)))), alg_literal(", "))), alg_add(q_0, alg_hold(f_quotec(NULL, (Value[]){v_name}, 1))))), alg_literal("), "))), alg_add(q_1, v_text))), alg_char_value(41)));
     alg_root_top = rt_base;
     return ret_319;
-    alg_hold_top = rh_2008;
+    alg_hold_top = rh_2010;
     Value ret_320 = alg_nil();
     alg_root_top = rt_base;
     return ret_320;
@@ -7560,17 +7603,17 @@ static Value m_cemitter_ownglobal_1_string(Value v_this, Value *args, int32_t co
     Value v_name = alg_widen(args[0], "String");
     (void)v_name;
     alg_root(&v_name, 1);
-    int32_t rh_2009 = alg_hold_top;
+    int32_t rh_2011 = alg_hold_top;
     if (alg_truthy(alg_hold(alg_not(alg_hold(alg_invoke(alg_property(v_this, "GlobalsIn"), "Contains", (Value[]){alg_property(v_this, "UnitName")}, 1)))))) {
         Value ret_321 = alg_bool(false);
         alg_root_top = rt_base;
         return ret_321;
     }
-    alg_hold_top = rh_2009;
+    alg_hold_top = rh_2011;
     Value ret_322 = alg_hold((q_0 = alg_hold((alg_hold(alg_cast_kind(alg_invoke(alg_property(v_this, "GlobalsIn"), "Get", (Value[]){alg_property(v_this, "UnitName")}, 1), ALG_KIND_SET, "Set")))), alg_invoke(q_0, "Contains", (Value[]){v_name}, 1)));
     alg_root_top = rt_base;
     return ret_322;
-    alg_hold_top = rh_2009;
+    alg_hold_top = rh_2011;
     Value ret_323 = alg_nil();
     alg_root_top = rt_base;
     return ret_323;
@@ -7584,17 +7627,17 @@ static Value m_cemitter_visibleglobal_1_string(Value v_this, Value *args, int32_
     Value v_name = alg_widen(args[0], "String");
     (void)v_name;
     alg_root(&v_name, 1);
-    int32_t rh_2010 = alg_hold_top;
+    int32_t rh_2012 = alg_hold_top;
     if (alg_truthy(alg_hold(alg_invoke(v_this, "OwnGlobal", (Value[]){v_name}, 1)))) {
         Value ret_324 = alg_bool(true);
         alg_root_top = rt_base;
         return ret_324;
     }
-    alg_hold_top = rh_2010;
-    Value ret_325 = alg_hold((or_70 = alg_hold(alg_invoke(alg_property(v_this, "Globals"), "Contains", (Value[]){v_name}, 1)), !alg_truthy(or_70) ? or_70 : alg_hold(alg_invoke(alg_property(v_this, "ShadowNames"), "Contains", (Value[]){v_name}, 1))));
+    alg_hold_top = rh_2012;
+    Value ret_325 = alg_hold((or_75 = alg_hold(alg_invoke(alg_property(v_this, "Globals"), "Contains", (Value[]){v_name}, 1)), !alg_truthy(or_75) ? or_75 : alg_hold(alg_invoke(alg_property(v_this, "ShadowNames"), "Contains", (Value[]){v_name}, 1))));
     alg_root_top = rt_base;
     return ret_325;
-    alg_hold_top = rh_2010;
+    alg_hold_top = rh_2012;
     Value ret_326 = alg_nil();
     alg_root_top = rt_base;
     return ret_326;
@@ -7608,11 +7651,11 @@ static Value m_cemitter_visiblesubprogram_1_string(Value v_this, Value *args, in
     Value v_name = alg_widen(args[0], "String");
     (void)v_name;
     alg_root(&v_name, 1);
-    int32_t rh_2011 = alg_hold_top;
+    int32_t rh_2013 = alg_hold_top;
     Value ret_327 = alg_hold(alg_invoke(alg_property(v_this, "VisibleDeclared"), "Contains", (Value[]){v_name}, 1));
     alg_root_top = rt_base;
     return ret_327;
-    alg_hold_top = rh_2011;
+    alg_hold_top = rh_2013;
     Value ret_328 = alg_nil();
     alg_root_top = rt_base;
     return ret_328;
@@ -7630,33 +7673,33 @@ static Value m_cemitter_missing_2_string_token(Value v_this, Value *args, int32_
     Value v_where = alg_widen(args[1], "Token");
     (void)v_where;
     alg_root(&v_where, 1);
-    int32_t rh_2012 = alg_hold_top;
+    int32_t rh_2014 = alg_hold_top;
     Value v_key = alg_nil();
     (void)v_key;
     alg_root(&v_key, 1);
-    alg_hold_top = rh_2012;
-    if (alg_truthy(alg_hold((or_71 = alg_hold(alg_not(alg_property(v_this, "EmitTests"))), !alg_truthy(or_71) ? or_71 : alg_hold(alg_invoke(v_this, "IsAssertion", (Value[]){v_name}, 1)))))) {
+    alg_hold_top = rh_2014;
+    if (alg_truthy(alg_hold((or_76 = alg_hold(alg_not(alg_property(v_this, "EmitTests"))), !alg_truthy(or_76) ? or_76 : alg_hold(alg_invoke(v_this, "IsAssertion", (Value[]){v_name}, 1)))))) {
         Value ret_329 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("(alg_error("), alg_hold(f_quotec(NULL, (Value[]){alg_hold(alg_invoke(v_this, "MissingName", (Value[]){v_name}, 1))}, 1)))), alg_literal("), alg_nil())")));
         alg_root_top = rt_base;
         return ret_329;
     }
-    alg_hold_top = rh_2012;
+    alg_hold_top = rh_2014;
     (void)((v_key = alg_hold((q_0 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("missing:"), alg_hold(alg_str(alg_hold(alg_property(v_where, "LineNumber")))))), alg_char_value(58))), alg_add(q_0, alg_hold(f_foldcase(NULL, (Value[]){v_name}, 1)))))));
-    alg_hold_top = rh_2012;
+    alg_hold_top = rh_2014;
     if (alg_truthy(alg_hold(alg_not(alg_hold(alg_invoke(alg_property(v_this, "Warned"), "Contains", (Value[]){v_key}, 1)))))) {
         {
-            int32_t rh_2013 = alg_hold_top;
+            int32_t rh_2015 = alg_hold_top;
             (void)(alg_hold(alg_invoke(alg_property(v_this, "Warned"), "Add", (Value[]){v_key}, 1)));
-            alg_hold_top = rh_2013;
+            alg_hold_top = rh_2015;
             (void)(alg_hold((q_4 = alg_hold(alg_singleton(k_console)), alg_invoke(q_4, "Warn", (Value[]){alg_hold((q_3 = alg_hold(alg_add(alg_hold((q_2 = alg_hold(alg_add(alg_hold((q_1 = alg_hold(alg_singleton(k_sourcecode)), alg_invoke(q_1, "Named", (Value[]){alg_hold(alg_str(alg_hold(alg_property(v_where, "File"))))}, 1))), alg_char_value(58))), alg_add(q_2, alg_hold(alg_str(alg_hold(alg_property(v_where, "LineNumber"))))))), alg_literal(": "))), alg_add(q_3, alg_hold(alg_invoke(v_this, "MissingName", (Value[]){v_name}, 1)))))}, 1))));
-            alg_hold_top = rh_2013;
+            alg_hold_top = rh_2015;
         }
     }
-    alg_hold_top = rh_2012;
+    alg_hold_top = rh_2014;
     Value ret_330 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("(alg_error("), alg_hold(f_quotec(NULL, (Value[]){alg_hold(alg_invoke(v_this, "MissingName", (Value[]){v_name}, 1))}, 1)))), alg_literal("), alg_nil())")));
     alg_root_top = rt_base;
     return ret_330;
-    alg_hold_top = rh_2012;
+    alg_hold_top = rh_2014;
     Value ret_331 = alg_nil();
     alg_root_top = rt_base;
     return ret_331;
@@ -7671,21 +7714,21 @@ static Value m_cemitter_missingname_1_string(Value v_this, Value *args, int32_t 
     Value v_name = alg_widen(args[0], "String");
     (void)v_name;
     alg_root(&v_name, 1);
-    int32_t rh_2014 = alg_hold_top;
+    int32_t rh_2016 = alg_hold_top;
     Value v_units = alg_nil();
     (void)v_units;
     alg_root(&v_units, 1);
-    alg_hold_top = rh_2014;
+    alg_hold_top = rh_2016;
     (void)((v_units = alg_hold(alg_invoke(alg_property(v_this, "UnitExports"), "Keys", NULL, 0))));
-    alg_hold_top = rh_2014;
+    alg_hold_top = rh_2016;
     {
-        int32_t rt_2015 = alg_root_top;
+        int32_t rt_2017 = alg_root_top;
         Value loop_332 = alg_iterable(v_units);
         (void)loop_332;
         alg_root(&loop_332, 1);
         for (int32_t at_332 = 0; at_332 < alg_iterable_count(loop_332); at_332++) {
             alg_safe_point();
-            int32_t rt_2016 = alg_root_top;
+            int32_t rt_2018 = alg_root_top;
             Value v_theunit = alg_iterable_at(loop_332, at_332);
             (void)v_theunit;
             alg_root(&v_theunit, 1);
@@ -7694,15 +7737,15 @@ static Value m_cemitter_missingname_1_string(Value v_this, Value *args, int32_t 
                 alg_root_top = rt_base;
                 return ret_333;
             }
-            alg_root_top = rt_2016;
+            alg_root_top = rt_2018;
         }
-        alg_root_top = rt_2015;
+        alg_root_top = rt_2017;
     }
-    alg_hold_top = rh_2014;
+    alg_hold_top = rh_2016;
     Value ret_334 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("Undefined variable '"), v_name)), alg_literal("'.")));
     alg_root_top = rt_base;
     return ret_334;
-    alg_hold_top = rh_2014;
+    alg_hold_top = rh_2016;
     Value ret_335 = alg_nil();
     alg_root_top = rt_base;
     return ret_335;
@@ -7717,23 +7760,23 @@ static Value m_cemitter_spelled_1_string(Value v_this, Value *args, int32_t coun
     Value v_name = alg_widen(args[0], "String");
     (void)v_name;
     alg_root(&v_name, 1);
-    int32_t rh_2017 = alg_hold_top;
+    int32_t rh_2019 = alg_hold_top;
     if (alg_truthy(alg_hold(alg_invoke(alg_property(v_this, "Locals"), "Contains", (Value[]){v_name}, 1)))) {
         Value ret_336 = alg_hold(alg_str(v_name));
         alg_root_top = rt_base;
         return ret_336;
     }
-    alg_hold_top = rh_2017;
+    alg_hold_top = rh_2019;
     if (alg_truthy(alg_hold((q_0 = alg_hold(alg_property(v_this, "Canonical")), alg_invoke(q_0, "Contains", (Value[]){alg_hold(f_foldcase(NULL, (Value[]){v_name}, 1))}, 1))))) {
         Value ret_337 = alg_hold(alg_str(alg_hold((q_1 = alg_hold(alg_property(v_this, "Canonical")), alg_invoke(q_1, "Get", (Value[]){alg_hold(f_foldcase(NULL, (Value[]){v_name}, 1))}, 1)))));
         alg_root_top = rt_base;
         return ret_337;
     }
-    alg_hold_top = rh_2017;
+    alg_hold_top = rh_2019;
     Value ret_338 = alg_hold(alg_str(v_name));
     alg_root_top = rt_base;
     return ret_338;
-    alg_hold_top = rh_2017;
+    alg_hold_top = rh_2019;
     Value ret_339 = alg_nil();
     alg_root_top = rt_base;
     return ret_339;
@@ -7747,27 +7790,27 @@ static Value m_cemitter_unreachable_1_string(Value v_this, Value *args, int32_t 
     Value v_name = alg_widen(args[0], "String");
     (void)v_name;
     alg_root(&v_name, 1);
-    int32_t rh_2018 = alg_hold_top;
+    int32_t rh_2020 = alg_hold_top;
     if (alg_truthy(alg_hold(alg_not(alg_property(v_this, "InsideNested"))))) {
         Value ret_340 = alg_nil();
         alg_root_top = rt_base;
         return ret_340;
     }
-    alg_hold_top = rh_2018;
+    alg_hold_top = rh_2020;
     if (alg_truthy(alg_hold(alg_invoke(alg_property(v_this, "Locals"), "Contains", (Value[]){v_name}, 1)))) {
         Value ret_341 = alg_nil();
         alg_root_top = rt_base;
         return ret_341;
     }
-    alg_hold_top = rh_2018;
+    alg_hold_top = rh_2020;
     if (alg_truthy(alg_hold(alg_invoke(alg_property(v_this, "Globals"), "Contains", (Value[]){v_name}, 1)))) {
         Value ret_342 = alg_nil();
         alg_root_top = rt_base;
         return ret_342;
     }
-    alg_hold_top = rh_2018;
+    alg_hold_top = rh_2020;
     (void)(alg_hold(alg_invoke(v_this, "Unsupported", (Value[]){alg_hold(alg_add(alg_hold(alg_add(alg_literal("Reading '"), v_name)), alg_literal("' from a nested function")))}, 1)));
-    alg_hold_top = rh_2018;
+    alg_hold_top = rh_2020;
     Value ret_343 = alg_nil();
     alg_root_top = rt_base;
     return ret_343;
@@ -7788,23 +7831,23 @@ static Value m_cemitter_boundvalue_3_string(Value v_this, Value *args, int32_t c
     Value v_actual = args[2];
     (void)v_actual;
     alg_root(&v_actual, 1);
-    int32_t rh_2019 = alg_hold_top;
-    if (alg_truthy(alg_hold((or_72 = alg_hold(alg_equal(alg_hold(alg_str(v_declared)), alg_literal(""))), alg_truthy(or_72) ? or_72 : alg_hold(alg_equal(alg_hold(alg_str(v_declared)), alg_literal("Any"))))))) {
+    int32_t rh_2021 = alg_hold_top;
+    if (alg_truthy(alg_hold((or_77 = alg_hold(alg_equal(alg_hold(alg_str(v_declared)), alg_literal(""))), alg_truthy(or_77) ? or_77 : alg_hold(alg_equal(alg_hold(alg_str(v_declared)), alg_literal("Any"))))))) {
         Value ret_344 = alg_hold(alg_str(v_value));
         alg_root_top = rt_base;
         return ret_344;
     }
-    alg_hold_top = rh_2019;
+    alg_hold_top = rh_2021;
     if (alg_truthy(alg_hold(alg_invoke(v_this, "Elidable", (Value[]){v_declared, v_actual}, 2)))) {
         Value ret_345 = alg_hold(alg_str(v_value));
         alg_root_top = rt_base;
         return ret_345;
     }
-    alg_hold_top = rh_2019;
+    alg_hold_top = rh_2021;
     Value ret_346 = alg_hold(alg_add(alg_hold((q_0 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("alg_widen("), alg_hold(alg_str(v_value)))), alg_literal(", "))), alg_add(q_0, alg_hold(f_quotec(NULL, (Value[]){alg_hold(alg_str(v_declared))}, 1))))), alg_char_value(41)));
     alg_root_top = rt_base;
     return ret_346;
-    alg_hold_top = rh_2019;
+    alg_hold_top = rh_2021;
     Value ret_347 = alg_nil();
     alg_root_top = rt_base;
     return ret_347;
@@ -7822,23 +7865,23 @@ static Value m_cemitter_elidable_2(Value v_this, Value *args, int32_t count) {
     Value v_actual = args[1];
     (void)v_actual;
     alg_root(&v_actual, 1);
-    int32_t rh_2020 = alg_hold_top;
-    if (alg_truthy(alg_hold((or_73 = alg_hold(alg_equal(alg_hold(alg_str(v_actual)), alg_literal(""))), alg_truthy(or_73) ? or_73 : alg_hold(alg_equal(alg_hold(alg_str(v_actual)), alg_literal("Any"))))))) {
+    int32_t rh_2022 = alg_hold_top;
+    if (alg_truthy(alg_hold((or_78 = alg_hold(alg_equal(alg_hold(alg_str(v_actual)), alg_literal(""))), alg_truthy(or_78) ? or_78 : alg_hold(alg_equal(alg_hold(alg_str(v_actual)), alg_literal("Any"))))))) {
         Value ret_348 = alg_bool(false);
         alg_root_top = rt_base;
         return ret_348;
     }
-    alg_hold_top = rh_2020;
+    alg_hold_top = rh_2022;
     if (alg_truthy(alg_hold((q_0 = alg_hold(f_foldcase(NULL, (Value[]){v_declared}, 1)), alg_not_equal(q_0, alg_hold(f_foldcase(NULL, (Value[]){v_actual}, 1))))))) {
         Value ret_349 = alg_bool(false);
         alg_root_top = rt_base;
         return ret_349;
     }
-    alg_hold_top = rh_2020;
+    alg_hold_top = rh_2022;
     Value ret_350 = alg_hold(alg_not(alg_hold(f_issubrange(NULL, (Value[]){v_declared}, 1))));
     alg_root_top = rt_base;
     return ret_350;
-    alg_hold_top = rh_2020;
+    alg_hold_top = rh_2022;
     Value ret_351 = alg_nil();
     alg_root_top = rt_base;
     return ret_351;
@@ -7853,35 +7896,35 @@ static Value m_cemitter_visitassignexpr_1_assignexpr(Value v_this, Value *args, 
     Value v_theexpr = alg_widen(args[0], "AssignExpr");
     (void)v_theexpr;
     alg_root(&v_theexpr, 1);
-    int32_t rh_2021 = alg_hold_top;
+    int32_t rh_2023 = alg_hold_top;
     Value v_name = alg_nil();
     (void)v_name;
     alg_root(&v_name, 1);
-    alg_hold_top = rh_2021;
+    alg_hold_top = rh_2023;
     (void)((v_name = alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(v_theexpr, "Name")), "Lexeme"))))));
-    alg_hold_top = rh_2021;
+    alg_hold_top = rh_2023;
     Value v_written = alg_hold((q_0 = alg_hold(alg_property(v_theexpr, "Declared")), q_1 = alg_hold(alg_invoke(v_this, "Evaluate", (Value[]){alg_hold(alg_property(v_theexpr, "Value"))}, 1)), alg_invoke(v_this, "BoundValue", (Value[]){q_0, q_1, alg_hold(alg_property(v_theexpr, "Actual"))}, 3)));
     (void)v_written;
     alg_root(&v_written, 1);
-    alg_hold_top = rh_2021;
-    if (alg_truthy(alg_hold((or_74 = alg_hold(alg_invoke(alg_property(v_this, "Captured"), "Contains", (Value[]){v_name}, 1)), alg_truthy(or_74) ? or_74 : alg_hold(alg_invoke(alg_property(v_this, "Boxed"), "Contains", (Value[]){v_name}, 1)))))) {
+    alg_hold_top = rh_2023;
+    if (alg_truthy(alg_hold((or_79 = alg_hold(alg_invoke(alg_property(v_this, "Captured"), "Contains", (Value[]){v_name}, 1)), alg_truthy(or_79) ? or_79 : alg_hold(alg_invoke(alg_property(v_this, "Boxed"), "Contains", (Value[]){v_name}, 1)))))) {
         Value ret_352 = alg_hold(alg_add(alg_hold((q_2 = alg_hold(alg_add(alg_hold(alg_add(alg_char_value(40), alg_hold(alg_invoke(v_this, "Read", (Value[]){v_name}, 1)))), alg_literal(" = "))), alg_add(q_2, v_written))), alg_char_value(41)));
         alg_root_top = rt_base;
         return ret_352;
     }
-    alg_hold_top = rh_2021;
-    if (alg_truthy(alg_hold((or_77 = alg_hold((or_76 = alg_hold((or_75 = alg_hold(alg_not_equal(alg_property(v_this, "CurrentClass"), alg_literal(""))), !alg_truthy(or_75) ? or_75 : alg_hold(alg_not(alg_hold(alg_invoke(alg_property(v_this, "Locals"), "Contains", (Value[]){v_name}, 1)))))), !alg_truthy(or_76) ? or_76 : alg_hold(alg_not(alg_hold(alg_invoke(v_this, "VisibleGlobal", (Value[]){v_name}, 1)))))), !alg_truthy(or_77) ? or_77 : alg_hold((q_3 = alg_hold(alg_property(v_this, "VisibleFields")), alg_invoke(q_3, "Contains", (Value[]){alg_hold(f_foldcase(NULL, (Value[]){v_name}, 1))}, 1))))))) {
+    alg_hold_top = rh_2023;
+    if (alg_truthy(alg_hold((or_82 = alg_hold((or_81 = alg_hold((or_80 = alg_hold(alg_not_equal(alg_property(v_this, "CurrentClass"), alg_literal(""))), !alg_truthy(or_80) ? or_80 : alg_hold(alg_not(alg_hold(alg_invoke(alg_property(v_this, "Locals"), "Contains", (Value[]){v_name}, 1)))))), !alg_truthy(or_81) ? or_81 : alg_hold(alg_not(alg_hold(alg_invoke(v_this, "VisibleGlobal", (Value[]){v_name}, 1)))))), !alg_truthy(or_82) ? or_82 : alg_hold((q_3 = alg_hold(alg_property(v_this, "VisibleFields")), alg_invoke(q_3, "Contains", (Value[]){alg_hold(f_foldcase(NULL, (Value[]){v_name}, 1))}, 1))))))) {
         Value ret_353 = alg_hold(alg_add(alg_hold((q_5 = alg_hold(alg_add(alg_hold((q_4 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("alg_set_property("), alg_hold(alg_invoke(v_this, "ThisRef", NULL, 0)))), alg_literal(", "))), alg_add(q_4, alg_hold(f_quotec(NULL, (Value[]){v_name}, 1))))), alg_literal(", "))), alg_add(q_5, v_written))), alg_char_value(41)));
         alg_root_top = rt_base;
         return ret_353;
     }
-    alg_hold_top = rh_2021;
+    alg_hold_top = rh_2023;
     (void)(alg_hold(alg_invoke(v_this, "Unreachable", (Value[]){v_name}, 1)));
-    alg_hold_top = rh_2021;
+    alg_hold_top = rh_2023;
     Value ret_354 = alg_hold((q_7 = alg_hold(v_name), alg_invoke(v_this, "Guarded", (Value[]){q_7, alg_hold(alg_add(alg_hold((q_6 = alg_hold(alg_add(alg_hold(alg_add(alg_char_value(40), alg_hold(alg_invoke(v_this, "VariableName", (Value[]){v_name}, 1)))), alg_literal(" = "))), alg_add(q_6, v_written))), alg_char_value(41)))}, 2)));
     alg_root_top = rt_base;
     return ret_354;
-    alg_hold_top = rh_2021;
+    alg_hold_top = rh_2023;
     Value ret_355 = alg_nil();
     alg_root_top = rt_base;
     return ret_355;
@@ -7895,11 +7938,11 @@ static Value m_cemitter_visitgrouping_1_groupingexpr(Value v_this, Value *args, 
     Value v_theexpr = alg_widen(args[0], "GroupingExpr");
     (void)v_theexpr;
     alg_root(&v_theexpr, 1);
-    int32_t rh_2022 = alg_hold_top;
+    int32_t rh_2024 = alg_hold_top;
     Value ret_356 = alg_hold(alg_add(alg_hold(alg_add(alg_char_value(40), alg_hold(alg_invoke(v_this, "Evaluate", (Value[]){alg_hold(alg_property(v_theexpr, "Expression"))}, 1)))), alg_char_value(41)));
     alg_root_top = rt_base;
     return ret_356;
-    alg_hold_top = rh_2022;
+    alg_hold_top = rh_2024;
     Value ret_357 = alg_nil();
     alg_root_top = rt_base;
     return ret_357;
@@ -7914,37 +7957,37 @@ static Value m_cemitter_declarestype_1_string(Value v_this, Value *args, int32_t
     Value v_name = alg_widen(args[0], "String");
     (void)v_name;
     alg_root(&v_name, 1);
-    int32_t rh_2023 = alg_hold_top;
+    int32_t rh_2025 = alg_hold_top;
     Value v_key = alg_hold(f_foldcase(NULL, (Value[]){v_name}, 1));
     (void)v_key;
     alg_root(&v_key, 1);
-    alg_hold_top = rh_2023;
+    alg_hold_top = rh_2025;
     if (alg_truthy(alg_hold(alg_invoke(alg_property(v_this, "Classes"), "Contains", (Value[]){v_key}, 1)))) {
         Value ret_358 = alg_bool(true);
         alg_root_top = rt_base;
         return ret_358;
     }
-    alg_hold_top = rh_2023;
+    alg_hold_top = rh_2025;
     if (alg_truthy(alg_hold(alg_invoke(alg_property(v_this, "Objects"), "Contains", (Value[]){v_key}, 1)))) {
         Value ret_359 = alg_bool(true);
         alg_root_top = rt_base;
         return ret_359;
     }
-    alg_hold_top = rh_2023;
+    alg_hold_top = rh_2025;
     if (alg_truthy(alg_hold(alg_greater_equal(alg_hold(f_subrangeindex(NULL, (Value[]){v_name}, 1)), alg_int(0))))) {
         Value ret_360 = alg_bool(true);
         alg_root_top = rt_base;
         return ret_360;
     }
-    alg_hold_top = rh_2023;
+    alg_hold_top = rh_2025;
     {
-        int32_t rt_2024 = alg_root_top;
+        int32_t rt_2026 = alg_root_top;
         Value loop_361 = alg_iterable(alg_property(v_this, "EnumTypes"));
         (void)loop_361;
         alg_root(&loop_361, 1);
         for (int32_t at_361 = 0; at_361 < alg_iterable_count(loop_361); at_361++) {
             alg_safe_point();
-            int32_t rt_2025 = alg_root_top;
+            int32_t rt_2027 = alg_root_top;
             Value v_declared = alg_iterable_at(loop_361, at_361);
             (void)v_declared;
             alg_root(&v_declared, 1);
@@ -7953,15 +7996,15 @@ static Value m_cemitter_declarestype_1_string(Value v_this, Value *args, int32_t
                 alg_root_top = rt_base;
                 return ret_362;
             }
-            alg_root_top = rt_2025;
+            alg_root_top = rt_2027;
         }
-        alg_root_top = rt_2024;
+        alg_root_top = rt_2026;
     }
-    alg_hold_top = rh_2023;
+    alg_hold_top = rh_2025;
     Value ret_363 = alg_bool(false);
     alg_root_top = rt_base;
     return ret_363;
-    alg_hold_top = rh_2023;
+    alg_hold_top = rh_2025;
     Value ret_364 = alg_nil();
     alg_root_top = rt_base;
     return ret_364;
@@ -7975,17 +8018,17 @@ static Value m_cemitter_resolvedkind_1_string(Value v_this, Value *args, int32_t
     Value v_name = alg_widen(args[0], "String");
     (void)v_name;
     alg_root(&v_name, 1);
-    int32_t rh_2026 = alg_hold_top;
+    int32_t rh_2028 = alg_hold_top;
     if (alg_truthy(alg_hold(alg_invoke(v_this, "DeclaresType", (Value[]){v_name}, 1)))) {
         Value ret_365 = alg_literal("");
         alg_root_top = rt_base;
         return ret_365;
     }
-    alg_hold_top = rh_2026;
+    alg_hold_top = rh_2028;
     Value ret_366 = alg_hold(alg_invoke(v_this, "BuiltinTypeName", (Value[]){v_name}, 1));
     alg_root_top = rt_base;
     return ret_366;
-    alg_hold_top = rh_2026;
+    alg_hold_top = rh_2028;
     Value ret_367 = alg_nil();
     alg_root_top = rt_base;
     return ret_367;
@@ -7999,93 +8042,93 @@ static Value m_cemitter_builtintypename_1_string(Value v_this, Value *args, int3
     Value v_name = alg_widen(args[0], "String");
     (void)v_name;
     alg_root(&v_name, 1);
-    int32_t rh_2027 = alg_hold_top;
+    int32_t rh_2029 = alg_hold_top;
     Value v_key = alg_hold(f_foldcase(NULL, (Value[]){v_name}, 1));
     (void)v_key;
     alg_root(&v_key, 1);
-    alg_hold_top = rh_2027;
+    alg_hold_top = rh_2029;
     if (alg_truthy(alg_hold(alg_equal(v_key, alg_literal("boolean"))))) {
         Value ret_368 = alg_literal("ALG_KIND_BOOLEAN");
         alg_root_top = rt_base;
         return ret_368;
     }
-    alg_hold_top = rh_2027;
+    alg_hold_top = rh_2029;
     if (alg_truthy(alg_hold(alg_equal(v_key, alg_literal("integer"))))) {
         Value ret_369 = alg_literal("ALG_KIND_INTEGER");
         alg_root_top = rt_base;
         return ret_369;
     }
-    alg_hold_top = rh_2027;
+    alg_hold_top = rh_2029;
     if (alg_truthy(alg_hold(alg_equal(v_key, alg_literal("double"))))) {
         Value ret_370 = alg_literal("ALG_KIND_DOUBLE");
         alg_root_top = rt_base;
         return ret_370;
     }
-    alg_hold_top = rh_2027;
+    alg_hold_top = rh_2029;
     if (alg_truthy(alg_hold(alg_equal(v_key, alg_literal("string"))))) {
         Value ret_371 = alg_literal("ALG_KIND_STRING");
         alg_root_top = rt_base;
         return ret_371;
     }
-    alg_hold_top = rh_2027;
+    alg_hold_top = rh_2029;
     if (alg_truthy(alg_hold(alg_equal(v_key, alg_literal("char"))))) {
         Value ret_372 = alg_literal("ALG_KIND_CHAR");
         alg_root_top = rt_base;
         return ret_372;
     }
-    alg_hold_top = rh_2027;
+    alg_hold_top = rh_2029;
     if (alg_truthy(alg_hold(alg_equal(v_key, alg_literal("pointer"))))) {
         Value ret_373 = alg_literal("ALG_KIND_POINTER");
         alg_root_top = rt_base;
         return ret_373;
     }
-    alg_hold_top = rh_2027;
+    alg_hold_top = rh_2029;
     if (alg_truthy(alg_hold(alg_equal(v_key, alg_literal("list"))))) {
         Value ret_374 = alg_literal("ALG_KIND_LIST");
         alg_root_top = rt_base;
         return ret_374;
     }
-    alg_hold_top = rh_2027;
+    alg_hold_top = rh_2029;
     if (alg_truthy(alg_hold(alg_equal(v_key, alg_literal("set"))))) {
         Value ret_375 = alg_literal("ALG_KIND_SET");
         alg_root_top = rt_base;
         return ret_375;
     }
-    alg_hold_top = rh_2027;
+    alg_hold_top = rh_2029;
     if (alg_truthy(alg_hold(alg_equal(v_key, alg_literal("stack"))))) {
         Value ret_376 = alg_literal("ALG_KIND_STACK");
         alg_root_top = rt_base;
         return ret_376;
     }
-    alg_hold_top = rh_2027;
+    alg_hold_top = rh_2029;
     if (alg_truthy(alg_hold(alg_equal(v_key, alg_literal("array"))))) {
         Value ret_377 = alg_literal("ALG_KIND_ARRAY");
         alg_root_top = rt_base;
         return ret_377;
     }
-    alg_hold_top = rh_2027;
+    alg_hold_top = rh_2029;
     if (alg_truthy(alg_hold(alg_equal(v_key, alg_literal("map"))))) {
         Value ret_378 = alg_literal("ALG_KIND_MAP");
         alg_root_top = rt_base;
         return ret_378;
     }
-    alg_hold_top = rh_2027;
+    alg_hold_top = rh_2029;
     if (alg_truthy(alg_hold(alg_equal(v_key, alg_literal("textfile"))))) {
         Value ret_379 = alg_literal("ALG_KIND_TEXTFILE");
         alg_root_top = rt_base;
         return ret_379;
     }
-    alg_hold_top = rh_2027;
+    alg_hold_top = rh_2029;
     if (alg_truthy(alg_hold(alg_equal(v_key, alg_literal("buffer"))))) {
         Value ret_380 = alg_literal("ALG_KIND_BUFFER");
         alg_root_top = rt_base;
         return ret_380;
     }
-    alg_hold_top = rh_2027;
+    alg_hold_top = rh_2029;
     Value ret_381 = alg_literal("");
     alg_root_top = rt_base;
     return ret_381;
-    alg_hold_top = rh_2027;
+    alg_hold_top = rh_2029;
     Value ret_382 = alg_nil();
     alg_root_top = rt_base;
     return ret_382;
@@ -8100,61 +8143,61 @@ static Value m_cemitter_resolvedclass_1_string(Value v_this, Value *args, int32_
     Value v_name = alg_widen(args[0], "String");
     (void)v_name;
     alg_root(&v_name, 1);
-    int32_t rh_2028 = alg_hold_top;
+    int32_t rh_2030 = alg_hold_top;
     Value v_key = alg_hold(f_foldcase(NULL, (Value[]){v_name}, 1));
     (void)v_key;
     alg_root(&v_key, 1);
-    alg_hold_top = rh_2028;
+    alg_hold_top = rh_2030;
     if (alg_truthy(alg_hold(alg_not(alg_hold(alg_invoke(alg_property(v_this, "Classes"), "Contains", (Value[]){v_key}, 1)))))) {
         Value ret_383 = alg_literal("");
         alg_root_top = rt_base;
         return ret_383;
     }
-    alg_hold_top = rh_2028;
+    alg_hold_top = rh_2030;
     if (alg_truthy(alg_hold(alg_not(alg_hold(alg_invoke(alg_property(v_this, "VisibleClasses"), "Contains", (Value[]){v_key}, 1)))))) {
         Value ret_384 = alg_literal("");
         alg_root_top = rt_base;
         return ret_384;
     }
-    alg_hold_top = rh_2028;
+    alg_hold_top = rh_2030;
     if (alg_truthy(alg_hold(alg_not_equal(alg_hold(alg_invoke(v_this, "BuiltinTypeName", (Value[]){v_name}, 1)), alg_literal(""))))) {
         Value ret_385 = alg_literal("");
         alg_root_top = rt_base;
         return ret_385;
     }
-    alg_hold_top = rh_2028;
+    alg_hold_top = rh_2030;
     if (alg_truthy(alg_hold(alg_not(alg_hold(alg_invoke(alg_property(v_this, "ClassCounts"), "Contains", (Value[]){v_key}, 1)))))) {
         Value ret_386 = alg_literal("");
         alg_root_top = rt_base;
         return ret_386;
     }
-    alg_hold_top = rh_2028;
+    alg_hold_top = rh_2030;
     if (alg_truthy(alg_hold(alg_not_equal((alg_hold(alg_cast_kind(alg_invoke(alg_property(v_this, "ClassCounts"), "Get", (Value[]){v_key}, 1), ALG_KIND_INTEGER, "Integer"))), alg_int(1))))) {
         Value ret_387 = alg_literal("");
         alg_root_top = rt_base;
         return ret_387;
     }
-    alg_hold_top = rh_2028;
+    alg_hold_top = rh_2030;
     if (alg_truthy(alg_hold(alg_invoke(alg_property(v_this, "Objects"), "Contains", (Value[]){v_key}, 1)))) {
         Value ret_388 = alg_literal("");
         alg_root_top = rt_base;
         return ret_388;
     }
-    alg_hold_top = rh_2028;
+    alg_hold_top = rh_2030;
     if (alg_truthy(alg_hold(alg_greater_equal(alg_hold(f_subrangeindex(NULL, (Value[]){v_name}, 1)), alg_int(0))))) {
         Value ret_389 = alg_literal("");
         alg_root_top = rt_base;
         return ret_389;
     }
-    alg_hold_top = rh_2028;
+    alg_hold_top = rh_2030;
     {
-        int32_t rt_2029 = alg_root_top;
+        int32_t rt_2031 = alg_root_top;
         Value loop_390 = alg_iterable(alg_property(v_this, "EnumTypes"));
         (void)loop_390;
         alg_root(&loop_390, 1);
         for (int32_t at_390 = 0; at_390 < alg_iterable_count(loop_390); at_390++) {
             alg_safe_point();
-            int32_t rt_2030 = alg_root_top;
+            int32_t rt_2032 = alg_root_top;
             Value v_declared = alg_iterable_at(loop_390, at_390);
             (void)v_declared;
             alg_root(&v_declared, 1);
@@ -8163,15 +8206,15 @@ static Value m_cemitter_resolvedclass_1_string(Value v_this, Value *args, int32_
                 alg_root_top = rt_base;
                 return ret_391;
             }
-            alg_root_top = rt_2030;
+            alg_root_top = rt_2032;
         }
-        alg_root_top = rt_2029;
+        alg_root_top = rt_2031;
     }
-    alg_hold_top = rh_2028;
+    alg_hold_top = rh_2030;
     Value ret_392 = alg_hold(alg_invoke(v_this, "ClassHandle", (Value[]){alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(alg_hold(alg_invoke(alg_property(v_this, "Classes"), "Get", (Value[]){v_key}, 1)), "Name")), "Lexeme"))))}, 1));
     alg_root_top = rt_base;
     return ret_392;
-    alg_hold_top = rh_2028;
+    alg_hold_top = rh_2030;
     Value ret_393 = alg_nil();
     alg_root_top = rt_base;
     return ret_393;
@@ -8186,41 +8229,41 @@ static Value m_cemitter_visitisexpr_1_isexpr(Value v_this, Value *args, int32_t 
     Value v_theexpr = alg_widen(args[0], "IsExpr");
     (void)v_theexpr;
     alg_root(&v_theexpr, 1);
-    int32_t rh_2031 = alg_hold_top;
+    int32_t rh_2033 = alg_hold_top;
     Value v_written = alg_nil();
     (void)v_written;
     alg_root(&v_written, 1);
-    alg_hold_top = rh_2031;
+    alg_hold_top = rh_2033;
     Value v_kind = alg_nil();
     (void)v_kind;
     alg_root(&v_kind, 1);
-    alg_hold_top = rh_2031;
+    alg_hold_top = rh_2033;
     Value v_handle = alg_nil();
     (void)v_handle;
     alg_root(&v_handle, 1);
-    alg_hold_top = rh_2031;
+    alg_hold_top = rh_2033;
     (void)((v_written = alg_hold(f_canonicaltype(NULL, (Value[]){alg_hold(alg_property(alg_hold(alg_property(v_theexpr, "TypeName")), "Lexeme"))}, 1))));
-    alg_hold_top = rh_2031;
+    alg_hold_top = rh_2033;
     (void)((v_kind = alg_hold(alg_invoke(v_this, "ResolvedKind", (Value[]){v_written}, 1))));
-    alg_hold_top = rh_2031;
+    alg_hold_top = rh_2033;
     if (alg_truthy(alg_hold(alg_not_equal(v_kind, alg_literal(""))))) {
         Value ret_394 = alg_hold(alg_add(alg_hold((q_0 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("alg_is_kind("), alg_hold(alg_invoke(v_this, "Evaluate", (Value[]){alg_hold(alg_property(v_theexpr, "Obj"))}, 1)))), alg_literal(", "))), alg_add(q_0, v_kind))), alg_char_value(41)));
         alg_root_top = rt_base;
         return ret_394;
     }
-    alg_hold_top = rh_2031;
+    alg_hold_top = rh_2033;
     (void)((v_handle = alg_hold(alg_invoke(v_this, "ResolvedClass", (Value[]){v_written}, 1))));
-    alg_hold_top = rh_2031;
+    alg_hold_top = rh_2033;
     if (alg_truthy(alg_hold(alg_not_equal(v_handle, alg_literal(""))))) {
         Value ret_395 = alg_hold(alg_add(alg_hold((q_1 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("alg_is_class("), alg_hold(alg_invoke(v_this, "Evaluate", (Value[]){alg_hold(alg_property(v_theexpr, "Obj"))}, 1)))), alg_literal(", "))), alg_add(q_1, v_handle))), alg_char_value(41)));
         alg_root_top = rt_base;
         return ret_395;
     }
-    alg_hold_top = rh_2031;
+    alg_hold_top = rh_2033;
     Value ret_396 = alg_hold(alg_add(alg_hold((q_2 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("alg_is("), alg_hold(alg_invoke(v_this, "Evaluate", (Value[]){alg_hold(alg_property(v_theexpr, "Obj"))}, 1)))), alg_literal(", "))), alg_add(q_2, alg_hold(f_quotec(NULL, (Value[]){v_written}, 1))))), alg_char_value(41)));
     alg_root_top = rt_base;
     return ret_396;
-    alg_hold_top = rh_2031;
+    alg_hold_top = rh_2033;
     Value ret_397 = alg_nil();
     alg_root_top = rt_base;
     return ret_397;
@@ -8235,13 +8278,13 @@ static Value m_cemitter_visitunary_1_unaryexpr(Value v_this, Value *args, int32_
     Value v_theexpr = alg_widen(args[0], "UnaryExpr");
     (void)v_theexpr;
     alg_root(&v_theexpr, 1);
-    int32_t rh_2032 = alg_hold_top;
+    int32_t rh_2034 = alg_hold_top;
     Value v_operand = alg_nil();
     (void)v_operand;
     alg_root(&v_operand, 1);
-    alg_hold_top = rh_2032;
+    alg_hold_top = rh_2034;
     (void)((v_operand = alg_hold(alg_invoke(v_this, "Evaluate", (Value[]){alg_hold(alg_property(v_theexpr, "Right"))}, 1))));
-    alg_hold_top = rh_2032;
+    alg_hold_top = rh_2034;
     if (alg_truthy(alg_hold((q_0 = alg_hold(alg_property(alg_hold(alg_property(v_theexpr, "Op")), "TypeOfToken")), alg_equal(q_0, e_tokentype_tokenVminus))))) {
         Value ret_398 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("alg_negate("), v_operand)), alg_char_value(41)));
         alg_root_top = rt_base;
@@ -8259,9 +8302,9 @@ static Value m_cemitter_visitunary_1_unaryexpr(Value v_this, Value *args, int32_
             }
         }
     }
-    alg_hold_top = rh_2032;
+    alg_hold_top = rh_2034;
     (void)(alg_hold(alg_invoke(v_this, "Unsupported", (Value[]){alg_hold(alg_add(alg_hold(alg_add(alg_literal("Unary '"), alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(v_theexpr, "Op")), "Lexeme")))))), alg_char_value(39)))}, 1)));
-    alg_hold_top = rh_2032;
+    alg_hold_top = rh_2034;
     Value ret_401 = alg_nil();
     alg_root_top = rt_base;
     return ret_401;
@@ -8276,25 +8319,25 @@ static Value m_cemitter_visitbinary_1_binaryexpr(Value v_this, Value *args, int3
     Value v_theexpr = alg_widen(args[0], "BinaryExpr");
     (void)v_theexpr;
     alg_root(&v_theexpr, 1);
-    int32_t rh_2033 = alg_hold_top;
+    int32_t rh_2035 = alg_hold_top;
     Value v_left = alg_nil();
     (void)v_left;
     alg_root(&v_left, 1);
-    alg_hold_top = rh_2033;
+    alg_hold_top = rh_2035;
     Value v_right = alg_nil();
     (void)v_right;
     alg_root(&v_right, 1);
-    alg_hold_top = rh_2033;
+    alg_hold_top = rh_2035;
     Value v_call = alg_nil();
     (void)v_call;
     alg_root(&v_call, 1);
-    alg_hold_top = rh_2033;
+    alg_hold_top = rh_2035;
     (void)((v_left = alg_hold(alg_invoke(v_this, "Evaluate", (Value[]){alg_hold(alg_property(v_theexpr, "Left"))}, 1))));
-    alg_hold_top = rh_2033;
+    alg_hold_top = rh_2035;
     (void)((v_right = alg_hold(alg_invoke(v_this, "Evaluate", (Value[]){alg_hold(alg_property(v_theexpr, "Right"))}, 1))));
-    alg_hold_top = rh_2033;
+    alg_hold_top = rh_2035;
     (void)((v_call = alg_literal("")));
-    alg_hold_top = rh_2033;
+    alg_hold_top = rh_2035;
     if (alg_truthy(alg_hold((q_0 = alg_hold(alg_property(alg_hold(alg_property(v_theexpr, "Op")), "TypeOfToken")), alg_equal(q_0, e_tokentype_tokenVplus))))) {
         (void)((v_call = alg_literal("alg_add")));
     } else {
@@ -8366,19 +8409,19 @@ static Value m_cemitter_visitbinary_1_binaryexpr(Value v_this, Value *args, int3
             }
         }
     }
-    alg_hold_top = rh_2033;
+    alg_hold_top = rh_2035;
     if (alg_truthy(alg_hold(alg_equal(v_call, alg_literal(""))))) {
         (void)(alg_hold(alg_invoke(v_this, "Unsupported", (Value[]){alg_hold(alg_add(alg_hold(alg_add(alg_literal("Binary '"), alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(v_theexpr, "Op")), "Lexeme")))))), alg_char_value(39)))}, 1)));
     }
-    alg_hold_top = rh_2033;
+    alg_hold_top = rh_2035;
     Value v_order = alg_hold((q_19 = alg_hold((q_18 = alg_hold(alg_property(v_theexpr, "Left")), alg_list_keep(alg_list_keep(alg_hold(alg_list()), q_18), alg_hold(alg_property(v_theexpr, "Right"))))), alg_invoke(v_this, "InOrder", (Value[]){q_19, alg_hold(alg_list_keep(alg_list_keep(alg_hold(alg_list()), v_left), v_right))}, 2)));
     (void)v_order;
     alg_root(&v_order, 1);
-    alg_hold_top = rh_2033;
+    alg_hold_top = rh_2035;
     Value ret_402 = alg_hold((q_22 = alg_hold(v_order), alg_invoke(v_this, "Sequenced", (Value[]){q_22, alg_hold(alg_add(alg_hold((q_21 = alg_hold(alg_add(alg_hold((q_20 = alg_hold(alg_add(v_call, alg_char_value(40))), alg_add(q_20, alg_hold(alg_str(alg_hold(alg_subscript_get(v_order, alg_int(1)))))))), alg_literal(", "))), alg_add(q_21, alg_hold(alg_str(alg_hold(alg_subscript_get(v_order, alg_int(2)))))))), alg_char_value(41)))}, 2)));
     alg_root_top = rt_base;
     return ret_402;
-    alg_hold_top = rh_2033;
+    alg_hold_top = rh_2035;
     Value ret_403 = alg_nil();
     alg_root_top = rt_base;
     return ret_403;
@@ -8392,49 +8435,49 @@ static Value m_cemitter_builtincounts_1_string(Value v_this, Value *args, int32_
     Value v_name = alg_widen(args[0], "String");
     (void)v_name;
     alg_root(&v_name, 1);
-    int32_t rh_2034 = alg_hold_top;
+    int32_t rh_2036 = alg_hold_top;
     Value v_counts = alg_nil();
     (void)v_counts;
     alg_root(&v_counts, 1);
-    alg_hold_top = rh_2034;
+    alg_hold_top = rh_2036;
     (void)((v_counts = alg_hold(alg_list())));
-    alg_hold_top = rh_2034;
+    alg_hold_top = rh_2036;
     {
-        int32_t rt_2035 = alg_root_top;
-        int32_t rh_2036 = alg_hold_top;
+        int32_t rt_2037 = alg_root_top;
+        int32_t rh_2038 = alg_hold_top;
         Value v_k = alg_int(0);
         (void)v_k;
         alg_root(&v_k, 1);
-        alg_hold_top = rh_2036;
+        alg_hold_top = rh_2038;
         {
-            int32_t rh_2037 = alg_hold_top;
-            for (; (alg_hold_top = rh_2037, alg_truthy(alg_hold(alg_less_equal(v_k, alg_int(3))))); (alg_hold_top = rh_2037, (v_k = alg_hold(alg_add(v_k, alg_int(1)))))) {
+            int32_t rh_2039 = alg_hold_top;
+            for (; (alg_hold_top = rh_2039, alg_truthy(alg_hold(alg_less_equal(v_k, alg_int(3))))); (alg_hold_top = rh_2039, (v_k = alg_hold(alg_add(v_k, alg_int(1)))))) {
                 alg_safe_point();
                 {
-                    int32_t rt_2038 = alg_root_top;
-                    int32_t rh_2039 = alg_hold_top;
+                    int32_t rt_2040 = alg_root_top;
+                    int32_t rh_2041 = alg_hold_top;
                     Value v_probe = alg_hold(alg_list());
                     (void)v_probe;
                     alg_root(&v_probe, 1);
-                    alg_hold_top = rh_2039;
+                    alg_hold_top = rh_2041;
                     {
-                        int32_t rt_2040 = alg_root_top;
-                        int32_t rh_2041 = alg_hold_top;
+                        int32_t rt_2042 = alg_root_top;
+                        int32_t rh_2043 = alg_hold_top;
                         Value v_i = alg_int(0);
                         (void)v_i;
                         alg_root(&v_i, 1);
-                        alg_hold_top = rh_2041;
+                        alg_hold_top = rh_2043;
                         {
-                            int32_t rh_2042 = alg_hold_top;
-                            for (; (alg_hold_top = rh_2042, alg_truthy(alg_hold(alg_less(v_i, v_k)))); (alg_hold_top = rh_2042, (v_i = alg_hold(alg_add(v_i, alg_int(1)))))) {
+                            int32_t rh_2044 = alg_hold_top;
+                            for (; (alg_hold_top = rh_2044, alg_truthy(alg_hold(alg_less(v_i, v_k)))); (alg_hold_top = rh_2044, (v_i = alg_hold(alg_add(v_i, alg_int(1)))))) {
                                 alg_safe_point();
                                 (void)(alg_hold(alg_invoke(v_probe, "Add", (Value[]){alg_char_value(48)}, 1)));
                             }
                         }
-                        alg_hold_top = rh_2041;
-                        alg_root_top = rt_2040;
+                        alg_hold_top = rh_2043;
+                        alg_root_top = rt_2042;
                     }
-                    alg_hold_top = rh_2039;
+                    alg_hold_top = rh_2041;
                     if (alg_truthy(alg_hold(alg_not_equal(alg_hold(alg_invoke(v_this, "Builtin", (Value[]){v_name, v_k}, 2)), alg_literal(""))))) {
                         (void)(alg_hold(alg_invoke(v_counts, "Add", (Value[]){v_k}, 1)));
                     } else {
@@ -8442,19 +8485,19 @@ static Value m_cemitter_builtincounts_1_string(Value v_this, Value *args, int32_
                             (void)(alg_hold(alg_invoke(v_counts, "Add", (Value[]){v_k}, 1)));
                         }
                     }
-                    alg_hold_top = rh_2039;
-                    alg_root_top = rt_2038;
+                    alg_hold_top = rh_2041;
+                    alg_root_top = rt_2040;
                 }
             }
         }
-        alg_hold_top = rh_2036;
-        alg_root_top = rt_2035;
+        alg_hold_top = rh_2038;
+        alg_root_top = rt_2037;
     }
-    alg_hold_top = rh_2034;
+    alg_hold_top = rh_2036;
     Value ret_404 = v_counts;
     alg_root_top = rt_base;
     return ret_404;
-    alg_hold_top = rh_2034;
+    alg_hold_top = rh_2036;
     Value ret_405 = alg_nil();
     alg_root_top = rt_base;
     return ret_405;
@@ -8472,51 +8515,51 @@ static Value m_cemitter_countsmessage_2_list_integer(Value v_this, Value *args, 
     Value v_got = alg_widen(args[1], "Integer");
     (void)v_got;
     alg_root(&v_got, 1);
-    int32_t rh_2043 = alg_hold_top;
+    int32_t rh_2045 = alg_hold_top;
     Value v_expected = alg_nil();
     (void)v_expected;
     alg_root(&v_expected, 1);
-    alg_hold_top = rh_2043;
+    alg_hold_top = rh_2045;
     (void)((v_expected = alg_literal("")));
-    alg_hold_top = rh_2043;
+    alg_hold_top = rh_2045;
     {
-        int32_t rt_2044 = alg_root_top;
-        int32_t rh_2045 = alg_hold_top;
+        int32_t rt_2046 = alg_root_top;
+        int32_t rh_2047 = alg_hold_top;
         Value v_i = alg_int(0);
         (void)v_i;
         alg_root(&v_i, 1);
-        alg_hold_top = rh_2045;
+        alg_hold_top = rh_2047;
         {
-            int32_t rh_2046 = alg_hold_top;
-            for (; (alg_hold_top = rh_2046, alg_truthy(alg_hold((q_0 = alg_hold(v_i), alg_less(q_0, alg_hold(alg_property(v_counts, "Length"))))))); (alg_hold_top = rh_2046, (v_i = alg_hold(alg_add(v_i, alg_int(1)))))) {
+            int32_t rh_2048 = alg_hold_top;
+            for (; (alg_hold_top = rh_2048, alg_truthy(alg_hold((q_0 = alg_hold(v_i), alg_less(q_0, alg_hold(alg_property(v_counts, "Length"))))))); (alg_hold_top = rh_2048, (v_i = alg_hold(alg_add(v_i, alg_int(1)))))) {
                 alg_safe_point();
                 {
-                    int32_t rh_2047 = alg_hold_top;
+                    int32_t rh_2049 = alg_hold_top;
                     if (alg_truthy(alg_hold(alg_greater(v_i, alg_int(0))))) {
                         {
-                            int32_t rh_2048 = alg_hold_top;
+                            int32_t rh_2050 = alg_hold_top;
                             if (alg_truthy(alg_hold((q_1 = alg_hold(v_i), alg_equal(q_1, alg_hold(alg_subtract(alg_hold(alg_property(v_counts, "Length")), alg_int(1)))))))) {
                                 (void)((v_expected = alg_hold(alg_add(v_expected, alg_literal(" or ")))));
                             } else {
                                 (void)((v_expected = alg_hold(alg_add(v_expected, alg_literal(", ")))));
                             }
-                            alg_hold_top = rh_2048;
+                            alg_hold_top = rh_2050;
                         }
                     }
-                    alg_hold_top = rh_2047;
+                    alg_hold_top = rh_2049;
                     (void)((v_expected = alg_hold((q_2 = alg_hold(v_expected), alg_add(q_2, alg_hold(alg_str(alg_hold(alg_subscript_get(v_counts, v_i)))))))));
-                    alg_hold_top = rh_2047;
+                    alg_hold_top = rh_2049;
                 }
             }
         }
-        alg_hold_top = rh_2045;
-        alg_root_top = rt_2044;
+        alg_hold_top = rh_2047;
+        alg_root_top = rt_2046;
     }
-    alg_hold_top = rh_2043;
+    alg_hold_top = rh_2045;
     Value ret_406 = alg_hold(alg_add(alg_hold((q_3 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("Expected "), v_expected)), alg_literal(" arguments but got "))), alg_add(q_3, alg_hold(alg_str(v_got))))), alg_char_value(46)));
     alg_root_top = rt_base;
     return ret_406;
-    alg_hold_top = rh_2043;
+    alg_hold_top = rh_2045;
     Value ret_407 = alg_nil();
     alg_root_top = rt_base;
     return ret_407;
@@ -8531,51 +8574,51 @@ static Value m_cemitter_countsphrase_1_list(Value v_this, Value *args, int32_t c
     Value v_counts = alg_widen(args[0], "List");
     (void)v_counts;
     alg_root(&v_counts, 1);
-    int32_t rh_2049 = alg_hold_top;
+    int32_t rh_2051 = alg_hold_top;
     Value v_expected = alg_nil();
     (void)v_expected;
     alg_root(&v_expected, 1);
-    alg_hold_top = rh_2049;
+    alg_hold_top = rh_2051;
     (void)((v_expected = alg_literal("")));
-    alg_hold_top = rh_2049;
+    alg_hold_top = rh_2051;
     {
-        int32_t rt_2050 = alg_root_top;
-        int32_t rh_2051 = alg_hold_top;
+        int32_t rt_2052 = alg_root_top;
+        int32_t rh_2053 = alg_hold_top;
         Value v_i = alg_int(0);
         (void)v_i;
         alg_root(&v_i, 1);
-        alg_hold_top = rh_2051;
+        alg_hold_top = rh_2053;
         {
-            int32_t rh_2052 = alg_hold_top;
-            for (; (alg_hold_top = rh_2052, alg_truthy(alg_hold((q_0 = alg_hold(v_i), alg_less(q_0, alg_hold(alg_property(v_counts, "Length"))))))); (alg_hold_top = rh_2052, (v_i = alg_hold(alg_add(v_i, alg_int(1)))))) {
+            int32_t rh_2054 = alg_hold_top;
+            for (; (alg_hold_top = rh_2054, alg_truthy(alg_hold((q_0 = alg_hold(v_i), alg_less(q_0, alg_hold(alg_property(v_counts, "Length"))))))); (alg_hold_top = rh_2054, (v_i = alg_hold(alg_add(v_i, alg_int(1)))))) {
                 alg_safe_point();
                 {
-                    int32_t rh_2053 = alg_hold_top;
+                    int32_t rh_2055 = alg_hold_top;
                     if (alg_truthy(alg_hold(alg_greater(v_i, alg_int(0))))) {
                         {
-                            int32_t rh_2054 = alg_hold_top;
+                            int32_t rh_2056 = alg_hold_top;
                             if (alg_truthy(alg_hold((q_1 = alg_hold(v_i), alg_equal(q_1, alg_hold(alg_subtract(alg_hold(alg_property(v_counts, "Length")), alg_int(1)))))))) {
                                 (void)((v_expected = alg_hold(alg_add(v_expected, alg_literal(" or ")))));
                             } else {
                                 (void)((v_expected = alg_hold(alg_add(v_expected, alg_literal(", ")))));
                             }
-                            alg_hold_top = rh_2054;
+                            alg_hold_top = rh_2056;
                         }
                     }
-                    alg_hold_top = rh_2053;
+                    alg_hold_top = rh_2055;
                     (void)((v_expected = alg_hold((q_2 = alg_hold(v_expected), alg_add(q_2, alg_hold(alg_str(alg_hold(alg_subscript_get(v_counts, v_i)))))))));
-                    alg_hold_top = rh_2053;
+                    alg_hold_top = rh_2055;
                 }
             }
         }
-        alg_hold_top = rh_2051;
-        alg_root_top = rt_2050;
+        alg_hold_top = rh_2053;
+        alg_root_top = rt_2052;
     }
-    alg_hold_top = rh_2049;
+    alg_hold_top = rh_2051;
     Value ret_408 = v_expected;
     alg_root_top = rt_base;
     return ret_408;
-    alg_hold_top = rh_2049;
+    alg_hold_top = rh_2051;
     Value ret_409 = alg_nil();
     alg_root_top = rt_base;
     return ret_409;
@@ -8592,21 +8635,21 @@ static Value m_cemitter_renamesof_2_string_string(Value v_this, Value *args, int
     Value v_name = alg_widen(args[1], "String");
     (void)v_name;
     alg_root(&v_name, 1);
-    int32_t rh_2055 = alg_hold_top;
+    int32_t rh_2057 = alg_hold_top;
     Value v_only = alg_nil();
     (void)v_only;
     alg_root(&v_only, 1);
-    alg_hold_top = rh_2055;
+    alg_hold_top = rh_2057;
     (void)((v_only = alg_hold(alg_map())));
-    alg_hold_top = rh_2055;
+    alg_hold_top = rh_2057;
     if (alg_truthy(alg_hold(alg_invoke(alg_property(v_this, "Renamed"), "Contains", (Value[]){v_name}, 1)))) {
         (void)(alg_hold(alg_invoke(v_only, "Put", (Value[]){v_name, v_unit}, 2)));
     }
-    alg_hold_top = rh_2055;
+    alg_hold_top = rh_2057;
     Value ret_410 = v_only;
     alg_root_top = rt_base;
     return ret_410;
-    alg_hold_top = rh_2055;
+    alg_hold_top = rh_2057;
     Value ret_411 = alg_nil();
     alg_root_top = rt_base;
     return ret_411;
@@ -8627,21 +8670,21 @@ static Value m_cemitter_markambiguousimport_3_string_string_string(Value v_this,
     Value v_second = alg_widen(args[2], "String");
     (void)v_second;
     alg_root(&v_second, 1);
-    int32_t rh_2056 = alg_hold_top;
+    int32_t rh_2058 = alg_hold_top;
     if (alg_truthy(alg_hold(alg_not(alg_hold(alg_invoke(alg_property(v_this, "AmbiguousImports"), "Contains", (Value[]){v_name}, 1)))))) {
         {
-            int32_t rh_2057 = alg_hold_top;
+            int32_t rh_2059 = alg_hold_top;
             (void)(alg_hold((q_1 = alg_hold(alg_property(v_this, "AmbiguousImports")), q_2 = alg_hold(v_name), alg_invoke(q_1, "Put", (Value[]){q_2, alg_hold((q_0 = alg_hold(alg_add(v_first, alg_literal(" or "))), alg_add(q_0, v_second)))}, 2))));
-            alg_hold_top = rh_2057;
+            alg_hold_top = rh_2059;
             Value ret_412 = alg_nil();
             alg_root_top = rt_base;
             return ret_412;
-            alg_hold_top = rh_2057;
+            alg_hold_top = rh_2059;
         }
     }
-    alg_hold_top = rh_2056;
+    alg_hold_top = rh_2058;
     (void)(alg_hold((q_4 = alg_hold(alg_property(v_this, "AmbiguousImports")), q_5 = alg_hold(v_name), alg_invoke(q_4, "Put", (Value[]){q_5, alg_hold((q_3 = alg_hold(alg_add(alg_hold(alg_str(alg_hold(alg_invoke(alg_property(v_this, "AmbiguousImports"), "Get", (Value[]){v_name}, 1)))), alg_literal(" or "))), alg_add(q_3, v_second)))}, 2))));
-    alg_hold_top = rh_2056;
+    alg_hold_top = rh_2058;
     Value ret_413 = alg_nil();
     alg_root_top = rt_base;
     return ret_413;
@@ -8662,21 +8705,21 @@ static Value m_cemitter_markambiguousmember_3_string_string_string(Value v_this,
     Value v_second = alg_widen(args[2], "String");
     (void)v_second;
     alg_root(&v_second, 1);
-    int32_t rh_2058 = alg_hold_top;
+    int32_t rh_2060 = alg_hold_top;
     if (alg_truthy(alg_hold(alg_not(alg_hold(alg_invoke(alg_property(v_this, "AmbiguousMembers"), "Contains", (Value[]){v_member}, 1)))))) {
         {
-            int32_t rh_2059 = alg_hold_top;
+            int32_t rh_2061 = alg_hold_top;
             (void)(alg_hold((q_1 = alg_hold(alg_property(v_this, "AmbiguousMembers")), q_2 = alg_hold(v_member), alg_invoke(q_1, "Put", (Value[]){q_2, alg_hold((q_0 = alg_hold(alg_add(v_first, alg_literal(" or "))), alg_add(q_0, v_second)))}, 2))));
-            alg_hold_top = rh_2059;
+            alg_hold_top = rh_2061;
             Value ret_414 = alg_nil();
             alg_root_top = rt_base;
             return ret_414;
-            alg_hold_top = rh_2059;
+            alg_hold_top = rh_2061;
         }
     }
-    alg_hold_top = rh_2058;
+    alg_hold_top = rh_2060;
     (void)(alg_hold((q_4 = alg_hold(alg_property(v_this, "AmbiguousMembers")), q_5 = alg_hold(v_member), alg_invoke(q_4, "Put", (Value[]){q_5, alg_hold((q_3 = alg_hold(alg_add(alg_hold(alg_str(alg_hold(alg_invoke(alg_property(v_this, "AmbiguousMembers"), "Get", (Value[]){v_member}, 1)))), alg_literal(" or "))), alg_add(q_3, v_second)))}, 2))));
-    alg_hold_top = rh_2058;
+    alg_hold_top = rh_2060;
     Value ret_415 = alg_nil();
     alg_root_top = rt_base;
     return ret_415;
@@ -8694,11 +8737,11 @@ static Value m_cemitter_ambiguousmessage_2_string_string(Value v_this, Value *ar
     Value v_owners = alg_widen(args[1], "String");
     (void)v_owners;
     alg_root(&v_owners, 1);
-    int32_t rh_2060 = alg_hold_top;
+    int32_t rh_2062 = alg_hold_top;
     Value ret_416 = alg_hold(alg_add(alg_hold((q_0 = alg_hold(alg_add(alg_hold(alg_add(alg_char_value(39), v_written)), alg_literal("' is ambiguous: "))), alg_add(q_0, v_owners))), alg_char_value(46)));
     alg_root_top = rt_base;
     return ret_416;
-    alg_hold_top = rh_2060;
+    alg_hold_top = rh_2062;
     Value ret_417 = alg_nil();
     alg_root_top = rt_base;
     return ret_417;
@@ -8712,17 +8755,17 @@ static Value m_cemitter_isassertion_1_string(Value v_this, Value *args, int32_t 
     Value v_name = alg_widen(args[0], "String");
     (void)v_name;
     alg_root(&v_name, 1);
-    int32_t rh_2061 = alg_hold_top;
+    int32_t rh_2063 = alg_hold_top;
     Value v_folded = alg_nil();
     (void)v_folded;
     alg_root(&v_folded, 1);
-    alg_hold_top = rh_2061;
+    alg_hold_top = rh_2063;
     (void)((v_folded = alg_hold(f_foldcase(NULL, (Value[]){v_name}, 1))));
-    alg_hold_top = rh_2061;
-    Value ret_418 = alg_hold((or_79 = alg_hold((or_78 = alg_hold(alg_equal(v_folded, alg_literal("asserttrue"))), alg_truthy(or_78) ? or_78 : alg_hold(alg_equal(v_folded, alg_literal("assertequal"))))), alg_truthy(or_79) ? or_79 : alg_hold(alg_equal(v_folded, alg_literal("fail")))));
+    alg_hold_top = rh_2063;
+    Value ret_418 = alg_hold((or_84 = alg_hold((or_83 = alg_hold(alg_equal(v_folded, alg_literal("asserttrue"))), alg_truthy(or_83) ? or_83 : alg_hold(alg_equal(v_folded, alg_literal("assertequal"))))), alg_truthy(or_84) ? or_84 : alg_hold(alg_equal(v_folded, alg_literal("fail")))));
     alg_root_top = rt_base;
     return ret_418;
-    alg_hold_top = rh_2061;
+    alg_hold_top = rh_2063;
     Value ret_419 = alg_nil();
     alg_root_top = rt_base;
     return ret_419;
@@ -8737,39 +8780,39 @@ static Value m_cemitter_builtinhandle_1_string(Value v_this, Value *args, int32_
     Value v_name = alg_widen(args[0], "String");
     (void)v_name;
     alg_root(&v_name, 1);
-    int32_t rh_2062 = alg_hold_top;
+    int32_t rh_2064 = alg_hold_top;
     Value v_counts = alg_nil();
     (void)v_counts;
     alg_root(&v_counts, 1);
-    alg_hold_top = rh_2062;
+    alg_hold_top = rh_2064;
     Value v_symbol = alg_nil();
     (void)v_symbol;
     alg_root(&v_symbol, 1);
-    alg_hold_top = rh_2062;
+    alg_hold_top = rh_2064;
     (void)((v_counts = alg_hold(alg_invoke(v_this, "BuiltinCounts", (Value[]){v_name}, 1))));
-    alg_hold_top = rh_2062;
+    alg_hold_top = rh_2064;
     if (alg_truthy(alg_hold(alg_equal(alg_hold(alg_property(v_counts, "Length")), alg_int(0))))) {
         Value ret_420 = alg_literal("");
         alg_root_top = rt_base;
         return ret_420;
     }
-    alg_hold_top = rh_2062;
+    alg_hold_top = rh_2064;
     (void)((v_symbol = alg_hold(alg_invoke(v_this, "Mangle", (Value[]){alg_literal("bq_"), v_name}, 2))));
-    alg_hold_top = rh_2062;
+    alg_hold_top = rh_2064;
     if (alg_truthy(alg_hold(alg_not(alg_hold(alg_invoke(alg_property(v_this, "BuiltinThunks"), "Contains", (Value[]){v_symbol}, 1)))))) {
         {
-            int32_t rh_2063 = alg_hold_top;
+            int32_t rh_2065 = alg_hold_top;
             (void)(alg_hold(alg_invoke(alg_property(v_this, "BuiltinThunks"), "Add", (Value[]){v_symbol}, 1)));
-            alg_hold_top = rh_2063;
+            alg_hold_top = rh_2065;
             (void)(alg_hold(alg_invoke(v_this, "EmitBuiltinThunk", (Value[]){v_symbol, v_name, v_counts}, 3)));
-            alg_hold_top = rh_2063;
+            alg_hold_top = rh_2065;
         }
     }
-    alg_hold_top = rh_2062;
+    alg_hold_top = rh_2064;
     Value ret_421 = alg_hold(alg_add(alg_hold((q_0 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("alg_builtin("), alg_hold(f_quotec(NULL, (Value[]){v_name}, 1)))), alg_literal(", "))), alg_add(q_0, v_symbol))), alg_literal(", ALG_ANY_ARITY, NULL)")));
     alg_root_top = rt_base;
     return ret_421;
-    alg_hold_top = rh_2062;
+    alg_hold_top = rh_2064;
     Value ret_422 = alg_nil();
     alg_root_top = rt_base;
     return ret_422;
@@ -8790,20 +8833,20 @@ static Value m_cemitter_emitbuiltinthunk_3_string_string_list(Value v_this, Valu
     Value v_counts = alg_widen(args[2], "List");
     (void)v_counts;
     alg_root(&v_counts, 1);
-    int32_t rh_2064 = alg_hold_top;
+    int32_t rh_2066 = alg_hold_top;
     Value v_folded = alg_nil();
     (void)v_folded;
     alg_root(&v_folded, 1);
-    alg_hold_top = rh_2064;
+    alg_hold_top = rh_2066;
     (void)((v_folded = alg_hold(f_foldcase(NULL, (Value[]){v_name}, 1))));
-    alg_hold_top = rh_2064;
+    alg_hold_top = rh_2066;
     (void)(alg_hold((q_0 = alg_hold(alg_property(v_this, "Functions")), alg_invoke(q_0, "Append", (Value[]){alg_hold(alg_add(alg_hold(alg_add(alg_hold(alg_add(alg_literal("static Value "), v_symbol)), alg_literal("(Value **cells, Value *args, int32_t count) {"))), alg_char_value(10)))}, 1))));
-    alg_hold_top = rh_2064;
+    alg_hold_top = rh_2066;
     (void)(alg_hold((q_1 = alg_hold(alg_property(v_this, "Functions")), alg_invoke(q_1, "Append", (Value[]){alg_hold(alg_add(alg_literal("    (void)cells;"), alg_char_value(10)))}, 1))));
-    alg_hold_top = rh_2064;
-    if (alg_truthy(alg_hold((or_81 = alg_hold((or_80 = alg_hold(alg_equal(v_folded, alg_literal("write"))), alg_truthy(or_80) ? or_80 : alg_hold(alg_equal(v_folded, alg_literal("writeln"))))), alg_truthy(or_81) ? or_81 : alg_hold(alg_equal(v_folded, alg_literal("errorln"))))))) {
+    alg_hold_top = rh_2066;
+    if (alg_truthy(alg_hold((or_86 = alg_hold((or_85 = alg_hold(alg_equal(v_folded, alg_literal("write"))), alg_truthy(or_85) ? or_85 : alg_hold(alg_equal(v_folded, alg_literal("writeln"))))), alg_truthy(or_86) ? or_86 : alg_hold(alg_equal(v_folded, alg_literal("errorln"))))))) {
         {
-            int32_t rh_2065 = alg_hold_top;
+            int32_t rh_2067 = alg_hold_top;
             if (alg_truthy(alg_hold(alg_equal(v_folded, alg_literal("writeln"))))) {
                 (void)(alg_hold((q_2 = alg_hold(alg_property(v_this, "Functions")), alg_invoke(q_2, "Append", (Value[]){alg_hold(alg_add(alg_literal("    if (count == 0) { alg_writeln_blank(); return alg_nil(); }"), alg_char_value(10)))}, 1))));
             } else {
@@ -8813,98 +8856,98 @@ static Value m_cemitter_emitbuiltinthunk_3_string_string_list(Value v_this, Valu
                     (void)(alg_hold((q_4 = alg_hold(alg_property(v_this, "Functions")), alg_invoke(q_4, "Append", (Value[]){alg_hold(alg_add(alg_literal("    if (count == 0) return alg_nil();"), alg_char_value(10)))}, 1))));
                 }
             }
-            alg_hold_top = rh_2065;
+            alg_hold_top = rh_2067;
             (void)(alg_hold((q_5 = alg_hold(alg_property(v_this, "Functions")), alg_invoke(q_5, "Append", (Value[]){alg_hold(alg_add(alg_literal("    Value joined = alg_str(args[0]);"), alg_char_value(10)))}, 1))));
-            alg_hold_top = rh_2065;
+            alg_hold_top = rh_2067;
             (void)(alg_hold((q_6 = alg_hold(alg_property(v_this, "Functions")), alg_invoke(q_6, "Append", (Value[]){alg_hold(alg_add(alg_literal("    for (int32_t i = 1; i < count; i++)"), alg_char_value(10)))}, 1))));
-            alg_hold_top = rh_2065;
+            alg_hold_top = rh_2067;
             (void)(alg_hold((q_7 = alg_hold(alg_property(v_this, "Functions")), alg_invoke(q_7, "Append", (Value[]){alg_hold(alg_add(alg_literal("        joined = alg_add(joined, alg_str(args[i]));"), alg_char_value(10)))}, 1))));
-            alg_hold_top = rh_2065;
+            alg_hold_top = rh_2067;
             (void)(alg_hold((q_8 = alg_hold(alg_property(v_this, "Functions")), alg_invoke(q_8, "Append", (Value[]){alg_hold(alg_add(alg_hold(alg_add(alg_hold(alg_add(alg_literal("    "), alg_hold(alg_invoke(v_this, "Builtin", (Value[]){v_name, alg_int(1)}, 2)))), alg_literal("(joined);"))), alg_char_value(10)))}, 1))));
-            alg_hold_top = rh_2065;
+            alg_hold_top = rh_2067;
             (void)(alg_hold((q_9 = alg_hold(alg_property(v_this, "Functions")), alg_invoke(q_9, "Append", (Value[]){alg_hold(alg_add(alg_literal("    return alg_nil();"), alg_char_value(10)))}, 1))));
-            alg_hold_top = rh_2065;
+            alg_hold_top = rh_2067;
             (void)(alg_hold((q_10 = alg_hold(alg_property(v_this, "Functions")), alg_invoke(q_10, "Append", (Value[]){alg_hold(alg_add(alg_hold(alg_add(alg_char_value(125), alg_char_value(10))), alg_char_value(10)))}, 1))));
-            alg_hold_top = rh_2065;
+            alg_hold_top = rh_2067;
             Value ret_423 = alg_nil();
             alg_root_top = rt_base;
             return ret_423;
-            alg_hold_top = rh_2065;
+            alg_hold_top = rh_2067;
         }
     }
-    alg_hold_top = rh_2064;
+    alg_hold_top = rh_2066;
     {
-        int32_t rt_2066 = alg_root_top;
-        int32_t rh_2067 = alg_hold_top;
+        int32_t rt_2068 = alg_root_top;
+        int32_t rh_2069 = alg_hold_top;
         Value v_i = alg_int(0);
         (void)v_i;
         alg_root(&v_i, 1);
-        alg_hold_top = rh_2067;
+        alg_hold_top = rh_2069;
         {
-            int32_t rh_2068 = alg_hold_top;
-            for (; (alg_hold_top = rh_2068, alg_truthy(alg_hold((q_11 = alg_hold(v_i), alg_less(q_11, alg_hold(alg_property(v_counts, "Length"))))))); (alg_hold_top = rh_2068, (v_i = alg_hold(alg_add(v_i, alg_int(1)))))) {
+            int32_t rh_2070 = alg_hold_top;
+            for (; (alg_hold_top = rh_2070, alg_truthy(alg_hold((q_11 = alg_hold(v_i), alg_less(q_11, alg_hold(alg_property(v_counts, "Length"))))))); (alg_hold_top = rh_2070, (v_i = alg_hold(alg_add(v_i, alg_int(1)))))) {
                 alg_safe_point();
                 {
-                    int32_t rt_2069 = alg_root_top;
-                    int32_t rh_2070 = alg_hold_top;
+                    int32_t rt_2071 = alg_root_top;
+                    int32_t rh_2072 = alg_hold_top;
                     Value v_count = alg_hold(alg_cast_kind(alg_subscript_get(v_counts, v_i), ALG_KIND_INTEGER, "Integer"));
                     (void)v_count;
                     alg_root(&v_count, 1);
-                    alg_hold_top = rh_2070;
+                    alg_hold_top = rh_2072;
                     Value v_passed = alg_literal("");
                     (void)v_passed;
                     alg_root(&v_passed, 1);
-                    alg_hold_top = rh_2070;
+                    alg_hold_top = rh_2072;
                     {
-                        int32_t rt_2071 = alg_root_top;
-                        int32_t rh_2072 = alg_hold_top;
+                        int32_t rt_2073 = alg_root_top;
+                        int32_t rh_2074 = alg_hold_top;
                         Value v_a = alg_int(0);
                         (void)v_a;
                         alg_root(&v_a, 1);
-                        alg_hold_top = rh_2072;
+                        alg_hold_top = rh_2074;
                         {
-                            int32_t rh_2073 = alg_hold_top;
-                            for (; (alg_hold_top = rh_2073, alg_truthy(alg_hold(alg_less(v_a, v_count)))); (alg_hold_top = rh_2073, (v_a = alg_hold(alg_add(v_a, alg_int(1)))))) {
+                            int32_t rh_2075 = alg_hold_top;
+                            for (; (alg_hold_top = rh_2075, alg_truthy(alg_hold(alg_less(v_a, v_count)))); (alg_hold_top = rh_2075, (v_a = alg_hold(alg_add(v_a, alg_int(1)))))) {
                                 alg_safe_point();
                                 {
-                                    int32_t rh_2074 = alg_hold_top;
+                                    int32_t rh_2076 = alg_hold_top;
                                     if (alg_truthy(alg_hold(alg_greater(v_a, alg_int(0))))) {
                                         (void)((v_passed = alg_hold(alg_add(v_passed, alg_literal(", ")))));
                                     }
-                                    alg_hold_top = rh_2074;
+                                    alg_hold_top = rh_2076;
                                     (void)((v_passed = alg_hold(alg_add(alg_hold((q_12 = alg_hold(alg_add(v_passed, alg_literal("args["))), alg_add(q_12, alg_hold(alg_str(v_a))))), alg_char_value(93)))));
-                                    alg_hold_top = rh_2074;
+                                    alg_hold_top = rh_2076;
                                 }
                             }
                         }
-                        alg_hold_top = rh_2072;
-                        alg_root_top = rt_2071;
+                        alg_hold_top = rh_2074;
+                        alg_root_top = rt_2073;
                     }
-                    alg_hold_top = rh_2070;
+                    alg_hold_top = rh_2072;
                     if (alg_truthy(alg_hold(alg_invoke(v_this, "VoidBuiltin", (Value[]){v_name}, 1)))) {
                         (void)(alg_hold((q_15 = alg_hold(alg_property(v_this, "Functions")), alg_invoke(q_15, "Append", (Value[]){alg_hold(alg_add(alg_hold(alg_add(alg_hold((q_14 = alg_hold(alg_add(alg_hold((q_13 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("    if (count == "), alg_hold(alg_str(v_count)))), alg_literal(") { "))), alg_add(q_13, alg_hold(alg_invoke(v_this, "Builtin", (Value[]){v_name, v_count}, 2))))), alg_char_value(40))), alg_add(q_14, v_passed))), alg_literal("); return alg_nil(); }"))), alg_char_value(10)))}, 1))));
                     } else {
                         (void)(alg_hold((q_18 = alg_hold(alg_property(v_this, "Functions")), alg_invoke(q_18, "Append", (Value[]){alg_hold(alg_add(alg_hold(alg_add(alg_hold((q_17 = alg_hold(alg_add(alg_hold((q_16 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("    if (count == "), alg_hold(alg_str(v_count)))), alg_literal(") return "))), alg_add(q_16, alg_hold(alg_invoke(v_this, "Builtin", (Value[]){v_name, v_count}, 2))))), alg_char_value(40))), alg_add(q_17, v_passed))), alg_literal(");"))), alg_char_value(10)))}, 1))));
                     }
-                    alg_hold_top = rh_2070;
-                    alg_root_top = rt_2069;
+                    alg_hold_top = rh_2072;
+                    alg_root_top = rt_2071;
                 }
             }
         }
-        alg_hold_top = rh_2067;
-        alg_root_top = rt_2066;
+        alg_hold_top = rh_2069;
+        alg_root_top = rt_2068;
     }
-    alg_hold_top = rh_2064;
+    alg_hold_top = rh_2066;
     if (alg_truthy(alg_hold(alg_equal(alg_hold(alg_property(v_counts, "Length")), alg_int(1))))) {
         (void)(alg_hold((q_19 = alg_hold(alg_property(v_this, "Functions")), alg_invoke(q_19, "Append", (Value[]){alg_hold(alg_add(alg_hold(alg_add(alg_hold(alg_add(alg_literal("    alg_arity(count, "), alg_hold(alg_str(alg_hold(alg_subscript_get(v_counts, alg_int(0))))))), alg_literal(");"))), alg_char_value(10)))}, 1))));
     } else {
         (void)(alg_hold((q_20 = alg_hold(alg_property(v_this, "Functions")), alg_invoke(q_20, "Append", (Value[]){alg_hold(alg_add(alg_hold(alg_add(alg_hold(alg_add(alg_literal("    alg_arity_counts(count, "), alg_hold(f_quotec(NULL, (Value[]){alg_hold(alg_invoke(v_this, "CountsPhrase", (Value[]){v_counts}, 1))}, 1)))), alg_literal(");"))), alg_char_value(10)))}, 1))));
     }
-    alg_hold_top = rh_2064;
+    alg_hold_top = rh_2066;
     (void)(alg_hold((q_21 = alg_hold(alg_property(v_this, "Functions")), alg_invoke(q_21, "Append", (Value[]){alg_hold(alg_add(alg_literal("    return alg_nil();"), alg_char_value(10)))}, 1))));
-    alg_hold_top = rh_2064;
+    alg_hold_top = rh_2066;
     (void)(alg_hold((q_22 = alg_hold(alg_property(v_this, "Functions")), alg_invoke(q_22, "Append", (Value[]){alg_hold(alg_add(alg_hold(alg_add(alg_char_value(125), alg_char_value(10))), alg_char_value(10)))}, 1))));
-    alg_hold_top = rh_2064;
+    alg_hold_top = rh_2066;
     Value ret_424 = alg_nil();
     alg_root_top = rt_base;
     return ret_424;
@@ -8918,17 +8961,17 @@ static Value m_cemitter_voidbuiltin_1_string(Value v_this, Value *args, int32_t 
     Value v_name = alg_widen(args[0], "String");
     (void)v_name;
     alg_root(&v_name, 1);
-    int32_t rh_2075 = alg_hold_top;
+    int32_t rh_2077 = alg_hold_top;
     Value v_folded = alg_nil();
     (void)v_folded;
     alg_root(&v_folded, 1);
-    alg_hold_top = rh_2075;
+    alg_hold_top = rh_2077;
     (void)((v_folded = alg_hold(f_foldcase(NULL, (Value[]){v_name}, 1))));
-    alg_hold_top = rh_2075;
-    Value ret_425 = alg_hold((or_84 = alg_hold((or_83 = alg_hold((or_82 = alg_hold(alg_equal(v_folded, alg_literal("write"))), alg_truthy(or_82) ? or_82 : alg_hold(alg_equal(v_folded, alg_literal("writeln"))))), alg_truthy(or_83) ? or_83 : alg_hold(alg_equal(v_folded, alg_literal("errorln"))))), alg_truthy(or_84) ? or_84 : alg_hold(alg_equal(v_folded, alg_literal("halt")))));
+    alg_hold_top = rh_2077;
+    Value ret_425 = alg_hold((or_89 = alg_hold((or_88 = alg_hold((or_87 = alg_hold(alg_equal(v_folded, alg_literal("write"))), alg_truthy(or_87) ? or_87 : alg_hold(alg_equal(v_folded, alg_literal("writeln"))))), alg_truthy(or_88) ? or_88 : alg_hold(alg_equal(v_folded, alg_literal("errorln"))))), alg_truthy(or_89) ? or_89 : alg_hold(alg_equal(v_folded, alg_literal("halt")))));
     alg_root_top = rt_base;
     return ret_425;
-    alg_hold_top = rh_2075;
+    alg_hold_top = rh_2077;
     Value ret_426 = alg_nil();
     alg_root_top = rt_base;
     return ret_426;
@@ -8946,257 +8989,257 @@ static Value m_cemitter_builtin_2_string_integer(Value v_this, Value *args, int3
     Value v_count = alg_widen(args[1], "Integer");
     (void)v_count;
     alg_root(&v_count, 1);
-    int32_t rh_2076 = alg_hold_top;
+    int32_t rh_2078 = alg_hold_top;
     Value v_key = alg_nil();
     (void)v_key;
     alg_root(&v_key, 1);
-    alg_hold_top = rh_2076;
+    alg_hold_top = rh_2078;
     (void)((v_key = alg_hold((q_0 = alg_hold(alg_add(alg_hold(f_foldcase(NULL, (Value[]){v_name}, 1)), alg_char_value(47))), alg_add(q_0, alg_hold(alg_str(v_count)))))));
-    alg_hold_top = rh_2076;
+    alg_hold_top = rh_2078;
     if (alg_truthy(alg_hold(alg_equal(v_key, alg_literal("errorln/1"))))) {
         Value ret_427 = alg_literal("alg_stderr_line");
         alg_root_top = rt_base;
         return ret_427;
     }
-    alg_hold_top = rh_2076;
+    alg_hold_top = rh_2078;
     if (alg_truthy(alg_hold(alg_equal(v_key, alg_literal("writeln/1"))))) {
         Value ret_428 = alg_literal("alg_writeln");
         alg_root_top = rt_base;
         return ret_428;
     }
-    alg_hold_top = rh_2076;
+    alg_hold_top = rh_2078;
     if (alg_truthy(alg_hold(alg_equal(v_key, alg_literal("writeln/0"))))) {
         Value ret_429 = alg_literal("alg_writeln_blank");
         alg_root_top = rt_base;
         return ret_429;
     }
-    alg_hold_top = rh_2076;
+    alg_hold_top = rh_2078;
     if (alg_truthy(alg_hold(alg_equal(v_key, alg_literal("write/1"))))) {
         Value ret_430 = alg_literal("alg_write");
         alg_root_top = rt_base;
         return ret_430;
     }
-    alg_hold_top = rh_2076;
+    alg_hold_top = rh_2078;
     if (alg_truthy(alg_hold(alg_equal(v_key, alg_literal("str/1"))))) {
         Value ret_431 = alg_literal("alg_str");
         alg_root_top = rt_base;
         return ret_431;
     }
-    alg_hold_top = rh_2076;
+    alg_hold_top = rh_2078;
     if (alg_truthy(alg_hold(alg_equal(v_key, alg_literal("str/2"))))) {
         Value ret_432 = alg_literal("alg_str_fixed");
         alg_root_top = rt_base;
         return ret_432;
     }
-    alg_hold_top = rh_2076;
+    alg_hold_top = rh_2078;
     if (alg_truthy(alg_hold(alg_equal(v_key, alg_literal("str/3"))))) {
         Value ret_433 = alg_literal("alg_str_padded");
         alg_root_top = rt_base;
         return ret_433;
     }
-    alg_hold_top = rh_2076;
+    alg_hold_top = rh_2078;
     if (alg_truthy(alg_hold(alg_equal(v_key, alg_literal("fields/1"))))) {
         Value ret_434 = alg_literal("alg_fields");
         alg_root_top = rt_base;
         return ret_434;
     }
-    alg_hold_top = rh_2076;
+    alg_hold_top = rh_2078;
     if (alg_truthy(alg_hold(alg_equal(v_key, alg_literal("typeof/1"))))) {
         Value ret_435 = alg_literal("alg_type_of");
         alg_root_top = rt_base;
         return ret_435;
     }
-    alg_hold_top = rh_2076;
+    alg_hold_top = rh_2078;
     if (alg_truthy(alg_hold(alg_equal(v_key, alg_literal("member/2"))))) {
         Value ret_436 = alg_literal("alg_member");
         alg_root_top = rt_base;
         return ret_436;
     }
-    alg_hold_top = rh_2076;
+    alg_hold_top = rh_2078;
     if (alg_truthy(alg_hold(alg_equal(v_key, alg_literal("invoke/3"))))) {
         Value ret_437 = alg_literal("alg_invoke_by_name");
         alg_root_top = rt_base;
         return ret_437;
     }
-    alg_hold_top = rh_2076;
+    alg_hold_top = rh_2078;
     if (alg_truthy(alg_hold(alg_equal(v_key, alg_literal("new/2"))))) {
         Value ret_438 = alg_literal("alg_construct");
         alg_root_top = rt_base;
         return ret_438;
     }
-    alg_hold_top = rh_2076;
+    alg_hold_top = rh_2078;
     if (alg_truthy(alg_hold(alg_equal(v_key, alg_literal("setmember/3"))))) {
         Value ret_439 = alg_literal("alg_set_member");
         alg_root_top = rt_base;
         return ret_439;
     }
-    alg_hold_top = rh_2076;
+    alg_hold_top = rh_2078;
     if (alg_truthy(alg_hold(alg_equal(v_key, alg_literal("length/1"))))) {
         Value ret_440 = alg_literal("alg_text_length");
         alg_root_top = rt_base;
         return ret_440;
     }
-    alg_hold_top = rh_2076;
+    alg_hold_top = rh_2078;
     if (alg_truthy(alg_hold(alg_equal(v_key, alg_literal("copy/3"))))) {
         Value ret_441 = alg_literal("alg_copy");
         alg_root_top = rt_base;
         return ret_441;
     }
-    alg_hold_top = rh_2076;
+    alg_hold_top = rh_2078;
     if (alg_truthy(alg_hold(alg_equal(v_key, alg_literal("pos/2"))))) {
         Value ret_442 = alg_literal("alg_pos");
         alg_root_top = rt_base;
         return ret_442;
     }
-    alg_hold_top = rh_2076;
+    alg_hold_top = rh_2078;
     if (alg_truthy(alg_hold(alg_equal(v_key, alg_literal("pos/3"))))) {
         Value ret_443 = alg_literal("alg_pos_from");
         alg_root_top = rt_base;
         return ret_443;
     }
-    alg_hold_top = rh_2076;
+    alg_hold_top = rh_2078;
     if (alg_truthy(alg_hold(alg_equal(v_key, alg_literal("toupper/1"))))) {
         Value ret_444 = alg_literal("alg_to_upper");
         alg_root_top = rt_base;
         return ret_444;
     }
-    alg_hold_top = rh_2076;
+    alg_hold_top = rh_2078;
     if (alg_truthy(alg_hold(alg_equal(v_key, alg_literal("tolower/1"))))) {
         Value ret_445 = alg_literal("alg_to_lower");
         alg_root_top = rt_base;
         return ret_445;
     }
-    alg_hold_top = rh_2076;
+    alg_hold_top = rh_2078;
     if (alg_truthy(alg_hold(alg_equal(v_key, alg_literal("char/1"))))) {
         Value ret_446 = alg_literal("alg_char");
         alg_root_top = rt_base;
         return ret_446;
     }
-    alg_hold_top = rh_2076;
+    alg_hold_top = rh_2078;
     if (alg_truthy(alg_hold(alg_equal(v_key, alg_literal("ord/1"))))) {
         Value ret_447 = alg_literal("alg_ord");
         alg_root_top = rt_base;
         return ret_447;
     }
-    alg_hold_top = rh_2076;
+    alg_hold_top = rh_2078;
     if (alg_truthy(alg_hold(alg_equal(v_key, alg_literal("val/1"))))) {
         Value ret_448 = alg_literal("alg_val");
         alg_root_top = rt_base;
         return ret_448;
     }
-    alg_hold_top = rh_2076;
+    alg_hold_top = rh_2078;
     if (alg_truthy(alg_hold(alg_equal(v_key, alg_literal("succ/1"))))) {
         Value ret_449 = alg_literal("alg_succ");
         alg_root_top = rt_base;
         return ret_449;
     }
-    alg_hold_top = rh_2076;
+    alg_hold_top = rh_2078;
     if (alg_truthy(alg_hold(alg_equal(v_key, alg_literal("pred/1"))))) {
         Value ret_450 = alg_literal("alg_pred");
         alg_root_top = rt_base;
         return ret_450;
     }
-    alg_hold_top = rh_2076;
+    alg_hold_top = rh_2078;
     if (alg_truthy(alg_hold(alg_equal(v_key, alg_literal("foreign/5"))))) {
         Value ret_451 = alg_literal("alg_foreign_call");
         alg_root_top = rt_base;
         return ret_451;
     }
-    alg_hold_top = rh_2076;
+    alg_hold_top = rh_2078;
     if (alg_truthy(alg_hold(alg_equal(v_key, alg_literal("clock/0"))))) {
         Value ret_452 = alg_literal("alg_clock");
         alg_root_top = rt_base;
         return ret_452;
     }
-    alg_hold_top = rh_2076;
+    alg_hold_top = rh_2078;
     if (alg_truthy(alg_hold(alg_equal(v_key, alg_literal("collect/0"))))) {
         Value ret_453 = alg_literal("alg_collected");
         alg_root_top = rt_base;
         return ret_453;
     }
-    alg_hold_top = rh_2076;
+    alg_hold_top = rh_2078;
     if (alg_truthy(alg_hold(alg_equal(v_key, alg_literal("halt/1"))))) {
         Value ret_454 = alg_literal("alg_halt");
         alg_root_top = rt_base;
         return ret_454;
     }
-    alg_hold_top = rh_2076;
+    alg_hold_top = rh_2078;
     if (alg_truthy(alg_property(v_this, "EmitTests"))) {
         {
-            int32_t rh_2077 = alg_hold_top;
+            int32_t rh_2079 = alg_hold_top;
             if (alg_truthy(alg_hold(alg_equal(v_key, alg_literal("asserttrue/1"))))) {
                 Value ret_455 = alg_literal("alg_assert_true");
                 alg_root_top = rt_base;
                 return ret_455;
             }
-            alg_hold_top = rh_2077;
+            alg_hold_top = rh_2079;
             if (alg_truthy(alg_hold(alg_equal(v_key, alg_literal("assertequal/2"))))) {
                 Value ret_456 = alg_literal("alg_assert_equal");
                 alg_root_top = rt_base;
                 return ret_456;
             }
-            alg_hold_top = rh_2077;
+            alg_hold_top = rh_2079;
             if (alg_truthy(alg_hold(alg_equal(v_key, alg_literal("fail/1"))))) {
                 Value ret_457 = alg_literal("alg_assert_fail");
                 alg_root_top = rt_base;
                 return ret_457;
             }
-            alg_hold_top = rh_2077;
+            alg_hold_top = rh_2079;
         }
     }
-    alg_hold_top = rh_2076;
+    alg_hold_top = rh_2078;
     if (alg_truthy(alg_hold(alg_equal(v_key, alg_literal("fileexists/1"))))) {
         Value ret_458 = alg_literal("alg_file_exists");
         alg_root_top = rt_base;
         return ret_458;
     }
-    alg_hold_top = rh_2076;
+    alg_hold_top = rh_2078;
     if (alg_truthy(alg_hold(alg_equal(v_key, alg_literal("mkdir/1"))))) {
         Value ret_459 = alg_literal("alg_mkdir");
         alg_root_top = rt_base;
         return ret_459;
     }
-    alg_hold_top = rh_2076;
+    alg_hold_top = rh_2078;
     if (alg_truthy(alg_hold(alg_equal(v_key, alg_literal("rmdir/1"))))) {
         Value ret_460 = alg_literal("alg_rmdir");
         alg_root_top = rt_base;
         return ret_460;
     }
-    alg_hold_top = rh_2076;
+    alg_hold_top = rh_2078;
     if (alg_truthy(alg_hold(alg_equal(v_key, alg_literal("chdir/1"))))) {
         Value ret_461 = alg_literal("alg_chdir");
         alg_root_top = rt_base;
         return ret_461;
     }
-    alg_hold_top = rh_2076;
+    alg_hold_top = rh_2078;
     if (alg_truthy(alg_hold(alg_equal(v_key, alg_literal("getdir/0"))))) {
         Value ret_462 = alg_literal("alg_getdir");
         alg_root_top = rt_base;
         return ret_462;
     }
-    alg_hold_top = rh_2076;
+    alg_hold_top = rh_2078;
     if (alg_truthy(alg_hold(alg_equal(v_key, alg_literal("entries/1"))))) {
         Value ret_463 = alg_literal("alg_entries");
         alg_root_top = rt_base;
         return ret_463;
     }
-    alg_hold_top = rh_2076;
+    alg_hold_top = rh_2078;
     if (alg_truthy(alg_hold(alg_equal(v_key, alg_literal("paramcount/0"))))) {
         Value ret_464 = alg_literal("alg_param_count");
         alg_root_top = rt_base;
         return ret_464;
     }
-    alg_hold_top = rh_2076;
+    alg_hold_top = rh_2078;
     if (alg_truthy(alg_hold(alg_equal(v_key, alg_literal("paramstr/1"))))) {
         Value ret_465 = alg_literal("alg_param_str");
         alg_root_top = rt_base;
         return ret_465;
     }
-    alg_hold_top = rh_2076;
+    alg_hold_top = rh_2078;
     Value ret_466 = alg_literal("");
     alg_root_top = rt_base;
     return ret_466;
-    alg_hold_top = rh_2076;
+    alg_hold_top = rh_2078;
     Value ret_467 = alg_nil();
     alg_root_top = rt_base;
     return ret_467;
@@ -9214,45 +9257,45 @@ static Value m_cemitter_joiningbuiltin_2_string_list(Value v_this, Value *args, 
     Value v_arguments = alg_widen(args[1], "List");
     (void)v_arguments;
     alg_root(&v_arguments, 1);
-    int32_t rh_2078 = alg_hold_top;
+    int32_t rh_2080 = alg_hold_top;
     Value v_one = alg_nil();
     (void)v_one;
     alg_root(&v_one, 1);
-    alg_hold_top = rh_2078;
+    alg_hold_top = rh_2080;
     (void)((v_one = alg_hold(alg_invoke(v_this, "Builtin", (Value[]){v_name, alg_int(1)}, 2))));
-    alg_hold_top = rh_2078;
-    if (alg_truthy(alg_hold((or_86 = alg_hold((or_85 = alg_hold(alg_not_equal(v_one, alg_literal("alg_writeln"))), !alg_truthy(or_85) ? or_85 : alg_hold(alg_not_equal(v_one, alg_literal("alg_write"))))), !alg_truthy(or_86) ? or_86 : alg_hold(alg_not_equal(v_one, alg_literal("alg_stderr_line"))))))) {
+    alg_hold_top = rh_2080;
+    if (alg_truthy(alg_hold((or_91 = alg_hold((or_90 = alg_hold(alg_not_equal(v_one, alg_literal("alg_writeln"))), !alg_truthy(or_90) ? or_90 : alg_hold(alg_not_equal(v_one, alg_literal("alg_write"))))), !alg_truthy(or_91) ? or_91 : alg_hold(alg_not_equal(v_one, alg_literal("alg_stderr_line"))))))) {
         Value ret_468 = alg_literal("");
         alg_root_top = rt_base;
         return ret_468;
     }
-    alg_hold_top = rh_2078;
+    alg_hold_top = rh_2080;
     if (alg_truthy(alg_hold(alg_greater(alg_hold(alg_property(v_arguments, "Length")), alg_int(1))))) {
         Value ret_469 = alg_hold(alg_add(alg_hold((q_0 = alg_hold(alg_add(v_one, alg_char_value(40))), alg_add(q_0, alg_hold(alg_invoke(v_this, "RunTogether", (Value[]){v_arguments}, 1))))), alg_char_value(41)));
         alg_root_top = rt_base;
         return ret_469;
     }
-    alg_hold_top = rh_2078;
+    alg_hold_top = rh_2080;
     if (alg_truthy(alg_hold(alg_equal(alg_hold(alg_property(v_arguments, "Length")), alg_int(0))))) {
         {
-            int32_t rh_2079 = alg_hold_top;
+            int32_t rh_2081 = alg_hold_top;
             if (alg_truthy(alg_hold(alg_equal(v_one, alg_literal("alg_writeln"))))) {
                 Value ret_470 = alg_literal("alg_writeln_blank()");
                 alg_root_top = rt_base;
                 return ret_470;
             }
-            alg_hold_top = rh_2079;
+            alg_hold_top = rh_2081;
             Value ret_471 = alg_hold(alg_add(alg_hold((q_1 = alg_hold(alg_add(v_one, alg_literal("(alg_literal("))), alg_add(q_1, alg_hold(f_quotec(NULL, (Value[]){alg_literal("")}, 1))))), alg_literal("))")));
             alg_root_top = rt_base;
             return ret_471;
-            alg_hold_top = rh_2079;
+            alg_hold_top = rh_2081;
         }
     }
-    alg_hold_top = rh_2078;
+    alg_hold_top = rh_2080;
     Value ret_472 = alg_literal("");
     alg_root_top = rt_base;
     return ret_472;
-    alg_hold_top = rh_2078;
+    alg_hold_top = rh_2080;
     Value ret_473 = alg_nil();
     alg_root_top = rt_base;
     return ret_473;
@@ -9267,35 +9310,35 @@ static Value m_cemitter_runtogether_1_list(Value v_this, Value *args, int32_t co
     Value v_arguments = alg_widen(args[0], "List");
     (void)v_arguments;
     alg_root(&v_arguments, 1);
-    int32_t rh_2080 = alg_hold_top;
+    int32_t rh_2082 = alg_hold_top;
     Value v_result = alg_nil();
     (void)v_result;
     alg_root(&v_result, 1);
-    alg_hold_top = rh_2080;
+    alg_hold_top = rh_2082;
     (void)((v_result = alg_hold(alg_add(alg_hold(alg_add(alg_literal("alg_str("), alg_hold(alg_str(alg_hold(alg_subscript_get(v_arguments, alg_int(0))))))), alg_char_value(41)))));
-    alg_hold_top = rh_2080;
+    alg_hold_top = rh_2082;
     {
-        int32_t rt_2081 = alg_root_top;
-        int32_t rh_2082 = alg_hold_top;
+        int32_t rt_2083 = alg_root_top;
+        int32_t rh_2084 = alg_hold_top;
         Value v_i = alg_int(1);
         (void)v_i;
         alg_root(&v_i, 1);
-        alg_hold_top = rh_2082;
+        alg_hold_top = rh_2084;
         {
-            int32_t rh_2083 = alg_hold_top;
-            for (; (alg_hold_top = rh_2083, alg_truthy(alg_hold((q_0 = alg_hold(v_i), alg_less(q_0, alg_hold(alg_property(v_arguments, "Length"))))))); (alg_hold_top = rh_2083, (v_i = alg_hold(alg_add(v_i, alg_int(1)))))) {
+            int32_t rh_2085 = alg_hold_top;
+            for (; (alg_hold_top = rh_2085, alg_truthy(alg_hold((q_0 = alg_hold(v_i), alg_less(q_0, alg_hold(alg_property(v_arguments, "Length"))))))); (alg_hold_top = rh_2085, (v_i = alg_hold(alg_add(v_i, alg_int(1)))))) {
                 alg_safe_point();
                 (void)((v_result = alg_hold(alg_add(alg_hold((q_1 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("alg_add("), v_result)), alg_literal(", alg_str("))), alg_add(q_1, alg_hold(alg_str(alg_hold(alg_subscript_get(v_arguments, v_i))))))), alg_literal("))")))));
             }
         }
-        alg_hold_top = rh_2082;
-        alg_root_top = rt_2081;
+        alg_hold_top = rh_2084;
+        alg_root_top = rt_2083;
     }
-    alg_hold_top = rh_2080;
+    alg_hold_top = rh_2082;
     Value ret_474 = v_result;
     alg_root_top = rt_base;
     return ret_474;
-    alg_hold_top = rh_2080;
+    alg_hold_top = rh_2082;
     Value ret_475 = alg_nil();
     alg_root_top = rt_base;
     return ret_475;
@@ -9309,15 +9352,15 @@ static Value m_cemitter_anynamed_1_list(Value v_this, Value *args, int32_t count
     Value v_names = alg_widen(args[0], "List");
     (void)v_names;
     alg_root(&v_names, 1);
-    int32_t rh_2084 = alg_hold_top;
+    int32_t rh_2086 = alg_hold_top;
     {
-        int32_t rt_2085 = alg_root_top;
+        int32_t rt_2087 = alg_root_top;
         Value loop_476 = alg_iterable(v_names);
         (void)loop_476;
         alg_root(&loop_476, 1);
         for (int32_t at_476 = 0; at_476 < alg_iterable_count(loop_476); at_476++) {
             alg_safe_point();
-            int32_t rt_2086 = alg_root_top;
+            int32_t rt_2088 = alg_root_top;
             Value v_name = alg_iterable_at(loop_476, at_476);
             (void)v_name;
             alg_root(&v_name, 1);
@@ -9326,15 +9369,15 @@ static Value m_cemitter_anynamed_1_list(Value v_this, Value *args, int32_t count
                 alg_root_top = rt_base;
                 return ret_477;
             }
-            alg_root_top = rt_2086;
+            alg_root_top = rt_2088;
         }
-        alg_root_top = rt_2085;
+        alg_root_top = rt_2087;
     }
-    alg_hold_top = rh_2084;
+    alg_hold_top = rh_2086;
     Value ret_478 = alg_bool(false);
     alg_root_top = rt_base;
     return ret_478;
-    alg_hold_top = rh_2084;
+    alg_hold_top = rh_2086;
     Value ret_479 = alg_nil();
     alg_root_top = rt_base;
     return ret_479;
@@ -9349,47 +9392,47 @@ static Value m_cemitter_namearray_1_list(Value v_this, Value *args, int32_t coun
     Value v_names = alg_widen(args[0], "List");
     (void)v_names;
     alg_root(&v_names, 1);
-    int32_t rh_2087 = alg_hold_top;
+    int32_t rh_2089 = alg_hold_top;
     Value v_joined = alg_literal("");
     (void)v_joined;
     alg_root(&v_joined, 1);
-    alg_hold_top = rh_2087;
+    alg_hold_top = rh_2089;
     if (alg_truthy(alg_hold(alg_equal(alg_hold(alg_property(v_names, "Length")), alg_int(0))))) {
         Value ret_480 = alg_literal("NULL");
         alg_root_top = rt_base;
         return ret_480;
     }
-    alg_hold_top = rh_2087;
+    alg_hold_top = rh_2089;
     {
-        int32_t rt_2088 = alg_root_top;
-        int32_t rh_2089 = alg_hold_top;
+        int32_t rt_2090 = alg_root_top;
+        int32_t rh_2091 = alg_hold_top;
         Value v_i = alg_int(0);
         (void)v_i;
         alg_root(&v_i, 1);
-        alg_hold_top = rh_2089;
+        alg_hold_top = rh_2091;
         {
-            int32_t rh_2090 = alg_hold_top;
-            for (; (alg_hold_top = rh_2090, alg_truthy(alg_hold((q_0 = alg_hold(v_i), alg_less(q_0, alg_hold(alg_property(v_names, "Length"))))))); (alg_hold_top = rh_2090, (v_i = alg_hold(alg_add(v_i, alg_int(1)))))) {
+            int32_t rh_2092 = alg_hold_top;
+            for (; (alg_hold_top = rh_2092, alg_truthy(alg_hold((q_0 = alg_hold(v_i), alg_less(q_0, alg_hold(alg_property(v_names, "Length"))))))); (alg_hold_top = rh_2092, (v_i = alg_hold(alg_add(v_i, alg_int(1)))))) {
                 alg_safe_point();
                 {
-                    int32_t rh_2091 = alg_hold_top;
+                    int32_t rh_2093 = alg_hold_top;
                     if (alg_truthy(alg_hold(alg_greater(v_i, alg_int(0))))) {
                         (void)((v_joined = alg_hold(alg_add(v_joined, alg_literal(", ")))));
                     }
-                    alg_hold_top = rh_2091;
+                    alg_hold_top = rh_2093;
                     (void)((v_joined = alg_hold((q_1 = alg_hold(v_joined), alg_add(q_1, alg_hold(f_quotec(NULL, (Value[]){alg_hold(alg_str(alg_hold(alg_subscript_get(v_names, v_i))))}, 1)))))));
-                    alg_hold_top = rh_2091;
+                    alg_hold_top = rh_2093;
                 }
             }
         }
-        alg_hold_top = rh_2089;
-        alg_root_top = rt_2088;
+        alg_hold_top = rh_2091;
+        alg_root_top = rt_2090;
     }
-    alg_hold_top = rh_2087;
+    alg_hold_top = rh_2089;
     Value ret_481 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("(const char*[]){"), v_joined)), alg_char_value(125)));
     alg_root_top = rt_base;
     return ret_481;
-    alg_hold_top = rh_2087;
+    alg_hold_top = rh_2089;
     Value ret_482 = alg_nil();
     alg_root_top = rt_base;
     return ret_482;
@@ -9410,17 +9453,17 @@ static Value m_cemitter_calling_3_string_list_list(Value v_this, Value *args, in
     Value v_names = alg_widen(args[2], "List");
     (void)v_names;
     alg_root(&v_names, 1);
-    int32_t rh_2092 = alg_hold_top;
+    int32_t rh_2094 = alg_hold_top;
     if (alg_truthy(alg_hold(alg_not(alg_hold(f_anynamed(NULL, (Value[]){v_names}, 1)))))) {
         Value ret_483 = alg_hold(alg_add(alg_hold((q_0 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("alg_call("), v_callee)), alg_literal(", "))), alg_add(q_0, alg_hold(alg_invoke(v_this, "ArgumentArray", (Value[]){v_emitted}, 1))))), alg_char_value(41)));
         alg_root_top = rt_base;
         return ret_483;
     }
-    alg_hold_top = rh_2092;
+    alg_hold_top = rh_2094;
     Value ret_484 = alg_hold(alg_add(alg_hold((q_2 = alg_hold(alg_add(alg_hold((q_1 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("alg_call_named("), v_callee)), alg_literal(", "))), alg_add(q_1, alg_hold(alg_invoke(v_this, "ArgumentArray", (Value[]){v_emitted}, 1))))), alg_literal(", "))), alg_add(q_2, alg_hold(alg_invoke(v_this, "NameArray", (Value[]){v_names}, 1))))), alg_char_value(41)));
     alg_root_top = rt_base;
     return ret_484;
-    alg_hold_top = rh_2092;
+    alg_hold_top = rh_2094;
     Value ret_485 = alg_nil();
     alg_root_top = rt_base;
     return ret_485;
@@ -9441,17 +9484,17 @@ static Value m_cemitter_constructing_3_string_list_list(Value v_this, Value *arg
     Value v_names = alg_widen(args[2], "List");
     (void)v_names;
     alg_root(&v_names, 1);
-    int32_t rh_2093 = alg_hold_top;
+    int32_t rh_2095 = alg_hold_top;
     if (alg_truthy(alg_hold(alg_not(alg_hold(f_anynamed(NULL, (Value[]){v_names}, 1)))))) {
         Value ret_486 = alg_hold(alg_add(alg_hold((q_0 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("alg_new("), v_handle)), alg_literal(", "))), alg_add(q_0, alg_hold(alg_invoke(v_this, "ArgumentArray", (Value[]){v_emitted}, 1))))), alg_char_value(41)));
         alg_root_top = rt_base;
         return ret_486;
     }
-    alg_hold_top = rh_2093;
+    alg_hold_top = rh_2095;
     Value ret_487 = alg_hold(alg_add(alg_hold((q_2 = alg_hold(alg_add(alg_hold((q_1 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("alg_new_named("), v_handle)), alg_literal(", "))), alg_add(q_1, alg_hold(alg_invoke(v_this, "ArgumentArray", (Value[]){v_emitted}, 1))))), alg_literal(", "))), alg_add(q_2, alg_hold(alg_invoke(v_this, "NameArray", (Value[]){v_names}, 1))))), alg_char_value(41)));
     alg_root_top = rt_base;
     return ret_487;
-    alg_hold_top = rh_2093;
+    alg_hold_top = rh_2095;
     Value ret_488 = alg_nil();
     alg_root_top = rt_base;
     return ret_488;
@@ -9475,17 +9518,17 @@ static Value m_cemitter_invoking_4_string_string_list_list(Value v_this, Value *
     Value v_names = alg_widen(args[3], "List");
     (void)v_names;
     alg_root(&v_names, 1);
-    int32_t rh_2094 = alg_hold_top;
+    int32_t rh_2096 = alg_hold_top;
     if (alg_truthy(alg_hold(alg_not(alg_hold(f_anynamed(NULL, (Value[]){v_names}, 1)))))) {
         Value ret_489 = alg_hold(alg_add(alg_hold((q_1 = alg_hold(alg_add(alg_hold((q_0 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("alg_invoke("), v_receiver)), alg_literal(", "))), alg_add(q_0, alg_hold(f_quotec(NULL, (Value[]){v_thename}, 1))))), alg_literal(", "))), alg_add(q_1, alg_hold(alg_invoke(v_this, "ArgumentArray", (Value[]){v_emitted}, 1))))), alg_char_value(41)));
         alg_root_top = rt_base;
         return ret_489;
     }
-    alg_hold_top = rh_2094;
+    alg_hold_top = rh_2096;
     Value ret_490 = alg_hold(alg_add(alg_hold((q_4 = alg_hold(alg_add(alg_hold((q_3 = alg_hold(alg_add(alg_hold((q_2 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("alg_invoke_named("), v_receiver)), alg_literal(", "))), alg_add(q_2, alg_hold(f_quotec(NULL, (Value[]){v_thename}, 1))))), alg_literal(", "))), alg_add(q_3, alg_hold(alg_invoke(v_this, "ArgumentArray", (Value[]){v_emitted}, 1))))), alg_literal(", "))), alg_add(q_4, alg_hold(alg_invoke(v_this, "NameArray", (Value[]){v_names}, 1))))), alg_char_value(41)));
     alg_root_top = rt_base;
     return ret_490;
-    alg_hold_top = rh_2094;
+    alg_hold_top = rh_2096;
     Value ret_491 = alg_nil();
     alg_root_top = rt_base;
     return ret_491;
@@ -9512,17 +9555,17 @@ static Value m_cemitter_invokingor_5_string_string_list_list_string(Value v_this
     Value v_extension = alg_widen(args[4], "String");
     (void)v_extension;
     alg_root(&v_extension, 1);
-    int32_t rh_2095 = alg_hold_top;
+    int32_t rh_2097 = alg_hold_top;
     if (alg_truthy(alg_hold(alg_not(alg_hold(f_anynamed(NULL, (Value[]){v_names}, 1)))))) {
         Value ret_492 = alg_hold(alg_add(alg_hold((q_2 = alg_hold(alg_add(alg_hold((q_1 = alg_hold(alg_add(alg_hold((q_0 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("alg_invoke_or("), v_receiver)), alg_literal(", "))), alg_add(q_0, alg_hold(f_quotec(NULL, (Value[]){v_thename}, 1))))), alg_literal(", "))), alg_add(q_1, alg_hold(alg_invoke(v_this, "ArgumentArray", (Value[]){v_emitted}, 1))))), alg_literal(", "))), alg_add(q_2, v_extension))), alg_char_value(41)));
         alg_root_top = rt_base;
         return ret_492;
     }
-    alg_hold_top = rh_2095;
+    alg_hold_top = rh_2097;
     Value ret_493 = alg_hold(alg_add(alg_hold((q_6 = alg_hold(alg_add(alg_hold((q_5 = alg_hold(alg_add(alg_hold((q_4 = alg_hold(alg_add(alg_hold((q_3 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("alg_invoke_or_named("), v_receiver)), alg_literal(", "))), alg_add(q_3, alg_hold(f_quotec(NULL, (Value[]){v_thename}, 1))))), alg_literal(", "))), alg_add(q_4, alg_hold(alg_invoke(v_this, "ArgumentArray", (Value[]){v_emitted}, 1))))), alg_literal(", "))), alg_add(q_5, alg_hold(alg_invoke(v_this, "NameArray", (Value[]){v_names}, 1))))), alg_literal(", "))), alg_add(q_6, v_extension))), alg_char_value(41)));
     alg_root_top = rt_base;
     return ret_493;
-    alg_hold_top = rh_2095;
+    alg_hold_top = rh_2097;
     Value ret_494 = alg_nil();
     alg_root_top = rt_base;
     return ret_494;
@@ -9540,38 +9583,38 @@ static Value m_cemitter_overloadedelsewhere_2_string_string(Value v_this, Value 
     Value v_name = alg_widen(args[1], "String");
     (void)v_name;
     alg_root(&v_name, 1);
-    int32_t rh_2096 = alg_hold_top;
+    int32_t rh_2098 = alg_hold_top;
     Value v_theirs = alg_nil();
     (void)v_theirs;
     alg_root(&v_theirs, 1);
-    alg_hold_top = rh_2096;
+    alg_hold_top = rh_2098;
     {
-        int32_t rt_2097 = alg_root_top;
+        int32_t rt_2099 = alg_root_top;
         Value loop_495 = alg_iterable(alg_hold(alg_invoke(alg_property(v_this, "OverloadsIn"), "Keys", NULL, 0)));
         (void)loop_495;
         alg_root(&loop_495, 1);
         for (int32_t at_495 = 0; at_495 < alg_iterable_count(loop_495); at_495++) {
             alg_safe_point();
-            int32_t rt_2098 = alg_root_top;
+            int32_t rt_2100 = alg_root_top;
             Value v_key = alg_iterable_at(loop_495, at_495);
             (void)v_key;
             alg_root(&v_key, 1);
             {
-                int32_t rh_2099 = alg_hold_top;
+                int32_t rh_2101 = alg_hold_top;
                 if (alg_truthy(alg_hold((q_0 = alg_hold(f_foldcase(NULL, (Value[]){alg_hold(alg_str(v_key))}, 1)), alg_not_equal(q_0, alg_hold(f_foldcase(NULL, (Value[]){v_unit}, 1))))))) {
                     continue;
                 }
-                alg_hold_top = rh_2099;
+                alg_hold_top = rh_2101;
                 (void)((v_theirs = alg_hold(alg_cast_kind(alg_invoke(alg_property(v_this, "OverloadsIn"), "Get", (Value[]){v_key}, 1), ALG_KIND_SET, "Set"))));
-                alg_hold_top = rh_2099;
+                alg_hold_top = rh_2101;
                 {
-                    int32_t rt_2100 = alg_root_top;
+                    int32_t rt_2102 = alg_root_top;
                     Value loop_496 = alg_iterable(alg_hold(alg_invoke(v_theirs, "ToList", NULL, 0)));
                     (void)loop_496;
                     alg_root(&loop_496, 1);
                     for (int32_t at_496 = 0; at_496 < alg_iterable_count(loop_496); at_496++) {
                         alg_safe_point();
-                        int32_t rt_2101 = alg_root_top;
+                        int32_t rt_2103 = alg_root_top;
                         Value v_each = alg_iterable_at(loop_496, at_496);
                         (void)v_each;
                         alg_root(&v_each, 1);
@@ -9580,21 +9623,21 @@ static Value m_cemitter_overloadedelsewhere_2_string_string(Value v_this, Value 
                             alg_root_top = rt_base;
                             return ret_497;
                         }
-                        alg_root_top = rt_2101;
+                        alg_root_top = rt_2103;
                     }
-                    alg_root_top = rt_2100;
+                    alg_root_top = rt_2102;
                 }
-                alg_hold_top = rh_2099;
+                alg_hold_top = rh_2101;
             }
-            alg_root_top = rt_2098;
+            alg_root_top = rt_2100;
         }
-        alg_root_top = rt_2097;
+        alg_root_top = rt_2099;
     }
-    alg_hold_top = rh_2096;
+    alg_hold_top = rh_2098;
     Value ret_498 = alg_bool(false);
     alg_root_top = rt_base;
     return ret_498;
-    alg_hold_top = rh_2096;
+    alg_hold_top = rh_2098;
     Value ret_499 = alg_nil();
     alg_root_top = rt_base;
     return ret_499;
@@ -9608,35 +9651,35 @@ static Value m_cemitter_extensionvalue_1_getexpr(Value v_this, Value *args, int3
     Value v_theexpr = alg_widen(args[0], "GetExpr");
     (void)v_theexpr;
     alg_root(&v_theexpr, 1);
-    int32_t rh_2102 = alg_hold_top;
+    int32_t rh_2104 = alg_hold_top;
     Value v_name = alg_nil();
     (void)v_name;
     alg_root(&v_name, 1);
-    alg_hold_top = rh_2102;
+    alg_hold_top = rh_2104;
     Value v_unit = alg_nil();
     (void)v_unit;
     alg_root(&v_unit, 1);
-    alg_hold_top = rh_2102;
+    alg_hold_top = rh_2104;
     (void)((v_name = alg_hold(alg_str(alg_hold(alg_property(v_theexpr, "Extension"))))));
-    alg_hold_top = rh_2102;
+    alg_hold_top = rh_2104;
     (void)((v_unit = alg_hold(alg_str(alg_hold(alg_property(v_theexpr, "ExtensionUnit"))))));
-    alg_hold_top = rh_2102;
+    alg_hold_top = rh_2104;
     if (alg_truthy(alg_hold(alg_equal(v_unit, alg_literal(""))))) {
         Value ret_500 = alg_hold(alg_invoke(v_this, "SubprogramValue", (Value[]){v_name}, 1));
         alg_root_top = rt_base;
         return ret_500;
     }
-    alg_hold_top = rh_2102;
+    alg_hold_top = rh_2104;
     if (alg_truthy(alg_hold(alg_invoke(v_this, "OverloadedElsewhere", (Value[]){v_unit, v_name}, 2)))) {
         Value ret_501 = alg_hold(alg_invoke(v_this, "SetName", (Value[]){v_name}, 1));
         alg_root_top = rt_base;
         return ret_501;
     }
-    alg_hold_top = rh_2102;
+    alg_hold_top = rh_2104;
     Value ret_502 = alg_hold(alg_invoke(v_this, "HandleName", (Value[]){v_name}, 1));
     alg_root_top = rt_base;
     return ret_502;
-    alg_hold_top = rh_2102;
+    alg_hold_top = rh_2104;
     Value ret_503 = alg_nil();
     alg_root_top = rt_base;
     return ret_503;
@@ -9651,47 +9694,47 @@ static Value m_cemitter_argumentarray_1_list(Value v_this, Value *args, int32_t 
     Value v_arguments = alg_widen(args[0], "List");
     (void)v_arguments;
     alg_root(&v_arguments, 1);
-    int32_t rh_2103 = alg_hold_top;
+    int32_t rh_2105 = alg_hold_top;
     Value v_joined = alg_literal("");
     (void)v_joined;
     alg_root(&v_joined, 1);
-    alg_hold_top = rh_2103;
+    alg_hold_top = rh_2105;
     if (alg_truthy(alg_hold(alg_equal(alg_hold(alg_property(v_arguments, "Length")), alg_int(0))))) {
         Value ret_504 = alg_literal("NULL, 0");
         alg_root_top = rt_base;
         return ret_504;
     }
-    alg_hold_top = rh_2103;
+    alg_hold_top = rh_2105;
     {
-        int32_t rt_2104 = alg_root_top;
-        int32_t rh_2105 = alg_hold_top;
+        int32_t rt_2106 = alg_root_top;
+        int32_t rh_2107 = alg_hold_top;
         Value v_i = alg_int(0);
         (void)v_i;
         alg_root(&v_i, 1);
-        alg_hold_top = rh_2105;
+        alg_hold_top = rh_2107;
         {
-            int32_t rh_2106 = alg_hold_top;
-            for (; (alg_hold_top = rh_2106, alg_truthy(alg_hold((q_0 = alg_hold(v_i), alg_less(q_0, alg_hold(alg_property(v_arguments, "Length"))))))); (alg_hold_top = rh_2106, (v_i = alg_hold(alg_add(v_i, alg_int(1)))))) {
+            int32_t rh_2108 = alg_hold_top;
+            for (; (alg_hold_top = rh_2108, alg_truthy(alg_hold((q_0 = alg_hold(v_i), alg_less(q_0, alg_hold(alg_property(v_arguments, "Length"))))))); (alg_hold_top = rh_2108, (v_i = alg_hold(alg_add(v_i, alg_int(1)))))) {
                 alg_safe_point();
                 {
-                    int32_t rh_2107 = alg_hold_top;
+                    int32_t rh_2109 = alg_hold_top;
                     if (alg_truthy(alg_hold(alg_greater(v_i, alg_int(0))))) {
                         (void)((v_joined = alg_hold(alg_add(v_joined, alg_literal(", ")))));
                     }
-                    alg_hold_top = rh_2107;
+                    alg_hold_top = rh_2109;
                     (void)((v_joined = alg_hold((q_1 = alg_hold(v_joined), alg_add(q_1, alg_hold(alg_str(alg_hold(alg_subscript_get(v_arguments, v_i)))))))));
-                    alg_hold_top = rh_2107;
+                    alg_hold_top = rh_2109;
                 }
             }
         }
-        alg_hold_top = rh_2105;
-        alg_root_top = rt_2104;
+        alg_hold_top = rh_2107;
+        alg_root_top = rt_2106;
     }
-    alg_hold_top = rh_2103;
+    alg_hold_top = rh_2105;
     Value ret_505 = alg_hold((q_2 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("(Value[]){"), v_joined)), alg_literal("}, "))), alg_add(q_2, alg_hold(alg_str(alg_hold(alg_property(v_arguments, "Length")))))));
     alg_root_top = rt_base;
     return ret_505;
-    alg_hold_top = rh_2103;
+    alg_hold_top = rh_2105;
     Value ret_506 = alg_nil();
     alg_root_top = rt_base;
     return ret_506;
@@ -9706,96 +9749,96 @@ static Value m_cemitter_exportednames_1_emitunit(Value v_this, Value *args, int3
     Value v_unit = alg_widen(args[0], "EmitUnit");
     (void)v_unit;
     alg_root(&v_unit, 1);
-    int32_t rh_2108 = alg_hold_top;
+    int32_t rh_2110 = alg_hold_top;
     Value v_names = alg_nil();
     (void)v_names;
     alg_root(&v_names, 1);
-    alg_hold_top = rh_2108;
+    alg_hold_top = rh_2110;
     (void)((v_names = alg_hold(alg_list())));
-    alg_hold_top = rh_2108;
+    alg_hold_top = rh_2110;
     {
-        int32_t rt_2109 = alg_root_top;
+        int32_t rt_2111 = alg_root_top;
         Value loop_507 = alg_iterable(alg_hold(alg_property(v_unit, "Statements")));
         (void)loop_507;
         alg_root(&loop_507, 1);
         for (int32_t at_507 = 0; at_507 < alg_iterable_count(loop_507); at_507++) {
             alg_safe_point();
-            int32_t rt_2110 = alg_root_top;
+            int32_t rt_2112 = alg_root_top;
             Value v_thestmt = alg_iterable_at(loop_507, at_507);
             (void)v_thestmt;
             alg_root(&v_thestmt, 1);
             {
-                int32_t rh_2111 = alg_hold_top;
-                if (alg_truthy(alg_hold((or_87 = alg_is_class(v_thestmt, k_functionstmt), !alg_truthy(or_87) ? or_87 : alg_hold(alg_not(alg_hold(alg_invoke(v_this, "IsTest", (Value[]){v_thestmt}, 1)))))))) {
+                int32_t rh_2113 = alg_hold_top;
+                if (alg_truthy(alg_hold((or_92 = alg_is_class(v_thestmt, k_functionstmt), !alg_truthy(or_92) ? or_92 : alg_hold(alg_not(alg_hold(alg_invoke(v_this, "IsTest", (Value[]){v_thestmt}, 1)))))))) {
                     (void)(alg_hold((q_0 = alg_hold(v_names), alg_invoke(q_0, "Add", (Value[]){alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(v_thestmt, "Name")), "Lexeme"))))}, 1))));
                 }
-                alg_hold_top = rh_2111;
+                alg_hold_top = rh_2113;
                 if (alg_truthy(alg_is_class(v_thestmt, k_classstmt))) {
                     (void)(alg_hold((q_1 = alg_hold(v_names), alg_invoke(q_1, "Add", (Value[]){alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(v_thestmt, "Name")), "Lexeme"))))}, 1))));
                 }
-                alg_hold_top = rh_2111;
+                alg_hold_top = rh_2113;
                 if (alg_truthy(alg_is_class(v_thestmt, k_objectstmt))) {
                     (void)(alg_hold((q_2 = alg_hold(v_names), alg_invoke(q_2, "Add", (Value[]){alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(v_thestmt, "Name")), "Lexeme"))))}, 1))));
                 }
-                alg_hold_top = rh_2111;
+                alg_hold_top = rh_2113;
                 if (alg_truthy(alg_is_class(v_thestmt, k_varstmt))) {
                     (void)(alg_hold((q_3 = alg_hold(v_names), alg_invoke(q_3, "Add", (Value[]){alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(v_thestmt, "Name")), "Lexeme"))))}, 1))));
                 }
-                alg_hold_top = rh_2111;
+                alg_hold_top = rh_2113;
                 if (alg_truthy(alg_is_class(v_thestmt, k_enumstmt))) {
                     {
-                        int32_t rh_2112 = alg_hold_top;
+                        int32_t rh_2114 = alg_hold_top;
                         (void)(alg_hold((q_4 = alg_hold(v_names), alg_invoke(q_4, "Add", (Value[]){alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(v_thestmt, "Name")), "Lexeme"))))}, 1))));
-                        alg_hold_top = rh_2112;
+                        alg_hold_top = rh_2114;
                         {
-                            int32_t rt_2113 = alg_root_top;
+                            int32_t rt_2115 = alg_root_top;
                             Value loop_508 = alg_iterable(alg_hold(alg_property(v_thestmt, "Members")));
                             (void)loop_508;
                             alg_root(&loop_508, 1);
                             for (int32_t at_508 = 0; at_508 < alg_iterable_count(loop_508); at_508++) {
                                 alg_safe_point();
-                                int32_t rt_2114 = alg_root_top;
+                                int32_t rt_2116 = alg_root_top;
                                 Value v_member = alg_iterable_at(loop_508, at_508);
                                 (void)v_member;
                                 alg_root(&v_member, 1);
                                 (void)(alg_hold((q_5 = alg_hold(v_names), alg_invoke(q_5, "Add", (Value[]){alg_hold(alg_str(alg_hold(alg_property(v_member, "Lexeme"))))}, 1))));
-                                alg_root_top = rt_2114;
+                                alg_root_top = rt_2116;
                             }
-                            alg_root_top = rt_2113;
+                            alg_root_top = rt_2115;
                         }
-                        alg_hold_top = rh_2112;
+                        alg_hold_top = rh_2114;
                     }
                 }
-                alg_hold_top = rh_2111;
+                alg_hold_top = rh_2113;
                 if (alg_truthy(alg_is_class(v_thestmt, k_vargroupstmt))) {
                     {
-                        int32_t rt_2115 = alg_root_top;
+                        int32_t rt_2117 = alg_root_top;
                         Value loop_509 = alg_iterable(alg_hold(alg_property(v_thestmt, "Names")));
                         (void)loop_509;
                         alg_root(&loop_509, 1);
                         for (int32_t at_509 = 0; at_509 < alg_iterable_count(loop_509); at_509++) {
                             alg_safe_point();
-                            int32_t rt_2116 = alg_root_top;
+                            int32_t rt_2118 = alg_root_top;
                             Value v_thename = alg_iterable_at(loop_509, at_509);
                             (void)v_thename;
                             alg_root(&v_thename, 1);
                             (void)(alg_hold((q_6 = alg_hold(v_names), alg_invoke(q_6, "Add", (Value[]){alg_hold(alg_str(alg_hold(alg_property(v_thename, "Lexeme"))))}, 1))));
-                            alg_root_top = rt_2116;
+                            alg_root_top = rt_2118;
                         }
-                        alg_root_top = rt_2115;
+                        alg_root_top = rt_2117;
                     }
                 }
-                alg_hold_top = rh_2111;
+                alg_hold_top = rh_2113;
             }
-            alg_root_top = rt_2110;
+            alg_root_top = rt_2112;
         }
-        alg_root_top = rt_2109;
+        alg_root_top = rt_2111;
     }
-    alg_hold_top = rh_2108;
+    alg_hold_top = rh_2110;
     Value ret_510 = v_names;
     alg_root_top = rt_base;
     return ret_510;
-    alg_hold_top = rh_2108;
+    alg_hold_top = rh_2110;
     Value ret_511 = alg_nil();
     alg_root_top = rt_base;
     return ret_511;
@@ -9815,65 +9858,65 @@ static Value m_cemitter_constructorfor_3_string_list_string(Value v_this, Value 
     Value v_joined = alg_widen(args[2], "String");
     (void)v_joined;
     alg_root(&v_joined, 1);
-    int32_t rh_2117 = alg_hold_top;
-    if (alg_truthy(alg_hold((or_88 = alg_hold(alg_equal(v_name, alg_literal("List"))), !alg_truthy(or_88) ? or_88 : alg_hold(alg_equal(alg_hold(alg_property(v_arguments, "Length")), alg_int(0))))))) {
+    int32_t rh_2119 = alg_hold_top;
+    if (alg_truthy(alg_hold((or_93 = alg_hold(alg_equal(v_name, alg_literal("List"))), !alg_truthy(or_93) ? or_93 : alg_hold(alg_equal(alg_hold(alg_property(v_arguments, "Length")), alg_int(0))))))) {
         Value ret_512 = alg_literal("alg_list()");
         alg_root_top = rt_base;
         return ret_512;
     }
-    alg_hold_top = rh_2117;
-    if (alg_truthy(alg_hold((or_89 = alg_hold(alg_equal(v_name, alg_literal("Map"))), !alg_truthy(or_89) ? or_89 : alg_hold(alg_equal(alg_hold(alg_property(v_arguments, "Length")), alg_int(0))))))) {
+    alg_hold_top = rh_2119;
+    if (alg_truthy(alg_hold((or_94 = alg_hold(alg_equal(v_name, alg_literal("Map"))), !alg_truthy(or_94) ? or_94 : alg_hold(alg_equal(alg_hold(alg_property(v_arguments, "Length")), alg_int(0))))))) {
         Value ret_513 = alg_literal("alg_map()");
         alg_root_top = rt_base;
         return ret_513;
     }
-    alg_hold_top = rh_2117;
-    if (alg_truthy(alg_hold((or_90 = alg_hold(alg_equal(v_name, alg_literal("Stack"))), !alg_truthy(or_90) ? or_90 : alg_hold(alg_equal(alg_hold(alg_property(v_arguments, "Length")), alg_int(0))))))) {
+    alg_hold_top = rh_2119;
+    if (alg_truthy(alg_hold((or_95 = alg_hold(alg_equal(v_name, alg_literal("Stack"))), !alg_truthy(or_95) ? or_95 : alg_hold(alg_equal(alg_hold(alg_property(v_arguments, "Length")), alg_int(0))))))) {
         Value ret_514 = alg_literal("alg_stack()");
         alg_root_top = rt_base;
         return ret_514;
     }
-    alg_hold_top = rh_2117;
-    if (alg_truthy(alg_hold((or_91 = alg_hold(alg_equal(v_name, alg_literal("Set"))), !alg_truthy(or_91) ? or_91 : alg_hold(alg_equal(alg_hold(alg_property(v_arguments, "Length")), alg_int(0))))))) {
+    alg_hold_top = rh_2119;
+    if (alg_truthy(alg_hold((or_96 = alg_hold(alg_equal(v_name, alg_literal("Set"))), !alg_truthy(or_96) ? or_96 : alg_hold(alg_equal(alg_hold(alg_property(v_arguments, "Length")), alg_int(0))))))) {
         Value ret_515 = alg_literal("alg_set()");
         alg_root_top = rt_base;
         return ret_515;
     }
-    alg_hold_top = rh_2117;
-    if (alg_truthy(alg_hold((or_92 = alg_hold(alg_equal(v_name, alg_literal("Set"))), !alg_truthy(or_92) ? or_92 : alg_hold(alg_equal(alg_hold(alg_property(v_arguments, "Length")), alg_int(1))))))) {
+    alg_hold_top = rh_2119;
+    if (alg_truthy(alg_hold((or_97 = alg_hold(alg_equal(v_name, alg_literal("Set"))), !alg_truthy(or_97) ? or_97 : alg_hold(alg_equal(alg_hold(alg_property(v_arguments, "Length")), alg_int(1))))))) {
         Value ret_516 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("alg_set_of("), v_joined)), alg_char_value(41)));
         alg_root_top = rt_base;
         return ret_516;
     }
-    alg_hold_top = rh_2117;
-    if (alg_truthy(alg_hold((or_93 = alg_hold(alg_equal(v_name, alg_literal("Array"))), !alg_truthy(or_93) ? or_93 : alg_hold(alg_equal(alg_hold(alg_property(v_arguments, "Length")), alg_int(1))))))) {
+    alg_hold_top = rh_2119;
+    if (alg_truthy(alg_hold((or_98 = alg_hold(alg_equal(v_name, alg_literal("Array"))), !alg_truthy(or_98) ? or_98 : alg_hold(alg_equal(alg_hold(alg_property(v_arguments, "Length")), alg_int(1))))))) {
         Value ret_517 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("alg_array("), v_joined)), alg_char_value(41)));
         alg_root_top = rt_base;
         return ret_517;
     }
-    alg_hold_top = rh_2117;
-    if (alg_truthy(alg_hold((or_94 = alg_hold(alg_equal(v_name, alg_literal("TextFile"))), !alg_truthy(or_94) ? or_94 : alg_hold(alg_equal(alg_hold(alg_property(v_arguments, "Length")), alg_int(0))))))) {
+    alg_hold_top = rh_2119;
+    if (alg_truthy(alg_hold((or_99 = alg_hold(alg_equal(v_name, alg_literal("TextFile"))), !alg_truthy(or_99) ? or_99 : alg_hold(alg_equal(alg_hold(alg_property(v_arguments, "Length")), alg_int(0))))))) {
         Value ret_518 = alg_literal("alg_text_file()");
         alg_root_top = rt_base;
         return ret_518;
     }
-    alg_hold_top = rh_2117;
-    if (alg_truthy(alg_hold((or_95 = alg_hold(alg_equal(v_name, alg_literal("Buffer"))), !alg_truthy(or_95) ? or_95 : alg_hold(alg_equal(alg_hold(alg_property(v_arguments, "Length")), alg_int(0))))))) {
+    alg_hold_top = rh_2119;
+    if (alg_truthy(alg_hold((or_100 = alg_hold(alg_equal(v_name, alg_literal("Buffer"))), !alg_truthy(or_100) ? or_100 : alg_hold(alg_equal(alg_hold(alg_property(v_arguments, "Length")), alg_int(0))))))) {
         Value ret_519 = alg_literal("alg_buffer(alg_int(0))");
         alg_root_top = rt_base;
         return ret_519;
     }
-    alg_hold_top = rh_2117;
-    if (alg_truthy(alg_hold((or_96 = alg_hold(alg_equal(v_name, alg_literal("Buffer"))), !alg_truthy(or_96) ? or_96 : alg_hold(alg_equal(alg_hold(alg_property(v_arguments, "Length")), alg_int(1))))))) {
+    alg_hold_top = rh_2119;
+    if (alg_truthy(alg_hold((or_101 = alg_hold(alg_equal(v_name, alg_literal("Buffer"))), !alg_truthy(or_101) ? or_101 : alg_hold(alg_equal(alg_hold(alg_property(v_arguments, "Length")), alg_int(1))))))) {
         Value ret_520 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("alg_buffer("), v_joined)), alg_char_value(41)));
         alg_root_top = rt_base;
         return ret_520;
     }
-    alg_hold_top = rh_2117;
+    alg_hold_top = rh_2119;
     Value ret_521 = alg_literal("");
     alg_root_top = rt_base;
     return ret_521;
-    alg_hold_top = rh_2117;
+    alg_hold_top = rh_2119;
     Value ret_522 = alg_nil();
     alg_root_top = rt_base;
     return ret_522;
@@ -9900,67 +9943,67 @@ static Value m_cemitter_unitcall_5_string_string_list_string_list(Value v_this, 
     Value v_names = alg_widen(args[4], "List");
     (void)v_names;
     alg_root(&v_names, 1);
-    int32_t rh_2118 = alg_hold_top;
-    if (alg_truthy(alg_hold((or_97 = alg_hold(alg_invoke(alg_property(v_this, "UnitExports"), "Contains", (Value[]){v_unit}, 1)), !alg_truthy(or_97) ? or_97 : alg_hold(alg_not(alg_hold((q_0 = alg_hold((alg_hold(alg_cast_kind(alg_invoke(alg_property(v_this, "UnitExports"), "Get", (Value[]){v_unit}, 1), ALG_KIND_SET, "Set")))), alg_invoke(q_0, "Contains", (Value[]){v_name}, 1))))))))) {
+    int32_t rh_2120 = alg_hold_top;
+    if (alg_truthy(alg_hold((or_102 = alg_hold(alg_invoke(alg_property(v_this, "UnitExports"), "Contains", (Value[]){v_unit}, 1)), !alg_truthy(or_102) ? or_102 : alg_hold(alg_not(alg_hold((q_0 = alg_hold((alg_hold(alg_cast_kind(alg_invoke(alg_property(v_this, "UnitExports"), "Get", (Value[]){v_unit}, 1), ALG_KIND_SET, "Set")))), alg_invoke(q_0, "Contains", (Value[]){v_name}, 1))))))))) {
         Value ret_523 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("(alg_error("), alg_hold(f_quotec(NULL, (Value[]){alg_hold(alg_add(alg_hold((q_1 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("Undefined name '"), v_name)), alg_literal("' in unit '"))), alg_add(q_1, v_unit))), alg_literal("'.")))}, 1)))), alg_literal("), alg_nil())")));
         alg_root_top = rt_base;
         return ret_523;
     }
-    alg_hold_top = rh_2118;
+    alg_hold_top = rh_2120;
     if (alg_truthy(alg_hold(alg_equal(v_unit, alg_literal("System"))))) {
         {
-            int32_t rt_2119 = alg_root_top;
-            int32_t rh_2120 = alg_hold_top;
+            int32_t rt_2121 = alg_root_top;
+            int32_t rh_2122 = alg_hold_top;
             Value v_joining = alg_hold(alg_invoke(v_this, "JoiningBuiltin", (Value[]){v_name, v_arguments}, 2));
             (void)v_joining;
             alg_root(&v_joining, 1);
-            alg_hold_top = rh_2120;
+            alg_hold_top = rh_2122;
             if (alg_truthy(alg_hold(alg_not_equal(v_joining, alg_literal(""))))) {
                 Value ret_524 = v_joining;
                 alg_root_top = rt_base;
                 return ret_524;
             }
-            alg_hold_top = rh_2120;
+            alg_hold_top = rh_2122;
             Value v_thebuiltin = alg_hold((q_2 = alg_hold(v_name), alg_invoke(v_this, "Builtin", (Value[]){q_2, alg_hold(alg_property(v_arguments, "Length"))}, 2)));
             (void)v_thebuiltin;
             alg_root(&v_thebuiltin, 1);
-            alg_hold_top = rh_2120;
+            alg_hold_top = rh_2122;
             if (alg_truthy(alg_hold(alg_not_equal(v_thebuiltin, alg_literal(""))))) {
                 Value ret_525 = alg_hold(alg_add(alg_hold((q_3 = alg_hold(alg_add(v_thebuiltin, alg_char_value(40))), alg_add(q_3, v_joined))), alg_char_value(41)));
                 alg_root_top = rt_base;
                 return ret_525;
             }
-            alg_hold_top = rh_2120;
+            alg_hold_top = rh_2122;
             Value v_theconstructor = alg_hold(alg_invoke(v_this, "ConstructorFor", (Value[]){v_name, v_arguments, v_joined}, 3));
             (void)v_theconstructor;
             alg_root(&v_theconstructor, 1);
-            alg_hold_top = rh_2120;
+            alg_hold_top = rh_2122;
             if (alg_truthy(alg_hold(alg_not_equal(v_theconstructor, alg_literal(""))))) {
                 Value ret_526 = v_theconstructor;
                 alg_root_top = rt_base;
                 return ret_526;
             }
-            alg_hold_top = rh_2120;
+            alg_hold_top = rh_2122;
             (void)(alg_hold(alg_invoke(v_this, "Unsupported", (Value[]){alg_hold(alg_add(alg_hold((q_4 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("A call to '"), v_unit)), alg_char_value(46))), alg_add(q_4, v_name))), alg_char_value(39)))}, 1)));
-            alg_hold_top = rh_2120;
-            alg_root_top = rt_2119;
+            alg_hold_top = rh_2122;
+            alg_root_top = rt_2121;
         }
     }
-    alg_hold_top = rh_2118;
+    alg_hold_top = rh_2120;
     Value v_saved = alg_property(v_this, "Renames");
     (void)v_saved;
     alg_root(&v_saved, 1);
-    alg_hold_top = rh_2118;
+    alg_hold_top = rh_2120;
     (void)(alg_set_property(v_this, "Renames", alg_hold(alg_invoke(v_this, "RenamesOf", (Value[]){v_unit, v_name}, 2))));
-    alg_hold_top = rh_2118;
+    alg_hold_top = rh_2120;
     Value v_built = alg_literal("");
     (void)v_built;
     alg_root(&v_built, 1);
-    alg_hold_top = rh_2118;
+    alg_hold_top = rh_2120;
     if (alg_truthy(alg_hold((q_5 = alg_hold(alg_property(v_this, "Classes")), alg_invoke(q_5, "Contains", (Value[]){alg_hold(f_foldcase(NULL, (Value[]){v_name}, 1))}, 1))))) {
         (void)((v_built = alg_hold((q_6 = alg_hold(alg_invoke(v_this, "ClassHandle", (Value[]){v_name}, 1)), q_7 = alg_hold(v_arguments), alg_invoke(v_this, "Constructing", (Value[]){q_6, q_7, v_names}, 3)))));
     } else {
-        if (alg_truthy(alg_hold((or_98 = alg_hold(alg_invoke(alg_property(v_this, "Declared"), "Contains", (Value[]){v_name}, 1)), !alg_truthy(or_98) ? or_98 : alg_hold(alg_invoke(alg_property(v_this, "Overloaded"), "Contains", (Value[]){v_name}, 1)))))) {
+        if (alg_truthy(alg_hold((or_103 = alg_hold(alg_invoke(alg_property(v_this, "Declared"), "Contains", (Value[]){v_name}, 1)), !alg_truthy(or_103) ? or_103 : alg_hold(alg_invoke(alg_property(v_this, "Overloaded"), "Contains", (Value[]){v_name}, 1)))))) {
             (void)((v_built = alg_hold((q_8 = alg_hold(alg_invoke(v_this, "SetName", (Value[]){v_name}, 1)), q_9 = alg_hold(v_arguments), alg_invoke(v_this, "Calling", (Value[]){q_8, q_9, v_names}, 3)))));
         } else {
             if (alg_truthy(alg_hold(alg_invoke(alg_property(v_this, "Declared"), "Contains", (Value[]){v_name}, 1)))) {
@@ -9976,21 +10019,21 @@ static Value m_cemitter_unitcall_5_string_string_list_string_list(Value v_this, 
             }
         }
     }
-    alg_hold_top = rh_2118;
+    alg_hold_top = rh_2120;
     (void)(alg_set_property(v_this, "Renames", v_saved));
-    alg_hold_top = rh_2118;
+    alg_hold_top = rh_2120;
     if (alg_truthy(alg_hold(alg_not_equal(v_built, alg_literal(""))))) {
         Value ret_527 = v_built;
         alg_root_top = rt_base;
         return ret_527;
     }
-    alg_hold_top = rh_2118;
+    alg_hold_top = rh_2120;
     (void)(alg_hold(alg_invoke(v_this, "Unsupported", (Value[]){alg_hold(alg_add(alg_hold((q_15 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("A call to '"), v_unit)), alg_char_value(46))), alg_add(q_15, v_name))), alg_char_value(39)))}, 1)));
-    alg_hold_top = rh_2118;
+    alg_hold_top = rh_2120;
     Value ret_528 = alg_literal("");
     alg_root_top = rt_base;
     return ret_528;
-    alg_hold_top = rh_2118;
+    alg_hold_top = rh_2120;
     Value ret_529 = alg_nil();
     alg_root_top = rt_base;
     return ret_529;
@@ -10005,41 +10048,41 @@ static Value m_cemitter_visitcall_1_callexpr(Value v_this, Value *args, int32_t 
     Value v_theexpr = alg_widen(args[0], "CallExpr");
     (void)v_theexpr;
     alg_root(&v_theexpr, 1);
-    int32_t rh_2121 = alg_hold_top;
+    int32_t rh_2123 = alg_hold_top;
     Value v_enclosing = alg_property(v_this, "CallPrefix");
     (void)v_enclosing;
     alg_root(&v_enclosing, 1);
-    alg_hold_top = rh_2121;
+    alg_hold_top = rh_2123;
     (void)(alg_set_property(v_this, "CallPrefix", alg_literal("")));
-    alg_hold_top = rh_2121;
+    alg_hold_top = rh_2123;
     Value v_text = alg_hold(alg_invoke(v_this, "CallText", (Value[]){v_theexpr}, 1));
     (void)v_text;
     alg_root(&v_text, 1);
-    alg_hold_top = rh_2121;
+    alg_hold_top = rh_2123;
     Value v_prefix = alg_property(v_this, "CallPrefix");
     (void)v_prefix;
     alg_root(&v_prefix, 1);
-    alg_hold_top = rh_2121;
+    alg_hold_top = rh_2123;
     (void)(alg_set_property(v_this, "CallPrefix", v_enclosing));
-    alg_hold_top = rh_2121;
+    alg_hold_top = rh_2123;
     if (alg_truthy(alg_hold(alg_equal(v_prefix, alg_literal(""))))) {
         Value ret_530 = v_text;
         alg_root_top = rt_base;
         return ret_530;
     }
-    alg_hold_top = rh_2121;
+    alg_hold_top = rh_2123;
     Value v_wrapped = alg_hold(alg_add(alg_hold((q_0 = alg_hold(alg_add(alg_char_value(40), v_prefix)), alg_add(q_0, v_text))), alg_char_value(41)));
     (void)v_wrapped;
     alg_root(&v_wrapped, 1);
-    alg_hold_top = rh_2121;
+    alg_hold_top = rh_2123;
     if (alg_truthy(alg_hold(alg_invoke(v_this, "VoidCall", (Value[]){v_text}, 1)))) {
         (void)(alg_set_property(v_this, "VoidSequenced", v_wrapped));
     }
-    alg_hold_top = rh_2121;
+    alg_hold_top = rh_2123;
     Value ret_531 = v_wrapped;
     alg_root_top = rt_base;
     return ret_531;
-    alg_hold_top = rh_2121;
+    alg_hold_top = rh_2123;
     Value ret_532 = alg_nil();
     alg_root_top = rt_base;
     return ret_532;
@@ -10056,17 +10099,17 @@ static Value m_cemitter_orderedcall_2_list_list(Value v_this, Value *args, int32
     Value v_texts = alg_widen(args[1], "List");
     (void)v_texts;
     alg_root(&v_texts, 1);
-    int32_t rh_2122 = alg_hold_top;
+    int32_t rh_2124 = alg_hold_top;
     Value v_order = alg_hold(alg_invoke(v_this, "InOrder", (Value[]){v_operands, v_texts}, 2));
     (void)v_order;
     alg_root(&v_order, 1);
-    alg_hold_top = rh_2122;
+    alg_hold_top = rh_2124;
     (void)(alg_set_property(v_this, "CallPrefix", alg_hold(alg_str(alg_hold(alg_subscript_get(v_order, alg_int(0)))))));
-    alg_hold_top = rh_2122;
+    alg_hold_top = rh_2124;
     Value ret_533 = alg_hold(alg_invoke(v_this, "OrderedTexts", (Value[]){v_order}, 1));
     alg_root_top = rt_base;
     return ret_533;
-    alg_hold_top = rh_2122;
+    alg_hold_top = rh_2124;
     Value ret_534 = alg_nil();
     alg_root_top = rt_base;
     return ret_534;
@@ -10081,501 +10124,501 @@ static Value m_cemitter_calltext_1_callexpr(Value v_this, Value *args, int32_t c
     Value v_theexpr = alg_widen(args[0], "CallExpr");
     (void)v_theexpr;
     alg_root(&v_theexpr, 1);
-    int32_t rh_2123 = alg_hold_top;
+    int32_t rh_2125 = alg_hold_top;
     Value v_arguments = alg_nil();
     (void)v_arguments;
     alg_root(&v_arguments, 1);
-    alg_hold_top = rh_2123;
+    alg_hold_top = rh_2125;
     Value v_joined = alg_nil();
     (void)v_joined;
     alg_root(&v_joined, 1);
-    alg_hold_top = rh_2123;
+    alg_hold_top = rh_2125;
     if (alg_truthy(alg_is_class(alg_hold(alg_property(v_theexpr, "Callee")), k_superexpr))) {
         {
-            int32_t rt_2124 = alg_root_top;
-            int32_t rh_2125 = alg_hold_top;
+            int32_t rt_2126 = alg_root_top;
+            int32_t rh_2127 = alg_hold_top;
             if (alg_truthy(alg_hold(alg_equal(alg_property(v_this, "CurrentClass"), alg_literal(""))))) {
                 (void)(alg_hold(alg_invoke(v_this, "Unsupported", (Value[]){alg_literal("'super' outside a class")}, 1)));
             }
-            alg_hold_top = rh_2125;
+            alg_hold_top = rh_2127;
             Value v_raw = alg_hold(alg_list());
             (void)v_raw;
             alg_root(&v_raw, 1);
-            alg_hold_top = rh_2125;
+            alg_hold_top = rh_2127;
             {
-                int32_t rt_2126 = alg_root_top;
+                int32_t rt_2128 = alg_root_top;
                 Value loop_535 = alg_iterable(alg_hold(alg_property(v_theexpr, "Arguments")));
                 (void)loop_535;
                 alg_root(&loop_535, 1);
                 for (int32_t at_535 = 0; at_535 < alg_iterable_count(loop_535); at_535++) {
                     alg_safe_point();
-                    int32_t rt_2127 = alg_root_top;
+                    int32_t rt_2129 = alg_root_top;
                     Value v_argument = alg_iterable_at(loop_535, at_535);
                     (void)v_argument;
                     alg_root(&v_argument, 1);
                     (void)(alg_hold((q_0 = alg_hold(v_raw), alg_invoke(q_0, "Add", (Value[]){alg_hold(alg_invoke(v_this, "Evaluate", (Value[]){v_argument}, 1))}, 1))));
-                    alg_root_top = rt_2127;
+                    alg_root_top = rt_2129;
                 }
-                alg_root_top = rt_2126;
+                alg_root_top = rt_2128;
             }
-            alg_hold_top = rh_2125;
+            alg_hold_top = rh_2127;
             Value v_emitted = alg_hold((q_1 = alg_hold(alg_property(v_theexpr, "Arguments")), alg_invoke(v_this, "OrderedCall", (Value[]){q_1, v_raw}, 2)));
             (void)v_emitted;
             alg_root(&v_emitted, 1);
-            alg_hold_top = rh_2125;
+            alg_hold_top = rh_2127;
             Value ret_536 = alg_hold(alg_add(alg_hold((q_4 = alg_hold(alg_add(alg_hold((q_3 = alg_hold(alg_add(alg_hold((q_2 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("alg_invoke_from("), alg_hold(alg_invoke(v_this, "ClassHandle", (Value[]){alg_property(v_this, "CurrentClass")}, 1)))), alg_literal(", "))), alg_add(q_2, alg_hold(alg_invoke(v_this, "ThisRef", NULL, 0))))), alg_literal(", "))), alg_add(q_3, alg_hold(f_quotec(NULL, (Value[]){alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(alg_hold(alg_property(v_theexpr, "Callee")), "Method")), "Lexeme"))))}, 1))))), alg_literal(", "))), alg_add(q_4, alg_hold(alg_invoke(v_this, "ArgumentArray", (Value[]){v_emitted}, 1))))), alg_char_value(41)));
             alg_root_top = rt_base;
             return ret_536;
-            alg_hold_top = rh_2125;
-            alg_root_top = rt_2124;
+            alg_hold_top = rh_2127;
+            alg_root_top = rt_2126;
         }
     }
-    alg_hold_top = rh_2123;
-    if (alg_truthy(alg_hold((or_99 = alg_is_class(alg_hold(alg_property(v_theexpr, "Callee")), k_getexpr), !alg_truthy(or_99) ? or_99 : alg_hold(alg_not_equal(alg_hold(alg_property(alg_hold(alg_property(v_theexpr, "Callee")), "Unit")), alg_literal(""))))))) {
+    alg_hold_top = rh_2125;
+    if (alg_truthy(alg_hold((or_104 = alg_is_class(alg_hold(alg_property(v_theexpr, "Callee")), k_getexpr), !alg_truthy(or_104) ? or_104 : alg_hold(alg_not_equal(alg_hold(alg_property(alg_hold(alg_property(v_theexpr, "Callee")), "Unit")), alg_literal(""))))))) {
         {
-            int32_t rt_2128 = alg_root_top;
-            int32_t rh_2129 = alg_hold_top;
+            int32_t rt_2130 = alg_root_top;
+            int32_t rh_2131 = alg_hold_top;
             Value v_raw = alg_hold(alg_list());
             (void)v_raw;
             alg_root(&v_raw, 1);
-            alg_hold_top = rh_2129;
+            alg_hold_top = rh_2131;
             {
-                int32_t rt_2130 = alg_root_top;
+                int32_t rt_2132 = alg_root_top;
                 Value loop_537 = alg_iterable(alg_hold(alg_property(v_theexpr, "Arguments")));
                 (void)loop_537;
                 alg_root(&loop_537, 1);
                 for (int32_t at_537 = 0; at_537 < alg_iterable_count(loop_537); at_537++) {
                     alg_safe_point();
-                    int32_t rt_2131 = alg_root_top;
+                    int32_t rt_2133 = alg_root_top;
                     Value v_theargument = alg_iterable_at(loop_537, at_537);
                     (void)v_theargument;
                     alg_root(&v_theargument, 1);
                     (void)(alg_hold((q_5 = alg_hold(v_raw), alg_invoke(q_5, "Add", (Value[]){alg_hold(alg_invoke(v_this, "Evaluate", (Value[]){v_theargument}, 1))}, 1))));
-                    alg_root_top = rt_2131;
+                    alg_root_top = rt_2133;
                 }
-                alg_root_top = rt_2130;
+                alg_root_top = rt_2132;
             }
-            alg_hold_top = rh_2129;
+            alg_hold_top = rh_2131;
             Value v_emitted = alg_hold((q_6 = alg_hold(alg_property(v_theexpr, "Arguments")), alg_invoke(v_this, "OrderedCall", (Value[]){q_6, v_raw}, 2)));
             (void)v_emitted;
             alg_root(&v_emitted, 1);
-            alg_hold_top = rh_2129;
+            alg_hold_top = rh_2131;
             Value v_text = alg_literal("");
             (void)v_text;
             alg_root(&v_text, 1);
-            alg_hold_top = rh_2129;
+            alg_hold_top = rh_2131;
             {
-                int32_t rt_2132 = alg_root_top;
-                int32_t rh_2133 = alg_hold_top;
+                int32_t rt_2134 = alg_root_top;
+                int32_t rh_2135 = alg_hold_top;
                 Value v_i = alg_int(0);
                 (void)v_i;
                 alg_root(&v_i, 1);
-                alg_hold_top = rh_2133;
+                alg_hold_top = rh_2135;
                 {
-                    int32_t rh_2134 = alg_hold_top;
-                    for (; (alg_hold_top = rh_2134, alg_truthy(alg_hold((q_7 = alg_hold(v_i), alg_less(q_7, alg_hold(alg_property(v_emitted, "Length"))))))); (alg_hold_top = rh_2134, (v_i = alg_hold(alg_add(v_i, alg_int(1)))))) {
+                    int32_t rh_2136 = alg_hold_top;
+                    for (; (alg_hold_top = rh_2136, alg_truthy(alg_hold((q_7 = alg_hold(v_i), alg_less(q_7, alg_hold(alg_property(v_emitted, "Length"))))))); (alg_hold_top = rh_2136, (v_i = alg_hold(alg_add(v_i, alg_int(1)))))) {
                         alg_safe_point();
                         {
-                            int32_t rh_2135 = alg_hold_top;
+                            int32_t rh_2137 = alg_hold_top;
                             if (alg_truthy(alg_hold(alg_greater(v_i, alg_int(0))))) {
                                 (void)((v_text = alg_hold(alg_add(v_text, alg_literal(", ")))));
                             }
-                            alg_hold_top = rh_2135;
+                            alg_hold_top = rh_2137;
                             (void)((v_text = alg_hold((q_8 = alg_hold(v_text), alg_add(q_8, alg_hold(alg_str(alg_hold(alg_subscript_get(v_emitted, v_i)))))))));
-                            alg_hold_top = rh_2135;
+                            alg_hold_top = rh_2137;
                         }
                     }
                 }
-                alg_hold_top = rh_2133;
-                alg_root_top = rt_2132;
+                alg_hold_top = rh_2135;
+                alg_root_top = rt_2134;
             }
-            alg_hold_top = rh_2129;
+            alg_hold_top = rh_2131;
             Value ret_538 = alg_hold((q_9 = alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(v_theexpr, "Callee")), "Unit")))), q_10 = alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(alg_hold(alg_property(v_theexpr, "Callee")), "Name")), "Lexeme")))), q_11 = alg_hold(v_emitted), q_12 = alg_hold(v_text), alg_invoke(v_this, "UnitCall", (Value[]){q_9, q_10, q_11, q_12, alg_hold(alg_property(v_theexpr, "ArgumentNames"))}, 5)));
             alg_root_top = rt_base;
             return ret_538;
-            alg_hold_top = rh_2129;
-            alg_root_top = rt_2128;
+            alg_hold_top = rh_2131;
+            alg_root_top = rt_2130;
         }
     }
-    alg_hold_top = rh_2123;
+    alg_hold_top = rh_2125;
     if (alg_truthy(alg_is_class(alg_hold(alg_property(v_theexpr, "Callee")), k_getexpr))) {
         {
-            int32_t rt_2136 = alg_root_top;
-            int32_t rh_2137 = alg_hold_top;
+            int32_t rt_2138 = alg_root_top;
+            int32_t rh_2139 = alg_hold_top;
             Value v_operands = alg_hold(alg_list());
             (void)v_operands;
             alg_root(&v_operands, 1);
-            alg_hold_top = rh_2137;
+            alg_hold_top = rh_2139;
             Value v_raw = alg_hold(alg_list());
             (void)v_raw;
             alg_root(&v_raw, 1);
-            alg_hold_top = rh_2137;
+            alg_hold_top = rh_2139;
             (void)(alg_hold((q_13 = alg_hold(v_operands), alg_invoke(q_13, "Add", (Value[]){alg_hold(alg_property(alg_hold(alg_property(v_theexpr, "Callee")), "Obj"))}, 1))));
-            alg_hold_top = rh_2137;
+            alg_hold_top = rh_2139;
             (void)(alg_hold((q_14 = alg_hold(v_raw), alg_invoke(q_14, "Add", (Value[]){alg_hold(alg_invoke(v_this, "Evaluate", (Value[]){alg_hold(alg_property(alg_hold(alg_property(v_theexpr, "Callee")), "Obj"))}, 1))}, 1))));
-            alg_hold_top = rh_2137;
+            alg_hold_top = rh_2139;
             {
-                int32_t rt_2138 = alg_root_top;
+                int32_t rt_2140 = alg_root_top;
                 Value loop_539 = alg_iterable(alg_hold(alg_property(v_theexpr, "Arguments")));
                 (void)loop_539;
                 alg_root(&loop_539, 1);
                 for (int32_t at_539 = 0; at_539 < alg_iterable_count(loop_539); at_539++) {
                     alg_safe_point();
-                    int32_t rt_2139 = alg_root_top;
+                    int32_t rt_2141 = alg_root_top;
                     Value v_eachargument = alg_iterable_at(loop_539, at_539);
                     (void)v_eachargument;
                     alg_root(&v_eachargument, 1);
                     {
-                        int32_t rh_2140 = alg_hold_top;
+                        int32_t rh_2142 = alg_hold_top;
                         (void)(alg_hold(alg_invoke(v_operands, "Add", (Value[]){v_eachargument}, 1)));
-                        alg_hold_top = rh_2140;
+                        alg_hold_top = rh_2142;
                         (void)(alg_hold((q_15 = alg_hold(v_raw), alg_invoke(q_15, "Add", (Value[]){alg_hold(alg_invoke(v_this, "Evaluate", (Value[]){v_eachargument}, 1))}, 1))));
-                        alg_hold_top = rh_2140;
+                        alg_hold_top = rh_2142;
                     }
-                    alg_root_top = rt_2139;
+                    alg_root_top = rt_2141;
                 }
-                alg_root_top = rt_2138;
+                alg_root_top = rt_2140;
             }
-            alg_hold_top = rh_2137;
+            alg_hold_top = rh_2139;
             Value v_ordered = alg_hold(alg_invoke(v_this, "OrderedCall", (Value[]){v_operands, v_raw}, 2));
             (void)v_ordered;
             alg_root(&v_ordered, 1);
-            alg_hold_top = rh_2137;
+            alg_hold_top = rh_2139;
             Value v_receiver = alg_hold(alg_str(alg_hold(alg_subscript_get(v_ordered, alg_int(0)))));
             (void)v_receiver;
             alg_root(&v_receiver, 1);
-            alg_hold_top = rh_2137;
+            alg_hold_top = rh_2139;
             Value v_emitted = alg_hold(alg_list());
             (void)v_emitted;
             alg_root(&v_emitted, 1);
-            alg_hold_top = rh_2137;
+            alg_hold_top = rh_2139;
             {
-                int32_t rt_2141 = alg_root_top;
-                int32_t rh_2142 = alg_hold_top;
+                int32_t rt_2143 = alg_root_top;
+                int32_t rh_2144 = alg_hold_top;
                 Value v_i = alg_int(1);
                 (void)v_i;
                 alg_root(&v_i, 1);
-                alg_hold_top = rh_2142;
+                alg_hold_top = rh_2144;
                 {
-                    int32_t rh_2143 = alg_hold_top;
-                    for (; (alg_hold_top = rh_2143, alg_truthy(alg_hold((q_16 = alg_hold(v_i), alg_less(q_16, alg_hold(alg_property(v_ordered, "Length"))))))); (alg_hold_top = rh_2143, (v_i = alg_hold(alg_add(v_i, alg_int(1)))))) {
+                    int32_t rh_2145 = alg_hold_top;
+                    for (; (alg_hold_top = rh_2145, alg_truthy(alg_hold((q_16 = alg_hold(v_i), alg_less(q_16, alg_hold(alg_property(v_ordered, "Length"))))))); (alg_hold_top = rh_2145, (v_i = alg_hold(alg_add(v_i, alg_int(1)))))) {
                         alg_safe_point();
                         (void)(alg_hold((q_17 = alg_hold(v_emitted), alg_invoke(q_17, "Add", (Value[]){alg_hold(alg_subscript_get(v_ordered, v_i))}, 1))));
                     }
                 }
-                alg_hold_top = rh_2142;
-                alg_root_top = rt_2141;
+                alg_hold_top = rh_2144;
+                alg_root_top = rt_2143;
             }
-            alg_hold_top = rh_2137;
+            alg_hold_top = rh_2139;
             if (alg_truthy(alg_hold(alg_not_equal(alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(v_theexpr, "Callee")), "Extension")))), alg_literal(""))))) {
                 Value ret_540 = alg_hold((q_18 = alg_hold(v_receiver), q_19 = alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(alg_hold(alg_property(v_theexpr, "Callee")), "Name")), "Lexeme")))), q_20 = alg_hold(v_emitted), q_21 = alg_hold(alg_property(v_theexpr, "ArgumentNames")), alg_invoke(v_this, "InvokingOr", (Value[]){q_18, q_19, q_20, q_21, alg_hold(alg_invoke(v_this, "ExtensionValue", (Value[]){alg_hold(alg_property(v_theexpr, "Callee"))}, 1))}, 5)));
                 alg_root_top = rt_base;
                 return ret_540;
             }
-            alg_hold_top = rh_2137;
+            alg_hold_top = rh_2139;
             Value ret_541 = alg_hold((q_22 = alg_hold(v_receiver), q_23 = alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(alg_hold(alg_property(v_theexpr, "Callee")), "Name")), "Lexeme")))), q_24 = alg_hold(v_emitted), alg_invoke(v_this, "Invoking", (Value[]){q_22, q_23, q_24, alg_hold(alg_property(v_theexpr, "ArgumentNames"))}, 4)));
             alg_root_top = rt_base;
             return ret_541;
-            alg_hold_top = rh_2137;
-            alg_root_top = rt_2136;
+            alg_hold_top = rh_2139;
+            alg_root_top = rt_2138;
         }
     }
-    alg_hold_top = rh_2123;
+    alg_hold_top = rh_2125;
     if (alg_truthy(alg_hold(alg_not((alg_is_class(alg_hold(alg_property(v_theexpr, "Callee")), k_variableexpr)))))) {
         {
-            int32_t rt_2144 = alg_root_top;
-            int32_t rh_2145 = alg_hold_top;
+            int32_t rt_2146 = alg_root_top;
+            int32_t rh_2147 = alg_hold_top;
             Value v_operands = alg_hold(alg_list());
             (void)v_operands;
             alg_root(&v_operands, 1);
-            alg_hold_top = rh_2145;
+            alg_hold_top = rh_2147;
             Value v_raw = alg_hold(alg_list());
             (void)v_raw;
             alg_root(&v_raw, 1);
-            alg_hold_top = rh_2145;
+            alg_hold_top = rh_2147;
             (void)(alg_hold((q_25 = alg_hold(v_operands), alg_invoke(q_25, "Add", (Value[]){alg_hold(alg_property(v_theexpr, "Callee"))}, 1))));
-            alg_hold_top = rh_2145;
+            alg_hold_top = rh_2147;
             (void)(alg_hold((q_26 = alg_hold(v_raw), alg_invoke(q_26, "Add", (Value[]){alg_hold(alg_invoke(v_this, "Evaluate", (Value[]){alg_hold(alg_property(v_theexpr, "Callee"))}, 1))}, 1))));
-            alg_hold_top = rh_2145;
+            alg_hold_top = rh_2147;
             {
-                int32_t rt_2146 = alg_root_top;
+                int32_t rt_2148 = alg_root_top;
                 Value loop_542 = alg_iterable(alg_hold(alg_property(v_theexpr, "Arguments")));
                 (void)loop_542;
                 alg_root(&loop_542, 1);
                 for (int32_t at_542 = 0; at_542 < alg_iterable_count(loop_542); at_542++) {
                     alg_safe_point();
-                    int32_t rt_2147 = alg_root_top;
+                    int32_t rt_2149 = alg_root_top;
                     Value v_item = alg_iterable_at(loop_542, at_542);
                     (void)v_item;
                     alg_root(&v_item, 1);
                     {
-                        int32_t rh_2148 = alg_hold_top;
+                        int32_t rh_2150 = alg_hold_top;
                         (void)(alg_hold(alg_invoke(v_operands, "Add", (Value[]){v_item}, 1)));
-                        alg_hold_top = rh_2148;
+                        alg_hold_top = rh_2150;
                         (void)(alg_hold((q_27 = alg_hold(v_raw), alg_invoke(q_27, "Add", (Value[]){alg_hold(alg_invoke(v_this, "Evaluate", (Value[]){v_item}, 1))}, 1))));
-                        alg_hold_top = rh_2148;
+                        alg_hold_top = rh_2150;
                     }
-                    alg_root_top = rt_2147;
+                    alg_root_top = rt_2149;
                 }
-                alg_root_top = rt_2146;
+                alg_root_top = rt_2148;
             }
-            alg_hold_top = rh_2145;
+            alg_hold_top = rh_2147;
             Value v_ordered = alg_hold(alg_invoke(v_this, "OrderedCall", (Value[]){v_operands, v_raw}, 2));
             (void)v_ordered;
             alg_root(&v_ordered, 1);
-            alg_hold_top = rh_2145;
+            alg_hold_top = rh_2147;
             Value v_emitted = alg_hold(alg_list());
             (void)v_emitted;
             alg_root(&v_emitted, 1);
-            alg_hold_top = rh_2145;
+            alg_hold_top = rh_2147;
             {
-                int32_t rt_2149 = alg_root_top;
-                int32_t rh_2150 = alg_hold_top;
+                int32_t rt_2151 = alg_root_top;
+                int32_t rh_2152 = alg_hold_top;
                 Value v_i = alg_int(1);
                 (void)v_i;
                 alg_root(&v_i, 1);
-                alg_hold_top = rh_2150;
+                alg_hold_top = rh_2152;
                 {
-                    int32_t rh_2151 = alg_hold_top;
-                    for (; (alg_hold_top = rh_2151, alg_truthy(alg_hold((q_28 = alg_hold(v_i), alg_less(q_28, alg_hold(alg_property(v_ordered, "Length"))))))); (alg_hold_top = rh_2151, (v_i = alg_hold(alg_add(v_i, alg_int(1)))))) {
+                    int32_t rh_2153 = alg_hold_top;
+                    for (; (alg_hold_top = rh_2153, alg_truthy(alg_hold((q_28 = alg_hold(v_i), alg_less(q_28, alg_hold(alg_property(v_ordered, "Length"))))))); (alg_hold_top = rh_2153, (v_i = alg_hold(alg_add(v_i, alg_int(1)))))) {
                         alg_safe_point();
                         (void)(alg_hold((q_29 = alg_hold(v_emitted), alg_invoke(q_29, "Add", (Value[]){alg_hold(alg_subscript_get(v_ordered, v_i))}, 1))));
                     }
                 }
-                alg_hold_top = rh_2150;
-                alg_root_top = rt_2149;
+                alg_hold_top = rh_2152;
+                alg_root_top = rt_2151;
             }
-            alg_hold_top = rh_2145;
+            alg_hold_top = rh_2147;
             Value ret_543 = alg_hold((q_30 = alg_hold(alg_str(alg_hold(alg_subscript_get(v_ordered, alg_int(0))))), q_31 = alg_hold(v_emitted), alg_invoke(v_this, "Calling", (Value[]){q_30, q_31, alg_hold(alg_property(v_theexpr, "ArgumentNames"))}, 3)));
             alg_root_top = rt_base;
             return ret_543;
-            alg_hold_top = rh_2145;
-            alg_root_top = rt_2144;
+            alg_hold_top = rh_2147;
+            alg_root_top = rt_2146;
         }
     }
-    alg_hold_top = rh_2123;
+    alg_hold_top = rh_2125;
     Value v_raw = alg_hold(alg_list());
     (void)v_raw;
     alg_root(&v_raw, 1);
-    alg_hold_top = rh_2123;
+    alg_hold_top = rh_2125;
     {
-        int32_t rt_2152 = alg_root_top;
-        int32_t rh_2153 = alg_hold_top;
+        int32_t rt_2154 = alg_root_top;
+        int32_t rh_2155 = alg_hold_top;
         Value v_i = alg_int(0);
         (void)v_i;
         alg_root(&v_i, 1);
-        alg_hold_top = rh_2153;
+        alg_hold_top = rh_2155;
         {
-            int32_t rh_2154 = alg_hold_top;
-            for (; (alg_hold_top = rh_2154, alg_truthy(alg_hold((q_32 = alg_hold(v_i), alg_less(q_32, alg_hold(alg_property(alg_hold(alg_property(v_theexpr, "Arguments")), "Length"))))))); (alg_hold_top = rh_2154, (v_i = alg_hold(alg_add(v_i, alg_int(1)))))) {
+            int32_t rh_2156 = alg_hold_top;
+            for (; (alg_hold_top = rh_2156, alg_truthy(alg_hold((q_32 = alg_hold(v_i), alg_less(q_32, alg_hold(alg_property(alg_hold(alg_property(v_theexpr, "Arguments")), "Length"))))))); (alg_hold_top = rh_2156, (v_i = alg_hold(alg_add(v_i, alg_int(1)))))) {
                 alg_safe_point();
                 (void)(alg_hold((q_34 = alg_hold(v_raw), alg_invoke(q_34, "Add", (Value[]){alg_hold(alg_invoke(v_this, "Evaluate", (Value[]){alg_hold((q_33 = alg_hold(alg_property(v_theexpr, "Arguments")), alg_subscript_get(q_33, v_i)))}, 1))}, 1))));
             }
         }
-        alg_hold_top = rh_2153;
-        alg_root_top = rt_2152;
+        alg_hold_top = rh_2155;
+        alg_root_top = rt_2154;
     }
-    alg_hold_top = rh_2123;
+    alg_hold_top = rh_2125;
     (void)((v_arguments = alg_hold((q_35 = alg_hold(alg_property(v_theexpr, "Arguments")), alg_invoke(v_this, "OrderedCall", (Value[]){q_35, v_raw}, 2)))));
-    alg_hold_top = rh_2123;
+    alg_hold_top = rh_2125;
     (void)((v_joined = alg_literal("")));
-    alg_hold_top = rh_2123;
+    alg_hold_top = rh_2125;
     {
-        int32_t rt_2155 = alg_root_top;
-        int32_t rh_2156 = alg_hold_top;
+        int32_t rt_2157 = alg_root_top;
+        int32_t rh_2158 = alg_hold_top;
         Value v_i = alg_int(0);
         (void)v_i;
         alg_root(&v_i, 1);
-        alg_hold_top = rh_2156;
+        alg_hold_top = rh_2158;
         {
-            int32_t rh_2157 = alg_hold_top;
-            for (; (alg_hold_top = rh_2157, alg_truthy(alg_hold((q_36 = alg_hold(v_i), alg_less(q_36, alg_hold(alg_property(v_arguments, "Length"))))))); (alg_hold_top = rh_2157, (v_i = alg_hold(alg_add(v_i, alg_int(1)))))) {
+            int32_t rh_2159 = alg_hold_top;
+            for (; (alg_hold_top = rh_2159, alg_truthy(alg_hold((q_36 = alg_hold(v_i), alg_less(q_36, alg_hold(alg_property(v_arguments, "Length"))))))); (alg_hold_top = rh_2159, (v_i = alg_hold(alg_add(v_i, alg_int(1)))))) {
                 alg_safe_point();
                 {
-                    int32_t rh_2158 = alg_hold_top;
+                    int32_t rh_2160 = alg_hold_top;
                     if (alg_truthy(alg_hold(alg_greater(v_i, alg_int(0))))) {
                         (void)((v_joined = alg_hold(alg_add(v_joined, alg_literal(", ")))));
                     }
-                    alg_hold_top = rh_2158;
+                    alg_hold_top = rh_2160;
                     (void)((v_joined = alg_hold((q_37 = alg_hold(v_joined), alg_add(q_37, alg_hold(alg_str(alg_hold(alg_subscript_get(v_arguments, v_i)))))))));
-                    alg_hold_top = rh_2158;
+                    alg_hold_top = rh_2160;
                 }
             }
         }
-        alg_hold_top = rh_2156;
-        alg_root_top = rt_2155;
+        alg_hold_top = rh_2158;
+        alg_root_top = rt_2157;
     }
-    alg_hold_top = rh_2123;
+    alg_hold_top = rh_2125;
     Value v_name = alg_hold(alg_invoke(v_this, "Spelled", (Value[]){alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(alg_hold(alg_property(v_theexpr, "Callee")), "Name")), "Lexeme"))))}, 1));
     (void)v_name;
     alg_root(&v_name, 1);
-    alg_hold_top = rh_2123;
-    if (alg_truthy(alg_hold((or_101 = alg_hold((or_100 = alg_hold(alg_invoke(alg_property(v_this, "Locals"), "Contains", (Value[]){v_name}, 1)), alg_truthy(or_100) ? or_100 : alg_hold(alg_invoke(alg_property(v_this, "Captured"), "Contains", (Value[]){v_name}, 1)))), alg_truthy(or_101) ? or_101 : alg_hold(alg_invoke(alg_property(v_this, "Boxed"), "Contains", (Value[]){v_name}, 1)))))) {
+    alg_hold_top = rh_2125;
+    if (alg_truthy(alg_hold((or_106 = alg_hold((or_105 = alg_hold(alg_invoke(alg_property(v_this, "Locals"), "Contains", (Value[]){v_name}, 1)), alg_truthy(or_105) ? or_105 : alg_hold(alg_invoke(alg_property(v_this, "Captured"), "Contains", (Value[]){v_name}, 1)))), alg_truthy(or_106) ? or_106 : alg_hold(alg_invoke(alg_property(v_this, "Boxed"), "Contains", (Value[]){v_name}, 1)))))) {
         Value ret_544 = alg_hold((q_38 = alg_hold(alg_invoke(v_this, "Read", (Value[]){v_name}, 1)), q_39 = alg_hold(v_arguments), alg_invoke(v_this, "Calling", (Value[]){q_38, q_39, alg_hold(alg_property(v_theexpr, "ArgumentNames"))}, 3)));
         alg_root_top = rt_base;
         return ret_544;
     }
-    alg_hold_top = rh_2123;
+    alg_hold_top = rh_2125;
     Value v_shadowed = alg_hold((q_40 = alg_hold(v_name), alg_invoke(v_this, "TakesOver", (Value[]){q_40, alg_hold(alg_property(v_arguments, "Length"))}, 2)));
     (void)v_shadowed;
     alg_root(&v_shadowed, 1);
-    alg_hold_top = rh_2123;
-    if (alg_truthy(alg_hold((or_103 = alg_hold((or_102 = alg_hold(alg_not(v_shadowed)), !alg_truthy(or_102) ? or_102 : alg_hold(f_anynamed(NULL, (Value[]){alg_hold(alg_property(v_theexpr, "ArgumentNames"))}, 1)))), !alg_truthy(or_103) ? or_103 : alg_hold(alg_greater(alg_hold(alg_property(alg_hold(alg_invoke(v_this, "BuiltinCounts", (Value[]){v_name}, 1)), "Length")), alg_int(0))))))) {
+    alg_hold_top = rh_2125;
+    if (alg_truthy(alg_hold((or_108 = alg_hold((or_107 = alg_hold(alg_not(v_shadowed)), !alg_truthy(or_107) ? or_107 : alg_hold(f_anynamed(NULL, (Value[]){alg_hold(alg_property(v_theexpr, "ArgumentNames"))}, 1)))), !alg_truthy(or_108) ? or_108 : alg_hold(alg_greater(alg_hold(alg_property(alg_hold(alg_invoke(v_this, "BuiltinCounts", (Value[]){v_name}, 1)), "Length")), alg_int(0))))))) {
         Value ret_545 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("(alg_error("), alg_hold(f_quotec(NULL, (Value[]){alg_literal("A built-in has no named parameters.")}, 1)))), alg_literal("), alg_nil())")));
         alg_root_top = rt_base;
         return ret_545;
     }
-    alg_hold_top = rh_2123;
+    alg_hold_top = rh_2125;
     if (alg_truthy(alg_hold(alg_not(v_shadowed)))) {
         {
-            int32_t rt_2159 = alg_root_top;
-            int32_t rh_2160 = alg_hold_top;
+            int32_t rt_2161 = alg_root_top;
+            int32_t rh_2162 = alg_hold_top;
             Value v_joining = alg_hold(alg_invoke(v_this, "JoiningBuiltin", (Value[]){v_name, v_arguments}, 2));
             (void)v_joining;
             alg_root(&v_joining, 1);
-            alg_hold_top = rh_2160;
+            alg_hold_top = rh_2162;
             if (alg_truthy(alg_hold(alg_not_equal(v_joining, alg_literal(""))))) {
                 Value ret_546 = v_joining;
                 alg_root_top = rt_base;
                 return ret_546;
             }
-            alg_hold_top = rh_2160;
-            alg_root_top = rt_2159;
+            alg_hold_top = rh_2162;
+            alg_root_top = rt_2161;
         }
     }
-    alg_hold_top = rh_2123;
+    alg_hold_top = rh_2125;
     if (alg_truthy(alg_hold(alg_not(v_shadowed)))) {
         {
-            int32_t rt_2161 = alg_root_top;
-            int32_t rh_2162 = alg_hold_top;
+            int32_t rt_2163 = alg_root_top;
+            int32_t rh_2164 = alg_hold_top;
             Value v_thebuiltin = alg_hold((q_41 = alg_hold(v_name), alg_invoke(v_this, "Builtin", (Value[]){q_41, alg_hold(alg_property(v_arguments, "Length"))}, 2)));
             (void)v_thebuiltin;
             alg_root(&v_thebuiltin, 1);
-            alg_hold_top = rh_2162;
+            alg_hold_top = rh_2164;
             if (alg_truthy(alg_hold(alg_not_equal(v_thebuiltin, alg_literal(""))))) {
                 Value ret_547 = alg_hold(alg_add(alg_hold((q_42 = alg_hold(alg_add(v_thebuiltin, alg_char_value(40))), alg_add(q_42, v_joined))), alg_char_value(41)));
                 alg_root_top = rt_base;
                 return ret_547;
             }
-            alg_hold_top = rh_2162;
-            alg_root_top = rt_2161;
+            alg_hold_top = rh_2164;
+            alg_root_top = rt_2163;
         }
     }
-    alg_hold_top = rh_2123;
+    alg_hold_top = rh_2125;
     if (alg_truthy(alg_hold(alg_not(v_shadowed)))) {
         {
-            int32_t rt_2163 = alg_root_top;
-            int32_t rh_2164 = alg_hold_top;
+            int32_t rt_2165 = alg_root_top;
+            int32_t rh_2166 = alg_hold_top;
             Value v_theconstructor = alg_hold(alg_invoke(v_this, "ConstructorFor", (Value[]){v_name, v_arguments, v_joined}, 3));
             (void)v_theconstructor;
             alg_root(&v_theconstructor, 1);
-            alg_hold_top = rh_2164;
+            alg_hold_top = rh_2166;
             if (alg_truthy(alg_hold(alg_not_equal(v_theconstructor, alg_literal(""))))) {
                 Value ret_548 = v_theconstructor;
                 alg_root_top = rt_base;
                 return ret_548;
             }
-            alg_hold_top = rh_2164;
-            alg_root_top = rt_2163;
+            alg_hold_top = rh_2166;
+            alg_root_top = rt_2165;
         }
     }
-    alg_hold_top = rh_2123;
-    if (alg_truthy(alg_hold((or_105 = alg_hold((or_104 = alg_hold(alg_invoke(alg_property(v_this, "Declared"), "Contains", (Value[]){v_name}, 1)), !alg_truthy(or_104) ? or_104 : alg_hold(alg_not(v_shadowed)))), !alg_truthy(or_105) ? or_105 : alg_hold(alg_greater(alg_hold(alg_property(alg_hold(alg_invoke(v_this, "BuiltinCounts", (Value[]){v_name}, 1)), "Length")), alg_int(0))))))) {
+    alg_hold_top = rh_2125;
+    if (alg_truthy(alg_hold((or_110 = alg_hold((or_109 = alg_hold(alg_invoke(alg_property(v_this, "Declared"), "Contains", (Value[]){v_name}, 1)), !alg_truthy(or_109) ? or_109 : alg_hold(alg_not(v_shadowed)))), !alg_truthy(or_110) ? or_110 : alg_hold(alg_greater(alg_hold(alg_property(alg_hold(alg_invoke(v_this, "BuiltinCounts", (Value[]){v_name}, 1)), "Length")), alg_int(0))))))) {
         Value ret_549 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("(alg_error("), alg_hold(f_quotec(NULL, (Value[]){alg_hold(alg_add(alg_hold(alg_add(alg_literal("No matching signature for "), v_name)), alg_char_value(46)))}, 1)))), alg_literal("), alg_nil())")));
         alg_root_top = rt_base;
         return ret_549;
     }
-    alg_hold_top = rh_2123;
+    alg_hold_top = rh_2125;
     if (alg_truthy(alg_hold((q_43 = alg_hold(alg_property(v_this, "Classes")), alg_invoke(q_43, "Contains", (Value[]){alg_hold(f_foldcase(NULL, (Value[]){v_name}, 1))}, 1))))) {
         Value ret_550 = alg_hold((q_44 = alg_hold(alg_invoke(v_this, "ClassHandle", (Value[]){v_name}, 1)), q_45 = alg_hold(v_arguments), alg_invoke(v_this, "Constructing", (Value[]){q_44, q_45, alg_hold(alg_property(v_theexpr, "ArgumentNames"))}, 3)));
         alg_root_top = rt_base;
         return ret_550;
     }
-    alg_hold_top = rh_2123;
+    alg_hold_top = rh_2125;
     if (alg_truthy(alg_hold((q_46 = alg_hold(alg_property(v_this, "Objects")), alg_invoke(q_46, "Contains", (Value[]){alg_hold(f_foldcase(NULL, (Value[]){v_name}, 1))}, 1))))) {
         Value ret_551 = alg_hold((q_47 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("alg_singleton("), alg_hold(alg_invoke(v_this, "ClassHandle", (Value[]){v_name}, 1)))), alg_char_value(41))), q_48 = alg_hold(v_arguments), alg_invoke(v_this, "Calling", (Value[]){q_47, q_48, alg_hold(alg_property(v_theexpr, "ArgumentNames"))}, 3)));
         alg_root_top = rt_base;
         return ret_551;
     }
-    alg_hold_top = rh_2123;
+    alg_hold_top = rh_2125;
     if (alg_truthy(alg_hold(alg_invoke(alg_property(v_this, "AmbiguousImports"), "Contains", (Value[]){v_name}, 1)))) {
         Value ret_552 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("(alg_error("), alg_hold(f_quotec(NULL, (Value[]){alg_hold((q_49 = alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(alg_hold(alg_property(v_theexpr, "Callee")), "Name")), "Lexeme")))), alg_invoke(v_this, "AmbiguousMessage", (Value[]){q_49, alg_hold(alg_str(alg_hold(alg_invoke(alg_property(v_this, "AmbiguousImports"), "Get", (Value[]){v_name}, 1))))}, 2)))}, 1)))), alg_literal("), alg_nil())")));
         alg_root_top = rt_base;
         return ret_552;
     }
-    alg_hold_top = rh_2123;
-    if (alg_truthy(alg_hold((or_107 = alg_hold((or_106 = alg_hold(alg_not_equal(alg_property(v_this, "CurrentClass"), alg_literal(""))), !alg_truthy(or_106) ? or_106 : alg_hold(alg_not(alg_hold(alg_invoke(v_this, "VisibleSubprogram", (Value[]){v_name}, 1)))))), !alg_truthy(or_107) ? or_107 : alg_hold((q_50 = alg_hold(alg_property(v_this, "VisibleMethods")), alg_invoke(q_50, "Contains", (Value[]){alg_hold(f_foldcase(NULL, (Value[]){v_name}, 1))}, 1))))))) {
+    alg_hold_top = rh_2125;
+    if (alg_truthy(alg_hold((or_112 = alg_hold((or_111 = alg_hold(alg_not_equal(alg_property(v_this, "CurrentClass"), alg_literal(""))), !alg_truthy(or_111) ? or_111 : alg_hold(alg_not(alg_hold(alg_invoke(v_this, "VisibleSubprogram", (Value[]){v_name}, 1)))))), !alg_truthy(or_112) ? or_112 : alg_hold((q_50 = alg_hold(alg_property(v_this, "VisibleMethods")), alg_invoke(q_50, "Contains", (Value[]){alg_hold(f_foldcase(NULL, (Value[]){v_name}, 1))}, 1))))))) {
         Value ret_553 = alg_hold((q_51 = alg_hold(alg_invoke(v_this, "ThisRef", NULL, 0)), q_52 = alg_hold(v_name), q_53 = alg_hold(v_arguments), alg_invoke(v_this, "Invoking", (Value[]){q_51, q_52, q_53, alg_hold(alg_property(v_theexpr, "ArgumentNames"))}, 4)));
         alg_root_top = rt_base;
         return ret_553;
     }
-    alg_hold_top = rh_2123;
-    if (alg_truthy(alg_hold((or_108 = alg_hold(alg_invoke(alg_property(v_this, "Declared"), "Contains", (Value[]){v_name}, 1)), !alg_truthy(or_108) ? or_108 : alg_hold(alg_not(alg_hold(alg_invoke(alg_property(v_this, "ShadowNames"), "Contains", (Value[]){v_name}, 1)))))))) {
+    alg_hold_top = rh_2125;
+    if (alg_truthy(alg_hold((or_113 = alg_hold(alg_invoke(alg_property(v_this, "Declared"), "Contains", (Value[]){v_name}, 1)), !alg_truthy(or_113) ? or_113 : alg_hold(alg_not(alg_hold(alg_invoke(alg_property(v_this, "ShadowNames"), "Contains", (Value[]){v_name}, 1)))))))) {
         Value ret_554 = alg_hold((q_54 = alg_hold(v_name), alg_invoke(v_this, "Missing", (Value[]){q_54, alg_hold(alg_property(alg_hold(alg_property(v_theexpr, "Callee")), "Name"))}, 2)));
         alg_root_top = rt_base;
         return ret_554;
     }
-    alg_hold_top = rh_2123;
-    if (alg_truthy(alg_hold((or_109 = alg_hold(alg_invoke(alg_property(v_this, "Declared"), "Contains", (Value[]){v_name}, 1)), !alg_truthy(or_109) ? or_109 : alg_hold(alg_invoke(v_this, "IsOverloadSet", (Value[]){v_name}, 1)))))) {
+    alg_hold_top = rh_2125;
+    if (alg_truthy(alg_hold((or_114 = alg_hold(alg_invoke(alg_property(v_this, "Declared"), "Contains", (Value[]){v_name}, 1)), !alg_truthy(or_114) ? or_114 : alg_hold(alg_invoke(v_this, "IsOverloadSet", (Value[]){v_name}, 1)))))) {
         Value ret_555 = alg_hold((q_55 = alg_hold(alg_invoke(v_this, "SetName", (Value[]){v_name}, 1)), q_56 = alg_hold(v_arguments), alg_invoke(v_this, "Calling", (Value[]){q_55, q_56, alg_hold(alg_property(v_theexpr, "ArgumentNames"))}, 3)));
         alg_root_top = rt_base;
         return ret_555;
     }
-    alg_hold_top = rh_2123;
+    alg_hold_top = rh_2125;
     if (alg_truthy(alg_hold(alg_invoke(alg_property(v_this, "Declared"), "Contains", (Value[]){v_name}, 1)))) {
         {
-            int32_t rh_2165 = alg_hold_top;
+            int32_t rh_2167 = alg_hold_top;
             if (alg_truthy(alg_hold(f_anynamed(NULL, (Value[]){alg_hold(alg_property(v_theexpr, "ArgumentNames"))}, 1)))) {
                 Value ret_556 = alg_hold((q_57 = alg_hold(alg_invoke(v_this, "HandleName", (Value[]){v_name}, 1)), q_58 = alg_hold(v_arguments), alg_invoke(v_this, "Calling", (Value[]){q_57, q_58, alg_hold(alg_property(v_theexpr, "ArgumentNames"))}, 3)));
                 alg_root_top = rt_base;
                 return ret_556;
             }
-            alg_hold_top = rh_2165;
+            alg_hold_top = rh_2167;
             Value ret_557 = alg_hold(alg_add(alg_hold((q_59 = alg_hold(alg_add(alg_hold(alg_invoke(v_this, "FunctionName", (Value[]){v_name}, 1)), alg_literal("(NULL, "))), alg_add(q_59, alg_hold(alg_invoke(v_this, "ArgumentArray", (Value[]){v_arguments}, 1))))), alg_char_value(41)));
             alg_root_top = rt_base;
             return ret_557;
-            alg_hold_top = rh_2165;
+            alg_hold_top = rh_2167;
         }
     }
-    alg_hold_top = rh_2123;
+    alg_hold_top = rh_2125;
     if (alg_truthy(alg_hold(alg_invoke(alg_property(v_this, "Globals"), "Contains", (Value[]){v_name}, 1)))) {
         Value ret_558 = alg_hold((q_60 = alg_hold(alg_invoke(v_this, "Read", (Value[]){v_name}, 1)), q_61 = alg_hold(v_arguments), alg_invoke(v_this, "Calling", (Value[]){q_60, q_61, alg_hold(alg_property(v_theexpr, "ArgumentNames"))}, 3)));
         alg_root_top = rt_base;
         return ret_558;
     }
-    alg_hold_top = rh_2123;
-    if (alg_truthy(alg_hold((or_110 = alg_hold(alg_not(alg_property(v_this, "EmitTests"))), !alg_truthy(or_110) ? or_110 : alg_hold(alg_invoke(v_this, "IsAssertion", (Value[]){v_name}, 1)))))) {
+    alg_hold_top = rh_2125;
+    if (alg_truthy(alg_hold((or_115 = alg_hold(alg_not(alg_property(v_this, "EmitTests"))), !alg_truthy(or_115) ? or_115 : alg_hold(alg_invoke(v_this, "IsAssertion", (Value[]){v_name}, 1)))))) {
         Value ret_559 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("(alg_error("), alg_hold(f_quotec(NULL, (Value[]){alg_hold(alg_invoke(v_this, "MissingName", (Value[]){v_name}, 1))}, 1)))), alg_literal("), alg_nil())")));
         alg_root_top = rt_base;
         return ret_559;
     }
-    alg_hold_top = rh_2123;
+    alg_hold_top = rh_2125;
     if (alg_truthy(alg_hold(alg_not(v_shadowed)))) {
         {
-            int32_t rt_2166 = alg_root_top;
-            int32_t rh_2167 = alg_hold_top;
+            int32_t rt_2168 = alg_root_top;
+            int32_t rh_2169 = alg_hold_top;
             Value v_counts = alg_hold(alg_invoke(v_this, "BuiltinCounts", (Value[]){v_name}, 1));
             (void)v_counts;
             alg_root(&v_counts, 1);
-            alg_hold_top = rh_2167;
+            alg_hold_top = rh_2169;
             if (alg_truthy(alg_hold(alg_greater(alg_hold(alg_property(v_counts, "Length")), alg_int(0))))) {
                 Value ret_560 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("(alg_error("), alg_hold(f_quotec(NULL, (Value[]){alg_hold((q_62 = alg_hold(v_counts), alg_invoke(v_this, "CountsMessage", (Value[]){q_62, alg_hold(alg_property(v_arguments, "Length"))}, 2)))}, 1)))), alg_literal("), alg_nil())")));
                 alg_root_top = rt_base;
                 return ret_560;
             }
-            alg_hold_top = rh_2167;
-            alg_root_top = rt_2166;
+            alg_hold_top = rh_2169;
+            alg_root_top = rt_2168;
         }
     }
-    alg_hold_top = rh_2123;
-    if (alg_truthy(alg_hold((or_117 = alg_hold((or_116 = alg_hold((or_115 = alg_hold((or_114 = alg_hold((or_113 = alg_hold((or_112 = alg_hold((or_111 = alg_hold(alg_not(alg_hold(alg_invoke(alg_property(v_this, "Locals"), "Contains", (Value[]){v_name}, 1)))), !alg_truthy(or_111) ? or_111 : alg_hold(alg_not(alg_hold(alg_invoke(alg_property(v_this, "Globals"), "Contains", (Value[]){v_name}, 1)))))), !alg_truthy(or_112) ? or_112 : alg_hold(alg_not(alg_hold((q_63 = alg_hold(alg_property(v_this, "Classes")), alg_invoke(q_63, "Contains", (Value[]){alg_hold(f_foldcase(NULL, (Value[]){v_name}, 1))}, 1))))))), !alg_truthy(or_113) ? or_113 : alg_hold(alg_not(alg_hold((q_64 = alg_hold(alg_property(v_this, "Objects")), alg_invoke(q_64, "Contains", (Value[]){alg_hold(f_foldcase(NULL, (Value[]){v_name}, 1))}, 1))))))), !alg_truthy(or_114) ? or_114 : alg_hold(alg_not(alg_hold(alg_invoke(alg_property(v_this, "Declared"), "Contains", (Value[]){v_name}, 1)))))), !alg_truthy(or_115) ? or_115 : alg_hold(alg_not(alg_hold(alg_invoke(alg_property(v_this, "EnumTypes"), "Contains", (Value[]){v_name}, 1)))))), !alg_truthy(or_116) ? or_116 : alg_hold(alg_not(alg_hold(alg_invoke(alg_property(v_this, "EnumMembers"), "Contains", (Value[]){v_name}, 1)))))), !alg_truthy(or_117) ? or_117 : alg_hold(alg_not(alg_hold(alg_invoke(alg_property(v_this, "AmbiguousMembers"), "Contains", (Value[]){v_name}, 1)))))))) {
+    alg_hold_top = rh_2125;
+    if (alg_truthy(alg_hold((or_122 = alg_hold((or_121 = alg_hold((or_120 = alg_hold((or_119 = alg_hold((or_118 = alg_hold((or_117 = alg_hold((or_116 = alg_hold(alg_not(alg_hold(alg_invoke(alg_property(v_this, "Locals"), "Contains", (Value[]){v_name}, 1)))), !alg_truthy(or_116) ? or_116 : alg_hold(alg_not(alg_hold(alg_invoke(alg_property(v_this, "Globals"), "Contains", (Value[]){v_name}, 1)))))), !alg_truthy(or_117) ? or_117 : alg_hold(alg_not(alg_hold((q_63 = alg_hold(alg_property(v_this, "Classes")), alg_invoke(q_63, "Contains", (Value[]){alg_hold(f_foldcase(NULL, (Value[]){v_name}, 1))}, 1))))))), !alg_truthy(or_118) ? or_118 : alg_hold(alg_not(alg_hold((q_64 = alg_hold(alg_property(v_this, "Objects")), alg_invoke(q_64, "Contains", (Value[]){alg_hold(f_foldcase(NULL, (Value[]){v_name}, 1))}, 1))))))), !alg_truthy(or_119) ? or_119 : alg_hold(alg_not(alg_hold(alg_invoke(alg_property(v_this, "Declared"), "Contains", (Value[]){v_name}, 1)))))), !alg_truthy(or_120) ? or_120 : alg_hold(alg_not(alg_hold(alg_invoke(alg_property(v_this, "EnumTypes"), "Contains", (Value[]){v_name}, 1)))))), !alg_truthy(or_121) ? or_121 : alg_hold(alg_not(alg_hold(alg_invoke(alg_property(v_this, "EnumMembers"), "Contains", (Value[]){v_name}, 1)))))), !alg_truthy(or_122) ? or_122 : alg_hold(alg_not(alg_hold(alg_invoke(alg_property(v_this, "AmbiguousMembers"), "Contains", (Value[]){v_name}, 1)))))))) {
         Value ret_561 = alg_hold((q_65 = alg_hold(v_name), alg_invoke(v_this, "Missing", (Value[]){q_65, alg_hold(alg_property(alg_hold(alg_property(v_theexpr, "Callee")), "Name"))}, 2)));
         alg_root_top = rt_base;
         return ret_561;
     }
-    alg_hold_top = rh_2123;
+    alg_hold_top = rh_2125;
     (void)(alg_hold(alg_invoke(v_this, "Unsupported", (Value[]){alg_hold(alg_add(alg_hold(alg_add(alg_literal("A call to '"), v_name)), alg_char_value(39)))}, 1)));
-    alg_hold_top = rh_2123;
+    alg_hold_top = rh_2125;
     Value ret_562 = alg_nil();
     alg_root_top = rt_base;
     return ret_562;
@@ -10590,39 +10633,39 @@ static Value m_cemitter_visitlogical_1_logicalexpr(Value v_this, Value *args, in
     Value v_theexpr = alg_widen(args[0], "LogicalExpr");
     (void)v_theexpr;
     alg_root(&v_theexpr, 1);
-    int32_t rh_2168 = alg_hold_top;
+    int32_t rh_2170 = alg_hold_top;
     Value v_slot = alg_nil();
     (void)v_slot;
     alg_root(&v_slot, 1);
-    alg_hold_top = rh_2168;
+    alg_hold_top = rh_2170;
     Value v_test = alg_nil();
     (void)v_test;
     alg_root(&v_test, 1);
-    alg_hold_top = rh_2168;
+    alg_hold_top = rh_2170;
     Value v_left = alg_hold(alg_invoke(v_this, "Evaluate", (Value[]){alg_hold(alg_property(v_theexpr, "Left"))}, 1));
     (void)v_left;
     alg_root(&v_left, 1);
-    alg_hold_top = rh_2168;
+    alg_hold_top = rh_2170;
     Value v_right = alg_hold(alg_invoke(v_this, "Evaluate", (Value[]){alg_hold(alg_property(v_theexpr, "Right"))}, 1));
     (void)v_right;
     alg_root(&v_right, 1);
-    alg_hold_top = rh_2168;
+    alg_hold_top = rh_2170;
     (void)((v_slot = alg_hold(alg_add(alg_literal("or_"), alg_hold(alg_str(alg_property(v_this, "Logicals")))))));
-    alg_hold_top = rh_2168;
+    alg_hold_top = rh_2170;
     (void)(alg_set_property(v_this, "Logicals", alg_hold(alg_add(alg_property(v_this, "Logicals"), alg_int(1)))));
-    alg_hold_top = rh_2168;
+    alg_hold_top = rh_2170;
     (void)(alg_hold((q_0 = alg_hold(alg_property(v_this, "Declarations")), alg_invoke(q_0, "Append", (Value[]){alg_hold(alg_add(alg_hold(alg_add(alg_hold(alg_add(alg_literal("static Value "), v_slot)), alg_char_value(59))), alg_char_value(10)))}, 1))));
-    alg_hold_top = rh_2168;
+    alg_hold_top = rh_2170;
     (void)((v_test = alg_literal("!alg_truthy(")));
-    alg_hold_top = rh_2168;
+    alg_hold_top = rh_2170;
     if (alg_truthy(alg_hold((q_1 = alg_hold(alg_property(alg_hold(alg_property(v_theexpr, "Op")), "TypeOfToken")), alg_equal(q_1, e_tokentype_tokenVor))))) {
         (void)((v_test = alg_literal("alg_truthy(")));
     }
-    alg_hold_top = rh_2168;
+    alg_hold_top = rh_2170;
     Value ret_563 = alg_hold(alg_add(alg_hold((q_6 = alg_hold(alg_add(alg_hold((q_5 = alg_hold(alg_add(alg_hold((q_4 = alg_hold((q_3 = alg_hold(alg_add(alg_hold((q_2 = alg_hold(alg_add(alg_hold(alg_add(alg_char_value(40), v_slot)), alg_literal(" = "))), alg_add(q_2, v_left))), alg_literal(", "))), alg_add(q_3, v_test))), alg_add(q_4, v_slot))), alg_literal(") ? "))), alg_add(q_5, v_slot))), alg_literal(" : "))), alg_add(q_6, v_right))), alg_char_value(41)));
     alg_root_top = rt_base;
     return ret_563;
-    alg_hold_top = rh_2168;
+    alg_hold_top = rh_2170;
     Value ret_564 = alg_nil();
     alg_root_top = rt_base;
     return ret_564;
@@ -10643,31 +10686,31 @@ static Value m_cemitter_boundargument_3_integer(Value v_this, Value *args, int32
     Value v_i = alg_widen(args[2], "Integer");
     (void)v_i;
     alg_root(&v_i, 1);
-    int32_t rh_2169 = alg_hold_top;
+    int32_t rh_2171 = alg_hold_top;
     Value v_slot = alg_hold(alg_add(alg_hold(alg_add(alg_literal("args["), alg_hold(alg_str(v_i)))), alg_char_value(93)));
     (void)v_slot;
     alg_root(&v_slot, 1);
-    alg_hold_top = rh_2169;
+    alg_hold_top = rh_2171;
     if (alg_truthy(alg_hold((q_0 = alg_hold(v_i), alg_greater_equal(q_0, alg_hold(alg_property(v_types, "Length"))))))) {
         Value ret_565 = v_slot;
         alg_root_top = rt_base;
         return ret_565;
     }
-    alg_hold_top = rh_2169;
+    alg_hold_top = rh_2171;
     Value v_declared = alg_hold(alg_str(alg_hold(alg_subscript_get(v_types, v_i))));
     (void)v_declared;
     alg_root(&v_declared, 1);
-    alg_hold_top = rh_2169;
-    if (alg_truthy(alg_hold((or_118 = alg_hold(alg_equal(v_declared, alg_literal(""))), alg_truthy(or_118) ? or_118 : alg_hold(alg_equal(v_declared, alg_literal("Any"))))))) {
+    alg_hold_top = rh_2171;
+    if (alg_truthy(alg_hold((or_123 = alg_hold(alg_equal(v_declared, alg_literal(""))), alg_truthy(or_123) ? or_123 : alg_hold(alg_equal(v_declared, alg_literal("Any"))))))) {
         Value ret_566 = v_slot;
         alg_root_top = rt_base;
         return ret_566;
     }
-    alg_hold_top = rh_2169;
+    alg_hold_top = rh_2171;
     Value ret_567 = alg_hold(alg_add(alg_hold((q_2 = alg_hold(alg_add(alg_hold((q_1 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("alg_param_of("), v_slot)), alg_literal(", "))), alg_add(q_1, alg_hold(f_quotec(NULL, (Value[]){v_declared}, 1))))), alg_literal(", "))), alg_add(q_2, alg_hold(f_quotec(NULL, (Value[]){alg_hold(alg_str(v_called))}, 1))))), alg_char_value(41)));
     alg_root_top = rt_base;
     return ret_567;
-    alg_hold_top = rh_2169;
+    alg_hold_top = rh_2171;
     Value ret_568 = alg_nil();
     alg_root_top = rt_base;
     return ret_568;
@@ -10682,21 +10725,21 @@ static Value m_cemitter_reportedname_1(Value v_this, Value *args, int32_t count)
     Value v_thestmt = args[0];
     (void)v_thestmt;
     alg_root(&v_thestmt, 1);
-    int32_t rh_2170 = alg_hold_top;
+    int32_t rh_2172 = alg_hold_top;
     Value v_written = alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(v_thestmt, "Name")), "Lexeme"))));
     (void)v_written;
     alg_root(&v_written, 1);
-    alg_hold_top = rh_2170;
+    alg_hold_top = rh_2172;
     if (alg_truthy(alg_hold(alg_not_equal(alg_property(v_this, "CurrentClass"), alg_literal(""))))) {
         Value ret_569 = alg_hold((q_0 = alg_hold(alg_add(alg_property(v_this, "CurrentClass"), alg_char_value(46))), alg_add(q_0, v_written)));
         alg_root_top = rt_base;
         return ret_569;
     }
-    alg_hold_top = rh_2170;
+    alg_hold_top = rh_2172;
     Value ret_570 = v_written;
     alg_root_top = rt_base;
     return ret_570;
-    alg_hold_top = rh_2170;
+    alg_hold_top = rh_2172;
     Value ret_571 = alg_nil();
     alg_root_top = rt_base;
     return ret_571;
@@ -10710,15 +10753,15 @@ static Value m_cemitter_allliterals_1_collectionexpr(Value v_this, Value *args, 
     Value v_theexpr = alg_widen(args[0], "CollectionExpr");
     (void)v_theexpr;
     alg_root(&v_theexpr, 1);
-    int32_t rh_2171 = alg_hold_top;
+    int32_t rh_2173 = alg_hold_top;
     {
-        int32_t rt_2172 = alg_root_top;
+        int32_t rt_2174 = alg_root_top;
         Value loop_572 = alg_iterable(alg_hold(alg_property(v_theexpr, "Values")));
         (void)loop_572;
         alg_root(&loop_572, 1);
         for (int32_t at_572 = 0; at_572 < alg_iterable_count(loop_572); at_572++) {
             alg_safe_point();
-            int32_t rt_2173 = alg_root_top;
+            int32_t rt_2175 = alg_root_top;
             Value v_value = alg_iterable_at(loop_572, at_572);
             (void)v_value;
             alg_root(&v_value, 1);
@@ -10727,20 +10770,20 @@ static Value m_cemitter_allliterals_1_collectionexpr(Value v_this, Value *args, 
                 alg_root_top = rt_base;
                 return ret_573;
             }
-            alg_root_top = rt_2173;
+            alg_root_top = rt_2175;
         }
-        alg_root_top = rt_2172;
+        alg_root_top = rt_2174;
     }
-    alg_hold_top = rh_2171;
+    alg_hold_top = rh_2173;
     if (alg_truthy(alg_hold(alg_property(v_theexpr, "IsMap")))) {
         {
-            int32_t rt_2174 = alg_root_top;
+            int32_t rt_2176 = alg_root_top;
             Value loop_574 = alg_iterable(alg_hold(alg_property(v_theexpr, "Keys")));
             (void)loop_574;
             alg_root(&loop_574, 1);
             for (int32_t at_574 = 0; at_574 < alg_iterable_count(loop_574); at_574++) {
                 alg_safe_point();
-                int32_t rt_2175 = alg_root_top;
+                int32_t rt_2177 = alg_root_top;
                 Value v_key = alg_iterable_at(loop_574, at_574);
                 (void)v_key;
                 alg_root(&v_key, 1);
@@ -10749,16 +10792,16 @@ static Value m_cemitter_allliterals_1_collectionexpr(Value v_this, Value *args, 
                     alg_root_top = rt_base;
                     return ret_575;
                 }
-                alg_root_top = rt_2175;
+                alg_root_top = rt_2177;
             }
-            alg_root_top = rt_2174;
+            alg_root_top = rt_2176;
         }
     }
-    alg_hold_top = rh_2171;
+    alg_hold_top = rh_2173;
     Value ret_576 = alg_bool(true);
     alg_root_top = rt_base;
     return ret_576;
-    alg_hold_top = rh_2171;
+    alg_hold_top = rh_2173;
     Value ret_577 = alg_nil();
     alg_root_top = rt_base;
     return ret_577;
@@ -10773,139 +10816,139 @@ static Value m_cemitter_visitcollectionexpr_1_collectionexpr(Value v_this, Value
     Value v_theexpr = alg_widen(args[0], "CollectionExpr");
     (void)v_theexpr;
     alg_root(&v_theexpr, 1);
-    int32_t rh_2176 = alg_hold_top;
+    int32_t rh_2178 = alg_hold_top;
     Value v_built = alg_nil();
     (void)v_built;
     alg_root(&v_built, 1);
-    alg_hold_top = rh_2176;
+    alg_hold_top = rh_2178;
     if (alg_truthy(alg_hold((q_0 = alg_hold(alg_property(alg_hold(alg_property(v_theexpr, "Values")), "Length")), alg_greater(q_0, (alg_declared(d_hoistVabove, "HOIST_ABOVE"), v_hoistVabove)))))) {
         {
-            int32_t rh_2177 = alg_hold_top;
+            int32_t rh_2179 = alg_hold_top;
             if (alg_truthy(alg_hold(alg_invoke(v_this, "AllLiterals", (Value[]){v_theexpr}, 1)))) {
                 Value ret_578 = alg_hold(alg_invoke(v_this, "HoistedCollection", (Value[]){v_theexpr}, 1));
                 alg_root_top = rt_base;
                 return ret_578;
             }
-            alg_hold_top = rh_2177;
+            alg_hold_top = rh_2179;
             Value ret_579 = alg_hold(alg_invoke(v_this, "ComputedCollection", (Value[]){v_theexpr}, 1));
             alg_root_top = rt_base;
             return ret_579;
-            alg_hold_top = rh_2177;
+            alg_hold_top = rh_2179;
         }
     }
-    alg_hold_top = rh_2176;
+    alg_hold_top = rh_2178;
     Value v_operands = alg_hold(alg_list());
     (void)v_operands;
     alg_root(&v_operands, 1);
-    alg_hold_top = rh_2176;
+    alg_hold_top = rh_2178;
     Value v_texts = alg_hold(alg_list());
     (void)v_texts;
     alg_root(&v_texts, 1);
-    alg_hold_top = rh_2176;
+    alg_hold_top = rh_2178;
     {
-        int32_t rt_2178 = alg_root_top;
-        int32_t rh_2179 = alg_hold_top;
+        int32_t rt_2180 = alg_root_top;
+        int32_t rh_2181 = alg_hold_top;
         Value v_i = alg_int(0);
         (void)v_i;
         alg_root(&v_i, 1);
-        alg_hold_top = rh_2179;
+        alg_hold_top = rh_2181;
         {
-            int32_t rh_2180 = alg_hold_top;
-            for (; (alg_hold_top = rh_2180, alg_truthy(alg_hold((q_1 = alg_hold(v_i), alg_less(q_1, alg_hold(alg_property(alg_hold(alg_property(v_theexpr, "Values")), "Length"))))))); (alg_hold_top = rh_2180, (v_i = alg_hold(alg_add(v_i, alg_int(1)))))) {
+            int32_t rh_2182 = alg_hold_top;
+            for (; (alg_hold_top = rh_2182, alg_truthy(alg_hold((q_1 = alg_hold(v_i), alg_less(q_1, alg_hold(alg_property(alg_hold(alg_property(v_theexpr, "Values")), "Length"))))))); (alg_hold_top = rh_2182, (v_i = alg_hold(alg_add(v_i, alg_int(1)))))) {
                 alg_safe_point();
                 {
-                    int32_t rt_2181 = alg_root_top;
-                    int32_t rh_2182 = alg_hold_top;
+                    int32_t rt_2183 = alg_root_top;
+                    int32_t rh_2184 = alg_hold_top;
                     if (alg_truthy(alg_hold(alg_property(v_theexpr, "IsMap")))) {
                         {
-                            int32_t rt_2183 = alg_root_top;
-                            int32_t rh_2184 = alg_hold_top;
+                            int32_t rt_2185 = alg_root_top;
+                            int32_t rh_2186 = alg_hold_top;
                             Value v_key = alg_hold(alg_invoke(v_this, "Evaluate", (Value[]){alg_hold((q_2 = alg_hold(alg_property(v_theexpr, "Keys")), alg_subscript_get(q_2, v_i)))}, 1));
                             (void)v_key;
                             alg_root(&v_key, 1);
-                            alg_hold_top = rh_2184;
+                            alg_hold_top = rh_2186;
                             (void)(alg_hold((q_4 = alg_hold(v_operands), alg_invoke(q_4, "Add", (Value[]){alg_hold((q_3 = alg_hold(alg_property(v_theexpr, "Keys")), alg_subscript_get(q_3, v_i)))}, 1))));
-                            alg_hold_top = rh_2184;
+                            alg_hold_top = rh_2186;
                             (void)(alg_hold(alg_invoke(v_texts, "Add", (Value[]){v_key}, 1)));
-                            alg_hold_top = rh_2184;
-                            alg_root_top = rt_2183;
+                            alg_hold_top = rh_2186;
+                            alg_root_top = rt_2185;
                         }
                     }
-                    alg_hold_top = rh_2182;
+                    alg_hold_top = rh_2184;
                     Value v_element = alg_hold(alg_invoke(v_this, "Evaluate", (Value[]){alg_hold((q_5 = alg_hold(alg_property(v_theexpr, "Values")), alg_subscript_get(q_5, v_i)))}, 1));
                     (void)v_element;
                     alg_root(&v_element, 1);
-                    alg_hold_top = rh_2182;
+                    alg_hold_top = rh_2184;
                     (void)(alg_hold((q_7 = alg_hold(v_operands), alg_invoke(q_7, "Add", (Value[]){alg_hold((q_6 = alg_hold(alg_property(v_theexpr, "Values")), alg_subscript_get(q_6, v_i)))}, 1))));
-                    alg_hold_top = rh_2182;
+                    alg_hold_top = rh_2184;
                     (void)(alg_hold(alg_invoke(v_texts, "Add", (Value[]){v_element}, 1)));
-                    alg_hold_top = rh_2182;
-                    alg_root_top = rt_2181;
+                    alg_hold_top = rh_2184;
+                    alg_root_top = rt_2183;
                 }
             }
         }
-        alg_hold_top = rh_2179;
-        alg_root_top = rt_2178;
+        alg_hold_top = rh_2181;
+        alg_root_top = rt_2180;
     }
-    alg_hold_top = rh_2176;
+    alg_hold_top = rh_2178;
     Value v_order = alg_hold(alg_invoke(v_this, "InOrder", (Value[]){v_operands, v_texts}, 2));
     (void)v_order;
     alg_root(&v_order, 1);
-    alg_hold_top = rh_2176;
+    alg_hold_top = rh_2178;
     if (alg_truthy(alg_hold(alg_property(v_theexpr, "IsMap")))) {
         {
-            int32_t rh_2185 = alg_hold_top;
+            int32_t rh_2187 = alg_hold_top;
             (void)((v_built = alg_literal("alg_hold(alg_map())")));
-            alg_hold_top = rh_2185;
+            alg_hold_top = rh_2187;
             {
-                int32_t rt_2186 = alg_root_top;
-                int32_t rh_2187 = alg_hold_top;
+                int32_t rt_2188 = alg_root_top;
+                int32_t rh_2189 = alg_hold_top;
                 Value v_i = alg_int(0);
                 (void)v_i;
                 alg_root(&v_i, 1);
-                alg_hold_top = rh_2187;
+                alg_hold_top = rh_2189;
                 {
-                    int32_t rh_2188 = alg_hold_top;
-                    for (; (alg_hold_top = rh_2188, alg_truthy(alg_hold((q_8 = alg_hold(v_i), alg_less(q_8, alg_hold(alg_property(alg_hold(alg_property(v_theexpr, "Keys")), "Length"))))))); (alg_hold_top = rh_2188, (v_i = alg_hold(alg_add(v_i, alg_int(1)))))) {
+                    int32_t rh_2190 = alg_hold_top;
+                    for (; (alg_hold_top = rh_2190, alg_truthy(alg_hold((q_8 = alg_hold(v_i), alg_less(q_8, alg_hold(alg_property(alg_hold(alg_property(v_theexpr, "Keys")), "Length"))))))); (alg_hold_top = rh_2190, (v_i = alg_hold(alg_add(v_i, alg_int(1)))))) {
                         alg_safe_point();
                         (void)((v_built = alg_hold(alg_add(alg_hold((q_12 = alg_hold(alg_add(alg_hold((q_10 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("alg_map_keep("), v_built)), alg_literal(", "))), alg_add(q_10, alg_hold(alg_str(alg_hold((q_9 = alg_hold(v_order), alg_subscript_get(q_9, alg_hold(alg_add(alg_hold(alg_multiply(v_i, alg_int(2))), alg_int(1))))))))))), alg_literal(", "))), alg_add(q_12, alg_hold(alg_str(alg_hold((q_11 = alg_hold(v_order), alg_subscript_get(q_11, alg_hold(alg_add(alg_hold(alg_multiply(v_i, alg_int(2))), alg_int(2))))))))))), alg_char_value(41)))));
                     }
                 }
-                alg_hold_top = rh_2187;
-                alg_root_top = rt_2186;
+                alg_hold_top = rh_2189;
+                alg_root_top = rt_2188;
             }
-            alg_hold_top = rh_2185;
+            alg_hold_top = rh_2187;
             Value ret_580 = alg_hold(alg_invoke(v_this, "Sequenced", (Value[]){v_order, v_built}, 2));
             alg_root_top = rt_base;
             return ret_580;
-            alg_hold_top = rh_2185;
+            alg_hold_top = rh_2187;
         }
     }
-    alg_hold_top = rh_2176;
+    alg_hold_top = rh_2178;
     (void)((v_built = alg_literal("alg_hold(alg_list())")));
-    alg_hold_top = rh_2176;
+    alg_hold_top = rh_2178;
     {
-        int32_t rt_2189 = alg_root_top;
-        int32_t rh_2190 = alg_hold_top;
+        int32_t rt_2191 = alg_root_top;
+        int32_t rh_2192 = alg_hold_top;
         Value v_i = alg_int(0);
         (void)v_i;
         alg_root(&v_i, 1);
-        alg_hold_top = rh_2190;
+        alg_hold_top = rh_2192;
         {
-            int32_t rh_2191 = alg_hold_top;
-            for (; (alg_hold_top = rh_2191, alg_truthy(alg_hold((q_13 = alg_hold(v_i), alg_less(q_13, alg_hold(alg_property(alg_hold(alg_property(v_theexpr, "Values")), "Length"))))))); (alg_hold_top = rh_2191, (v_i = alg_hold(alg_add(v_i, alg_int(1)))))) {
+            int32_t rh_2193 = alg_hold_top;
+            for (; (alg_hold_top = rh_2193, alg_truthy(alg_hold((q_13 = alg_hold(v_i), alg_less(q_13, alg_hold(alg_property(alg_hold(alg_property(v_theexpr, "Values")), "Length"))))))); (alg_hold_top = rh_2193, (v_i = alg_hold(alg_add(v_i, alg_int(1)))))) {
                 alg_safe_point();
                 (void)((v_built = alg_hold(alg_add(alg_hold((q_15 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("alg_list_keep("), v_built)), alg_literal(", "))), alg_add(q_15, alg_hold(alg_str(alg_hold((q_14 = alg_hold(v_order), alg_subscript_get(q_14, alg_hold(alg_add(v_i, alg_int(1))))))))))), alg_char_value(41)))));
             }
         }
-        alg_hold_top = rh_2190;
-        alg_root_top = rt_2189;
+        alg_hold_top = rh_2192;
+        alg_root_top = rt_2191;
     }
-    alg_hold_top = rh_2176;
+    alg_hold_top = rh_2178;
     Value ret_581 = alg_hold(alg_invoke(v_this, "Sequenced", (Value[]){v_order, v_built}, 2));
     alg_root_top = rt_base;
     return ret_581;
-    alg_hold_top = rh_2176;
+    alg_hold_top = rh_2178;
     Value ret_582 = alg_nil();
     alg_root_top = rt_base;
     return ret_582;
@@ -10920,74 +10963,74 @@ static Value m_cemitter_hoistedcollection_1_collectionexpr(Value v_this, Value *
     Value v_theexpr = alg_widen(args[0], "CollectionExpr");
     (void)v_theexpr;
     alg_root(&v_theexpr, 1);
-    int32_t rh_2192 = alg_hold_top;
+    int32_t rh_2194 = alg_hold_top;
     Value v_symbol = alg_nil();
     (void)v_symbol;
     alg_root(&v_symbol, 1);
-    alg_hold_top = rh_2192;
+    alg_hold_top = rh_2194;
     (void)((v_symbol = alg_hold(alg_add(alg_literal("lit_"), alg_hold(alg_str(alg_property(v_this, "Loops")))))));
-    alg_hold_top = rh_2192;
+    alg_hold_top = rh_2194;
     (void)(alg_set_property(v_this, "Loops", alg_hold(alg_add(alg_property(v_this, "Loops"), alg_int(1)))));
-    alg_hold_top = rh_2192;
+    alg_hold_top = rh_2194;
     (void)(alg_hold((q_0 = alg_hold(alg_property(v_this, "Declarations")), alg_invoke(q_0, "Append", (Value[]){alg_hold(alg_add(alg_hold(alg_add(alg_hold(alg_add(alg_literal("static Value "), v_symbol)), alg_literal("(void);"))), alg_char_value(10)))}, 1))));
-    alg_hold_top = rh_2192;
+    alg_hold_top = rh_2194;
     (void)(alg_hold((q_1 = alg_hold(alg_property(v_this, "Functions")), alg_invoke(q_1, "Append", (Value[]){alg_hold(alg_add(alg_hold(alg_add(alg_hold(alg_add(alg_literal("static Value "), v_symbol)), alg_literal("(void) {"))), alg_char_value(10)))}, 1))));
-    alg_hold_top = rh_2192;
+    alg_hold_top = rh_2194;
     if (alg_truthy(alg_hold(alg_property(v_theexpr, "IsMap")))) {
         {
-            int32_t rh_2193 = alg_hold_top;
+            int32_t rh_2195 = alg_hold_top;
             (void)(alg_hold((q_2 = alg_hold(alg_property(v_this, "Functions")), alg_invoke(q_2, "Append", (Value[]){alg_hold(alg_add(alg_literal("    Value it = alg_map();"), alg_char_value(10)))}, 1))));
-            alg_hold_top = rh_2193;
+            alg_hold_top = rh_2195;
             {
-                int32_t rt_2194 = alg_root_top;
-                int32_t rh_2195 = alg_hold_top;
+                int32_t rt_2196 = alg_root_top;
+                int32_t rh_2197 = alg_hold_top;
                 Value v_i = alg_int(0);
                 (void)v_i;
                 alg_root(&v_i, 1);
-                alg_hold_top = rh_2195;
+                alg_hold_top = rh_2197;
                 {
-                    int32_t rh_2196 = alg_hold_top;
-                    for (; (alg_hold_top = rh_2196, alg_truthy(alg_hold((q_3 = alg_hold(v_i), alg_less(q_3, alg_hold(alg_property(alg_hold(alg_property(v_theexpr, "Keys")), "Length"))))))); (alg_hold_top = rh_2196, (v_i = alg_hold(alg_add(v_i, alg_int(1)))))) {
+                    int32_t rh_2198 = alg_hold_top;
+                    for (; (alg_hold_top = rh_2198, alg_truthy(alg_hold((q_3 = alg_hold(v_i), alg_less(q_3, alg_hold(alg_property(alg_hold(alg_property(v_theexpr, "Keys")), "Length"))))))); (alg_hold_top = rh_2198, (v_i = alg_hold(alg_add(v_i, alg_int(1)))))) {
                         alg_safe_point();
                         (void)(alg_hold((q_7 = alg_hold(alg_property(v_this, "Functions")), alg_invoke(q_7, "Append", (Value[]){alg_hold(alg_add(alg_hold(alg_add(alg_hold((q_6 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("    it = alg_map_keep(it, "), alg_hold(alg_invoke(v_this, "Evaluate", (Value[]){alg_hold((q_4 = alg_hold(alg_property(v_theexpr, "Keys")), alg_subscript_get(q_4, v_i)))}, 1)))), alg_literal(", "))), alg_add(q_6, alg_hold(alg_invoke(v_this, "Evaluate", (Value[]){alg_hold((q_5 = alg_hold(alg_property(v_theexpr, "Values")), alg_subscript_get(q_5, v_i)))}, 1))))), alg_literal(");"))), alg_char_value(10)))}, 1))));
                     }
                 }
-                alg_hold_top = rh_2195;
-                alg_root_top = rt_2194;
+                alg_hold_top = rh_2197;
+                alg_root_top = rt_2196;
             }
-            alg_hold_top = rh_2193;
+            alg_hold_top = rh_2195;
         }
     } else {
         {
-            int32_t rh_2197 = alg_hold_top;
+            int32_t rh_2199 = alg_hold_top;
             (void)(alg_hold((q_8 = alg_hold(alg_property(v_this, "Functions")), alg_invoke(q_8, "Append", (Value[]){alg_hold(alg_add(alg_literal("    Value it = alg_list();"), alg_char_value(10)))}, 1))));
-            alg_hold_top = rh_2197;
+            alg_hold_top = rh_2199;
             {
-                int32_t rt_2198 = alg_root_top;
+                int32_t rt_2200 = alg_root_top;
                 Value loop_583 = alg_iterable(alg_hold(alg_property(v_theexpr, "Values")));
                 (void)loop_583;
                 alg_root(&loop_583, 1);
                 for (int32_t at_583 = 0; at_583 < alg_iterable_count(loop_583); at_583++) {
                     alg_safe_point();
-                    int32_t rt_2199 = alg_root_top;
+                    int32_t rt_2201 = alg_root_top;
                     Value v_thevalue = alg_iterable_at(loop_583, at_583);
                     (void)v_thevalue;
                     alg_root(&v_thevalue, 1);
                     (void)(alg_hold((q_9 = alg_hold(alg_property(v_this, "Functions")), alg_invoke(q_9, "Append", (Value[]){alg_hold(alg_add(alg_hold(alg_add(alg_hold(alg_add(alg_literal("    it = alg_list_keep(it, "), alg_hold(alg_invoke(v_this, "Evaluate", (Value[]){v_thevalue}, 1)))), alg_literal(");"))), alg_char_value(10)))}, 1))));
-                    alg_root_top = rt_2199;
+                    alg_root_top = rt_2201;
                 }
-                alg_root_top = rt_2198;
+                alg_root_top = rt_2200;
             }
-            alg_hold_top = rh_2197;
+            alg_hold_top = rh_2199;
         }
     }
-    alg_hold_top = rh_2192;
+    alg_hold_top = rh_2194;
     (void)(alg_hold((q_10 = alg_hold(alg_property(v_this, "Functions")), alg_invoke(q_10, "Append", (Value[]){alg_hold(alg_add(alg_hold(alg_add(alg_hold(alg_add(alg_hold(alg_add(alg_literal("    return it;"), alg_char_value(10))), alg_char_value(125))), alg_char_value(10))), alg_char_value(10)))}, 1))));
-    alg_hold_top = rh_2192;
+    alg_hold_top = rh_2194;
     Value ret_584 = alg_hold(alg_add(v_symbol, alg_literal("()")));
     alg_root_top = rt_base;
     return ret_584;
-    alg_hold_top = rh_2192;
+    alg_hold_top = rh_2194;
     Value ret_585 = alg_nil();
     alg_root_top = rt_base;
     return ret_585;
@@ -11002,157 +11045,157 @@ static Value m_cemitter_computedcollection_1_collectionexpr(Value v_this, Value 
     Value v_theexpr = alg_widen(args[0], "CollectionExpr");
     (void)v_theexpr;
     alg_root(&v_theexpr, 1);
-    int32_t rh_2200 = alg_hold_top;
+    int32_t rh_2202 = alg_hold_top;
     Value v_symbol = alg_nil();
     (void)v_symbol;
     alg_root(&v_symbol, 1);
-    alg_hold_top = rh_2200;
+    alg_hold_top = rh_2202;
     Value v_joined = alg_nil();
     (void)v_joined;
     alg_root(&v_joined, 1);
-    alg_hold_top = rh_2200;
+    alg_hold_top = rh_2202;
     (void)((v_symbol = alg_hold(alg_add(alg_literal("lit_"), alg_hold(alg_str(alg_property(v_this, "Loops")))))));
-    alg_hold_top = rh_2200;
+    alg_hold_top = rh_2202;
     (void)(alg_set_property(v_this, "Loops", alg_hold(alg_add(alg_property(v_this, "Loops"), alg_int(1)))));
-    alg_hold_top = rh_2200;
+    alg_hold_top = rh_2202;
     (void)((v_joined = alg_literal("")));
-    alg_hold_top = rh_2200;
+    alg_hold_top = rh_2202;
     Value v_raw = alg_hold(alg_list());
     (void)v_raw;
     alg_root(&v_raw, 1);
-    alg_hold_top = rh_2200;
+    alg_hold_top = rh_2202;
     Value v_operands = alg_hold(alg_list());
     (void)v_operands;
     alg_root(&v_operands, 1);
-    alg_hold_top = rh_2200;
+    alg_hold_top = rh_2202;
     {
-        int32_t rt_2201 = alg_root_top;
-        int32_t rh_2202 = alg_hold_top;
+        int32_t rt_2203 = alg_root_top;
+        int32_t rh_2204 = alg_hold_top;
         Value v_i = alg_int(0);
         (void)v_i;
         alg_root(&v_i, 1);
-        alg_hold_top = rh_2202;
+        alg_hold_top = rh_2204;
         {
-            int32_t rh_2203 = alg_hold_top;
-            for (; (alg_hold_top = rh_2203, alg_truthy(alg_hold((q_0 = alg_hold(v_i), alg_less(q_0, alg_hold(alg_property(alg_hold(alg_property(v_theexpr, "Values")), "Length"))))))); (alg_hold_top = rh_2203, (v_i = alg_hold(alg_add(v_i, alg_int(1)))))) {
+            int32_t rh_2205 = alg_hold_top;
+            for (; (alg_hold_top = rh_2205, alg_truthy(alg_hold((q_0 = alg_hold(v_i), alg_less(q_0, alg_hold(alg_property(alg_hold(alg_property(v_theexpr, "Values")), "Length"))))))); (alg_hold_top = rh_2205, (v_i = alg_hold(alg_add(v_i, alg_int(1)))))) {
                 alg_safe_point();
                 {
-                    int32_t rh_2204 = alg_hold_top;
+                    int32_t rh_2206 = alg_hold_top;
                     if (alg_truthy(alg_hold(alg_property(v_theexpr, "IsMap")))) {
                         {
-                            int32_t rh_2205 = alg_hold_top;
+                            int32_t rh_2207 = alg_hold_top;
                             (void)(alg_hold((q_2 = alg_hold(v_raw), alg_invoke(q_2, "Add", (Value[]){alg_hold(alg_invoke(v_this, "Evaluate", (Value[]){alg_hold((q_1 = alg_hold(alg_property(v_theexpr, "Keys")), alg_subscript_get(q_1, v_i)))}, 1))}, 1))));
-                            alg_hold_top = rh_2205;
+                            alg_hold_top = rh_2207;
                             (void)(alg_hold((q_4 = alg_hold(v_operands), alg_invoke(q_4, "Add", (Value[]){alg_hold((q_3 = alg_hold(alg_property(v_theexpr, "Keys")), alg_subscript_get(q_3, v_i)))}, 1))));
-                            alg_hold_top = rh_2205;
+                            alg_hold_top = rh_2207;
                         }
                     }
-                    alg_hold_top = rh_2204;
+                    alg_hold_top = rh_2206;
                     (void)(alg_hold((q_6 = alg_hold(v_raw), alg_invoke(q_6, "Add", (Value[]){alg_hold(alg_invoke(v_this, "Evaluate", (Value[]){alg_hold((q_5 = alg_hold(alg_property(v_theexpr, "Values")), alg_subscript_get(q_5, v_i)))}, 1))}, 1))));
-                    alg_hold_top = rh_2204;
+                    alg_hold_top = rh_2206;
                     (void)(alg_hold((q_8 = alg_hold(v_operands), alg_invoke(q_8, "Add", (Value[]){alg_hold((q_7 = alg_hold(alg_property(v_theexpr, "Values")), alg_subscript_get(q_7, v_i)))}, 1))));
-                    alg_hold_top = rh_2204;
+                    alg_hold_top = rh_2206;
                 }
             }
         }
-        alg_hold_top = rh_2202;
-        alg_root_top = rt_2201;
+        alg_hold_top = rh_2204;
+        alg_root_top = rt_2203;
     }
-    alg_hold_top = rh_2200;
+    alg_hold_top = rh_2202;
     Value v_order = alg_hold(alg_invoke(v_this, "InOrder", (Value[]){v_operands, v_raw}, 2));
     (void)v_order;
     alg_root(&v_order, 1);
-    alg_hold_top = rh_2200;
+    alg_hold_top = rh_2202;
     Value v_emitted = alg_hold(alg_invoke(v_this, "OrderedTexts", (Value[]){v_order}, 1));
     (void)v_emitted;
     alg_root(&v_emitted, 1);
-    alg_hold_top = rh_2200;
+    alg_hold_top = rh_2202;
     {
-        int32_t rt_2206 = alg_root_top;
-        int32_t rh_2207 = alg_hold_top;
+        int32_t rt_2208 = alg_root_top;
+        int32_t rh_2209 = alg_hold_top;
         Value v_i = alg_int(0);
         (void)v_i;
         alg_root(&v_i, 1);
-        alg_hold_top = rh_2207;
+        alg_hold_top = rh_2209;
         {
-            int32_t rh_2208 = alg_hold_top;
-            for (; (alg_hold_top = rh_2208, alg_truthy(alg_hold((q_9 = alg_hold(v_i), alg_less(q_9, alg_hold(alg_property(v_emitted, "Length"))))))); (alg_hold_top = rh_2208, (v_i = alg_hold(alg_add(v_i, alg_int(1)))))) {
+            int32_t rh_2210 = alg_hold_top;
+            for (; (alg_hold_top = rh_2210, alg_truthy(alg_hold((q_9 = alg_hold(v_i), alg_less(q_9, alg_hold(alg_property(v_emitted, "Length"))))))); (alg_hold_top = rh_2210, (v_i = alg_hold(alg_add(v_i, alg_int(1)))))) {
                 alg_safe_point();
                 {
-                    int32_t rh_2209 = alg_hold_top;
+                    int32_t rh_2211 = alg_hold_top;
                     if (alg_truthy(alg_hold(alg_greater(v_i, alg_int(0))))) {
                         (void)((v_joined = alg_hold(alg_add(v_joined, alg_literal(", ")))));
                     }
-                    alg_hold_top = rh_2209;
+                    alg_hold_top = rh_2211;
                     (void)((v_joined = alg_hold((q_10 = alg_hold(v_joined), alg_add(q_10, alg_hold(alg_str(alg_hold(alg_subscript_get(v_emitted, v_i)))))))));
-                    alg_hold_top = rh_2209;
+                    alg_hold_top = rh_2211;
                 }
             }
         }
-        alg_hold_top = rh_2207;
-        alg_root_top = rt_2206;
+        alg_hold_top = rh_2209;
+        alg_root_top = rt_2208;
     }
-    alg_hold_top = rh_2200;
+    alg_hold_top = rh_2202;
     (void)(alg_hold((q_11 = alg_hold(alg_property(v_this, "Declarations")), alg_invoke(q_11, "Append", (Value[]){alg_hold(alg_add(alg_hold(alg_add(alg_hold(alg_add(alg_literal("static Value "), v_symbol)), alg_literal("(Value *e);"))), alg_char_value(10)))}, 1))));
-    alg_hold_top = rh_2200;
+    alg_hold_top = rh_2202;
     (void)(alg_hold((q_12 = alg_hold(alg_property(v_this, "Functions")), alg_invoke(q_12, "Append", (Value[]){alg_hold(alg_add(alg_hold(alg_add(alg_hold(alg_add(alg_literal("static Value "), v_symbol)), alg_literal("(Value *e) {"))), alg_char_value(10)))}, 1))));
-    alg_hold_top = rh_2200;
+    alg_hold_top = rh_2202;
     if (alg_truthy(alg_hold(alg_property(v_theexpr, "IsMap")))) {
         {
-            int32_t rh_2210 = alg_hold_top;
+            int32_t rh_2212 = alg_hold_top;
             (void)(alg_hold((q_13 = alg_hold(alg_property(v_this, "Functions")), alg_invoke(q_13, "Append", (Value[]){alg_hold(alg_add(alg_literal("    Value it = alg_map();"), alg_char_value(10)))}, 1))));
-            alg_hold_top = rh_2210;
+            alg_hold_top = rh_2212;
             {
-                int32_t rt_2211 = alg_root_top;
-                int32_t rh_2212 = alg_hold_top;
+                int32_t rt_2213 = alg_root_top;
+                int32_t rh_2214 = alg_hold_top;
                 Value v_i = alg_int(0);
                 (void)v_i;
                 alg_root(&v_i, 1);
-                alg_hold_top = rh_2212;
+                alg_hold_top = rh_2214;
                 {
-                    int32_t rh_2213 = alg_hold_top;
-                    for (; (alg_hold_top = rh_2213, alg_truthy(alg_hold((q_14 = alg_hold(v_i), alg_less(q_14, alg_hold(alg_property(alg_hold(alg_property(v_theexpr, "Values")), "Length"))))))); (alg_hold_top = rh_2213, (v_i = alg_hold(alg_add(v_i, alg_int(1)))))) {
+                    int32_t rh_2215 = alg_hold_top;
+                    for (; (alg_hold_top = rh_2215, alg_truthy(alg_hold((q_14 = alg_hold(v_i), alg_less(q_14, alg_hold(alg_property(alg_hold(alg_property(v_theexpr, "Values")), "Length"))))))); (alg_hold_top = rh_2215, (v_i = alg_hold(alg_add(v_i, alg_int(1)))))) {
                         alg_safe_point();
                         (void)(alg_hold((q_16 = alg_hold(alg_property(v_this, "Functions")), alg_invoke(q_16, "Append", (Value[]){alg_hold(alg_add(alg_hold(alg_add(alg_hold((q_15 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("    it = alg_map_keep(it, e["), alg_hold(alg_str(alg_hold(alg_multiply(v_i, alg_int(2))))))), alg_literal("], e["))), alg_add(q_15, alg_hold(alg_str(alg_hold(alg_add(alg_hold(alg_multiply(v_i, alg_int(2))), alg_int(1)))))))), alg_literal("]);"))), alg_char_value(10)))}, 1))));
                     }
                 }
-                alg_hold_top = rh_2212;
-                alg_root_top = rt_2211;
+                alg_hold_top = rh_2214;
+                alg_root_top = rt_2213;
             }
-            alg_hold_top = rh_2210;
+            alg_hold_top = rh_2212;
         }
     } else {
         {
-            int32_t rh_2214 = alg_hold_top;
+            int32_t rh_2216 = alg_hold_top;
             (void)(alg_hold((q_17 = alg_hold(alg_property(v_this, "Functions")), alg_invoke(q_17, "Append", (Value[]){alg_hold(alg_add(alg_literal("    Value it = alg_list();"), alg_char_value(10)))}, 1))));
-            alg_hold_top = rh_2214;
+            alg_hold_top = rh_2216;
             {
-                int32_t rt_2215 = alg_root_top;
-                int32_t rh_2216 = alg_hold_top;
+                int32_t rt_2217 = alg_root_top;
+                int32_t rh_2218 = alg_hold_top;
                 Value v_i = alg_int(0);
                 (void)v_i;
                 alg_root(&v_i, 1);
-                alg_hold_top = rh_2216;
+                alg_hold_top = rh_2218;
                 {
-                    int32_t rh_2217 = alg_hold_top;
-                    for (; (alg_hold_top = rh_2217, alg_truthy(alg_hold((q_18 = alg_hold(v_i), alg_less(q_18, alg_hold(alg_property(alg_hold(alg_property(v_theexpr, "Values")), "Length"))))))); (alg_hold_top = rh_2217, (v_i = alg_hold(alg_add(v_i, alg_int(1)))))) {
+                    int32_t rh_2219 = alg_hold_top;
+                    for (; (alg_hold_top = rh_2219, alg_truthy(alg_hold((q_18 = alg_hold(v_i), alg_less(q_18, alg_hold(alg_property(alg_hold(alg_property(v_theexpr, "Values")), "Length"))))))); (alg_hold_top = rh_2219, (v_i = alg_hold(alg_add(v_i, alg_int(1)))))) {
                         alg_safe_point();
                         (void)(alg_hold((q_19 = alg_hold(alg_property(v_this, "Functions")), alg_invoke(q_19, "Append", (Value[]){alg_hold(alg_add(alg_hold(alg_add(alg_hold(alg_add(alg_literal("    it = alg_list_keep(it, e["), alg_hold(alg_str(v_i)))), alg_literal("]);"))), alg_char_value(10)))}, 1))));
                     }
                 }
-                alg_hold_top = rh_2216;
-                alg_root_top = rt_2215;
+                alg_hold_top = rh_2218;
+                alg_root_top = rt_2217;
             }
-            alg_hold_top = rh_2214;
+            alg_hold_top = rh_2216;
         }
     }
-    alg_hold_top = rh_2200;
+    alg_hold_top = rh_2202;
     (void)(alg_hold((q_20 = alg_hold(alg_property(v_this, "Functions")), alg_invoke(q_20, "Append", (Value[]){alg_hold(alg_add(alg_hold(alg_add(alg_hold(alg_add(alg_hold(alg_add(alg_literal("    return it;"), alg_char_value(10))), alg_char_value(125))), alg_char_value(10))), alg_char_value(10)))}, 1))));
-    alg_hold_top = rh_2200;
+    alg_hold_top = rh_2202;
     Value ret_586 = alg_hold((q_22 = alg_hold(v_order), alg_invoke(v_this, "Sequenced", (Value[]){q_22, alg_hold(alg_add(alg_hold((q_21 = alg_hold(alg_add(v_symbol, alg_literal("((Value[]){"))), alg_add(q_21, v_joined))), alg_literal("})")))}, 2)));
     alg_root_top = rt_base;
     return ret_586;
-    alg_hold_top = rh_2200;
+    alg_hold_top = rh_2202;
     Value ret_587 = alg_nil();
     alg_root_top = rt_base;
     return ret_587;
@@ -11167,23 +11210,23 @@ static Value m_cemitter_visitsubscriptexpr_1_subscriptexpr(Value v_this, Value *
     Value v_theexpr = alg_widen(args[0], "SubscriptExpr");
     (void)v_theexpr;
     alg_root(&v_theexpr, 1);
-    int32_t rh_2218 = alg_hold_top;
+    int32_t rh_2220 = alg_hold_top;
     Value v_obj = alg_hold(alg_invoke(v_this, "Evaluate", (Value[]){alg_hold(alg_property(v_theexpr, "Obj"))}, 1));
     (void)v_obj;
     alg_root(&v_obj, 1);
-    alg_hold_top = rh_2218;
+    alg_hold_top = rh_2220;
     Value v_index = alg_hold(alg_invoke(v_this, "Evaluate", (Value[]){alg_hold(alg_property(v_theexpr, "Index"))}, 1));
     (void)v_index;
     alg_root(&v_index, 1);
-    alg_hold_top = rh_2218;
+    alg_hold_top = rh_2220;
     Value v_order = alg_hold((q_1 = alg_hold((q_0 = alg_hold(alg_property(v_theexpr, "Obj")), alg_list_keep(alg_list_keep(alg_hold(alg_list()), q_0), alg_hold(alg_property(v_theexpr, "Index"))))), alg_invoke(v_this, "InOrder", (Value[]){q_1, alg_hold(alg_list_keep(alg_list_keep(alg_hold(alg_list()), v_obj), v_index))}, 2)));
     (void)v_order;
     alg_root(&v_order, 1);
-    alg_hold_top = rh_2218;
+    alg_hold_top = rh_2220;
     Value ret_588 = alg_hold((q_3 = alg_hold(v_order), alg_invoke(v_this, "Sequenced", (Value[]){q_3, alg_hold(alg_add(alg_hold((q_2 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("alg_subscript_get("), alg_hold(alg_str(alg_hold(alg_subscript_get(v_order, alg_int(1))))))), alg_literal(", "))), alg_add(q_2, alg_hold(alg_str(alg_hold(alg_subscript_get(v_order, alg_int(2)))))))), alg_char_value(41)))}, 2)));
     alg_root_top = rt_base;
     return ret_588;
-    alg_hold_top = rh_2218;
+    alg_hold_top = rh_2220;
     Value ret_589 = alg_nil();
     alg_root_top = rt_base;
     return ret_589;
@@ -11198,27 +11241,27 @@ static Value m_cemitter_visitsetsubscriptexpr_1_setsubscriptexpr(Value v_this, V
     Value v_theexpr = alg_widen(args[0], "SetSubscriptExpr");
     (void)v_theexpr;
     alg_root(&v_theexpr, 1);
-    int32_t rh_2219 = alg_hold_top;
+    int32_t rh_2221 = alg_hold_top;
     Value v_obj = alg_hold(alg_invoke(v_this, "Evaluate", (Value[]){alg_hold(alg_property(v_theexpr, "Obj"))}, 1));
     (void)v_obj;
     alg_root(&v_obj, 1);
-    alg_hold_top = rh_2219;
+    alg_hold_top = rh_2221;
     Value v_index = alg_hold(alg_invoke(v_this, "Evaluate", (Value[]){alg_hold(alg_property(v_theexpr, "Index"))}, 1));
     (void)v_index;
     alg_root(&v_index, 1);
-    alg_hold_top = rh_2219;
+    alg_hold_top = rh_2221;
     Value v_value = alg_hold(alg_invoke(v_this, "Evaluate", (Value[]){alg_hold(alg_property(v_theexpr, "Value"))}, 1));
     (void)v_value;
     alg_root(&v_value, 1);
-    alg_hold_top = rh_2219;
+    alg_hold_top = rh_2221;
     Value v_order = alg_hold((q_2 = alg_hold((q_0 = alg_hold(alg_property(v_theexpr, "Obj")), q_1 = alg_hold(alg_property(v_theexpr, "Index")), alg_list_keep(alg_list_keep(alg_list_keep(alg_hold(alg_list()), q_0), q_1), alg_hold(alg_property(v_theexpr, "Value"))))), alg_invoke(v_this, "InOrder", (Value[]){q_2, alg_hold(alg_list_keep(alg_list_keep(alg_list_keep(alg_hold(alg_list()), v_obj), v_index), v_value))}, 2)));
     (void)v_order;
     alg_root(&v_order, 1);
-    alg_hold_top = rh_2219;
+    alg_hold_top = rh_2221;
     Value ret_590 = alg_hold((q_5 = alg_hold(v_order), alg_invoke(v_this, "Sequenced", (Value[]){q_5, alg_hold(alg_add(alg_hold((q_4 = alg_hold(alg_add(alg_hold((q_3 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("alg_subscript_set("), alg_hold(alg_str(alg_hold(alg_subscript_get(v_order, alg_int(1))))))), alg_literal(", "))), alg_add(q_3, alg_hold(alg_str(alg_hold(alg_subscript_get(v_order, alg_int(2)))))))), alg_literal(", "))), alg_add(q_4, alg_hold(alg_str(alg_hold(alg_subscript_get(v_order, alg_int(3)))))))), alg_char_value(41)))}, 2)));
     alg_root_top = rt_base;
     return ret_590;
-    alg_hold_top = rh_2219;
+    alg_hold_top = rh_2221;
     Value ret_591 = alg_nil();
     alg_root_top = rt_base;
     return ret_591;
@@ -11236,27 +11279,27 @@ static Value m_cemitter_unitvalue_2_string_string(Value v_this, Value *args, int
     Value v_name = alg_widen(args[1], "String");
     (void)v_name;
     alg_root(&v_name, 1);
-    int32_t rh_2220 = alg_hold_top;
-    if (alg_truthy(alg_hold((or_119 = alg_hold(alg_invoke(alg_property(v_this, "UnitExports"), "Contains", (Value[]){v_unit}, 1)), !alg_truthy(or_119) ? or_119 : alg_hold(alg_not(alg_hold((q_0 = alg_hold((alg_hold(alg_cast_kind(alg_invoke(alg_property(v_this, "UnitExports"), "Get", (Value[]){v_unit}, 1), ALG_KIND_SET, "Set")))), alg_invoke(q_0, "Contains", (Value[]){v_name}, 1))))))))) {
+    int32_t rh_2222 = alg_hold_top;
+    if (alg_truthy(alg_hold((or_124 = alg_hold(alg_invoke(alg_property(v_this, "UnitExports"), "Contains", (Value[]){v_unit}, 1)), !alg_truthy(or_124) ? or_124 : alg_hold(alg_not(alg_hold((q_0 = alg_hold((alg_hold(alg_cast_kind(alg_invoke(alg_property(v_this, "UnitExports"), "Get", (Value[]){v_unit}, 1), ALG_KIND_SET, "Set")))), alg_invoke(q_0, "Contains", (Value[]){v_name}, 1))))))))) {
         Value ret_592 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("(alg_error("), alg_hold(f_quotec(NULL, (Value[]){alg_hold(alg_add(alg_hold((q_1 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("Undefined name '"), v_name)), alg_literal("' in unit '"))), alg_add(q_1, v_unit))), alg_literal("'.")))}, 1)))), alg_literal("), alg_nil())")));
         alg_root_top = rt_base;
         return ret_592;
     }
-    alg_hold_top = rh_2220;
+    alg_hold_top = rh_2222;
     if (alg_truthy(alg_hold(alg_equal(v_unit, alg_literal("System"))))) {
         (void)(alg_hold(alg_invoke(v_this, "Unsupported", (Value[]){alg_hold(alg_add(alg_hold((q_2 = alg_hold(alg_add(alg_hold(alg_add(alg_char_value(39), v_unit)), alg_char_value(46))), alg_add(q_2, v_name))), alg_literal("' as a value")))}, 1)));
     }
-    alg_hold_top = rh_2220;
+    alg_hold_top = rh_2222;
     Value v_saved = alg_property(v_this, "Renames");
     (void)v_saved;
     alg_root(&v_saved, 1);
-    alg_hold_top = rh_2220;
+    alg_hold_top = rh_2222;
     (void)(alg_set_property(v_this, "Renames", alg_hold(alg_invoke(v_this, "RenamesOf", (Value[]){v_unit, v_name}, 2))));
-    alg_hold_top = rh_2220;
+    alg_hold_top = rh_2222;
     Value v_built = alg_literal("");
     (void)v_built;
     alg_root(&v_built, 1);
-    alg_hold_top = rh_2220;
+    alg_hold_top = rh_2222;
     if (alg_truthy(alg_hold(alg_invoke(alg_property(v_this, "EnumMembers"), "Contains", (Value[]){v_name}, 1)))) {
         (void)((v_built = alg_hold((q_3 = alg_hold(alg_str(alg_hold(alg_invoke(alg_property(v_this, "EnumMembers"), "Get", (Value[]){v_name}, 1)))), alg_invoke(v_this, "EnumMemberName", (Value[]){q_3, v_name}, 2)))));
     } else {
@@ -11280,21 +11323,21 @@ static Value m_cemitter_unitvalue_2_string_string(Value v_this, Value *args, int
             }
         }
     }
-    alg_hold_top = rh_2220;
+    alg_hold_top = rh_2222;
     (void)(alg_set_property(v_this, "Renames", v_saved));
-    alg_hold_top = rh_2220;
+    alg_hold_top = rh_2222;
     if (alg_truthy(alg_hold(alg_not_equal(v_built, alg_literal(""))))) {
         Value ret_593 = v_built;
         alg_root_top = rt_base;
         return ret_593;
     }
-    alg_hold_top = rh_2220;
+    alg_hold_top = rh_2222;
     (void)(alg_hold(alg_invoke(v_this, "Unsupported", (Value[]){alg_hold(alg_add(alg_hold((q_7 = alg_hold(alg_add(alg_hold(alg_add(alg_char_value(39), v_unit)), alg_char_value(46))), alg_add(q_7, v_name))), alg_literal("' as a value")))}, 1)));
-    alg_hold_top = rh_2220;
+    alg_hold_top = rh_2222;
     Value ret_594 = alg_literal("");
     alg_root_top = rt_base;
     return ret_594;
-    alg_hold_top = rh_2220;
+    alg_hold_top = rh_2222;
     Value ret_595 = alg_nil();
     alg_root_top = rt_base;
     return ret_595;
@@ -11309,23 +11352,23 @@ static Value m_cemitter_visitgetexpr_1_getexpr(Value v_this, Value *args, int32_
     Value v_theexpr = alg_widen(args[0], "GetExpr");
     (void)v_theexpr;
     alg_root(&v_theexpr, 1);
-    int32_t rh_2221 = alg_hold_top;
+    int32_t rh_2223 = alg_hold_top;
     if (alg_truthy(alg_hold(alg_not_equal(alg_hold(alg_property(v_theexpr, "Unit")), alg_literal(""))))) {
         Value ret_596 = alg_hold((q_0 = alg_hold(alg_str(alg_hold(alg_property(v_theexpr, "Unit")))), alg_invoke(v_this, "UnitValue", (Value[]){q_0, alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(v_theexpr, "Name")), "Lexeme"))))}, 2)));
         alg_root_top = rt_base;
         return ret_596;
     }
-    alg_hold_top = rh_2221;
+    alg_hold_top = rh_2223;
     if (alg_truthy(alg_hold(alg_not_equal(alg_hold(alg_str(alg_hold(alg_property(v_theexpr, "Extension")))), alg_literal(""))))) {
         Value ret_597 = alg_hold(alg_add(alg_hold((q_2 = alg_hold(alg_add(alg_hold((q_1 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("alg_property_or("), alg_hold(alg_invoke(v_this, "Evaluate", (Value[]){alg_hold(alg_property(v_theexpr, "Obj"))}, 1)))), alg_literal(", "))), alg_add(q_1, alg_hold(f_quotec(NULL, (Value[]){alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(v_theexpr, "Name")), "Lexeme"))))}, 1))))), alg_literal(", "))), alg_add(q_2, alg_hold(alg_invoke(v_this, "ExtensionValue", (Value[]){v_theexpr}, 1))))), alg_char_value(41)));
         alg_root_top = rt_base;
         return ret_597;
     }
-    alg_hold_top = rh_2221;
+    alg_hold_top = rh_2223;
     Value ret_598 = alg_hold(alg_add(alg_hold((q_3 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("alg_property("), alg_hold(alg_invoke(v_this, "Evaluate", (Value[]){alg_hold(alg_property(v_theexpr, "Obj"))}, 1)))), alg_literal(", "))), alg_add(q_3, alg_hold(f_quotec(NULL, (Value[]){alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(v_theexpr, "Name")), "Lexeme"))))}, 1))))), alg_char_value(41)));
     alg_root_top = rt_base;
     return ret_598;
-    alg_hold_top = rh_2221;
+    alg_hold_top = rh_2223;
     Value ret_599 = alg_nil();
     alg_root_top = rt_base;
     return ret_599;
@@ -11340,57 +11383,57 @@ static Value m_cemitter_visitsetexpr_1_setexpr(Value v_this, Value *args, int32_
     Value v_theexpr = alg_widen(args[0], "SetExpr");
     (void)v_theexpr;
     alg_root(&v_theexpr, 1);
-    int32_t rh_2222 = alg_hold_top;
+    int32_t rh_2224 = alg_hold_top;
     if (alg_truthy(alg_hold(alg_not_equal(alg_hold(alg_property(v_theexpr, "Unit")), alg_literal(""))))) {
         {
-            int32_t rt_2223 = alg_root_top;
-            int32_t rh_2224 = alg_hold_top;
+            int32_t rt_2225 = alg_root_top;
+            int32_t rh_2226 = alg_hold_top;
             Value v_written = alg_hold(alg_invoke(v_this, "Evaluate", (Value[]){alg_hold(alg_property(v_theexpr, "Value"))}, 1));
             (void)v_written;
             alg_root(&v_written, 1);
-            alg_hold_top = rh_2224;
+            alg_hold_top = rh_2226;
             Value v_unit = alg_hold(alg_str(alg_hold(alg_property(v_theexpr, "Unit"))));
             (void)v_unit;
             alg_root(&v_unit, 1);
-            alg_hold_top = rh_2224;
+            alg_hold_top = rh_2226;
             Value v_name = alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(v_theexpr, "Name")), "Lexeme"))));
             (void)v_name;
             alg_root(&v_name, 1);
-            alg_hold_top = rh_2224;
-            if (alg_truthy(alg_hold((or_120 = alg_hold(alg_invoke(alg_property(v_this, "UnitExports"), "Contains", (Value[]){v_unit}, 1)), !alg_truthy(or_120) ? or_120 : alg_hold(alg_not(alg_hold((q_0 = alg_hold((alg_hold(alg_cast_kind(alg_invoke(alg_property(v_this, "UnitExports"), "Get", (Value[]){v_unit}, 1), ALG_KIND_SET, "Set")))), alg_invoke(q_0, "Contains", (Value[]){v_name}, 1))))))))) {
+            alg_hold_top = rh_2226;
+            if (alg_truthy(alg_hold((or_125 = alg_hold(alg_invoke(alg_property(v_this, "UnitExports"), "Contains", (Value[]){v_unit}, 1)), !alg_truthy(or_125) ? or_125 : alg_hold(alg_not(alg_hold((q_0 = alg_hold((alg_hold(alg_cast_kind(alg_invoke(alg_property(v_this, "UnitExports"), "Get", (Value[]){v_unit}, 1), ALG_KIND_SET, "Set")))), alg_invoke(q_0, "Contains", (Value[]){v_name}, 1))))))))) {
                 Value ret_600 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("(alg_error("), alg_hold(f_quotec(NULL, (Value[]){alg_hold(alg_add(alg_hold((q_1 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("Undefined name '"), v_name)), alg_literal("' in unit '"))), alg_add(q_1, v_unit))), alg_literal("'.")))}, 1)))), alg_literal("), alg_nil())")));
                 alg_root_top = rt_base;
                 return ret_600;
             }
-            alg_hold_top = rh_2224;
-            if (alg_truthy(alg_hold((or_121 = alg_hold(alg_not_equal(v_unit, alg_literal("System"))), !alg_truthy(or_121) ? or_121 : alg_hold(alg_invoke(alg_property(v_this, "Globals"), "Contains", (Value[]){v_name}, 1)))))) {
+            alg_hold_top = rh_2226;
+            if (alg_truthy(alg_hold((or_126 = alg_hold(alg_not_equal(v_unit, alg_literal("System"))), !alg_truthy(or_126) ? or_126 : alg_hold(alg_invoke(alg_property(v_this, "Globals"), "Contains", (Value[]){v_name}, 1)))))) {
                 Value ret_601 = alg_hold((q_3 = alg_hold(v_name), alg_invoke(v_this, "Guarded", (Value[]){q_3, alg_hold(alg_add(alg_hold((q_2 = alg_hold(alg_add(alg_hold(alg_add(alg_char_value(40), alg_hold(alg_invoke(v_this, "VariableName", (Value[]){v_name}, 1)))), alg_literal(" = "))), alg_add(q_2, v_written))), alg_char_value(41)))}, 2)));
                 alg_root_top = rt_base;
                 return ret_601;
             }
-            alg_hold_top = rh_2224;
+            alg_hold_top = rh_2226;
             (void)(alg_hold(alg_invoke(v_this, "Unsupported", (Value[]){alg_hold(alg_add(alg_hold((q_4 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("An assignment to '"), v_unit)), alg_char_value(46))), alg_add(q_4, v_name))), alg_char_value(39)))}, 1)));
-            alg_hold_top = rh_2224;
-            alg_root_top = rt_2223;
+            alg_hold_top = rh_2226;
+            alg_root_top = rt_2225;
         }
     }
-    alg_hold_top = rh_2222;
+    alg_hold_top = rh_2224;
     Value v_obj = alg_hold(alg_invoke(v_this, "Evaluate", (Value[]){alg_hold(alg_property(v_theexpr, "Obj"))}, 1));
     (void)v_obj;
     alg_root(&v_obj, 1);
-    alg_hold_top = rh_2222;
+    alg_hold_top = rh_2224;
     Value v_value = alg_hold(alg_invoke(v_this, "Evaluate", (Value[]){alg_hold(alg_property(v_theexpr, "Value"))}, 1));
     (void)v_value;
     alg_root(&v_value, 1);
-    alg_hold_top = rh_2222;
+    alg_hold_top = rh_2224;
     Value v_order = alg_hold((q_6 = alg_hold((q_5 = alg_hold(alg_property(v_theexpr, "Obj")), alg_list_keep(alg_list_keep(alg_hold(alg_list()), q_5), alg_hold(alg_property(v_theexpr, "Value"))))), alg_invoke(v_this, "InOrder", (Value[]){q_6, alg_hold(alg_list_keep(alg_list_keep(alg_hold(alg_list()), v_obj), v_value))}, 2)));
     (void)v_order;
     alg_root(&v_order, 1);
-    alg_hold_top = rh_2222;
+    alg_hold_top = rh_2224;
     Value ret_602 = alg_hold((q_11 = alg_hold(v_order), alg_invoke(v_this, "Sequenced", (Value[]){q_11, alg_hold(alg_add(alg_hold((q_10 = alg_hold(alg_add(alg_hold((q_7 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("alg_set_property("), alg_hold(alg_str(alg_hold(alg_subscript_get(v_order, alg_int(1))))))), alg_literal(", "))), alg_add(q_7, alg_hold(f_quotec(NULL, (Value[]){alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(v_theexpr, "Name")), "Lexeme"))))}, 1))))), alg_literal(", "))), alg_add(q_10, alg_hold((q_8 = alg_hold(alg_property(v_theexpr, "Declared")), q_9 = alg_hold(alg_str(alg_hold(alg_subscript_get(v_order, alg_int(2))))), alg_invoke(v_this, "BoundValue", (Value[]){q_8, q_9, alg_hold(alg_property(v_theexpr, "Actual"))}, 3)))))), alg_char_value(41)))}, 2)));
     alg_root_top = rt_base;
     return ret_602;
-    alg_hold_top = rh_2222;
+    alg_hold_top = rh_2224;
     Value ret_603 = alg_nil();
     alg_root_top = rt_base;
     return ret_603;
@@ -11405,15 +11448,15 @@ static Value m_cemitter_visitsuperexpr_1_superexpr(Value v_this, Value *args, in
     Value v_theexpr = alg_widen(args[0], "SuperExpr");
     (void)v_theexpr;
     alg_root(&v_theexpr, 1);
-    int32_t rh_2225 = alg_hold_top;
+    int32_t rh_2227 = alg_hold_top;
     if (alg_truthy(alg_hold(alg_equal(alg_property(v_this, "CurrentClass"), alg_literal(""))))) {
         (void)(alg_hold(alg_invoke(v_this, "Unsupported", (Value[]){alg_literal("'super' outside a class")}, 1)));
     }
-    alg_hold_top = rh_2225;
+    alg_hold_top = rh_2227;
     Value ret_604 = alg_hold(alg_add(alg_hold((q_1 = alg_hold(alg_add(alg_hold((q_0 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("alg_bound_from("), alg_hold(alg_invoke(v_this, "ClassHandle", (Value[]){alg_property(v_this, "CurrentClass")}, 1)))), alg_literal(", "))), alg_add(q_0, alg_hold(alg_invoke(v_this, "ThisRef", NULL, 0))))), alg_literal(", "))), alg_add(q_1, alg_hold(f_quotec(NULL, (Value[]){alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(v_theexpr, "Method")), "Lexeme"))))}, 1))))), alg_char_value(41)));
     alg_root_top = rt_base;
     return ret_604;
-    alg_hold_top = rh_2225;
+    alg_hold_top = rh_2227;
     Value ret_605 = alg_nil();
     alg_root_top = rt_base;
     return ret_605;
@@ -11427,11 +11470,11 @@ static Value m_cemitter_visitthisexpr_1_thisexpr(Value v_this, Value *args, int3
     Value v_theexpr = alg_widen(args[0], "ThisExpr");
     (void)v_theexpr;
     alg_root(&v_theexpr, 1);
-    int32_t rh_2226 = alg_hold_top;
+    int32_t rh_2228 = alg_hold_top;
     Value ret_606 = alg_hold(alg_invoke(v_this, "ThisRef", NULL, 0));
     alg_root_top = rt_base;
     return ret_606;
-    alg_hold_top = rh_2226;
+    alg_hold_top = rh_2228;
     Value ret_607 = alg_nil();
     alg_root_top = rt_base;
     return ret_607;
@@ -11446,9 +11489,9 @@ static Value m_cemitter_visitclassstmt_1_classstmt(Value v_this, Value *args, in
     Value v_thestmt = alg_widen(args[0], "ClassStmt");
     (void)v_thestmt;
     alg_root(&v_thestmt, 1);
-    int32_t rh_2227 = alg_hold_top;
+    int32_t rh_2229 = alg_hold_top;
     (void)(alg_hold((q_0 = alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(v_thestmt, "Name")), "Lexeme")))), q_1 = alg_hold(alg_property(v_thestmt, "Superclass")), q_2 = alg_hold(alg_property(v_thestmt, "Fields")), alg_invoke(v_this, "EmitClass", (Value[]){q_0, q_1, q_2, alg_hold(alg_property(v_thestmt, "Methods")), alg_bool(false)}, 5))));
-    alg_hold_top = rh_2227;
+    alg_hold_top = rh_2229;
     Value ret_608 = alg_nil();
     alg_root_top = rt_base;
     return ret_608;
@@ -11463,9 +11506,9 @@ static Value m_cemitter_visitobjectstmt_1_objectstmt(Value v_this, Value *args, 
     Value v_thestmt = alg_widen(args[0], "ObjectStmt");
     (void)v_thestmt;
     alg_root(&v_thestmt, 1);
-    int32_t rh_2228 = alg_hold_top;
+    int32_t rh_2230 = alg_hold_top;
     (void)(alg_hold((q_0 = alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(v_thestmt, "Name")), "Lexeme")))), q_1 = alg_hold(alg_property(v_thestmt, "Superclass")), q_2 = alg_hold(alg_property(v_thestmt, "Fields")), alg_invoke(v_this, "EmitClass", (Value[]){q_0, q_1, q_2, alg_hold(alg_property(v_thestmt, "Methods")), alg_bool(true)}, 5))));
-    alg_hold_top = rh_2228;
+    alg_hold_top = rh_2230;
     Value ret_609 = alg_nil();
     alg_root_top = rt_base;
     return ret_609;
@@ -11479,7 +11522,7 @@ static Value m_cemitter_visitsubrangestmt_1_subrangestmt(Value v_this, Value *ar
     Value v_thestmt = alg_widen(args[0], "SubrangeStmt");
     (void)v_thestmt;
     alg_root(&v_thestmt, 1);
-    int32_t rh_2229 = alg_hold_top;
+    int32_t rh_2231 = alg_hold_top;
     Value ret_610 = alg_nil();
     alg_root_top = rt_base;
     return ret_610;
@@ -11491,25 +11534,25 @@ static Value m_cemitter_emitsubranges_0(Value v_this, Value *args, int32_t count
     int32_t rt_base = alg_root_top;
     alg_root(&v_this, 1);
     alg_root(args, count);
-    int32_t rh_2230 = alg_hold_top;
+    int32_t rh_2232 = alg_hold_top;
     {
-        int32_t rt_2231 = alg_root_top;
-        int32_t rh_2232 = alg_hold_top;
+        int32_t rt_2233 = alg_root_top;
+        int32_t rh_2234 = alg_hold_top;
         Value v_i = alg_int(0);
         (void)v_i;
         alg_root(&v_i, 1);
-        alg_hold_top = rh_2232;
+        alg_hold_top = rh_2234;
         {
-            int32_t rh_2233 = alg_hold_top;
-            for (; (alg_hold_top = rh_2233, alg_truthy(alg_hold((q_0 = alg_hold(v_i), alg_less(q_0, alg_hold(alg_property((alg_declared(d_subrangeVnames, "SUBRANGE_NAMES"), v_subrangeVnames), "Length"))))))); (alg_hold_top = rh_2233, (v_i = alg_hold(alg_add(v_i, alg_int(1)))))) {
+            int32_t rh_2235 = alg_hold_top;
+            for (; (alg_hold_top = rh_2235, alg_truthy(alg_hold((q_0 = alg_hold(v_i), alg_less(q_0, alg_hold(alg_property((alg_declared(d_subrangeVnames, "SUBRANGE_NAMES"), v_subrangeVnames), "Length"))))))); (alg_hold_top = rh_2235, (v_i = alg_hold(alg_add(v_i, alg_int(1)))))) {
                 alg_safe_point();
                 (void)(alg_hold((q_3 = alg_hold(alg_property(v_this, "Shells")), alg_invoke(q_3, "Append", (Value[]){alg_hold(alg_add(alg_hold(alg_add(alg_hold((q_2 = alg_hold(alg_add(alg_hold((q_1 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("    alg_subrange("), alg_hold(f_quotec(NULL, (Value[]){alg_hold(alg_str(alg_hold(alg_subscript_get((alg_declared(d_subrangeVnames, "SUBRANGE_NAMES"), v_subrangeVnames), v_i))))}, 1)))), alg_literal(", "))), alg_add(q_1, alg_hold(f_quotec(NULL, (Value[]){alg_hold(alg_str(alg_hold(alg_subscript_get((alg_declared(d_subrangeVlows, "SUBRANGE_LOWS"), v_subrangeVlows), v_i))))}, 1))))), alg_literal(", "))), alg_add(q_2, alg_hold(f_quotec(NULL, (Value[]){alg_hold(alg_str(alg_hold(alg_subscript_get((alg_declared(d_subrangeVhighs, "SUBRANGE_HIGHS"), v_subrangeVhighs), v_i))))}, 1))))), alg_literal(");"))), alg_char_value(10)))}, 1))));
             }
         }
-        alg_hold_top = rh_2232;
-        alg_root_top = rt_2231;
+        alg_hold_top = rh_2234;
+        alg_root_top = rt_2233;
     }
-    alg_hold_top = rh_2230;
+    alg_hold_top = rh_2232;
     Value ret_611 = alg_nil();
     alg_root_top = rt_base;
     return ret_611;
@@ -11524,46 +11567,46 @@ static Value m_cemitter_visitenumstmt_1_enumstmt(Value v_this, Value *args, int3
     Value v_thestmt = alg_widen(args[0], "EnumStmt");
     (void)v_thestmt;
     alg_root(&v_thestmt, 1);
-    int32_t rh_2234 = alg_hold_top;
+    int32_t rh_2236 = alg_hold_top;
     Value v_thetype = alg_nil();
     (void)v_thetype;
     alg_root(&v_thetype, 1);
-    alg_hold_top = rh_2234;
+    alg_hold_top = rh_2236;
     (void)((v_thetype = alg_hold(alg_invoke(v_this, "EnumTypeName", (Value[]){alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(v_thestmt, "Name")), "Lexeme"))))}, 1))));
-    alg_hold_top = rh_2234;
+    alg_hold_top = rh_2236;
     (void)(alg_hold((q_0 = alg_hold(v_thetype), alg_invoke(v_this, "DeclareValue", (Value[]){q_0, alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(v_thestmt, "Name")), "Lexeme"))))}, 2))));
-    alg_hold_top = rh_2234;
+    alg_hold_top = rh_2236;
     (void)(alg_hold((q_2 = alg_hold(alg_property(v_this, "Setup")), alg_invoke(q_2, "Append", (Value[]){alg_hold(alg_add(alg_hold(alg_add(alg_hold((q_1 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("    "), v_thetype)), alg_literal(" = alg_enum_type("))), alg_add(q_1, alg_hold(f_quotec(NULL, (Value[]){alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(v_thestmt, "Name")), "Lexeme"))))}, 1))))), alg_literal(");"))), alg_char_value(10)))}, 1))));
-    alg_hold_top = rh_2234;
+    alg_hold_top = rh_2236;
     {
-        int32_t rt_2235 = alg_root_top;
+        int32_t rt_2237 = alg_root_top;
         Value loop_612 = alg_iterable(alg_hold(alg_property(v_thestmt, "Members")));
         (void)loop_612;
         alg_root(&loop_612, 1);
         for (int32_t at_612 = 0; at_612 < alg_iterable_count(loop_612); at_612++) {
             alg_safe_point();
-            int32_t rt_2236 = alg_root_top;
+            int32_t rt_2238 = alg_root_top;
             Value v_member = alg_iterable_at(loop_612, at_612);
             (void)v_member;
             alg_root(&v_member, 1);
             {
-                int32_t rt_2237 = alg_root_top;
-                int32_t rh_2238 = alg_hold_top;
+                int32_t rt_2239 = alg_root_top;
+                int32_t rh_2240 = alg_hold_top;
                 Value v_symbol = alg_hold((q_4 = alg_hold(alg_str(alg_hold((q_3 = alg_hold(alg_property(v_this, "EnumMembers")), alg_invoke(q_3, "Get", (Value[]){alg_hold(alg_str(alg_hold(alg_property(v_member, "Lexeme"))))}, 1))))), alg_invoke(v_this, "EnumMemberName", (Value[]){q_4, alg_hold(alg_str(alg_hold(alg_property(v_member, "Lexeme"))))}, 2)));
                 (void)v_symbol;
                 alg_root(&v_symbol, 1);
-                alg_hold_top = rh_2238;
+                alg_hold_top = rh_2240;
                 (void)(alg_hold((q_5 = alg_hold(v_symbol), alg_invoke(v_this, "DeclareValue", (Value[]){q_5, alg_hold(alg_str(alg_hold(alg_property(v_member, "Lexeme"))))}, 2))));
-                alg_hold_top = rh_2238;
+                alg_hold_top = rh_2240;
                 (void)(alg_hold((q_8 = alg_hold(alg_property(v_this, "Setup")), alg_invoke(q_8, "Append", (Value[]){alg_hold(alg_add(alg_hold(alg_add(alg_hold((q_7 = alg_hold(alg_add(alg_hold((q_6 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("    "), v_symbol)), alg_literal(" = alg_enum_member("))), alg_add(q_6, v_thetype))), alg_literal(", "))), alg_add(q_7, alg_hold(f_quotec(NULL, (Value[]){alg_hold(alg_str(alg_hold(alg_property(v_member, "Lexeme"))))}, 1))))), alg_literal(");"))), alg_char_value(10)))}, 1))));
-                alg_hold_top = rh_2238;
-                alg_root_top = rt_2237;
+                alg_hold_top = rh_2240;
+                alg_root_top = rt_2239;
             }
-            alg_root_top = rt_2236;
+            alg_root_top = rt_2238;
         }
-        alg_root_top = rt_2235;
+        alg_root_top = rt_2237;
     }
-    alg_hold_top = rh_2234;
+    alg_hold_top = rh_2236;
     Value ret_613 = alg_nil();
     alg_root_top = rt_base;
     return ret_613;
@@ -11578,202 +11621,202 @@ static Value m_cemitter_visittrystmt_1_trystmt(Value v_this, Value *args, int32_
     Value v_thestmt = alg_widen(args[0], "TryStmt");
     (void)v_thestmt;
     alg_root(&v_thestmt, 1);
-    int32_t rh_2239 = alg_hold_top;
+    int32_t rh_2241 = alg_hold_top;
     Value v_id = alg_nil();
     (void)v_id;
     alg_root(&v_id, 1);
-    alg_hold_top = rh_2239;
+    alg_hold_top = rh_2241;
     Value v_frame = alg_nil();
     (void)v_frame;
     alg_root(&v_frame, 1);
-    alg_hold_top = rh_2239;
+    alg_hold_top = rh_2241;
     Value v_handlers = alg_nil();
     (void)v_handlers;
     alg_root(&v_handlers, 1);
-    alg_hold_top = rh_2239;
+    alg_hold_top = rh_2241;
     Value v_catchall = alg_nil();
     (void)v_catchall;
     alg_root(&v_catchall, 1);
-    alg_hold_top = rh_2239;
+    alg_hold_top = rh_2241;
     Value v_keys = alg_nil();
     (void)v_keys;
     alg_root(&v_keys, 1);
-    alg_hold_top = rh_2239;
+    alg_hold_top = rh_2241;
     (void)((v_id = alg_property(v_this, "Loops")));
-    alg_hold_top = rh_2239;
+    alg_hold_top = rh_2241;
     (void)(alg_set_property(v_this, "Loops", alg_hold(alg_add(alg_property(v_this, "Loops"), alg_int(1)))));
-    alg_hold_top = rh_2239;
+    alg_hold_top = rh_2241;
     (void)((v_frame = alg_hold(alg_add(alg_literal("frame_"), alg_hold(alg_str(v_id))))));
-    alg_hold_top = rh_2239;
+    alg_hold_top = rh_2241;
     (void)((v_handlers = alg_hold(alg_list())));
-    alg_hold_top = rh_2239;
+    alg_hold_top = rh_2241;
     (void)((v_catchall = alg_nil()));
-    alg_hold_top = rh_2239;
+    alg_hold_top = rh_2241;
     (void)((v_keys = alg_hold(alg_invoke(alg_hold(alg_property(v_thestmt, "Handlers")), "Keys", NULL, 0))));
-    alg_hold_top = rh_2239;
+    alg_hold_top = rh_2241;
     {
-        int32_t rt_2240 = alg_root_top;
+        int32_t rt_2242 = alg_root_top;
         Value loop_614 = alg_iterable(v_keys);
         (void)loop_614;
         alg_root(&loop_614, 1);
         for (int32_t at_614 = 0; at_614 < alg_iterable_count(loop_614); at_614++) {
             alg_safe_point();
-            int32_t rt_2241 = alg_root_top;
+            int32_t rt_2243 = alg_root_top;
             Value v_key = alg_iterable_at(loop_614, at_614);
             (void)v_key;
             alg_root(&v_key, 1);
             {
-                int32_t rh_2242 = alg_hold_top;
+                int32_t rh_2244 = alg_hold_top;
                 if (alg_truthy(alg_hold(alg_equal(v_key, alg_literal("default"))))) {
                     (void)((v_catchall = alg_hold((q_0 = alg_hold(alg_property(v_thestmt, "Handlers")), alg_invoke(q_0, "Get", (Value[]){v_key}, 1)))));
                 } else {
                     (void)(alg_hold(alg_invoke(v_handlers, "Add", (Value[]){v_key}, 1)));
                 }
-                alg_hold_top = rh_2242;
+                alg_hold_top = rh_2244;
             }
-            alg_root_top = rt_2241;
+            alg_root_top = rt_2243;
         }
-        alg_root_top = rt_2240;
+        alg_root_top = rt_2242;
     }
-    alg_hold_top = rh_2239;
+    alg_hold_top = rh_2241;
     (void)(alg_hold(alg_invoke(v_this, "Line", (Value[]){alg_char_value(123)}, 1)));
-    alg_hold_top = rh_2239;
+    alg_hold_top = rh_2241;
     (void)(alg_set_property(v_this, "Depth", alg_hold(alg_add(alg_property(v_this, "Depth"), alg_int(1)))));
-    alg_hold_top = rh_2239;
+    alg_hold_top = rh_2241;
     (void)(alg_hold(alg_invoke(v_this, "Line", (Value[]){alg_hold(alg_add(alg_hold(alg_add(alg_literal("AlgFrame "), v_frame)), alg_char_value(59)))}, 1)));
-    alg_hold_top = rh_2239;
+    alg_hold_top = rh_2241;
     (void)(alg_hold(alg_invoke(v_this, "Line", (Value[]){alg_hold(alg_add(alg_hold(alg_add(alg_literal("alg_push_frame(&"), v_frame)), alg_literal(");")))}, 1)));
-    alg_hold_top = rh_2239;
+    alg_hold_top = rh_2241;
     (void)(alg_hold(alg_invoke(v_this, "Line", (Value[]){alg_hold(alg_add(alg_hold(alg_add(alg_literal("if (ALG_SETJMP("), v_frame)), alg_literal(".jump) == 0) {")))}, 1)));
-    alg_hold_top = rh_2239;
+    alg_hold_top = rh_2241;
     (void)(alg_set_property(v_this, "Depth", alg_hold(alg_add(alg_property(v_this, "Depth"), alg_int(1)))));
-    alg_hold_top = rh_2239;
+    alg_hold_top = rh_2241;
     (void)(alg_set_property(v_this, "TryDepth", alg_hold(alg_add(alg_property(v_this, "TryDepth"), alg_int(1)))));
-    alg_hold_top = rh_2239;
+    alg_hold_top = rh_2241;
     (void)(alg_hold(alg_invoke(v_this, "Execute", (Value[]){alg_hold(alg_property(v_thestmt, "TryBlock"))}, 1)));
-    alg_hold_top = rh_2239;
+    alg_hold_top = rh_2241;
     (void)(alg_set_property(v_this, "TryDepth", alg_hold(alg_subtract(alg_property(v_this, "TryDepth"), alg_int(1)))));
-    alg_hold_top = rh_2239;
+    alg_hold_top = rh_2241;
     (void)(alg_hold(alg_invoke(v_this, "Line", (Value[]){alg_literal("alg_pop_frame();")}, 1)));
-    alg_hold_top = rh_2239;
+    alg_hold_top = rh_2241;
     (void)(alg_set_property(v_this, "Depth", alg_hold(alg_subtract(alg_property(v_this, "Depth"), alg_int(1)))));
-    alg_hold_top = rh_2239;
+    alg_hold_top = rh_2241;
     (void)(alg_hold(alg_invoke(v_this, "Line", (Value[]){alg_char_value(125)}, 1)));
-    alg_hold_top = rh_2239;
+    alg_hold_top = rh_2241;
     (void)(alg_hold(alg_invoke(v_this, "Line", (Value[]){alg_literal("else {")}, 1)));
-    alg_hold_top = rh_2239;
+    alg_hold_top = rh_2241;
     (void)(alg_set_property(v_this, "Depth", alg_hold(alg_add(alg_property(v_this, "Depth"), alg_int(1)))));
-    alg_hold_top = rh_2239;
+    alg_hold_top = rh_2241;
     if (alg_truthy(alg_hold(alg_equal(alg_hold(alg_property(v_handlers, "Length")), alg_int(0))))) {
         (void)(alg_hold(alg_invoke(v_this, "EmitHandlerBody", (Value[]){v_catchall, v_frame}, 2)));
     } else {
         {
-            int32_t rt_2243 = alg_root_top;
-            int32_t rh_2244 = alg_hold_top;
+            int32_t rt_2245 = alg_root_top;
+            int32_t rh_2246 = alg_hold_top;
             Value v_names = alg_literal("");
             (void)v_names;
             alg_root(&v_names, 1);
-            alg_hold_top = rh_2244;
+            alg_hold_top = rh_2246;
             {
-                int32_t rt_2245 = alg_root_top;
-                int32_t rh_2246 = alg_hold_top;
+                int32_t rt_2247 = alg_root_top;
+                int32_t rh_2248 = alg_hold_top;
                 Value v_i = alg_int(0);
                 (void)v_i;
                 alg_root(&v_i, 1);
-                alg_hold_top = rh_2246;
+                alg_hold_top = rh_2248;
                 {
-                    int32_t rh_2247 = alg_hold_top;
-                    for (; (alg_hold_top = rh_2247, alg_truthy(alg_hold((q_1 = alg_hold(v_i), alg_less(q_1, alg_hold(alg_property(v_handlers, "Length"))))))); (alg_hold_top = rh_2247, (v_i = alg_hold(alg_add(v_i, alg_int(1)))))) {
+                    int32_t rh_2249 = alg_hold_top;
+                    for (; (alg_hold_top = rh_2249, alg_truthy(alg_hold((q_1 = alg_hold(v_i), alg_less(q_1, alg_hold(alg_property(v_handlers, "Length"))))))); (alg_hold_top = rh_2249, (v_i = alg_hold(alg_add(v_i, alg_int(1)))))) {
                         alg_safe_point();
                         {
-                            int32_t rh_2248 = alg_hold_top;
+                            int32_t rh_2250 = alg_hold_top;
                             if (alg_truthy(alg_hold(alg_greater(v_i, alg_int(0))))) {
                                 (void)((v_names = alg_hold(alg_add(v_names, alg_literal(", ")))));
                             }
-                            alg_hold_top = rh_2248;
+                            alg_hold_top = rh_2250;
                             (void)((v_names = alg_hold((q_2 = alg_hold(v_names), alg_add(q_2, alg_hold(f_quotec(NULL, (Value[]){alg_hold(alg_str(alg_hold(alg_subscript_get(v_handlers, v_i))))}, 1)))))));
-                            alg_hold_top = rh_2248;
+                            alg_hold_top = rh_2250;
                         }
                     }
                 }
-                alg_hold_top = rh_2246;
-                alg_root_top = rt_2245;
+                alg_hold_top = rh_2248;
+                alg_root_top = rt_2247;
             }
-            alg_hold_top = rh_2244;
+            alg_hold_top = rh_2246;
             Value v_table = alg_hold(alg_add(alg_literal("names_"), alg_hold(alg_str(v_id))));
             (void)v_table;
             alg_root(&v_table, 1);
-            alg_hold_top = rh_2244;
+            alg_hold_top = rh_2246;
             (void)(alg_hold(alg_invoke(v_this, "Line", (Value[]){alg_hold(alg_add(alg_hold((q_3 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("static const char *"), v_table)), alg_literal("[] = {"))), alg_add(q_3, v_names))), alg_literal("};")))}, 1)));
-            alg_hold_top = rh_2244;
+            alg_hold_top = rh_2246;
             (void)(alg_hold(alg_invoke(v_this, "Line", (Value[]){alg_hold(alg_add(alg_hold((q_6 = alg_hold(alg_add(alg_hold((q_5 = alg_hold(alg_add(alg_hold((q_4 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("int32_t which_"), alg_hold(alg_str(v_id)))), alg_literal(" = alg_handler("))), alg_add(q_4, v_frame))), alg_literal(".raised, "))), alg_add(q_5, v_table))), alg_literal(", "))), alg_add(q_6, alg_hold(alg_str(alg_hold(alg_property(v_handlers, "Length"))))))), alg_literal(");")))}, 1)));
-            alg_hold_top = rh_2244;
+            alg_hold_top = rh_2246;
             {
-                int32_t rt_2249 = alg_root_top;
-                int32_t rh_2250 = alg_hold_top;
+                int32_t rt_2251 = alg_root_top;
+                int32_t rh_2252 = alg_hold_top;
                 Value v_i = alg_int(0);
                 (void)v_i;
                 alg_root(&v_i, 1);
-                alg_hold_top = rh_2250;
+                alg_hold_top = rh_2252;
                 {
-                    int32_t rh_2251 = alg_hold_top;
-                    for (; (alg_hold_top = rh_2251, alg_truthy(alg_hold((q_7 = alg_hold(v_i), alg_less(q_7, alg_hold(alg_property(v_handlers, "Length"))))))); (alg_hold_top = rh_2251, (v_i = alg_hold(alg_add(v_i, alg_int(1)))))) {
+                    int32_t rh_2253 = alg_hold_top;
+                    for (; (alg_hold_top = rh_2253, alg_truthy(alg_hold((q_7 = alg_hold(v_i), alg_less(q_7, alg_hold(alg_property(v_handlers, "Length"))))))); (alg_hold_top = rh_2253, (v_i = alg_hold(alg_add(v_i, alg_int(1)))))) {
                         alg_safe_point();
                         {
-                            int32_t rt_2252 = alg_root_top;
-                            int32_t rh_2253 = alg_hold_top;
+                            int32_t rt_2254 = alg_root_top;
+                            int32_t rh_2255 = alg_hold_top;
                             Value v_lead = alg_literal("else if");
                             (void)v_lead;
                             alg_root(&v_lead, 1);
-                            alg_hold_top = rh_2253;
+                            alg_hold_top = rh_2255;
                             if (alg_truthy(alg_hold(alg_equal(v_i, alg_int(0))))) {
                                 (void)((v_lead = alg_literal("if")));
                             }
-                            alg_hold_top = rh_2253;
+                            alg_hold_top = rh_2255;
                             (void)(alg_hold(alg_invoke(v_this, "Line", (Value[]){alg_hold(alg_add(alg_hold((q_9 = alg_hold(alg_add(alg_hold((q_8 = alg_hold(alg_add(v_lead, alg_literal(" (which_"))), alg_add(q_8, alg_hold(alg_str(v_id))))), alg_literal(" == "))), alg_add(q_9, alg_hold(alg_str(v_i))))), alg_literal(") {")))}, 1)));
-                            alg_hold_top = rh_2253;
+                            alg_hold_top = rh_2255;
                             (void)(alg_set_property(v_this, "Depth", alg_hold(alg_add(alg_property(v_this, "Depth"), alg_int(1)))));
-                            alg_hold_top = rh_2253;
+                            alg_hold_top = rh_2255;
                             (void)(alg_hold((q_11 = alg_hold((q_10 = alg_hold(alg_property(v_thestmt, "Handlers")), alg_invoke(q_10, "Get", (Value[]){alg_hold(alg_subscript_get(v_handlers, v_i))}, 1))), alg_invoke(v_this, "EmitHandlerBody", (Value[]){q_11, v_frame}, 2))));
-                            alg_hold_top = rh_2253;
+                            alg_hold_top = rh_2255;
                             (void)(alg_set_property(v_this, "Depth", alg_hold(alg_subtract(alg_property(v_this, "Depth"), alg_int(1)))));
-                            alg_hold_top = rh_2253;
+                            alg_hold_top = rh_2255;
                             (void)(alg_hold(alg_invoke(v_this, "Line", (Value[]){alg_char_value(125)}, 1)));
-                            alg_hold_top = rh_2253;
-                            alg_root_top = rt_2252;
+                            alg_hold_top = rh_2255;
+                            alg_root_top = rt_2254;
                         }
                     }
                 }
-                alg_hold_top = rh_2250;
-                alg_root_top = rt_2249;
+                alg_hold_top = rh_2252;
+                alg_root_top = rt_2251;
             }
-            alg_hold_top = rh_2244;
+            alg_hold_top = rh_2246;
             (void)(alg_hold(alg_invoke(v_this, "Line", (Value[]){alg_literal("else {")}, 1)));
-            alg_hold_top = rh_2244;
+            alg_hold_top = rh_2246;
             (void)(alg_set_property(v_this, "Depth", alg_hold(alg_add(alg_property(v_this, "Depth"), alg_int(1)))));
-            alg_hold_top = rh_2244;
+            alg_hold_top = rh_2246;
             if (alg_truthy(alg_hold(alg_not_equal(v_catchall, alg_nil())))) {
                 (void)(alg_hold(alg_invoke(v_this, "EmitHandlerBody", (Value[]){v_catchall, v_frame}, 2)));
             } else {
                 (void)(alg_hold(alg_invoke(v_this, "Line", (Value[]){alg_hold(alg_add(alg_hold(alg_add(alg_literal("alg_raise("), v_frame)), alg_literal(".raised);")))}, 1)));
             }
-            alg_hold_top = rh_2244;
+            alg_hold_top = rh_2246;
             (void)(alg_set_property(v_this, "Depth", alg_hold(alg_subtract(alg_property(v_this, "Depth"), alg_int(1)))));
-            alg_hold_top = rh_2244;
+            alg_hold_top = rh_2246;
             (void)(alg_hold(alg_invoke(v_this, "Line", (Value[]){alg_char_value(125)}, 1)));
-            alg_hold_top = rh_2244;
-            alg_root_top = rt_2243;
+            alg_hold_top = rh_2246;
+            alg_root_top = rt_2245;
         }
     }
-    alg_hold_top = rh_2239;
+    alg_hold_top = rh_2241;
     (void)(alg_set_property(v_this, "Depth", alg_hold(alg_subtract(alg_property(v_this, "Depth"), alg_int(1)))));
-    alg_hold_top = rh_2239;
+    alg_hold_top = rh_2241;
     (void)(alg_hold(alg_invoke(v_this, "Line", (Value[]){alg_char_value(125)}, 1)));
-    alg_hold_top = rh_2239;
+    alg_hold_top = rh_2241;
     (void)(alg_set_property(v_this, "Depth", alg_hold(alg_subtract(alg_property(v_this, "Depth"), alg_int(1)))));
-    alg_hold_top = rh_2239;
+    alg_hold_top = rh_2241;
     (void)(alg_hold(alg_invoke(v_this, "Line", (Value[]){alg_char_value(125)}, 1)));
-    alg_hold_top = rh_2239;
+    alg_hold_top = rh_2241;
     Value ret_615 = alg_nil();
     alg_root_top = rt_base;
     return ret_615;
@@ -11787,13 +11830,13 @@ static Value m_cemitter_visitraisestmt_1_raisestmt(Value v_this, Value *args, in
     Value v_thestmt = alg_widen(args[0], "RaiseStmt");
     (void)v_thestmt;
     alg_root(&v_thestmt, 1);
-    int32_t rh_2254 = alg_hold_top;
+    int32_t rh_2256 = alg_hold_top;
     if (alg_truthy(alg_hold(alg_equal(alg_hold(alg_property(v_thestmt, "Value")), alg_nil())))) {
         (void)(alg_hold(alg_invoke(v_this, "Line", (Value[]){alg_literal("alg_raise(alg_nil());")}, 1)));
     } else {
         (void)(alg_hold(alg_invoke(v_this, "Line", (Value[]){alg_hold(alg_add(alg_hold(alg_add(alg_literal("alg_raise("), alg_hold(alg_invoke(v_this, "Evaluate", (Value[]){alg_hold(alg_property(v_thestmt, "Value"))}, 1)))), alg_literal(");")))}, 1)));
     }
-    alg_hold_top = rh_2254;
+    alg_hold_top = rh_2256;
     Value ret_616 = alg_nil();
     alg_root_top = rt_base;
     return ret_616;
@@ -11808,115 +11851,115 @@ static Value m_cemitter_visitforinstmt_1_forinstmt(Value v_this, Value *args, in
     Value v_thestmt = alg_widen(args[0], "ForInStmt");
     (void)v_thestmt;
     alg_root(&v_thestmt, 1);
-    int32_t rh_2255 = alg_hold_top;
+    int32_t rh_2257 = alg_hold_top;
     Value v_id = alg_nil();
     (void)v_id;
     alg_root(&v_id, 1);
-    alg_hold_top = rh_2255;
+    alg_hold_top = rh_2257;
     Value v_snapshot = alg_nil();
     (void)v_snapshot;
     alg_root(&v_snapshot, 1);
-    alg_hold_top = rh_2255;
+    alg_hold_top = rh_2257;
     Value v_index = alg_nil();
     (void)v_index;
     alg_root(&v_index, 1);
-    alg_hold_top = rh_2255;
+    alg_hold_top = rh_2257;
     Value v_counter = alg_nil();
     (void)v_counter;
     alg_root(&v_counter, 1);
-    alg_hold_top = rh_2255;
+    alg_hold_top = rh_2257;
     (void)(alg_hold(alg_invoke(v_this, "RefuseBareBinding", (Value[]){alg_hold(alg_property(v_thestmt, "Body"))}, 1)));
-    alg_hold_top = rh_2255;
+    alg_hold_top = rh_2257;
     (void)((v_id = alg_property(v_this, "Loops")));
-    alg_hold_top = rh_2255;
+    alg_hold_top = rh_2257;
     (void)(alg_set_property(v_this, "Loops", alg_hold(alg_add(alg_property(v_this, "Loops"), alg_int(1)))));
-    alg_hold_top = rh_2255;
+    alg_hold_top = rh_2257;
     (void)((v_snapshot = alg_hold(alg_add(alg_literal("loop_"), alg_hold(alg_str(v_id))))));
-    alg_hold_top = rh_2255;
+    alg_hold_top = rh_2257;
     (void)((v_index = alg_hold(alg_add(alg_literal("at_"), alg_hold(alg_str(v_id))))));
-    alg_hold_top = rh_2255;
+    alg_hold_top = rh_2257;
     Value v_mark = alg_hold(alg_invoke(v_this, "OpenScope", NULL, 0));
     (void)v_mark;
     alg_root(&v_mark, 1);
-    alg_hold_top = rh_2255;
+    alg_hold_top = rh_2257;
     (void)(alg_hold(alg_invoke(v_this, "Line", (Value[]){alg_char_value(123)}, 1)));
-    alg_hold_top = rh_2255;
+    alg_hold_top = rh_2257;
     (void)(alg_set_property(v_this, "Depth", alg_hold(alg_add(alg_property(v_this, "Depth"), alg_int(1)))));
-    alg_hold_top = rh_2255;
+    alg_hold_top = rh_2257;
     Value v_outerroots = alg_hold(alg_invoke(v_this, "OpenRoots", (Value[]){alg_bool(true)}, 1));
     (void)v_outerroots;
     alg_root(&v_outerroots, 1);
-    alg_hold_top = rh_2255;
+    alg_hold_top = rh_2257;
     (void)(alg_hold((q_0 = alg_hold(v_snapshot), alg_invoke(v_this, "DeclareLocal", (Value[]){q_0, alg_hold(alg_add(alg_hold(alg_add(alg_literal("alg_iterable("), alg_hold(alg_invoke(v_this, "Evaluate", (Value[]){alg_hold(alg_property(v_thestmt, "Iterable"))}, 1)))), alg_char_value(41)))}, 2))));
-    alg_hold_top = rh_2255;
+    alg_hold_top = rh_2257;
     (void)((v_counter = alg_literal("int32_t ")));
-    alg_hold_top = rh_2255;
+    alg_hold_top = rh_2257;
     if (alg_truthy(alg_property(v_this, "Volatiles"))) {
         (void)((v_counter = alg_literal("volatile int32_t ")));
     }
-    alg_hold_top = rh_2255;
+    alg_hold_top = rh_2257;
     (void)(alg_hold(alg_invoke(v_this, "Line", (Value[]){alg_hold(alg_add(alg_hold((q_4 = alg_hold(alg_add(alg_hold((q_3 = alg_hold(alg_add(alg_hold((q_2 = alg_hold(alg_add(alg_hold((q_1 = alg_hold(alg_add(alg_literal("for ("), v_counter)), alg_add(q_1, v_index))), alg_literal(" = 0; "))), alg_add(q_2, v_index))), alg_literal(" < alg_iterable_count("))), alg_add(q_3, v_snapshot))), alg_literal("); "))), alg_add(q_4, v_index))), alg_literal("++) {")))}, 1)));
-    alg_hold_top = rh_2255;
+    alg_hold_top = rh_2257;
     (void)(alg_set_property(v_this, "Depth", alg_hold(alg_add(alg_property(v_this, "Depth"), alg_int(1)))));
-    alg_hold_top = rh_2255;
+    alg_hold_top = rh_2257;
     (void)(alg_hold(alg_invoke(v_this, "EmitSafePoint", NULL, 0)));
-    alg_hold_top = rh_2255;
+    alg_hold_top = rh_2257;
     Value v_iterroots = alg_hold(alg_invoke(v_this, "OpenRoots", (Value[]){alg_bool(true)}, 1));
     (void)v_iterroots;
     alg_root(&v_iterroots, 1);
-    alg_hold_top = rh_2255;
+    alg_hold_top = rh_2257;
     (void)(alg_hold((q_5 = alg_hold(alg_property(v_this, "Locals")), alg_invoke(q_5, "Add", (Value[]){alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(v_thestmt, "Name")), "Lexeme"))))}, 1))));
-    alg_hold_top = rh_2255;
+    alg_hold_top = rh_2257;
     Value v_element = alg_hold(alg_add(alg_hold((q_6 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("alg_iterable_at("), v_snapshot)), alg_literal(", "))), alg_add(q_6, v_index))), alg_char_value(41)));
     (void)v_element;
     alg_root(&v_element, 1);
-    alg_hold_top = rh_2255;
+    alg_hold_top = rh_2257;
     if (alg_truthy(alg_hold((q_7 = alg_hold(alg_property(v_this, "Boxed")), alg_invoke(q_7, "Contains", (Value[]){alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(v_thestmt, "Name")), "Lexeme"))))}, 1))))) {
         (void)(alg_hold((q_8 = alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(v_thestmt, "Name")), "Lexeme")))), alg_invoke(v_this, "DeclareCell", (Value[]){q_8, v_element}, 2))));
     } else {
         {
-            int32_t rh_2256 = alg_hold_top;
+            int32_t rh_2258 = alg_hold_top;
             (void)(alg_hold((q_9 = alg_hold(alg_invoke(v_this, "VariableName", (Value[]){alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(v_thestmt, "Name")), "Lexeme"))))}, 1)), alg_invoke(v_this, "DeclareLocal", (Value[]){q_9, v_element}, 2))));
-            alg_hold_top = rh_2256;
+            alg_hold_top = rh_2258;
         }
     }
-    alg_hold_top = rh_2255;
+    alg_hold_top = rh_2257;
     Value v_enclosingloopdepth = alg_property(v_this, "LoopTryDepth");
     (void)v_enclosingloopdepth;
     alg_root(&v_enclosingloopdepth, 1);
-    alg_hold_top = rh_2255;
+    alg_hold_top = rh_2257;
     (void)(alg_set_property(v_this, "LoopTryDepth", alg_property(v_this, "TryDepth")));
-    alg_hold_top = rh_2255;
+    alg_hold_top = rh_2257;
     (void)(alg_hold((q_10 = alg_hold(alg_property(v_this, "LoopLabels")), alg_invoke(q_10, "Add", (Value[]){alg_hold(alg_property(v_thestmt, "Label"))}, 1))));
-    alg_hold_top = rh_2255;
+    alg_hold_top = rh_2257;
     (void)(alg_hold(alg_invoke(alg_property(v_this, "LoopDepths"), "Add", (Value[]){alg_property(v_this, "TryDepth")}, 1)));
-    alg_hold_top = rh_2255;
+    alg_hold_top = rh_2257;
     (void)(alg_hold(alg_invoke(v_this, "Execute", (Value[]){alg_hold(alg_property(v_thestmt, "Body"))}, 1)));
-    alg_hold_top = rh_2255;
+    alg_hold_top = rh_2257;
     (void)(alg_hold((q_11 = alg_hold(alg_property(v_this, "LoopLabels")), alg_invoke(q_11, "RemoveAt", (Value[]){alg_hold(alg_subtract(alg_hold(alg_property(alg_property(v_this, "LoopLabels"), "Length")), alg_int(1)))}, 1))));
-    alg_hold_top = rh_2255;
+    alg_hold_top = rh_2257;
     (void)(alg_hold((q_12 = alg_hold(alg_property(v_this, "LoopDepths")), alg_invoke(q_12, "RemoveAt", (Value[]){alg_hold(alg_subtract(alg_hold(alg_property(alg_property(v_this, "LoopDepths"), "Length")), alg_int(1)))}, 1))));
-    alg_hold_top = rh_2255;
+    alg_hold_top = rh_2257;
     (void)(alg_set_property(v_this, "LoopTryDepth", v_enclosingloopdepth));
-    alg_hold_top = rh_2255;
+    alg_hold_top = rh_2257;
     (void)(alg_hold(alg_invoke(v_this, "EmitContinueTarget", (Value[]){alg_hold(alg_property(v_thestmt, "Label"))}, 1)));
-    alg_hold_top = rh_2255;
+    alg_hold_top = rh_2257;
     (void)(alg_hold(alg_invoke(v_this, "CloseRoots", (Value[]){v_iterroots}, 1)));
-    alg_hold_top = rh_2255;
+    alg_hold_top = rh_2257;
     (void)(alg_set_property(v_this, "Depth", alg_hold(alg_subtract(alg_property(v_this, "Depth"), alg_int(1)))));
-    alg_hold_top = rh_2255;
+    alg_hold_top = rh_2257;
     (void)(alg_hold(alg_invoke(v_this, "Line", (Value[]){alg_char_value(125)}, 1)));
-    alg_hold_top = rh_2255;
+    alg_hold_top = rh_2257;
     (void)(alg_hold(alg_invoke(v_this, "EmitBreakTarget", (Value[]){alg_hold(alg_property(v_thestmt, "Label"))}, 1)));
-    alg_hold_top = rh_2255;
+    alg_hold_top = rh_2257;
     (void)(alg_hold(alg_invoke(v_this, "CloseRoots", (Value[]){v_outerroots}, 1)));
-    alg_hold_top = rh_2255;
+    alg_hold_top = rh_2257;
     (void)(alg_set_property(v_this, "Depth", alg_hold(alg_subtract(alg_property(v_this, "Depth"), alg_int(1)))));
-    alg_hold_top = rh_2255;
+    alg_hold_top = rh_2257;
     (void)(alg_hold(alg_invoke(v_this, "Line", (Value[]){alg_char_value(125)}, 1)));
-    alg_hold_top = rh_2255;
+    alg_hold_top = rh_2257;
     (void)(alg_hold(alg_invoke(v_this, "CloseScope", (Value[]){v_mark}, 1)));
-    alg_hold_top = rh_2255;
+    alg_hold_top = rh_2257;
     Value ret_617 = alg_nil();
     alg_root_top = rt_base;
     return ret_617;
@@ -11930,11 +11973,11 @@ static Value m_cemitter_breaktarget_1_string(Value v_this, Value *args, int32_t 
     Value v_thelabel = alg_widen(args[0], "String");
     (void)v_thelabel;
     alg_root(&v_thelabel, 1);
-    int32_t rh_2257 = alg_hold_top;
+    int32_t rh_2259 = alg_hold_top;
     Value ret_618 = alg_hold(alg_add(alg_literal("lb_"), alg_hold(alg_invoke(v_this, "Escaped", (Value[]){alg_hold(f_foldcase(NULL, (Value[]){v_thelabel}, 1))}, 1))));
     alg_root_top = rt_base;
     return ret_618;
-    alg_hold_top = rh_2257;
+    alg_hold_top = rh_2259;
     Value ret_619 = alg_nil();
     alg_root_top = rt_base;
     return ret_619;
@@ -11948,11 +11991,11 @@ static Value m_cemitter_continuetarget_1_string(Value v_this, Value *args, int32
     Value v_thelabel = alg_widen(args[0], "String");
     (void)v_thelabel;
     alg_root(&v_thelabel, 1);
-    int32_t rh_2258 = alg_hold_top;
+    int32_t rh_2260 = alg_hold_top;
     Value ret_620 = alg_hold(alg_add(alg_literal("lc_"), alg_hold(alg_invoke(v_this, "Escaped", (Value[]){alg_hold(f_foldcase(NULL, (Value[]){v_thelabel}, 1))}, 1))));
     alg_root_top = rt_base;
     return ret_620;
-    alg_hold_top = rh_2258;
+    alg_hold_top = rh_2260;
     Value ret_621 = alg_nil();
     alg_root_top = rt_base;
     return ret_621;
@@ -11967,17 +12010,17 @@ static Value m_cemitter_depthofloop_1_string(Value v_this, Value *args, int32_t 
     Value v_thelabel = alg_widen(args[0], "String");
     (void)v_thelabel;
     alg_root(&v_thelabel, 1);
-    int32_t rh_2259 = alg_hold_top;
+    int32_t rh_2261 = alg_hold_top;
     {
-        int32_t rt_2260 = alg_root_top;
-        int32_t rh_2261 = alg_hold_top;
+        int32_t rt_2262 = alg_root_top;
+        int32_t rh_2263 = alg_hold_top;
         Value v_i = alg_hold(alg_subtract(alg_hold(alg_property(alg_property(v_this, "LoopLabels"), "Length")), alg_int(1)));
         (void)v_i;
         alg_root(&v_i, 1);
-        alg_hold_top = rh_2261;
+        alg_hold_top = rh_2263;
         {
-            int32_t rh_2262 = alg_hold_top;
-            for (; (alg_hold_top = rh_2262, alg_truthy(alg_hold(alg_greater_equal(v_i, alg_int(0))))); (alg_hold_top = rh_2262, (v_i = alg_hold(alg_subtract(v_i, alg_int(1)))))) {
+            int32_t rh_2264 = alg_hold_top;
+            for (; (alg_hold_top = rh_2264, alg_truthy(alg_hold(alg_greater_equal(v_i, alg_int(0))))); (alg_hold_top = rh_2264, (v_i = alg_hold(alg_subtract(v_i, alg_int(1)))))) {
                 alg_safe_point();
                 if (alg_truthy(alg_hold((q_0 = alg_hold(f_foldcase(NULL, (Value[]){alg_hold(alg_str(alg_hold(alg_subscript_get(alg_property(v_this, "LoopLabels"), v_i))))}, 1)), alg_equal(q_0, alg_hold(f_foldcase(NULL, (Value[]){v_thelabel}, 1))))))) {
                     Value ret_622 = alg_hold(alg_cast_kind(alg_subscript_get(alg_property(v_this, "LoopDepths"), v_i), ALG_KIND_INTEGER, "Integer"));
@@ -11986,14 +12029,14 @@ static Value m_cemitter_depthofloop_1_string(Value v_this, Value *args, int32_t 
                 }
             }
         }
-        alg_hold_top = rh_2261;
-        alg_root_top = rt_2260;
+        alg_hold_top = rh_2263;
+        alg_root_top = rt_2262;
     }
-    alg_hold_top = rh_2259;
+    alg_hold_top = rh_2261;
     Value ret_623 = alg_property(v_this, "LoopTryDepth");
     alg_root_top = rt_base;
     return ret_623;
-    alg_hold_top = rh_2259;
+    alg_hold_top = rh_2261;
     Value ret_624 = alg_nil();
     alg_root_top = rt_base;
     return ret_624;
@@ -12007,25 +12050,25 @@ static Value m_cemitter_popframesto_1_integer(Value v_this, Value *args, int32_t
     Value v_from = alg_widen(args[0], "Integer");
     (void)v_from;
     alg_root(&v_from, 1);
-    int32_t rh_2263 = alg_hold_top;
+    int32_t rh_2265 = alg_hold_top;
     {
-        int32_t rt_2264 = alg_root_top;
-        int32_t rh_2265 = alg_hold_top;
+        int32_t rt_2266 = alg_root_top;
+        int32_t rh_2267 = alg_hold_top;
         Value v_i = v_from;
         (void)v_i;
         alg_root(&v_i, 1);
-        alg_hold_top = rh_2265;
+        alg_hold_top = rh_2267;
         {
-            int32_t rh_2266 = alg_hold_top;
-            for (; (alg_hold_top = rh_2266, alg_truthy(alg_hold(alg_less(v_i, alg_property(v_this, "TryDepth"))))); (alg_hold_top = rh_2266, (v_i = alg_hold(alg_add(v_i, alg_int(1)))))) {
+            int32_t rh_2268 = alg_hold_top;
+            for (; (alg_hold_top = rh_2268, alg_truthy(alg_hold(alg_less(v_i, alg_property(v_this, "TryDepth"))))); (alg_hold_top = rh_2268, (v_i = alg_hold(alg_add(v_i, alg_int(1)))))) {
                 alg_safe_point();
                 (void)(alg_hold(alg_invoke(v_this, "Line", (Value[]){alg_literal("alg_pop_frame();")}, 1)));
             }
         }
-        alg_hold_top = rh_2265;
-        alg_root_top = rt_2264;
+        alg_hold_top = rh_2267;
+        alg_root_top = rt_2266;
     }
-    alg_hold_top = rh_2263;
+    alg_hold_top = rh_2265;
     Value ret_625 = alg_nil();
     alg_root_top = rt_base;
     return ret_625;
@@ -12039,31 +12082,31 @@ static Value m_cemitter_visitbreakstmt_1_breakstmt(Value v_this, Value *args, in
     Value v_thestmt = alg_widen(args[0], "BreakStmt");
     (void)v_thestmt;
     alg_root(&v_thestmt, 1);
-    int32_t rh_2267 = alg_hold_top;
+    int32_t rh_2269 = alg_hold_top;
     if (alg_truthy(alg_hold(alg_equal(alg_hold(alg_property(v_thestmt, "Label")), alg_literal(""))))) {
         {
-            int32_t rh_2268 = alg_hold_top;
+            int32_t rh_2270 = alg_hold_top;
             (void)(alg_hold(alg_invoke(v_this, "PopFramesTo", (Value[]){alg_property(v_this, "LoopTryDepth")}, 1)));
-            alg_hold_top = rh_2268;
+            alg_hold_top = rh_2270;
             (void)(alg_hold(alg_invoke(v_this, "Line", (Value[]){alg_literal("break;")}, 1)));
-            alg_hold_top = rh_2268;
+            alg_hold_top = rh_2270;
             Value ret_626 = alg_nil();
             alg_root_top = rt_base;
             return ret_626;
-            alg_hold_top = rh_2268;
+            alg_hold_top = rh_2270;
         }
     }
-    alg_hold_top = rh_2267;
+    alg_hold_top = rh_2269;
     (void)(alg_hold(alg_invoke(v_this, "PopFramesTo", (Value[]){alg_hold(alg_invoke(v_this, "DepthOfLoop", (Value[]){alg_hold(alg_property(v_thestmt, "Label"))}, 1))}, 1)));
-    alg_hold_top = rh_2267;
+    alg_hold_top = rh_2269;
     Value v_target = alg_hold(alg_invoke(v_this, "BreakTarget", (Value[]){alg_hold(alg_property(v_thestmt, "Label"))}, 1));
     (void)v_target;
     alg_root(&v_target, 1);
-    alg_hold_top = rh_2267;
+    alg_hold_top = rh_2269;
     (void)(alg_hold(alg_invoke(alg_property(v_this, "Jumped"), "Add", (Value[]){v_target}, 1)));
-    alg_hold_top = rh_2267;
+    alg_hold_top = rh_2269;
     (void)(alg_hold(alg_invoke(v_this, "Line", (Value[]){alg_hold(alg_add(alg_hold(alg_add(alg_literal("goto "), v_target)), alg_char_value(59)))}, 1)));
-    alg_hold_top = rh_2267;
+    alg_hold_top = rh_2269;
     Value ret_627 = alg_nil();
     alg_root_top = rt_base;
     return ret_627;
@@ -12077,31 +12120,31 @@ static Value m_cemitter_visitcontinuestmt_1_continuestmt(Value v_this, Value *ar
     Value v_thestmt = alg_widen(args[0], "ContinueStmt");
     (void)v_thestmt;
     alg_root(&v_thestmt, 1);
-    int32_t rh_2269 = alg_hold_top;
+    int32_t rh_2271 = alg_hold_top;
     if (alg_truthy(alg_hold(alg_equal(alg_hold(alg_property(v_thestmt, "Label")), alg_literal(""))))) {
         {
-            int32_t rh_2270 = alg_hold_top;
+            int32_t rh_2272 = alg_hold_top;
             (void)(alg_hold(alg_invoke(v_this, "PopFramesTo", (Value[]){alg_property(v_this, "LoopTryDepth")}, 1)));
-            alg_hold_top = rh_2270;
+            alg_hold_top = rh_2272;
             (void)(alg_hold(alg_invoke(v_this, "Line", (Value[]){alg_literal("continue;")}, 1)));
-            alg_hold_top = rh_2270;
+            alg_hold_top = rh_2272;
             Value ret_628 = alg_nil();
             alg_root_top = rt_base;
             return ret_628;
-            alg_hold_top = rh_2270;
+            alg_hold_top = rh_2272;
         }
     }
-    alg_hold_top = rh_2269;
+    alg_hold_top = rh_2271;
     (void)(alg_hold(alg_invoke(v_this, "PopFramesTo", (Value[]){alg_hold(alg_invoke(v_this, "DepthOfLoop", (Value[]){alg_hold(alg_property(v_thestmt, "Label"))}, 1))}, 1)));
-    alg_hold_top = rh_2269;
+    alg_hold_top = rh_2271;
     Value v_target = alg_hold(alg_invoke(v_this, "ContinueTarget", (Value[]){alg_hold(alg_property(v_thestmt, "Label"))}, 1));
     (void)v_target;
     alg_root(&v_target, 1);
-    alg_hold_top = rh_2269;
+    alg_hold_top = rh_2271;
     (void)(alg_hold(alg_invoke(alg_property(v_this, "Jumped"), "Add", (Value[]){v_target}, 1)));
-    alg_hold_top = rh_2269;
+    alg_hold_top = rh_2271;
     (void)(alg_hold(alg_invoke(v_this, "Line", (Value[]){alg_hold(alg_add(alg_hold(alg_add(alg_literal("goto "), v_target)), alg_char_value(59)))}, 1)));
-    alg_hold_top = rh_2269;
+    alg_hold_top = rh_2271;
     Value ret_629 = alg_nil();
     alg_root_top = rt_base;
     return ret_629;
@@ -12115,13 +12158,13 @@ static Value m_cemitter_visitlabelstmt_1_labelstmt(Value v_this, Value *args, in
     Value v_thestmt = alg_widen(args[0], "LabelStmt");
     (void)v_thestmt;
     alg_root(&v_thestmt, 1);
-    int32_t rh_2271 = alg_hold_top;
+    int32_t rh_2273 = alg_hold_top;
     if (alg_truthy(alg_hold(alg_property(v_thestmt, "Targeted")))) {
         (void)(alg_hold(alg_invoke(v_this, "Line", (Value[]){alg_hold(alg_add(alg_hold(alg_invoke(v_this, "GotoTarget", (Value[]){alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(v_thestmt, "Name")), "Lexeme"))))}, 1)), alg_literal(": ;")))}, 1)));
     }
-    alg_hold_top = rh_2271;
+    alg_hold_top = rh_2273;
     (void)(alg_hold(alg_invoke(v_this, "Execute", (Value[]){alg_hold(alg_property(v_thestmt, "Inner"))}, 1)));
-    alg_hold_top = rh_2271;
+    alg_hold_top = rh_2273;
     Value ret_630 = alg_nil();
     alg_root_top = rt_base;
     return ret_630;
@@ -12136,94 +12179,94 @@ static Value m_cemitter_visitvargroupstmt_1_vargroupstmt(Value v_this, Value *ar
     Value v_thestmt = alg_widen(args[0], "VarGroupStmt");
     (void)v_thestmt;
     alg_root(&v_thestmt, 1);
-    int32_t rh_2272 = alg_hold_top;
+    int32_t rh_2274 = alg_hold_top;
     Value v_value = alg_nil();
     (void)v_value;
     alg_root(&v_value, 1);
-    alg_hold_top = rh_2272;
+    alg_hold_top = rh_2274;
     Value v_shared = alg_nil();
     (void)v_shared;
     alg_root(&v_shared, 1);
-    alg_hold_top = rh_2272;
+    alg_hold_top = rh_2274;
     (void)((v_value = alg_literal("alg_nil()")));
-    alg_hold_top = rh_2272;
+    alg_hold_top = rh_2274;
     if (alg_truthy(alg_hold(alg_not_equal(alg_hold(alg_property(v_thestmt, "Initializer")), alg_nil())))) {
         (void)((v_value = alg_hold(alg_invoke(v_this, "Evaluate", (Value[]){alg_hold(alg_property(v_thestmt, "Initializer"))}, 1))));
     }
-    alg_hold_top = rh_2272;
+    alg_hold_top = rh_2274;
     (void)((v_shared = alg_hold(alg_add(alg_literal("shared_"), alg_hold(alg_str(alg_property(v_this, "Loops")))))));
-    alg_hold_top = rh_2272;
+    alg_hold_top = rh_2274;
     (void)(alg_set_property(v_this, "Loops", alg_hold(alg_add(alg_property(v_this, "Loops"), alg_int(1)))));
-    alg_hold_top = rh_2272;
+    alg_hold_top = rh_2274;
     if (alg_truthy(alg_property(v_this, "AtTopLevel"))) {
         {
-            int32_t rh_2273 = alg_hold_top;
+            int32_t rh_2275 = alg_hold_top;
             (void)(alg_hold((q_0 = alg_hold(alg_property(v_this, "Declarations")), alg_invoke(q_0, "Append", (Value[]){alg_hold(alg_add(alg_hold(alg_add(alg_hold(alg_add(alg_literal("static Value "), v_shared)), alg_char_value(59))), alg_char_value(10)))}, 1))));
-            alg_hold_top = rh_2273;
+            alg_hold_top = rh_2275;
             (void)(alg_hold(alg_invoke(v_this, "Line", (Value[]){alg_hold(alg_add(alg_hold((q_1 = alg_hold(alg_add(v_shared, alg_literal(" = "))), alg_add(q_1, v_value))), alg_char_value(59)))}, 1)));
-            alg_hold_top = rh_2273;
+            alg_hold_top = rh_2275;
         }
     } else {
         (void)(alg_hold(alg_invoke(v_this, "DeclareLocal", (Value[]){v_shared, v_value}, 2)));
     }
-    alg_hold_top = rh_2272;
+    alg_hold_top = rh_2274;
     {
-        int32_t rt_2274 = alg_root_top;
+        int32_t rt_2276 = alg_root_top;
         Value loop_631 = alg_iterable(alg_hold(alg_property(v_thestmt, "Names")));
         (void)loop_631;
         alg_root(&loop_631, 1);
         for (int32_t at_631 = 0; at_631 < alg_iterable_count(loop_631); at_631++) {
             alg_safe_point();
-            int32_t rt_2275 = alg_root_top;
+            int32_t rt_2277 = alg_root_top;
             Value v_thename = alg_iterable_at(loop_631, at_631);
             (void)v_thename;
             alg_root(&v_thename, 1);
             {
-                int32_t rt_2276 = alg_root_top;
-                int32_t rh_2277 = alg_hold_top;
+                int32_t rt_2278 = alg_root_top;
+                int32_t rh_2279 = alg_hold_top;
                 Value v_name = alg_hold(alg_str(alg_hold(alg_property(v_thename, "Lexeme"))));
                 (void)v_name;
                 alg_root(&v_name, 1);
-                alg_hold_top = rh_2277;
+                alg_hold_top = rh_2279;
                 if (alg_truthy(alg_property(v_this, "AtTopLevel"))) {
                     {
-                        int32_t rh_2278 = alg_hold_top;
+                        int32_t rh_2280 = alg_hold_top;
                         (void)(alg_hold((q_2 = alg_hold(alg_invoke(v_this, "VariableName", (Value[]){v_name}, 1)), alg_invoke(v_this, "DeclareVariable", (Value[]){q_2, v_name}, 2))));
-                        alg_hold_top = rh_2278;
+                        alg_hold_top = rh_2280;
                         (void)(alg_hold(alg_invoke(v_this, "Line", (Value[]){alg_hold(alg_add(alg_hold((q_3 = alg_hold(alg_add(alg_hold(alg_invoke(v_this, "VariableName", (Value[]){v_name}, 1)), alg_literal(" = "))), alg_add(q_3, v_shared))), alg_char_value(59)))}, 1)));
-                        alg_hold_top = rh_2278;
+                        alg_hold_top = rh_2280;
                         (void)(alg_hold(alg_invoke(v_this, "Line", (Value[]){alg_hold(alg_add(alg_hold(alg_invoke(v_this, "DeclaredFlag", (Value[]){v_name}, 1)), alg_literal(" = true;")))}, 1)));
-                        alg_hold_top = rh_2278;
+                        alg_hold_top = rh_2280;
                     }
                 } else {
                     if (alg_truthy(alg_hold(alg_invoke(alg_property(v_this, "Boxed"), "Contains", (Value[]){v_name}, 1)))) {
                         {
-                            int32_t rh_2279 = alg_hold_top;
+                            int32_t rh_2281 = alg_hold_top;
                             (void)(alg_hold(alg_invoke(v_this, "RequireCell", (Value[]){v_name}, 1)));
-                            alg_hold_top = rh_2279;
+                            alg_hold_top = rh_2281;
                             (void)(alg_hold(alg_invoke(alg_property(v_this, "Locals"), "Add", (Value[]){v_name}, 1)));
-                            alg_hold_top = rh_2279;
+                            alg_hold_top = rh_2281;
                             (void)(alg_hold(alg_invoke(v_this, "Line", (Value[]){alg_hold(alg_add(alg_hold((q_4 = alg_hold(alg_add(alg_hold(alg_add(alg_char_value(42), alg_hold(alg_invoke(v_this, "Cell", (Value[]){v_name}, 1)))), alg_literal(" = "))), alg_add(q_4, v_shared))), alg_char_value(59)))}, 1)));
-                            alg_hold_top = rh_2279;
+                            alg_hold_top = rh_2281;
                         }
                     } else {
                         {
-                            int32_t rh_2280 = alg_hold_top;
+                            int32_t rh_2282 = alg_hold_top;
                             (void)(alg_hold(alg_invoke(alg_property(v_this, "Locals"), "Add", (Value[]){v_name}, 1)));
-                            alg_hold_top = rh_2280;
+                            alg_hold_top = rh_2282;
                             (void)(alg_hold((q_5 = alg_hold(alg_invoke(v_this, "VariableName", (Value[]){v_name}, 1)), alg_invoke(v_this, "DeclareLocal", (Value[]){q_5, v_shared}, 2))));
-                            alg_hold_top = rh_2280;
+                            alg_hold_top = rh_2282;
                         }
                     }
                 }
-                alg_hold_top = rh_2277;
-                alg_root_top = rt_2276;
+                alg_hold_top = rh_2279;
+                alg_root_top = rt_2278;
             }
-            alg_root_top = rt_2275;
+            alg_root_top = rt_2277;
         }
-        alg_root_top = rt_2274;
+        alg_root_top = rt_2276;
     }
-    alg_hold_top = rh_2272;
+    alg_hold_top = rh_2274;
     Value ret_632 = alg_nil();
     alg_root_top = rt_base;
     return ret_632;
@@ -12237,15 +12280,15 @@ static Value m_cemitter_visitmodulestmt_1_modulestmt(Value v_this, Value *args, 
     Value v_thestmt = alg_widen(args[0], "ModuleStmt");
     (void)v_thestmt;
     alg_root(&v_thestmt, 1);
-    int32_t rh_2281 = alg_hold_top;
+    int32_t rh_2283 = alg_hold_top;
     if (alg_truthy(alg_hold(alg_not(alg_property(v_this, "AtTopLevel"))))) {
         (void)(alg_hold(alg_invoke(v_this, "Unsupported", (Value[]){alg_literal("A nested 'uses'")}, 1)));
     }
-    alg_hold_top = rh_2281;
+    alg_hold_top = rh_2283;
     if (alg_truthy(alg_hold(alg_not_equal(alg_hold(alg_property(v_thestmt, "Statements")), alg_nil())))) {
         (void)(alg_hold(alg_invoke(v_this, "Line", (Value[]){alg_hold(alg_add(alg_hold(alg_add(alg_literal("init_"), alg_hold(alg_invoke(v_this, "UnitNameOf", (Value[]){alg_hold(alg_str(alg_hold(alg_property(v_thestmt, "FileName"))))}, 1)))), alg_literal("();")))}, 1)));
     }
-    alg_hold_top = rh_2281;
+    alg_hold_top = rh_2283;
     Value ret_633 = alg_nil();
     alg_root_top = rt_base;
     return ret_633;
