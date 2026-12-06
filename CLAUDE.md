@@ -3333,12 +3333,48 @@ inline. Language points that bite when editing:
 
 If you add a token to `compiler/TokenType.a24` and register it in `Scanner.a24`'s
 `Keywords`, mirror it into `vscode/syntaxes/algol24.tmLanguage.json` —
-`spec/spec.sh` checks that every keyword appears in the editor grammar.
+`spec/spec.sh` checks that every keyword is **coloured by some rule** there, and
+that every **built-in** is too.
+
+⚠️ **"APPEARS IN THE GRAMMAR" WAS THE OLD CHECK AND IT PASSED THREE KEYWORDS
+THAT WERE COLOURED BY NOTHING.** The annotation rule carries a negative
+lookahead naming every keyword, so a case arm is not read as a declared type —
+so `external`, `operator` and `property` were *present* in the file and
+rendered as plain identifiers. That exclusion list is the only pattern with a
+LOOKBEHIND and the grammar's prose lives in `"comment"` fields, so both are
+dropped before the search; the second was needed because the first fix added a
+sentence naming `external` and kept the check green by itself.
+
+⚠️ **THE BUILT-IN AND TYPE LISTS ROT THE SAME WAY AND HAD, FOUR WAYS.** `Max`
+and `Mod` were coloured as built-ins for releases after [RT-010] and [RT-011]
+**removed** them; `IsEmpty` was listed as a built-in where it is a collection's
+property; and `Window` and `Raised` were coloured as built-in TYPES while
+appearing nowhere in the specification at all. Nineteen real built-ins had no
+colour — `ErrorLn` beside `WriteLn`, `ToUpper` beside `Str`, `Halt`, and the
+whole of [RT-026]'s directory set and [RT-031]–[RT-035]'s reflection set. Three
+questions hold it now: every Annex B name is coloured, the function rule claims
+only built-ins, and the type rule claims only type names.
 
 ⚠️ **A token that is a SYMBOL is not checked**, because that check reads the
 keyword table. The six bitwise symbols still went into the grammar, and a new
 one should too — for the reader rather than for the harness. Match it *before*
 the comparison rule if it starts with `<` or `>`, or `<<` colours as two `<`s.
+`..` is the same shape and was missing: a subrange's bounds rendered as two
+member accessors.
+
+⚠️ **THE LITERAL FORMS HAVE NO TABLE TO BE CHECKED AGAINST, and three of the
+four were absent.** Hexadecimal, binary, the `_` digit separator and the
+exponent [LEX-015], [LEX-016], [LEX-022] all coloured as a number followed by a
+name — `0xFF` as `0` and then `xFF`, `1e5` as `1` and then `e5`. Adding one
+means editing the grammar by hand and reading it, which is what the absence of
+a table costs.
+
+⚠️ **THE EXTENSION RUNS ALL THREE PROCESSORS**, and the Test Explorer's default
+profile is the **machine**: a suite is what gets run over and over, bytecode
+against an AST walk is about 6.9×, and the report is byte-identical, so one
+parser serves them. `Run File` falls back from the machine to the interpreter
+and names which it used; a profile called *Machine* refuses instead, because the
+point of three profiles is that the three must agree.
 
 ⚠️ **A new operator cannot be used in `compiler/*.a24` until the seed lexes
 it.** The generation that introduces one has to be written without it — the

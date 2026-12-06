@@ -34,6 +34,17 @@
             "end": "$",
             "patterns": [
                 {
+                    "comment": "The five sections spec/DOCUMENTATION.md defines. Colored because they are structure rather than prose, and because a misspelled one is what docs.sh complains about. Unanchored on purpose: these patterns run INSIDE the /// block, where the line's own '///' has already been consumed by the begin match -- so '^' would never match and a lookbehind would have to reach back past the region's start, which is more than this needs. Within a doc comment the shape is unambiguous on its own.",
+                    "name": "markup.heading.documentation.algol24",
+                    "match": "#\\s+(?:Raises|Safety|Examples|Satisfies|Since)\\b"
+                },
+                {
+                    "comment": "A rule identifier, which a '# Satisfies' section is made of and which prose cites constantly. spec/spec.sh resolves every one of these against the specification, so a colored one that reads oddly is worth looking up.",
+                    "name": "constant.other.reference.algol24",
+                    "match": "\\[[A-Z]+-[0-9]+\\]"
+                },
+                {
+                    "comment": "⚠️ is listed to make it STAND OUT rather than to bless it: the convention forbids one in a doc comment, where what is being recorded is settled knowledge rather than a hazard needing action.",
                     "name": "keyword.other.marker.algol24",
                     "match": "⚠️|\\b(?i:TODO|FIXME|NOTE|RECOMMENDED)\\b"
                 }
@@ -73,15 +84,30 @@
         },
 
         "number": {
+            "comment": "Three bases, a '_' digit separator and an exponent [LEX-015, LEX-016, LEX-022]. A separator SEPARATES TWO DIGITS, so '_?' sits between digits and never leads or trails -- '100_' is refused by the language and is left uncolored here, which is the honest rendering of a literal that is not one.",
             "patterns": [
                 {
-                    "comment": "A Double needs a digit on both sides of the point: '1.' is an Integer and then a dot.",
+                    "comment": "Hexadecimal and binary first, for the reader rather than for the match: '0xFF' cannot be read as '0' by the decimal rule, because there is no word boundary before the 'x'.",
+                    "name": "constant.numeric.hex.algol24",
+                    "match": "\\b0[xX][0-9A-Fa-f](?:_?[0-9A-Fa-f])*\\b"
+                },
+                {
+                    "name": "constant.numeric.binary.algol24",
+                    "match": "\\b0[bB][01](?:_?[01])*\\b"
+                },
+                {
+                    "comment": "A Double needs a digit on both sides of the point: '1.' is an Integer and then a dot [LEX-021].",
                     "name": "constant.numeric.float.algol24",
-                    "match": "\\b[0-9]+\\.[0-9]+\\b"
+                    "match": "\\b[0-9](?:_?[0-9])*\\.[0-9](?:_?[0-9])*(?:[eE][+-]?[0-9](?:_?[0-9])*)?\\b"
+                },
+                {
+                    "comment": "THE EXPONENT DECIDES THE TYPE, so '1e5' is a Double with no point in it [LEX-022]. Before the integer rule, which would otherwise take the '1' and leave 'e5' reading as a name.",
+                    "name": "constant.numeric.float.algol24",
+                    "match": "\\b[0-9](?:_?[0-9])*[eE][+-]?[0-9](?:_?[0-9])*\\b"
                 },
                 {
                     "name": "constant.numeric.integer.algol24",
-                    "match": "\\b[0-9]+\\b"
+                    "match": "\\b[0-9](?:_?[0-9])*\\b"
                 }
             ]
         },
@@ -146,6 +172,21 @@
                     }
                 },
                 {
+                    "comment": "A property is a member read without parentheses, so its name reads as the member it is.",
+                    "match": "(?i:\\b(property)\\b)\\s+([A-Za-z_?!][A-Za-z0-9_?!]*)",
+                    "captures": {
+                        "1": { "name": "storage.type.property.algol24" },
+                        "2": { "name": "entity.name.function.algol24" }
+                    }
+                },
+                {
+                    "comment": "An overload is named by the operator itself -- 'operator + (Other : Money)' -- so the symbol keeps its operator color and only the declaring word is storage.",
+                    "match": "(?i:\\b(operator)\\b)(?=\\s*[-+*/<>=~&|^]|\\s*(?i:div|mod)\\b)",
+                    "captures": {
+                        "1": { "name": "storage.type.operator.algol24" }
+                    }
+                },
+                {
                     "comment": "A type declaration names its type on the line after 'type' as often as on the same one, so the name is caught at its '=' instead.",
                     "match": "\\b([A-Za-z_?!][A-Za-z0-9_?!]*)\\s*(?==\\s*\\()",
                     "captures": {
@@ -168,11 +209,12 @@
                 },
                 {
                     "name": "storage.type.algol24",
-                    "match": "(?i:\\b(var|const|type|class|object|function|procedure|constructor)\\b)"
+                    "match": "(?i:\\b(var|const|type|class|object|function|procedure|constructor|property|operator)\\b)"
                 },
                 {
+                    "comment": "'external' realizes a subprogram in C rather than in Algol-24 [FUN-014], which is a modifier on the declaration rather than a kind of its own -- it follows the whole signature: 'function Len (S : String) : Integer; external ''strlen'';'",
                     "name": "storage.modifier.algol24",
-                    "match": "(?i:\\b(private|public)\\b)"
+                    "match": "(?i:\\b(private|public|external)\\b)"
                 },
                 {
                     "name": "keyword.control.block.algol24",
@@ -191,15 +233,15 @@
         },
 
         "builtin-type": {
-            "comment": "The primitives and the built-in collections. Several name a type and construct one, so they carry the type scope in both positions.",
+            "comment": "Every runtime type [TYP-001], plus the two names that are not runtime types: 'Any' is a declaration only, and 'Real' is a second spelling of Double [TYP-014]. Seven of these name a type and CONSTRUCT one, so they carry the type scope in both positions.",
             "name": "support.type.algol24",
-            "match": "(?i:\\b(Integer|Double|String|Char|Boolean|Any|List|Map|Set|Stack|Array|Buffer|TextFile|Window|Raised)\\b)"
+            "match": "(?i:\\b(Integer|Double|Real|String|Char|Boolean|Any|List|Map|Set|Stack|Array|Buffer|TextFile|Pointer)\\b)"
         },
 
         "builtin-function": {
-            "comment": "The System module: in scope everywhere and imported by nobody.",
+            "comment": "The System module: in scope everywhere and imported by nobody [RT-001]. This is Annex B less the seven names that are also types and are colored as such above -- Array, Buffer, Char, List, Map, Set, Stack and TextFile. 'clock' is the one built-in whose canonical spelling is lower-case, which is why it is written that way here; the match folds case like every name in the language [SRC-011].",
             "name": "support.function.builtin.algol24",
-            "match": "(?i:\\b(AssertEqual|AssertTrue|Clock|Copy|Fail|FileExists|Length|IsEmpty|Max|Mod|Ord|ParamCount|ParamStr|Pos|Str|Val|Write|WriteLn)\\b)"
+            "match": "(?i:\\b(AssertEqual|AssertTrue|ChDir|clock|Collect|Copy|Entries|ErrorLn|Fail|Fields|FileExists|Foreign|GetDir|Halt|Invoke|Length|Member|MkDir|New|Ord|ParamCount|ParamStr|Pos|Pred|RmDir|SetMember|Str|Succ|ToLower|ToUpper|TypeOf|Val|Write|WriteLn)\\b)"
         },
 
         "annotation": {
@@ -228,6 +270,11 @@
                     "comment": "Before the comparisons, so '<<' is one token rather than two '<'s -- the longest match wins [LEX-005].",
                     "name": "keyword.operator.bitwise.algol24",
                     "match": "<<|>>|&|\\||\\^|~"
+                },
+                {
+                    "comment": "A subrange's bounds -- 'type Digit = 0 .. 9'. One token, TOKEN_DOT_DOT, and the longest match again: without this it renders as two member accessors.",
+                    "name": "keyword.operator.range.algol24",
+                    "match": "\\.\\."
                 },
                 {
                     "name": "keyword.operator.comparison.algol24",

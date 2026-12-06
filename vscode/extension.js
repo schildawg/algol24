@@ -68,9 +68,11 @@ function executable(candidate) {
     }
 }
 
-/** The first executable called 'algc' on PATH, or undefined. */
-function onPath() {
-    const names = process.platform === 'win32' ? ['algc.exe', 'algc.cmd', 'algc'] : ['algc'];
+/** The first executable of this stem on PATH, or undefined. */
+function onPath(stem) {
+    const names = process.platform === 'win32'
+        ? [stem + '.exe', stem + '.cmd', stem]
+        : [stem];
 
     for (const entry of (process.env.PATH || '').split(path.delimiter)) {
         if (!entry) continue;
@@ -85,44 +87,69 @@ function onPath() {
 }
 
 /**
- * The compiler to use for a workspace folder, or undefined when there is none.
+ * One of the language's binaries for a workspace folder, or undefined.
  *
  * Three places, most explicit first:
  *
- *   1. the 'algol24.compilerPath' setting, which may say '${workspaceFolder}'
- *      or start with '~';
- *   2. 'bootstrap/algc' in the workspace, which is the compiler repository's
- *      own layout and is where a freshly built compiler lands;
- *   3. 'algc' on PATH, which is where a package manager puts it.
+ *   1. the setting, which may say '${workspaceFolder}' or start with '~';
+ *   2. the path inside the workspace where building one puts it, which is the
+ *      language repository's own layout;
+ *   3. the bare name on PATH, which is where a package manager puts it.
  *
  * The second used to be the only one, which is why the extension worked in the
  * compiler's own repository and nowhere else. It is kept, and kept ahead of
- * PATH, so that working ON the compiler still runs the copy just built rather
+ * PATH, so that working ON the language still runs the copy just built rather
  * than the one installed.
  */
-function compilerFor(root) {
-    const setting = vscode.workspace.getConfiguration('algol24').get('compilerPath');
+function toolFor(root, setting, local, stem) {
+    const written = vscode.workspace.getConfiguration('algol24').get(setting);
 
-    if (setting) {
-        let written = String(setting).replace('${workspaceFolder}', root || '');
+    if (written) {
+        let where = String(written).replace('${workspaceFolder}', root || '');
 
-        if (written.startsWith('~')) written = path.join(os.homedir(), written.slice(1));
+        if (where.startsWith('~')) where = path.join(os.homedir(), where.slice(1));
 
-        return executable(path.resolve(root || '', written));
+        return executable(path.resolve(root || '', where));
     }
 
     if (root) {
-        const local = executable(path.join(root, 'bootstrap', 'algc'));
-        if (local) return local;
+        const there = executable(path.join(root, ...local));
+        if (there) return there;
     }
 
-    return onPath();
+    return onPath(stem);
+}
+
+/** The tree-walking interpreter and the C back end, which are one binary. */
+function compilerFor(root) {
+    return toolFor(root, 'compilerPath', ['bootstrap', 'algc'], 'algc');
+}
+
+/**
+ * The bytecode machine, which is a SECOND BINARY and not a mode of the first.
+ *
+ * ⚠️ Its absence is ordinary rather than exceptional, which is why nothing here
+ * treats it as an error on its own. `algc` and `algvm` ship as two Homebrew
+ * formulae, so someone who installed the compiler alone has no machine; and in
+ * the language's own repository `vm/algvm` is git-ignored and built by
+ * ./vm/build.sh, so a fresh clone has none either. A command therefore falls
+ * back and says which processor it used, while a test profile NAMED for the
+ * machine refuses rather than quietly running something else.
+ */
+function machineFor(root) {
+    return toolFor(root, 'machinePath', ['vm', 'algvm'], 'algvm');
 }
 
 /** What to tell someone when no compiler was found. */
 const NO_COMPILER =
     'No Algol-24 compiler found. Put algc on PATH, build one at '
   + 'bootstrap/algc in this workspace, or set algol24.compilerPath.';
+
+/** What to tell someone when the machine was asked for and is not there. */
+const NO_MACHINE =
+    'No Algol-24 bytecode machine found. Put algvm on PATH (brew install '
+  + 'algol24-vm), build one with ./vm/build.sh in this workspace, or set '
+  + 'algol24.machinePath.';
 
 function activate(context) {
     const controller = vscode.tests.createTestController('algol24', 'Algol-24');
@@ -270,16 +297,23 @@ function activate(context) {
     }
 
     /**
-     * Runs one file's TESTS and reports what its report said.
+     * Runs one file's TESTS on one processor and reports what its report said.
      *
-     * ⚠️ The working directory is not incidental.  A suite is interpreted from
-     * the repository root and its COMPILED binary runs from the suite's own
+     * ⚠️ The report is the SAME TEXT from all three, character for character,
+     * and the corpus compares it -- so one parser serves them and a processor
+     * that drifted would be caught here as readily as there.  Every line comes
+     * from compiler/TestReport, which the machine prints through as well.
+     *
+     * ⚠️ The working directory is not incidental.  A suite is interpreted and
+     * run on the machine from the repository root, because that is where 'uses'
+     * resolves from, and its COMPILED binary runs from the suite's own
      * directory, because a suite that touches files can tell the difference.
      */
-    async function spawnRun(algc, root, file, compiled, token) {
-        if (!compiled) return run(algc, ['--test', file], root, token);
+    async function spawnRun(mode, tools, root, file, token) {
+        if (mode === 'machine') return run(tools.algvm, ['--test', file], root, token);
+        if (mode === 'interpreted') return run(tools.algc, ['--test', file], root, token);
 
-        const { out, binary, failure } = await build(algc, root, file, ['--test'], token);
+        const { out, binary, failure } = await build(tools.algc, root, file, ['--test'], token);
 
         try {
             if (failure) return failure;
@@ -318,10 +352,16 @@ function activate(context) {
 
             if (status === 'PASS') { run.passed(item); continue; }
 
-            // The message, when there is one, is the next [ERROR] line: the
-            // interpreter prints it directly under the result.  A compiled run
-            // prints none at all, which is why a missing one is not a defect
-            // here and the FAIL stands on its own.
+            // The message is the next [ERROR] line, printed directly under the
+            // result.
+            //
+            // ⚠️ ALL THREE PROCESSORS PRINT ONE, and the claim that a compiled
+            // run prints none was stale: every line of the report comes from
+            // compiler/TestReport, and the three are byte-identical once the
+            // color escapes are stripped -- measured over a passing test, a
+            // failed assertion and an uncaught raise.  A missing one is still
+            // tolerated rather than treated as a defect, because the FAIL is
+            // the finding and the message is the explanation.
             const next = (lines[i + 1] ?? '').replace(/\r$/, '');
             const why = FAILURE.exec(next);
 
@@ -345,7 +385,7 @@ function activate(context) {
         return undefined;
     }
 
-    function handler(compiled) {
+    function handler(mode) {
         return async (request, token) => {
             const run = controller.createTestRun(request);
             const wanted = requestedFiles(request);
@@ -360,17 +400,30 @@ function activate(context) {
                     continue;
                 }
 
-                const algc = compilerFor(root);
-                if (!algc) {
+                // ⚠️ A PROFILE NAMED FOR A PROCESSOR RUNS THAT PROCESSOR, and
+                // falling back would be the one thing this extension must not
+                // do: the whole reason there are three profiles is that the
+                // three must AGREE, so a Machine run that quietly used the
+                // interpreter would report agreement it never measured.
+                const tools = { algc: compilerFor(root) };
+                let missing;
+
+                if (mode === 'machine') {
+                    tools.algvm = machineFor(root);
+                    if (!tools.algvm) missing = NO_MACHINE;
+                }
+                else if (!tools.algc) missing = NO_COMPILER;
+
+                if (missing) {
                     for (const test of tests)
-                        run.errored(test, new vscode.TestMessage(NO_COMPILER));
+                        run.errored(test, new vscode.TestMessage(missing));
                     continue;
                 }
 
                 for (const test of tests) run.started(test);
 
                 const { text, status } = await spawnRun(
-                    algc, root, file.uri.fsPath, compiled, token);
+                    mode, tools, root, file.uri.fsPath, token);
 
                 // ⚠️ Appended WITH its escapes.  The Test Results panel is a
                 // terminal and renders ANSI, so this is where the colour the
@@ -482,15 +535,42 @@ function activate(context) {
     }
 
     /**
-     * Runs the active file as a program, through one processor or both.
+     * Everything a run needs, or a message saying what is missing.
      *
-     * ⚠️ The working directory is the WORKSPACE ROOT, for both processors and
+     * ⚠️ 'best' IS WHERE THE MACHINE AND THE COMMANDS DIFFER FROM THE TEST
+     * PROFILES, deliberately.  'Run File' is a verb and not a claim about a
+     * processor, so it takes the machine when there is one and the interpreter
+     * when there is not -- and the echoed command line below names which,
+     * which is what keeps the fallback honest rather than silent.  A profile
+     * called Machine refuses instead.
+     */
+    function toolsFor(mode, root) {
+        const algc = compilerFor(root);
+        const algvm = machineFor(root);
+
+        if (mode === 'best') {
+            if (algvm) return { mode: 'machine', algc, algvm };
+            if (algc) return { mode: 'interpreted', algc, algvm };
+
+            return { failed: NO_COMPILER };
+        }
+
+        if (mode === 'machine' && !algvm) return { failed: NO_MACHINE };
+        if (mode !== 'machine' && !algc) return { failed: NO_COMPILER };
+
+        return { mode, algc, algvm };
+    }
+
+    /**
+     * Runs the active file as a program, on one processor or on all three.
+     *
+     * ⚠️ The working directory is the WORKSPACE ROOT, for every processor and
      * deliberately.  'uses' resolves beside the importing file first and then
      * the working directory [MOD-002], which is why this repository's own
      * instructions say to run from the root -- a file that imports a sibling
      * works either way, one that imports through the root's directory does not.
      */
-    async function runProgram(mode) {
+    async function runProgram(wanted) {
         const editor = vscode.window.activeTextEditor;
         if (!editor || !editor.document.uri.fsPath.endsWith('.a24')) {
             vscode.window.showErrorMessage('Algol-24: no .a24 file is active.');
@@ -507,9 +587,9 @@ function activate(context) {
             return;
         }
 
-        const algc = compilerFor(root);
-        if (!algc) {
-            vscode.window.showErrorMessage('Algol-24: ' + NO_COMPILER);
+        const tools = toolsFor(wanted === 'all' ? 'best' : wanted, root);
+        if (tools.failed) {
+            vscode.window.showErrorMessage('Algol-24: ' + tools.failed);
             return;
         }
 
@@ -517,23 +597,33 @@ function activate(context) {
 
         const relative = path.relative(root, file) || path.basename(file);
 
-        // The echoed line names the compiler actually being used, which is the
+        // The echoed line names the binary actually being used, which is the
         // only place the choice between a workspace build, an installed one and
-        // a configured one is visible.
-        const shown = algc.startsWith(root + path.sep) ? path.relative(root, algc) : algc;
+        // a configured one is visible -- and, for 'Run File', the only place
+        // the choice of PROCESSOR is.
+        const shown = where => where.startsWith(root + path.sep)
+            ? path.relative(root, where) : where;
 
-        if (mode !== 'compiled') {
-            write('\x1b[36m$ ' + shown + ' ' + relative + '\x1b[0m\n');
-            const status = await stream(algc, [file], root);
-            write(exitLine(status));
+        const machine = wanted === 'all' || tools.mode === 'machine';
+        const walker = wanted === 'all' || tools.mode === 'interpreted';
+        const compiled = wanted === 'all' || tools.mode === 'compiled';
+
+        if (machine && tools.algvm) {
+            write('\x1b[36m$ ' + shown(tools.algvm) + ' ' + relative + '\x1b[0m\n');
+            write(exitLine(await stream(tools.algvm, [file], root)));
         }
 
-        if (mode !== 'interpreted') {
-            write('\x1b[36m$ ' + shown + ' --compile ' + relative
+        if (walker && tools.algc) {
+            write('\x1b[36m$ ' + shown(tools.algc) + ' ' + relative + '\x1b[0m\n');
+            write(exitLine(await stream(tools.algc, [file], root)));
+        }
+
+        if (compiled && tools.algc) {
+            write('\x1b[36m$ ' + shown(tools.algc) + ' --compile ' + relative
                 + '  &&  cc  &&  run\x1b[0m\n');
 
             const token = { onCancellationRequested: listener => { cancel = listener; } };
-            const { out, binary, failure } = await build(algc, root, file, [], token);
+            const { out, binary, failure } = await build(tools.algc, root, file, [], token);
 
             try {
                 if (failure) {
@@ -541,8 +631,7 @@ function activate(context) {
                     write(exitLine(failure.status));
                 }
                 else {
-                    const status = await stream(binary, [], root);
-                    write(exitLine(status));
+                    write(exitLine(await stream(binary, [], root)));
                 }
             }
             finally {
@@ -550,6 +639,54 @@ function activate(context) {
             }
         }
 
+        // ⚠️ SAID RATHER THAN SKIPPED SILENTLY.  'Run File Through Every
+        // Processor' with no machine installed would otherwise look like a
+        // three-way agreement measured over two.
+        if (wanted === 'all' && !tools.algvm)
+            write('\x1b[33m[the bytecode machine was not run: none found]\x1b[0m\n');
+
+        write('\n');
+    }
+
+    /**
+     * Disassembles the active file, which only the machine can do.
+     *
+     * Worth a command because it is the answer to a question the other two
+     * processors cannot be asked: compiled Algol-24 carries no source location
+     * at run time by decision [ERR-003], and what a program got compiled INTO
+     * is the thing to read when a wrong answer has no obvious cause.
+     */
+    async function disassemble() {
+        const editor = vscode.window.activeTextEditor;
+        if (!editor || !editor.document.uri.fsPath.endsWith('.a24')) {
+            vscode.window.showErrorMessage('Algol-24: no .a24 file is active.');
+            return;
+        }
+
+        await editor.document.save();
+
+        const file = editor.document.uri.fsPath;
+        const root = rootOf(editor.document.uri);
+        if (!root) {
+            vscode.window.showErrorMessage(
+                'Algol-24: this file is not inside an open workspace folder.');
+            return;
+        }
+
+        const algvm = machineFor(root);
+        if (!algvm) {
+            vscode.window.showErrorMessage('Algol-24: ' + NO_MACHINE);
+            return;
+        }
+
+        openTerminal().show(true);
+
+        const relative = path.relative(root, file) || path.basename(file);
+        const shown = algvm.startsWith(root + path.sep)
+            ? path.relative(root, algvm) : algvm;
+
+        write('\x1b[36m$ ' + shown + ' --list ' + relative + '\x1b[0m\n');
+        write(exitLine(await stream(algvm, ['--list', file], root)));
         write('\n');
     }
 
@@ -568,22 +705,36 @@ function activate(context) {
     }
 
     context.subscriptions.push(
-        vscode.commands.registerCommand('algol24.run', () => runProgram('interpreted')),
+        vscode.commands.registerCommand('algol24.run', () => runProgram('best')),
+        vscode.commands.registerCommand('algol24.runMachine', () => runProgram('machine')),
+        vscode.commands.registerCommand('algol24.runInterpreted',
+            () => runProgram('interpreted')),
         vscode.commands.registerCommand('algol24.runCompiled', () => runProgram('compiled')),
-        vscode.commands.registerCommand('algol24.runBoth', () => runProgram('both')));
+        vscode.commands.registerCommand('algol24.runAll', () => runProgram('all')),
+        vscode.commands.registerCommand('algol24.disassemble', disassemble));
 
     context.subscriptions.push(vscode.window.onDidCloseTerminal(closing => {
         if (closing === terminal) terminal = undefined;
     }));
 
+    // THE MACHINE IS THE DEFAULT, because it is the processor a suite is
+    // cheapest to run on: bytecode against an AST walk is about 6.9x, and a
+    // suite is what gets run over and over while a change is being made.  The
+    // report is identical, so nothing about the feedback changes with it.
     controller.createRunProfile(
-        'Interpreted', vscode.TestRunProfileKind.Run, handler(false), true);
+        'Machine', vscode.TestRunProfileKind.Run, handler('machine'), true);
 
-    // The same tests through the C back end.  Both processors must agree, and a
-    // disagreement is the class of bug this project exists to catch, so it is
-    // worth one click rather than a shell invocation.
+    // The tree walker, which is the DEFINITION where the three disagree -- and
+    // the one profile that needs nothing built, since algc is the only binary
+    // the language cannot be had without.
     controller.createRunProfile(
-        'Compiled', vscode.TestRunProfileKind.Run, handler(true), false);
+        'Interpreted', vscode.TestRunProfileKind.Run, handler('interpreted'), false);
+
+    // The same tests through the C back end.  All three processors must agree,
+    // and a disagreement is the class of bug this project exists to catch, so
+    // it is worth one click rather than a shell invocation.
+    controller.createRunProfile(
+        'Compiled', vscode.TestRunProfileKind.Run, handler('compiled'), false);
 
     discoverAll();
 }

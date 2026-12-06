@@ -655,6 +655,22 @@ fi
 # brittle check that cries wolf is worse than a narrow one that does not: this
 # catches the failure that actually happens, which is a keyword never mirrored
 # at all.
+#
+# ⚠️ BUT A MENTION IN AN EXCLUSION LIST IS NOT A COLOR, and reading this check
+# as though it were hid three keywords for as long as it has existed.  The
+# annotation rule carries a negative lookahead naming every keyword, so that a
+# case arm is not mistaken for a declared type -- which means `external`,
+# `operator` and `property` appeared in the grammar, were colored by nothing,
+# and passed.  That one pattern is the only one in the file with a LOOKBEHIND,
+# so dropping its line is a narrow and nameable way to leave it out.
+#
+# ⚠️ AND A MENTION IN PROSE IS NOT A COLOR EITHER, which is the same mistake
+# one level down and was made WHILE fixing the first one: the grammar's rules
+# carry "comment" fields explaining themselves, so a sentence naming `external`
+# kept the check green after the rule coloring it had been deleted.  Both the
+# exclusion list and the prose are dropped, leaving the patterns.
+#
+# What remains unchecked is still which rule a keyword landed in -- see above.
 
 GRAMMAR="vscode/syntaxes/algol24.tmLanguage.json"
 
@@ -663,18 +679,21 @@ if [ ! -f "$GRAMMAR" ]; then
 elif [ ! -s "$WORK/kw_source" ]; then
     problem "the keyword list could not be read from Scanner.a24"
 else
+    grep -v '(?<=' "$GRAMMAR" | grep -v '"comment":' > "$WORK/gr_colored"
+
     GRAMMAR_MISSING=""
     while read -r word; do
-        grep -qE "[^A-Za-z0-9_]${word}[^A-Za-z0-9_]" "$GRAMMAR" \
+        grep -qE "[^A-Za-z0-9_]${word}[^A-Za-z0-9_]" "$WORK/gr_colored" \
             || GRAMMAR_MISSING="$GRAMMAR_MISSING $word"
     done < "$WORK/kw_source"
 
     if [ -n "$GRAMMAR_MISSING" ]; then
-        problem "the editor grammar never mentions keyword(s):$GRAMMAR_MISSING"
+        problem "the editor grammar colors no rule for keyword(s):$GRAMMAR_MISSING"
     else
-        echo "  every keyword appears in the editor grammar ($(wc -l < "$WORK/kw_source" | tr -d ' ') checked for presence)"
+        echo "  every keyword is colored by the editor grammar ($(wc -l < "$WORK/kw_source" | tr -d ' ') checked)"
     fi
 fi
+
 
 # ⚠️ [COL-003]'s member matrix is five kinds by twenty names, transcribed by
 # hand, and it is the single most rot-prone thing in the document.  [RT-021]'s
@@ -857,6 +876,54 @@ BI_EXTRA=$(comm -13 "$WORK/bi_source" "$WORK/bi_annex" | tr '\n' ' ')
 [ -n "$BI_EXTRA" ]   && problem "Annex B lists name(s) the interpreter does not register: $BI_EXTRA"
 [ -z "$BI_MISSING" ] && [ -z "$BI_EXTRA" ] \
     && echo "  Annex B matches Interpreter.a24 ($(wc -l < "$WORK/bi_source" | tr -d ' ') built-ins)"
+
+# ⚠️ THE GRAMMAR'S BUILT-IN AND TYPE LISTS ROT THE SAME WAY, and had: `Max` and
+# `Mod` were colored as built-ins for releases after [RT-010] and [RT-011]
+# removed them, `IsEmpty` was listed as a built-in where it is a collection's
+# property, and `Window` and `Raised` were colored as built-in TYPES while
+# appearing nowhere in this specification at all.  Nineteen real built-ins had
+# no color.
+#
+# Three questions, because the two lists are not interchangeable: seven names
+# both construct a value and name its type [TYP-001], so they live in the type
+# rule and the function rule legitimately omits them.
+#
+#   1. every name Annex B lists is colored somewhere;
+#   2. every name the FUNCTION rule claims is a built-in the interpreter
+#      registers;
+#   3. every name the TYPE rule claims is a type name.
+
+grammar_list() {
+    sed -n "/\"$1\": {/,/}/p" "$GRAMMAR" \
+      | sed -n 's/.*"match": "(?i:\\\\b(\(.*\))\\\\b)".*/\1/p' \
+      | tr '|' '\n' | sed '/^$/d' | sort -u
+}
+
+if [ -f "$GRAMMAR" ] && [ -s "$WORK/bi_source" ]; then
+    grammar_list builtin-function > "$WORK/gr_fn"
+    grammar_list builtin-type     > "$WORK/gr_type"
+
+    # 'Any' is a declaration only and 'Real' a second spelling of Double
+    # [TYP-014], so neither is a runtime type and both belong in the type rule.
+    printf '%s\n' Any Array Boolean Buffer Char Double Integer List Map Pointer \
+                  Real Set Stack String TextFile | sort -u > "$WORK/type_source"
+
+    sort -u "$WORK/gr_fn" "$WORK/gr_type" > "$WORK/gr_names"
+
+    GR_UNCOLORED=$(comm -23 "$WORK/bi_source" "$WORK/gr_names" | tr '\n' ' ')
+    GR_NOT_BUILTIN=$(comm -13 "$WORK/bi_source" "$WORK/gr_fn" | tr '\n' ' ')
+    GR_NOT_TYPE=$(comm -13 "$WORK/type_source" "$WORK/gr_type" | tr '\n' ' ')
+
+    [ -n "$GR_UNCOLORED" ] \
+        && problem "the editor grammar colors no rule for built-in(s): $GR_UNCOLORED"
+    [ -n "$GR_NOT_BUILTIN" ] \
+        && problem "the editor grammar colors name(s) as built-ins that are not: $GR_NOT_BUILTIN"
+    [ -n "$GR_NOT_TYPE" ] \
+        && problem "the editor grammar colors name(s) as built-in types that are not: $GR_NOT_TYPE"
+
+    [ -z "$GR_UNCOLORED" ] && [ -z "$GR_NOT_BUILTIN" ] && [ -z "$GR_NOT_TYPE" ] \
+        && echo "  the editor grammar colors every built-in and no name that is not one"
+fi
 
 # ⚠️ A BUILT-IN MISSING FROM THE MACHINE'S ARITY TABLE IS A DIVERGENCE AND
 # NOTHING REFUSES IT.  A wrong count then answers `No built-in fields takes 0
