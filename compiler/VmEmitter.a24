@@ -707,8 +707,12 @@ begin
 
     if not ExportedFrom (Folded, Wanted) then
     begin
+        // THE QUALIFIER AS THE PROGRAM WROTE IT, not as the unit was declared.
+        // A unit name folds [MOD-018], so the two differ, and a message echoes
+        // what was written -- which is what the tree walker answers and what
+        // the whole of this one's diagnostics do elsewhere.
         EmitDiagnostic ('Undefined name ' + QUOTE + Str (Name.Lexeme) + QUOTE
-                      + ' in unit ' + QUOTE + SpellingOf (Folded) + QUOTE + '.');
+                      + ' in unit ' + QUOTE + Str (Unit) + QUOTE + '.');
 
         Exit False;
     end
@@ -1760,7 +1764,7 @@ begin
             begin
                 EmitDiagnostic ('Undefined name ' + QUOTE
                               + Str (TheExpr.Name.Lexeme) + QUOTE + ' in unit '
-                              + QUOTE + SpellingOf (Folded) + QUOTE + '.');
+                              + QUOTE + Str (TheExpr.Unit) + QUOTE + '.');
 
                 Exit;
             end
@@ -3296,7 +3300,7 @@ begin
     // entry only where the line changes.  Nothing reads it on the happy path.
     if TheStmt.Line > 0 then
     begin
-        Into.MarkLine (TheStmt.Line);
+        Into.MarkLine (TheStmt.Line, Str (TheStmt.File));
 
         if Into.SourceFile = '' then Into.SourceFile := Str (TheStmt.File);
     end

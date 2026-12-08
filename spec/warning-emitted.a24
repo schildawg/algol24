@@ -1,4 +1,4 @@
-// The fifth warning, and the only one raised while EMITTING C rather than while
+// The sixth warning, and the only one raised while EMITTING C rather than while
 // checking types -- which is why it needs a fixture of its own: an interpreted
 // run never reaches the C back end, so `algc spec/warning.a24` could not
 // provoke it however the program were written.

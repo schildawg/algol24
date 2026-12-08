@@ -71,3 +71,28 @@ end
 
 // Guarded, so the program still runs to the end: the call is never reached.
 if False then Pair (1);
+
+// The fifth warning: a bare call inside a class reaches a visible top-level
+// subprogram where the class declares a member of that name [MOD-017].  It is
+// a COST and not a fault -- the program is well formed and the rule decides it
+// -- but the rule's sharp half is silent, and at the same argument count
+// nothing in either declaration says which body the call reaches.  A unit that
+// grows a 'uses' can change that, so the cost is reported where it is incurred.
+//
+// ⚠️ NOTHING ABOVE THIS MAY MOVE, for the reason the four before it give.
+procedure Jot (Text : String);
+begin
+    WriteLn ('the subprogram: ' + Text);
+end
+
+class Diary;
+begin
+    procedure Jot (Text : String); begin WriteLn ('the method: ' + Text); end
+
+    procedure Note ();
+    begin
+        Jot ('entry');
+    end
+end
+
+Diary ().Note ();

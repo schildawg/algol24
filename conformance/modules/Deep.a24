@@ -10,3 +10,16 @@ function DeepName (); begin Exit 'from Deep'; end
 const Reach := 99;
 
 function Reaches () : Integer; begin Exit Reach; end
+
+// A CLASS reached only through Mid, for the same reason: a file that imports
+// Mid alone cannot construct one, and a back end must say so rather than call
+// the construct unsupported [MOD-009].
+class Sapling;
+public:
+var N : Integer;
+begin
+    constructor Init (AN : Integer);
+    begin
+        N := AN;
+    end
+end

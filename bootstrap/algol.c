@@ -3,7 +3,7 @@
 /* The header this body was written against.  See ALG_RUNTIME_VERSION there for
    why a mismatched pair is worth one line of diagnostic rather than twenty of
    symptom. */
-_Static_assert (ALG_RUNTIME_VERSION == 506,
+_Static_assert (ALG_RUNTIME_VERSION == 507,
                 "algol.c and algol.h are from different releases");
 
 #include <float.h>
@@ -1158,7 +1158,14 @@ Value alg_buffer(Value size) {
     return object((Obj *)buffer);
 }
 
+/* Appending NOTHING returns before the copy, because an empty Buffer's bytes
+   are NULL and both 'NULL + 0' and 'memcpy(NULL, p, 0)' are undefined -- which
+   UndefinedBehaviorSanitizer's pointer-overflow check stops on, in six
+   conformance cases, where no byte was going to be copied at all.  Reported by
+   prism, P-16. */
 static void buffer_append(ObjBuffer *buffer, const char *text, size_t added) {
+    if (added == 0) return;
+
     buffer_reserve(buffer, buffer->length + added);
 
     memcpy(buffer->bytes + buffer->length, text, added);
@@ -5960,6 +5967,8 @@ static Value bit_combine(char op, Value a, Value b, const char *spelling) {
 /* Two to a non-negative power, by doubling.  alg_multiply promotes on overflow,
    so this grows into a bignum of its own accord [EXP-007]. */
 static Value power_of_two(int64_t count) {
+    if (count < 63) return alg_int((int64_t)1 << count);
+
     Value result = alg_int(1);
     Value two    = alg_int(2);
 
@@ -6007,12 +6016,32 @@ Value alg_bit_not(Value a) {
     return alg_subtract(alg_negate(a), alg_int(1));
 }
 
+/* A NATIVE SHIFT WHERE BOTH OPERANDS ARE MACHINE INTEGERS, which is what the
+   arithmetic below the fast paths costs a generic multiplication a bit to do.
+   An Integer is unbounded [LEX-018], so the general case has to be arithmetic
+   -- but a value that fits a machine word and a count that keeps it there is
+   the ordinary case, and a program packing fields into one Integer does
+   nothing else: prism's octree reads a node with '(V >> 47) & 0xFF' and found
+   alg_multiply the busiest function in the game.  P-15. */
+_Static_assert ((-1 >> 1) == -1, ">> on a negative Integer must be arithmetic.");
+
 Value alg_shift_left(Value a, Value b) {
     if (defines_operator(a, "<<")) return apply_operator(a, "<<", b);
 
     both_integers(a, b, "<<");
 
-    return alg_multiply(a, power_of_two(shift_count(b)));
+    int64_t count = shift_count(b);
+
+    /* A left shift that would overflow still GROWS, so the native answer is
+       taken only where the multiplication it stands in for does not carry. */
+    if (a.type == VAL_INT && count < 63) {
+        int64_t product;
+
+        if (!__builtin_mul_overflow(a.integer, (int64_t)1 << count, &product))
+            return alg_int(product);
+    }
+
+    return alg_multiply(a, power_of_two(count));
 }
 
 Value alg_shift_right(Value a, Value b) {
@@ -6020,7 +6049,17 @@ Value alg_shift_right(Value a, Value b) {
 
     both_integers(a, b, ">>");
 
-    Value step = power_of_two(shift_count(b));
+    int64_t count = shift_count(b);
+
+    /* Shifting a machine integer past its own width leaves the leading run a
+       two's complement value repeats forever: 0, or -1 for a negative. */
+    if (a.type == VAL_INT) {
+        if (count >= 63) return alg_int(a.integer < 0 ? -1 : 0);
+
+        return alg_int(a.integer >> count);
+    }
+
+    Value step = power_of_two(count);
 
     if (!int_negative(a)) return alg_div_int(a, step);
 

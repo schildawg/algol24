@@ -16,11 +16,25 @@ an old thing, when the old-looking surface is the deliberate part and the
 capability behind it is the point. Pascal may be named as the *syntax's*
 lineage, never as the language's identity.
 
-**v0.5.6.** The language is **stable, not closed**: it changes only on measured
+**v0.5.7.** The language is **stable, not closed**: it changes only on measured
 demand from a project using it, and the measurement goes in the proposal. That
 is the whole policy, and it replaces the sentence this file used to carry about
 the language being done — which had to be rewritten at every release that
 disproved it.
+
+v0.5.7 is **a name is asked at a scope, and a shift is a shift**, and the
+language gains [ERR-010]'s **sixth warning** and nothing else. Eight reports
+from `prism`, nine defects behind them, and the one report that was not a
+defect is the one the warning exists for. A field lost to a visible UNIT's name
+where a local and a file-scope `var` of that name already won [CLS-019]; a
+nested subprogram's own parameter and local read and WROTE the enclosing
+frame's cell of the same name, compiled and silently [FUN-009]; a type deduced
+from an initializer did not cross a `uses`, and a local without a written type
+was typed as the field it shadows [VAR-003]; a bare call reached a built-in
+past a member of the receiver, three ways in three processors; three
+diagnostics named the wrong culprit, a unit qualifier among them, which folds
+[MOD-018]; and `<<`/`>>` cost a generic multiplication per bit shifted.
+`conformance/0242`–`0249` are the cases.
 
 v0.5.6 is **a nested name belongs to its body**, and nothing in the language
 changed: the other half of 0.5.5's sentence. `CollectFunctions` claimed every
@@ -142,13 +156,31 @@ every later pass treats it as one: a member of the name always wins at a call
 [MOD-015], and `extension` is a context-sensitive identifier rather than a
 keyword [LEX-011].
 
-⚠️ **There are five `[WARN]`s**, all in `ERR-010` and all checked against what
+⚠️ **There are six `[WARN]`s**, all in `ERR-010` and all checked against what
 `algc` prints by `spec/spec.sh` — the lines compared **in order**. A warning
 raised and not quoted there fails the run, so adding one means editing the
 rule, a fixture and nothing else. Nothing in `compiler/*.a24` or `vm/*.a24`
 raises any of them, which is checked by compiling both.
 
-⚠️ **TWO FIXTURES, because the fifth is raised while EMITTING C.** An
+⚠️ **THE SIXTH FOUND A LIVE ONE IN OUR OWN SOURCES ON ITS FIRST RUN, which is
+the argument for it.** It reports a bare call inside a class reaching a visible
+top-level subprogram where the class declares a member of that name [MOD-017] —
+the rule's silent half, which `prism` met twice in two days. Compiling
+`compiler/Main.a24` then raised it seven times: `CEmitter` declared a method
+`AnyNamed` **byte-identical** to the one `ObjFunction` exports, and since
+`CEmitter` imports `ObjFunction` the import had been answering all seven calls
+and the method was dead code nobody knew about. Deleting the duplicate is what
+keeps this file's claim that nothing in `compiler/*.a24` or `vm/*.a24` raises a
+warning — a claim this gate checks by compiling all four roots.
+
+⚠️ **THE FOURTH WARNING STILL DECLINES THE SAME QUESTION, and the reason
+changed.** It used to say visibility was "a per-file question this pass does not
+answer"; the checker has had `VisibleSubprograms` since 0.5.5, so it can. What
+it still cannot do is MEASURE a member against `Overloads`, which holds
+top-level names alone — so it leaves a name the class declares alone, and the
+sixth warning is what speaks about those calls instead.
+
+⚠️ **TWO FIXTURES, because the sixth is raised while EMITTING C.** An
 interpreted run never reaches the C back end, so `spec/warning.a24` cannot
 provoke it however it is written — `spec/warning-emitted.a24` is **compiled**
 for that one, and `spec.sh` appends its warnings after the first fixture's.
@@ -661,6 +693,32 @@ arity warning would have diverged every case with a wrong-count call in it,
   which is on a node for the same reason. `Found is Native` stays as its own
   test because a `Native` can only ever BE a built-in.
 
+  ⚠️ **A UNIT NAME IS THE FIFTH KIND AND WAS THE LAST ONE MISSING, and the
+  DOTTED spelling is where it shows.** `Bells.Length` inside a class with a
+  field `Bells`, in a file that `uses bells`, read as the unit — so the field
+  could be neither read nor called and no spelling could reach it. The ranking
+  was already inconsistent, which is what settles it: a **local** of the name
+  won, a **file-scope var** of the name won, and the field alone lost, in all
+  three processors. An enum type and a singleton of the name already lost to a
+  field, so this was one kind short rather than a new question.
+  `prism`'s P-14 and P-21, `conformance/0243`.
+
+  ⚠️ **ONE SITE FIXED ALL FOUR PASSES, because the decision is RECORDED ON THE
+  NODE.** `Resolver.IsUnitQualifier` is the only thing that asks, and
+  `VisitGetExpr`/`VisitSetExpr` write `TheExpr.Unit` — which the checker, the
+  tree walker and both emitters read. Its doc comment already wrote the order
+  out (local, then `Dottable`, then a unit); the field was the missing step.
+  The Resolver has no class table, so `ClassFields` and `ClassParents` are
+  collected on `CollectDottable`'s own walk and `CurrentFields` is the chain's
+  union, saved and replaced around each class.
+
+  ⚠️ **A SECOND CLASS OF ONE NAME DROPS BOTH ENTRIES, and that is the safe
+  direction HERE and not elsewhere.** This table's only caller turns a
+  qualifier into a field read, so claiming a field a class has not got sends a
+  correct qualified name to a name that does not exist — where `Dottable` over-
+  approximates safely because it only ever declines to qualify. Same table
+  shape, opposite failure, so the two comments say opposite things on purpose.
+
   ⚠️ **A CALL RANKS THEM DIFFERENTLY FROM A READ, and conflating the two would
   have broken 0212.** A bare call reaches a visible top-level subprogram ahead
   of a member [MOD-017]; a bare READ is a field read, where that subprogram is
@@ -671,6 +729,27 @@ arity warning would have diverged every case with a wrong-count call in it,
   functions: `VariableSlot` for step 3 and `VisibleSlot` for what `BareSlot`
   needs, since narrowing the one in place left a perfectly good bare call
   unresolved.
+
+  ⚠️ **AND THE CALL'S LAST STEP WAS THREE ANSWERS IN THREE PROCESSORS.** A
+  built-in comes last for a call exactly as it does for a read — nobody wrote
+  it down in this program — so a class declaring a method named `Length` must
+  reach it by calling it, that being the only spelling a method of a built-in's
+  name has. The tree walker answered the built-in, the machine answered the
+  method, and the C back end answered whichever the COUNT suited: the built-in
+  where it takes that many arguments and the method where it does not. At the
+  matching count it was **silent** — `Str (5)` inside a class declaring `Str`
+  printed `5` two ways and `<5>` the third. The fix is `ReceiverMember` (a
+  member, where `ReceiverField` is the field alone [CLS-007]) reached through
+  `BareIsCallee`, and a `Member` guard on `CEmitter`'s three built-in arms.
+  `conformance/0245`.
+
+  ⚠️ **`Round` IS NOT A BUILT-IN, and believing it was cost a round of
+  wrong conclusions.** `prism` reported "a method named as a built-in is the
+  built-in"; their `Round` is `algol24-library`'s own top-level function, so
+  what they met was [MOD-017] working as written. The title named a real defect
+  anyway — the one above — but the reproduction had to be rebuilt from a name
+  the runtime actually answers. Check a name against [RT-001] before reasoning
+  about it: `algc` on one line settles it.
 
   ⚠️ **THE WRITE IS WHERE IT DID DAMAGE, and the damage landed in another
   file.** A field named after an imported subprogram had its write go to the
@@ -2238,6 +2317,32 @@ the released body is never handed back at its own size class, which is case
   something nearer. `VisibleSubprograms` is saved and replaced around a module
   exactly as the Resolver's own tables are.
 
+  ⚠️ **A DEDUCED TYPE IS RECORDED WHERE A DECLARATION IS *CHECKED*, AND
+  `Inferred` IS SCOPED — so a unit's went out of scope with the unit.** The
+  `ModuleStmt` arm opens a scope, checks the unit's statements and closes it, so
+  `const Pi := 3.14159;` three files away made every expression it appeared in
+  untyped: `var Lat : Double := D * Pi / 180.0;` was refused as *found an
+  untyped expression* about a correct program, while the same expression
+  assigned to an inferred local was accepted — which is why a project can carry
+  it for months without meeting it. A WRITTEN type never had the problem,
+  because `MapType` walks every unit. `ClaimInferred` reads the module's
+  entries while its scope is still open and `AdoptInferred` puts them in the
+  enclosing one after it closes, which is what keeps them non-transitive, per
+  unit for the re-import, and filtered by `private`. `prism`'s P-18 —
+  **not about `Pi`**, which is simply the untyped const every program meets
+  first. `conformance/0246`.
+
+  ⚠️ **AND THE FIELD WALK RAN BEFORE `Inferred`, so a LOCAL was typed as a
+  FIELD.** `var Made := Thing ();` inside a method of a class with a
+  `Made : String` resolved to the local everywhere — the assignment, the member
+  reads — and `Exit Made` alone was `Expected Thing, found String.`, because
+  that is the one place a type is compared. A local's deduced type lives in
+  `Inferred` and a field's under `Class::Field`, so asking `Lookup` alone
+  cannot see the local at all: `Inferred.InScope` goes ahead of the chain walk.
+  [VAR-003]'s own table of blind spots already said "after the scoped lookup so
+  a local still shadows" — the sentence was right and the order was not.
+  `prism`'s P-19, `conformance/0247`.
+
   ⚠️ **Four Buffer and Char traps, all of which compile and then misbehave.**
   `Str (B)` on a Buffer answers its PRINTED form, so use `B.Text`; `Buffer (N)`
   pre-fills N **zero** bytes and a Buffer holding one has no Text, so use
@@ -3321,6 +3426,49 @@ The `not VisibleSubprogram (Name)` guard on that arm stays exactly as it was —
 that is [MOD-017], and widening the arm without it would have taken calls a
 visible subprogram must answer.
 
+⚠️ **`Read` ASKED `Captured` BEFORE THE FRAME'S OWN LOCALS, and it was a silent
+WRONG ANSWER in both directions.** A nested subprogram inherits a cell per
+binding of the body that declares it, so its own **parameter** or **local** of
+one of those names read `(*cells[N])` — and an assignment to one **wrote** it,
+leaving the enclosing frame changed by a subprogram that never mentioned the
+variable. `Inner (4)` printed the outer `Width`; `Scale := Scale + 1` inside it
+left the outer `Scale` reading `the outer scale1`. Nothing was reported either
+way, and `prism` met it only because its version divided by the captured nil:
+`Operands must be numbers.` The order is own box, own local, then capture —
+`Boxed` first because an own-boxed local is still read through its cell. One
+funnel, so the read, the assignment and the call of a name all got it at once.
+`prism`'s P-20, `conformance/0244`.
+
+⚠️ **`Locals` GROWS IN EMISSION ORDER AND THAT IS WHY IT IS THE RIGHT TABLE.**
+`DeclareLocal` adds a name where its declaration is emitted, which is the
+Resolver's own view of when the name became local — so a read above a
+declaration still finds the capture, and nothing had to be re-derived. Boxed
+locals are added up front by `HoistCells`, which is deliberate: a frame that
+boxes hoists its cells, so such a name is this frame's from the top.
+
+⚠️ **`A call to 'X' is not supported by the C back end yet.` WAS THE WRONG
+SENTENCE FOR A NAME THIS FILE CANNOT SEE.** The bare-call arm's last guard
+asked the program-wide `Classes`/`Objects`, so a class reached only through
+another unit fell past every arm into `Unsupported` — a gap in the back end
+reported about something the back end implements perfectly well, sending a
+reader to the wrong project. The arm above it already had the right answer for
+a subprogram (`Declared` and not `ShadowNames`), so the fix was to ask it of
+every kind. The emitted program then carries the stub and the sixth `[WARN]`,
+and fails when the line runs, as [DCL-007] says. **Fifth site** of the
+`Classes.Contains` correction 0.5.4 made at four. `prism`'s P-14,
+`conformance/0248`.
+
+⚠️ **AND EVERY UNIT-KEYED TABLE HERE IS KEYED BY THE DECLARED SPELLING WHILE A
+QUALIFIER ARRIVES AS THE PROGRAM WROTE IT.** `Ball.Length` against `unit ball;`
+matched nothing: the arm reporting an undefined name in a unit was skipped,
+every arm that emits a call found no unit, and the call was refused as
+unsupported — and `system.Length ('abc')`, which both other processors answer,
+failed the same way, since the `System` branch is a string compare too.
+`UnitCanonical` answers the declared spelling for a written one and
+`UnitSpelled` is asked at the three entry points; the **diagnostic keeps the
+written spelling**, which is `Spelled`'s own rule for an ordinary name and what
+made the machine the odd one out there. `conformance/0249`.
+
 `algol.h` is the contract between emitter and runtime and is heavily commented —
 read it before touching either side. Values are tagged (`Value` with a C11
 anonymous union) because the checker is gradual and most expressions have no
@@ -3402,6 +3550,27 @@ the machine answering nil for the same shape. So a reported defect is a sample
 of its class rather than the whole of it — which this file already says about
 `algol24-library`'s L-5 — and the sample may not even be in the processor that
 was reported.
+
+⚠️ **A REPORT'S TITLE AND ITS REPRODUCTION MAY NAME DIFFERENT THINGS, and both
+can be worth acting on.** Of `prism`'s P-14 to P-21: **P-17** reproduced as
+[MOD-017] working exactly as written — their `Round` is the library's own
+top-level function, not a built-in — and yet its *title*, "a method named as a
+built-in is the built-in", named a real three-way divergence that no case
+covered. **P-21** was P-14's second shape in its call spelling, with a unit
+`grass` beside a field `Grass`; `Free` and `Buffer` were coincidence. **P-18**
+was not about `Pi` but about any const whose type is deduced. **P-14** was three
+defects in three passes. So: reduce the report, then read the title again as a
+separate claim. And where a report says *it depends which unit is tested*,
+measure that specifically — here it did not, in any of the three processors.
+
+⚠️ **AND WRITING THE REDUCTION IS WHAT FINDS THE OTHER HALF, twice this
+round.** P-20 came with "not reduced: the same shape in a unit of its own
+passes on both", so the reproduction had to start from `prism`'s real unit —
+`rsync` the project, move the subprogram back inside its test, read the emitted
+C — and the eight-line case that fell out of it is a **silent wrong answer**
+where their version merely crashed. The emitted C is the place to look for an
+emitter defect: `(*cells[13])` where `v_l` was declared two lines above says the
+whole thing.
 
 ⚠️ **A LARGE LOCAL IN A RUNTIME ENTRY POINT IS PAID BY EVERY NESTED CALL,
 whether or not that call wanted it.** `Buffer.Load` was first written reading
@@ -3579,8 +3748,28 @@ absent in another is agreement rather than divergence.
 free.** The tree walker publishes per statement (`Stmt` carries `Line`/`File`,
 stamped at `Parser.Statement`, the one funnel); the machine **recovers it from
 `IP`** where its dispatch loop catches a host error, so it pays nothing until
-something fails. Its line table is SPARSE — an entry only where the line
-changes, one pair per statement rather than clox's one per byte.
+something fails. Its line table is SPARSE — an entry only where the line or the
+**file** changes, one row per statement rather than clox's one per byte.
+
+⚠️ **THE FILE IS PER ENTRY BECAUSE THE SCRIPT CHUNK IS EMITTED FROM EVERY UNIT,
+and one per chunk read somebody else's file.** `Chunk.SourceFile` was set by the
+first statement emitted into a chunk, with a doc comment giving the premise —
+*a chunk is emitted from one file, since a subprogram's body is a chunk of its
+own* — which is true of every chunk but the SCRIPT, where each unit's top-level
+statements land. So every statement of the root file reported whichever unit was
+hoisted first: the line right, the file wrong, and only for a program with a
+`uses`. `LineFiles` is the third parallel list, an entry written when either
+column changes (two files may hold a statement on the same line), `FileAt` is
+`LineAt`'s own walk so the pair cannot come from different rows, and
+`SourceFile` stays as the fallback. The image format version went to **2** for
+the extra column. `prism`'s P-14.
+
+⚠️ **NEITHER CORPUS CAN GATE THAT, which is why `defects.sh` carries it.**
+`conform.sh` and `vm/conform.sh` both drop the `at file:line` line on purpose —
+the processors are meant to differ about carrying a location at all [ERR-003] —
+so WHICH file a location names is checked by a three-way comparison and nothing
+else. P-14's entry there was seen red against the 0.5.6 machine before it was
+trusted.
 
 ⚠️ **STDOUT IS FLUSHED BEFORE ANY DIAGNOSTIC NOW, and that reordered every
 LOCATED one.** `Console.Error` writes its excerpt to stdout as the front end
@@ -3805,6 +3994,27 @@ inline. Language points that bite when editing:
 - ⚠️ **`>>` is not `div`.** It floors where `div` truncates toward zero, so
   `-7 >> 1` is -4 and `-7 div 2` is -3 [EXP-024]. They agree whenever the
   shifted-out bits are zero, which is what makes the difference easy to miss.
+- ⚠️ **A SHIFT IS NATIVE WHERE BOTH OPERANDS FIT A MACHINE WORD, and it used to
+  cost a generic multiplication PER BIT.** `power_of_two` built 2^n by calling
+  `alg_multiply` n times — each asking first whether its operand overloads `*`
+  — so `V >> 47` was 47 of those and a division. A program packing fields into
+  one Integer does nothing else: `prism`'s octree reads a node with
+  `(V >> 47) & 0xFF`, and `alg_multiply` was the busiest function in its
+  profile. Now `power_of_two` is one shift below 63, `>>` is the host's own
+  arithmetic shift for two machine integers, and `<<` takes the native product
+  where `__builtin_mul_overflow` says it fits — **7× on a shift-bound loop**
+  (0.36 s to 0.05), and prism measured their world build 10.9 s → 7.1. Every
+  answer is identical to the arithmetic it replaces, checked over 196 value and
+  count pairs against the pre-fix runtime and pinned by `conformance/0242`:
+  a left shift still GROWS past the width, `>>` past the width leaves the
+  leading run, and an unbounded Integer keeps the old path. `prism`'s P-15.
+- ⚠️ **`memcpy(NULL, p, 0)` AND `NULL + 0` ARE UNDEFINED, and `buffer_append`
+  did both.** Appending nothing to an empty Buffer — whose `bytes` are NULL
+  until something is reserved — stopped UndefinedBehaviorSanitizer's
+  pointer-overflow check in six conformance cases, copying no byte either way.
+  `if (added == 0) return;` is the fix, and nothing in the repository would
+  ever have caught it: it takes a sanitizer build, which `prism` runs over its
+  own copy of the runtime. P-16.
 - **`ErrorLn` writes to the ERROR stream** [RT-030], taking any number of values
   and joining them exactly as `WriteLn` does — one call is one line. It flushes
   standard output first, so a program's own output cannot appear after a

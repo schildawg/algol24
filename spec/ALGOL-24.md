@@ -1,6 +1,6 @@
 # The Algol-24 Programming Language Specification
 
-> **Algol-24 v0.5.3.** Nineteen chapters and three annexes. Every rule is
+> **Algol-24 v0.5.7.** Nineteen chapters and three annexes. Every rule is
 > decided — what the language should do — and every rule is claimed by a case: a
 > program in `conformance/`, a refusal in `refusals/`, or a reproduction in
 > `defects/`. `spec/spec.sh` prints how many there are and checks that each
@@ -2111,6 +2111,133 @@ and seeing what the compiler's own sources tripped on:
 | a variable declared without a type did not carry its deduced type into an expression | `Reduce` consults `Inferred`, which became **scoped** for the purpose |
 | a bare name inside a method that is a **field** — an implicit `this.Field` — had no type, since a field is registered under `Class::Field` | look it up as a field, walking the inheritance chain, after the scoped lookup so a local still shadows |
 | a `Buffer` held in a variable declared `Any` gave `.Text` no type | declare the variable `Buffer`; the emitter's own four buffers were `Any` |
+
+⚠️ **THE SECOND OF THOSE CAME OUT IN THE WRONG ORDER, and "so a local still
+shadows" is the half that was missing.** A deduced type is recorded where the
+declaration is *checked* and a field under `Class::Field`, so the two live in
+different tables — and the field's was asked first. A local declared without a
+type inside a method, named after one of the class's own fields, was therefore
+typed as the FIELD: assigning to it and reading its members took the local, as
+every processor resolves it, while the one place that compares types refused the
+program. `var Made := Thing (); … Exit Made;` in a class with a `Made : String`
+is `Expected Thing, found String.` about a program that is correct. A parameter
+of the name is the same question. `conformance/0247`.
+
+⚠️ **AND A DEDUCED TYPE MUST CROSS A `uses`, which it did not.** A written type
+is recorded by a pass that walks every unit; a deduced one is recorded while the
+unit is checked, inside the scope opened for it, and went out of scope with it.
+So `const Pi := 3.141592653589793;` in an imported unit made every expression it
+appeared in untyped, and `var Lat : Double := Degrees * Pi / 180.0;` was refused
+three files from the declaration — while the identical expression assigned to an
+inferred local was accepted, which is why a program can carry this for a long
+time without meeting it. It is handed over **per unit**, filtered by what the
+unit keeps `private` [MOD-007] and recorded so that a re-import hands over what
+the first import did; adopting it into the importing file's own scope is what
+keeps it non-transitive [MOD-009]. `conformance/0246`.
+
+##### conformance/0246-a-deduced-type-crosses-a-uses.a24
+
+```algol24
+// VAR-003: a type DEDUCED from an initializer crosses a 'uses'.  Deep declares
+// `const Reach := 99;` with no written type, so an expression it appears in is
+// an Integer expression -- and a written type may be fed from one.
+//
+// Mid is imported FIRST and itself imports Deep, so the 'uses' below is a
+// RE-IMPORT -- an empty module node, the Parser having loaded the file once.
+// The deduced types have to be handed over there too, or this file sees the
+// name and not its type.
+uses 'modules/Mid';
+uses 'modules/Deep';
+
+var Doubled : Integer := Reach * 2;
+WriteLn (Doubled);
+
+// In a class's field, which is an assignment context like any other [VAL-001].
+class Holder;
+public:
+var Held : Integer := 0;
+begin
+    constructor Init (); begin end
+
+    procedure Take (N : Integer);
+    begin
+        Held := N + Reach;
+    end
+end
+
+var H := Holder ();
+H.Take (1);
+WriteLn (H.Held);
+
+// The unit's own subprogram still answers, which is what says the import is
+// the ordinary one and nothing here changed what a name means.
+WriteLn (Reaches ());
+WriteLn (MidReachesDeep ());
+```
+
+```console
+$ algc conformance/0246-a-deduced-type-crosses-a-uses.a24
+198
+100
+99
+from Deep
+```
+
+##### conformance/0247-a-local-is-not-typed-as-a-field.a24
+
+```algol24
+// VAR-003: a local declared WITHOUT a type carries its deduced type, and it is
+// a LOCAL -- so a field of the class named the same does not type it.  The
+// field was consulted first, and only the one place that compares types showed
+// it: assigning to the local and using it took the local, while handing it back
+// was refused as `Expected Thing, found String.`
+
+class Thing;
+public:
+var Size : Integer := 0;
+begin
+    constructor Init (); begin end
+end
+
+class Holder;
+public:
+var Made : String := 'the field';
+begin
+    constructor Init (); begin end
+
+    function Make () : Thing;
+    begin
+        var Made := Thing ();
+        Made.Size := 7;
+
+        Exit Made;
+    end
+
+    // A PARAMETER of the name is the same question, and so is the field itself
+    // where nothing shadows it.
+    function Named (Made : Thing) : Integer;
+    begin
+        Exit Made.Size;
+    end
+
+    function Field () : String;
+    begin
+        Exit Made;
+    end
+end
+
+var H := Holder ();
+WriteLn (H.Make ().Size);
+WriteLn (H.Named (H.Make ()));
+WriteLn (H.Field ());
+```
+
+```console
+$ algc conformance/0247-a-local-is-not-typed-as-a-field.a24
+7
+7
+the field
+```
 
 **What was left could genuinely not be typed**, and each site was given the `as`
 this rule prescribes — a member of an untyped parameter, a subscript of one.
@@ -6390,6 +6517,75 @@ $ algc conformance/0201-shifts.a24
   a Double value: >> expects Integers.
 ```
 
+**THE MACHINE'S OWN WIDTH IS WHERE AN IMPLEMENTATION WILL DIFFER FROM THIS
+MODEL, and the edges are pinned for that reason.** An Integer is unbounded, so
+a shift is specified as arithmetic on a value of any size — and a shift of a
+value that fits a machine word is the ordinary case, which any implementation
+will want to answer with the hardware's own instruction. The two do not agree
+everywhere: a left shift by a **small** count still overflows where the value is
+large, and a right shift by a count **at or past** the width leaves only the
+leading run. A value already past the width is shifted by the same rules.
+
+##### conformance/0242-shifts-at-the-machines-width.a24
+
+```algol24
+// EXP-024: the edges of a machine word, where a shift stops being one.
+
+// A left shift whose product does not fit: a small count is no guarantee.
+WriteLn (4611686018427387904 << 1);
+WriteLn (4611686018427387904 << 2);
+WriteLn (-4611686018427387904 << 1);
+WriteLn (9223372036854775807 << 1);
+WriteLn (-9223372036854775808 << 1);
+WriteLn (3 << 62);
+
+// A right shift at the width and past it, for both signs.
+WriteLn (-7 >> 62);
+WriteLn (-7 >> 63);
+WriteLn (-7 >> 64);
+WriteLn (7 >> 62);
+WriteLn (7 >> 63);
+WriteLn (9223372036854775807 >> 62);
+WriteLn (-9223372036854775808 >> 62);
+WriteLn (-9223372036854775808 >> 63);
+WriteLn (-9223372036854775808 >> 64);
+
+// A value already past the width shifts by the same rules.
+WriteLn ((1 << 70) >> 70);
+WriteLn ((1 << 70) >> 69);
+WriteLn ((0 - (1 << 70)) >> 70);
+WriteLn ((0 - (1 << 70)) >> 71);
+WriteLn ((1 << 70) << 1);
+WriteLn ((1 << 70) >> 200);
+WriteLn ((0 - (1 << 70)) >> 200);
+```
+
+```console
+$ algc conformance/0242-shifts-at-the-machines-width.a24
+9223372036854775808
+18446744073709551616
+-9223372036854775808
+18446744073709551614
+-18446744073709551616
+13835058055282163712
+-1
+-1
+-1
+0
+0
+1
+-2
+-1
+-1
+1
+2
+-1
+-1
+2361183241434822606848
+0
+-1
+```
+
 ### 9.4 Logical operators
 
 **[EXP-009]**  `and` and `or` **short-circuit**. The right operand is evaluated
@@ -8373,6 +8569,72 @@ exit: 70
 reference**, and the capture outlives the call that created it. A function
 returning a nested one hands back something that keeps reading and writing the
 same variable.
+
+⚠️ **A CAPTURE IS THE FURTHEST BINDING A NESTED SUBPROGRAM HAS, NOT THE
+NEAREST, and reading it first is a silent wrong answer.** Its own parameters and
+its own locals are its own, however the enclosing frame spells them: a nested
+`Inner (Width : Integer)` declared in a body that also declares a `Width` reads
+**4** and not the outer string. An implementation holding captures in cells
+reaches for them by name, and the C back end asked the cells before its own
+locals — so such a parameter read the enclosing variable, and an assignment to
+such a local **wrote** it, leaving the enclosing frame changed by a subprogram
+that never mentioned it. Nothing was reported either way, in either direction.
+A name the nested subprogram does *not* declare is still the enclosing one, by
+reference, which is what this rule is about.
+
+    conformance  0244-a-nested-name-is-not-a-capture.a24
+
+##### conformance/0244-a-nested-name-is-not-a-capture.a24
+
+```algol24
+// FUN-009: a capture is the FURTHEST binding a nested subprogram has, not the
+// nearest.  Its own parameter and its own local of a captured name are its own,
+// and reading or writing one must not reach the enclosing frame's.
+
+procedure Outer ();
+begin
+    // Declared first, so the names below are captures by the time it runs.
+    procedure Inner (Width : Integer);
+    begin
+        var Scale := 10;
+
+        WriteLn ('inner reads:  ', Width, ' ', Scale);
+
+        // THE WRITE IS WHERE IT DID DAMAGE: this wrote the enclosing Scale.
+        Scale := Scale + 1;
+
+        WriteLn ('inner writes: ', Scale);
+    end
+
+    var Width := 'the outer width';
+    var Scale := 'the outer scale';
+
+    Inner (4);
+
+    WriteLn ('outer after:  ', Width, ' ', Scale);
+
+    // The capture itself is untouched: a name the nested subprogram does NOT
+    // declare is still the enclosing one, by reference [FUN-009].
+    procedure Bump ();
+    begin
+        Scale := Str (Scale) + ' bumped';
+    end
+
+    Bump ();
+
+    WriteLn ('captured:     ', Scale);
+end
+
+Outer ();
+```
+
+```console
+$ algc conformance/0244-a-nested-name-is-not-a-capture.a24
+inner reads:  4 10
+inner writes: 11
+outer after:  the outer width the outer scale
+captured:     the outer scale bumped
+```
 
 **A HANDLER's variable is one of those enclosing variables** [STM-017], and a
 nested subprogram may be declared inside a handler arm and capture it. Neither
@@ -10988,7 +11250,186 @@ calling it, never by the bare spelling. Where a class declares a method named
 after a built-in, the bare name is therefore the built-in.
 
 **A bare CALL is a different question** and is resolved by [MOD-017]: a visible
-top-level subprogram first, then a method of the receiver.
+top-level subprogram first, then a member of the receiver, then a **built-in**.
+The built-in is last for the reason it is last here, and it is the one place the
+two orders agree: nobody wrote it down in this program, so it is the only name
+either a field or a member may take over. So a class may declare a method named
+`Length` and call it — which is the only spelling that reaches such a method at
+all, since the bare read is a field read.
+
+⚠️ **THAT LAST STEP WAS THREE ANSWERS IN THREE PROCESSORS, and at the built-in's
+own argument count it was silent.** The tree walker answered the built-in, the
+machine answered the method, and the C back end answered whichever the COUNT
+suited — the built-in where it takes that many arguments and the method where it
+does not. So `Str (5)` inside a class declaring `Str` printed `5` two ways and
+`<5>` the third, with nothing to read the difference off.
+`conformance/0245`.
+
+**A UNIT NAME IS A VISIBLE NAME AND NO VISIBLE VARIABLE EITHER, so step 4
+outranks it too — and the dotted spelling is where that is felt.** `Bells.Length`
+inside a class with a field `Bells`, in a file that `uses bells`, is the field's
+`Length`: the qualifier [MOD-010] loses to the field exactly as a subprogram, a
+class and an enumeration's member do. A **local** of the name already won and a
+file-scope `var` of the name already won, in all three processors; the field
+alone did not, so a field named after a unit the file imports could be neither
+read nor called, and no spelling could reach it. The qualifier is untouched
+where the class declares no field of the name, which is what keeps the unit
+reachable from the classes that are not hiding it.
+`conformance/0243`.
+
+##### conformance/0243-a-field-beats-a-unit-name.a24
+
+```algol24
+uses 'modules/Bells';
+
+// CLS-019: a unit name is a visible NAME and no visible VARIABLE, so a FIELD of
+// the receiver outranks it -- the one kind of visible name that step 4 was never
+// told about.  A local of the name won and a file-scope var of the name won; the
+// field alone lost, so a field named after a unit the file uses could neither be
+// read nor called.
+
+class Tower;
+public:
+var Bells := nil;
+begin
+    constructor Init ();
+    begin
+        Bells := [1, 2, 3];
+    end
+
+    // Read as a value, where the unit answered
+    // `Undefined name 'Length' in unit 'Bells'.`
+    function Counted () : Integer;
+    begin
+        Exit Bells.Length;
+    end
+
+    // And CALLED, which is the same question one spelling along: the C back end
+    // called that one `not supported by the C back end yet`.
+    function Pushed () : Integer;
+    begin
+        Bells.Add (4);
+
+        Exit Bells.Length;
+    end
+end
+
+var T := Tower ();
+WriteLn (T.Counted ());
+WriteLn (T.Pushed ());
+
+// THE QUALIFIER IS UNTOUCHED WHERE NO FIELD HAS THE NAME, which is what keeps
+// the unit reachable: from a class that declares none,
+class Plain;
+public:
+var Other := nil;
+begin
+    constructor Init (); begin end
+
+    function Reach () : Integer;
+    begin
+        Exit Bells.Peal + Bells.Ring (1);
+    end
+end
+
+WriteLn (Plain ().Reach ());
+
+// and from outside any class at all.
+WriteLn (Bells.Peal);
+
+// AN INHERITED FIELD IS A FIELD OF THE RECEIVER [CLS-006], so it outranks the
+// unit from the subclass's own body.
+class Base;
+public:
+var Bells := nil;
+begin
+    constructor Init (); begin end
+end
+
+class Derived (Base);
+public:
+begin
+    constructor Init ();
+    begin
+        Bells := 'the parent''s field';
+    end
+
+    function Shown () : String;
+    begin
+        Exit Str (Bells);
+    end
+end
+
+WriteLn (Derived ().Shown ());
+```
+
+```console
+$ algc conformance/0243-a-field-beats-a-unit-name.a24
+3
+4
+104
+3
+the parent's field
+```
+
+##### conformance/0245-a-member-beats-a-builtin-at-a-call.a24
+
+```algol24
+// CLS-019: a bare call inside a class reaches a MEMBER of the receiver before a
+// built-in, which is the last step of the call's order as it is of the read's.
+// Three processors gave three answers here, and at the built-in's own argument
+// count the disagreement was silent.
+
+class Shown;
+public:
+var Items := nil;
+begin
+    constructor Init ();
+    begin
+        Items := [1, 2];
+    end
+
+    // Named after Str, at the BUILT-IN'S OWN COUNT -- the silent case.
+    function Str (V : Any) : String;
+    begin
+        Exit '<' + System.Str (V) + '>';
+    end
+
+    // And named after Length, at a count no built-in takes, which failed
+    // loudly instead: `Expected 1 arguments but got 0.`
+    function Length () : Integer;
+    begin
+        Exit 99;
+    end
+
+    function Report () : String;
+    begin
+        Exit Str (Length ());
+    end
+
+    // The qualifier still reaches the built-in from inside the class, which is
+    // what keeps a member from putting one out of reach [RT-027], [MOD-011].
+    function Counted () : Integer;
+    begin
+        Exit System.Length ('abcd');
+    end
+end
+
+WriteLn (Shown ().Report ());
+WriteLn (Shown ().Counted ());
+
+// And the built-in answers everywhere a member does not.
+WriteLn (Str (5));
+WriteLn (Length ('abcde'));
+```
+
+```console
+$ algc conformance/0245-a-member-beats-a-builtin-at-a-call.a24
+<99>
+4
+5
+5
+```
 
 **It is silent when it goes wrong, which is why the order is written down.** A
 field named after a built-in answered `<fn Pos>` from inside its own class and
@@ -12325,6 +12766,53 @@ processors refuse alike. Re-importing one file is not a clash with itself: a
 path already loaded answers an empty module node [MOD-003] and never reaches
 this.
 
+**A QUALIFIER FOLDS AGAINST THE UNIT'S OWN NAME, which is the same half of the
+rule read the other way round.** `ALPHA.Shared ()` against `unit Alpha;` is
+Alpha's `Shared`, and `system.Length ('abc')` is the built-in [MOD-011]: the
+registry answers a name, not a spelling. The C back end keyed its unit tables by
+the spelling each unit was DECLARED with and looked them up by the spelling the
+program WROTE, so a qualifier in any other case matched nothing — the arm that
+reports an undefined name in a unit was skipped, every arm that emits a call
+found no unit, and a correct qualified call was refused as
+`A call to 'ALPHA.Shared' is not supported by the C back end yet.` A diagnostic
+still quotes what the program wrote, so the unit is named in the written
+spelling and the lookup is the only thing that folds — the bytecode machine
+answered the declared one, which no case compared.
+`conformance/0249`.
+
+##### conformance/0249-a-unit-qualifier-folds.a24
+
+```algol24
+uses 'modules/Alpha';
+
+// MOD-018: a unit name folds wherever the language decides anything with it,
+// and a QUALIFIER is such a decision -- the unit registry answering by the name
+// the program wrote.  Every spelling below names 'Alpha'.
+WriteLn (Alpha.Shared ());
+WriteLn (alpha.Shared ());
+WriteLn (ALPHA.OnlyAlpha ());
+
+// The built-ins are a unit too [MOD-011], and its name is no exception.
+WriteLn (system.Length ('abc'));
+WriteLn (SYSTEM.Copy ('abcdef', 0, 3));
+
+// A name the unit has not got is reported against the spelling the program
+// wrote [SRC-011], whichever one that was.
+try WriteLn (ALPHA.Missing ()); except on E : String do WriteLn (E); end
+try WriteLn (alpha.Missing);    except on E : String do WriteLn (E); end
+```
+
+```console
+$ algc conformance/0249-a-unit-qualifier-folds.a24
+from Alpha
+from Alpha
+only in Alpha
+3
+abc
+Undefined name 'Missing' in unit 'ALPHA'.
+Undefined name 'Missing' in unit 'alpha'.
+```
+
 **What is NOT refused is a case-differing *reference*.** `uses alpha;` finding
 `Alpha.a24` is the lookup [MOD-002] describes, and it still succeeds or fails by
 the filesystem's rules. Folding that would mean the loader enumerating a
@@ -12583,6 +13071,41 @@ against a subprogram of that name in a unit the file cannot see warned about a
 program that is correct. A name the program declares as a type is left alone
 there: giving up a warning costs nothing, and a false one costs the reader's
 trust in the rest.
+
+⚠️ **THE DIAGNOSTIC IS WHAT A FILE GETS, AND NOT A REFUSAL — the C back end
+called this construct unsupported.** The arm that emits the sentence above
+asked whether a *subprogram* of the name was declared and visible, so a class
+reached only through another unit fell past every arm to
+`A call to 'Sapling' is not supported by the C back end yet.` — which describes
+a gap in the back end about something the back end implements perfectly well,
+and sends a reader to the wrong project. A name declared somewhere and visible
+nowhere here is this rule's own sentence, whatever kind declared it; the
+emitted program carries the stub and the `[WARN]` the fifth warning gives it,
+so the failure arrives when the line runs, as it does in the other two
+processors [DCL-007]. `conformance/0248`.
+
+##### conformance/0248-an-unimported-class-is-named-not-refused.a24
+
+```algol24
+uses 'modules/Mid';
+
+// MOD-009: 'uses' is not transitive, so a name Deep declares is not a name
+// here -- Mid imported it and this file imported Mid.  What the file gets is
+// the diagnostic naming the unit that exports it, from every processor: the C
+// back end answered `A call to 'Sapling' is not supported by the C back end
+// yet.`, calling an ordinary construction a gap in itself.
+WriteLn (MidName ());
+
+var Grown := Sapling (2);
+WriteLn (Grown.N);
+```
+
+```console
+$ algc conformance/0248-an-unimported-class-is-named-not-refused.a24
+from Mid
+Uncaught: Undefined variable 'Sapling'. Unit 'Deep' exports it; this file has no 'uses' for it.
+exit: 70
+```
 
     conformance  0236-a-class-is-visible-or-it-is-not.a24
 
@@ -16323,7 +16846,7 @@ version — able to narrate into the output of a program that had done nothing
 wrong. Standard output is flushed first [RT-030], so a warning never appears
 ahead of output already written.
 
-**Five warnings are raised.** The first: a call that will select among
+**Six warnings are raised.** The first: a call that will select among
 overloads **at run time** [FUN-013] says so.
 
 ```
@@ -16408,13 +16931,39 @@ arguments are **named** [FUN-016], and not for a name a **built-in** also
 answers, since a declaration takes over only the counts it declares and the
 built-in keeps the rest [RT-027]. A **gathering** parameter answers its fixed
 count and every greater one [FUN-005]. And nothing is said about a name the
-enclosing class declares as a member: whether a bare call there reaches the
-member or a visible top-level subprogram is decided by visibility [MOD-017],
-which is a per-file question this pass does not answer — so it declines to
-guess. A warning that does not fire costs nothing; a false one costs the
-reader's trust in the other three.
+enclosing class declares as a member: such a call may reach the member rather
+than any top-level declaration [MOD-017], and the table this warning counts
+against holds **top-level** names alone — so measuring one against the other
+compares a call with a declaration it was never going to reach. A warning that
+does not fire costs nothing; a false one costs the reader's trust in the other
+four.
 
-**The fifth: a name that cannot be reached from where it is written**, raised
+**The fifth: a bare call inside a class passes over a member of its name**,
+because a visible top-level subprogram is resolved first [MOD-017].
+
+```
+[WARN] spec/warning.a24:94: 'Jot' is a member of Diary, so the visible subprogram of that name is called instead.
+```
+
+**It reports the silent half of [MOD-017].** Where the subprogram is visible it
+wins **even at the same argument count**, so a unit that grows a `uses` changes
+which of two bodies its own methods reach — and neither declaration says so.
+One project met it twice in two days, each time by declaring a method whose name
+a unit it imported already used, and renamed the method both times.
+
+**A warning rather than a refusal**, for the reason the fourth gives: the
+program is well formed and the rule decides it, so refusing would forbid
+something the language permits. The remedy is to say which was meant —
+`this.Jot (…)` reaches the member, the unit's qualifier reaches the subprogram
+[MOD-010], and renaming either is the other way out.
+
+**Visibility is the whole of the guard**, which is what the fourth warning
+declines to measure and this one must: a subprogram the file cannot see does not
+enter the question at all, and reporting one would describe a call that is
+reaching the member perfectly well. A **local** or a parameter of the name takes
+the call ahead of both, so nothing is lost and nothing is said.
+
+**The sixth: a name that cannot be reached from where it is written**, raised
 while **emitting C**.
 
 ```

@@ -251,6 +251,20 @@ var
     /// [MOD-007]
     PublicSubprograms : Map := [:];
 
+    /// The types each unit's own `var` and `const` declarations were DEDUCED
+    /// from their initializers, by folded unit name, as a name-to-type map.
+    ///
+    /// A written type is recorded by MapType, which walks every unit, and so
+    /// crosses a `uses` already.  A deduced one is recorded while the
+    /// declaration is checked, in the scope the module's own arm opened, and
+    /// was lost with it -- so this is the record that carries it over, and it
+    /// is per unit for the reason PublicSubprograms is.
+    ///
+    /// # Satisfies
+    ///
+    /// [MOD-007], [MOD-009]
+    ExportedInferred : Map := [:];
+
     /// The folded names of the top-level subprograms VISIBLE in the file being
     /// checked -- its own, plus what a unit it imported exports.
     ///
@@ -759,6 +773,55 @@ begin
         Exit Found;
     end
 
+    /// Records the deduced types a module's top level declares and exports.
+    ///
+    /// Read while the module's own scope is still open, since that is where a
+    /// deduced type lives, and filtered by what the unit keeps `private`
+    /// [MOD-007] -- a name no importer can reach must not type an expression in
+    /// one.
+    procedure ClaimInferred (TheStmt : Any);
+    var
+        Hidden : Set;
+        Shown  : Map;
+
+    begin
+        Hidden := Set();
+        for var TheName in TheStmt.PrivateNames do
+            Hidden.Add (FoldCase (TheName));
+
+        Shown := Map();
+
+        for var Inner in TheStmt.Statements do
+            if ClassNameOf (Inner) = 'VarStmt' and Inner.TypeName = '' then
+            begin
+                var Named := Str (Inner.Name.Lexeme);
+                var Found := Lookup.Inferred.GetType (Named);
+
+                if Found <> '' and not Hidden.Contains (FoldCase (Named)) then
+                    Shown.Put (Named, Found);
+            end
+
+        ExportedInferred.Put (FoldCase (Str (TheStmt.UnitName)), Shown);
+    end
+
+    /// Hands a unit's deduced types to the file that imported it.
+    ///
+    /// Into whatever scope is open, which is what decides how far they reach:
+    /// the importing file's own level where it is the root, and the importing
+    /// MODULE's scope otherwise, so they go no further than that unit.
+    procedure AdoptInferred (Unit : String);
+    var
+        Theirs : Map;
+
+    begin
+        if not ExportedInferred.Contains (Unit) then Exit;
+
+        Theirs := ExportedInferred.Get (Unit) as Map;
+
+        for var Named in Theirs.Keys () do
+            Lookup.Inferred.SetType (Str (Named), Str (Theirs.Get (Named)));
+    end
+
     /// Whether a name's type in Lookup can only have come from a top-level
     /// subprogram this file cannot reach.
     ///
@@ -1065,7 +1128,15 @@ begin
 
         if Kind = 'ModuleStmt' then
         begin
-            if TheStmt.Statements = Nil then Exit;
+            // A RE-IMPORT is an empty module node -- the Parser loads a file
+            // once -- and the file importing it second must still be handed
+            // what the first import recorded.
+            if TheStmt.Statements = Nil then
+            begin
+                AdoptInferred (FoldCase (Str (TheStmt.UnitName)));
+
+                Exit;
+            end
 
             Lookup.BeginScope();
 
@@ -1086,7 +1157,21 @@ begin
 
             VisibleSubprograms := EnclosingVisible;
 
+            // CLAIMED BEFORE THE SCOPE CLOSES AND ADOPTED AFTER, which is the
+            // whole of carrying an inferred type across a 'uses'.  A type
+            // deduced from an initializer is recorded while the declaration is
+            // CHECKED, in the scope this arm opened -- so every one of a unit's
+            // was discarded here, and 'const Pi := 3.14159;' three files away
+            // made any arithmetic it was in untyped: `var B : Double := Pi * 2.0;`
+            // was refused as `Expected Double, found an untyped expression.`
+            // Adopting after the scope has closed is what keeps it
+            // non-transitive [MOD-009]: inside a module this lands in that
+            // module's own scope and goes no further.
+            ClaimInferred (TheStmt);
+
             Lookup.EndScope();
+
+            AdoptInferred (FoldCase (Str (TheStmt.UnitName)));
             Exit;
         end
 
@@ -1383,6 +1468,56 @@ begin
                     + ' argument(s), which no declaration of it takes.');
     end
 
+    /// Warns where a bare call inside a class reaches a visible top-level
+    /// subprogram and the class declares a member of that name.
+    ///
+    /// It reports a COST the way the others do: the program is well formed and
+    /// [MOD-017] decides it, so a refusal would forbid something the language
+    /// permits. What makes it worth saying is that the rule's sharp half is
+    /// SILENT -- a unit that grows a 'uses' changes which of two bodies its own
+    /// methods reach, at the same argument count, with nothing printed and
+    /// nothing in either file to read it off. A project met it twice in two
+    /// days and renamed the method both times.
+    ///
+    /// The question is visibility and this pass can now answer it:
+    /// VisibleSubprograms is replaced per file for exactly that reason, which
+    /// is what [ERR-010]'s fourth warning declined to guess at.
+    ///
+    /// A LOCAL or a parameter of the name takes the call ahead of both, so
+    /// nothing was lost and nothing is said.
+    ///
+    /// # Satisfies
+    ///
+    /// [ERR-010]
+    procedure WarnIfMemberPassedOver (TheExpr : Any);
+    var
+        Folded : String;
+        Owner  : String;
+        Key    : String;
+
+    begin
+        if Lookup.CurrentClassName = '' then Exit;
+        if ClassNameOf (TheExpr.Callee) <> 'VariableExpr' then Exit;
+
+        Folded := FoldCase (Str (TheExpr.Callee.Name.Lexeme));
+
+        if Lookup.InScope (Str (TheExpr.Callee.Name.Lexeme)) then Exit;
+        if not VisibleSubprograms.Contains (Folded) then Exit;
+
+        Owner := DeclaresMember (Str (Lookup.CurrentClassName), Folded);
+        if Owner = '' then Exit;
+
+        Key := 'member:' + Str (TheExpr.Paren.LineNumber) + ':' + Folded;
+        if Warned.Contains (Key) then Exit;
+        Warned.Add (Key);
+
+        Console.Warn (SourceCode.Named (Str (TheExpr.Paren.File)) + ':'
+                    + Str (TheExpr.Paren.LineNumber) + ': '''
+                    + Str (TheExpr.Callee.Name.Lexeme) + ''' is a member of '
+                    + Owner + ', so the visible subprogram of that name is '
+                    + 'called instead.');
+    end
+
     /// Warns where an operand of a truthiness operator is an Integer.
     ///
     /// 'and', 'or' and 'not' test truthiness and yield an operand [EXP-010];
@@ -1509,6 +1644,18 @@ begin
 
             if Written <> '' then Exit Written;
 
+            // A LOCAL WITH NO WRITTEN TYPE IS STILL A LOCAL, and the field walk
+            // below must not reach past it [CLS-019].  Its type lives in
+            // Inferred rather than in Lookup, so asking Lookup alone left
+            // `var Made := Thing ();` inside a method typed as the class's own
+            // `Made : String` -- assigning to it and using it took the local,
+            // and `Exit Made` alone was refused as `Expected Thing, found
+            // String.`  InScope rather than GetType, because the flat table
+            // holds a top-level declaration of the name, which a field does
+            // outrank.
+            if Lookup.Inferred.InScope (Str (TheExpr.Name.Lexeme)) then
+                Exit Lookup.Inferred.GetType (Str (TheExpr.Name.Lexeme));
+
             if Lookup.CurrentClassName <> '' then
             begin
                 var Owner := Str (Lookup.CurrentClassName);
@@ -1592,6 +1739,7 @@ begin
 
             WarnIfDynamic (TheExpr);
             WarnIfNoArity (TheExpr);
+            WarnIfMemberPassedOver (TheExpr);
 
             if ClassNameOf (TheExpr.Callee) = 'GetExpr' then
             begin
