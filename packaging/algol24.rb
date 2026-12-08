@@ -24,8 +24,8 @@
 class Algol24 < Formula
   desc "Retro-modern, gradually typed, self-hosting language, with its library"
   homepage "https://github.com/schildawg/algol24"
-  url "https://github.com/schildawg/algol24/archive/refs/tags/v0.5.6.tar.gz"
-  sha256 "ad1bc6984bfea5ce91bcb0ed012b8433f05698020d9b3f3aa43823791a51041b"
+  url "https://github.com/schildawg/algol24/archive/refs/tags/v0.5.7.tar.gz"
+  sha256 "91579cc6fbfb3673b9548f5a8fe938e7d78af925b0ed4e4779e00ca8306ff56f"
   license "MIT"
   head "https://github.com/schildawg/algol24.git", branch: "main"
 
@@ -43,7 +43,7 @@ class Algol24 < Formula
   end
 
   # ⚠️ PINNED to the same release algol24-vm.rb pins, and to a VERSION rather
-  # than a branch: the bundle is a pairing of two releases, and `algol24 0.5.6`
+  # than a branch: the bundle is a pairing of two releases, and `algol24 0.5.7`
   # carrying `algol24-library 0.3.1` says which.  The library's number is its
   # own and does not track this one -- it is a separate repository with its own
   # release events and its own defect record, where algc and algvm are two
