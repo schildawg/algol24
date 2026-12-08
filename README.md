@@ -154,8 +154,25 @@ reproduces it. `spec/HISTORY.md` holds how the language arrived.
 
 ## Status
 
-**v0.5.6.** The language is **stable, not closed**: it changes only on measured
+**v0.5.7.** The language is **stable, not closed**: it changes only on measured
 demand from a project using it, and the measurement goes in the proposal.
+
+v0.5.7 is **a name is asked at a scope, and a shift is a shift** — one new
+warning and nothing else in the language. Eight more reports from the voxel
+engine: a field named after a unit the file imports could be neither read nor
+called, where a local and a file-scope variable of that name already won; a
+nested subprogram read and wrote the enclosing frame's variable wherever the
+two shared a name, compiled, silently; a type deduced from an initializer did
+not cross a `uses`, so an expression of Doubles with a library's `Pi` in it was
+untyped three files away; a local declared without a type was typed as the
+field it shadows; and a bare call inside a class now reaches a member of the
+receiver before a built-in, where the three processors had given three answers.
+Shifting became a native shift where both operands fit a machine word, having
+cost a multiplication a bit: a world build measured 10.9 s to 7.1. The new
+warning says where a visible top-level subprogram has taken a bare call that a
+class's own member of that name looks like it should answer — the silent half
+of a rule that has now cost one project four renames. One of the eight reports
+was that rule working as written.
 
 v0.5.6 is **a nested name belongs to its body**, and nothing in the language
 changed. It is the other half of what 0.5.5 was about: a method calling

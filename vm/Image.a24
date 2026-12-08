@@ -41,7 +41,7 @@ const IMAGE_MAGIC := 'A24B';
 /// questions: the release says whether the BYTECODE is this machine's, and
 /// this says whether the WRAPPER around it is. A reader that could not tell
 /// them apart would report a format it cannot read as a stale program.
-const IMAGE_FORMAT := 1;
+const IMAGE_FORMAT := 2;
 
 /// One byte of padding, reserved and then written over.
 ///
@@ -354,6 +354,7 @@ begin
     ImagePutValue (Out, C.GlobalKeys);
     ImagePutValue (Out, C.LineStarts);
     ImagePutValue (Out, C.LineNumbers);
+    ImagePutValue (Out, C.LineFiles);
 
     ImagePutText (Out, C.SourceFile);
 end
@@ -577,6 +578,7 @@ begin
     Made.GlobalKeys  := ImageTakeValue () as List;
     Made.LineStarts  := ImageTakeValue () as List;
     Made.LineNumbers := ImageTakeValue () as List;
+    Made.LineFiles   := ImageTakeValue () as List;
 
     Made.SourceFile := ImageTakeText ();
 
@@ -773,8 +775,9 @@ begin
     var C := Chunk ();
 
     C.SourceFile := 'probe.a24';
-    C.MarkLine (12);
+    C.MarkLine (12, 'probe.a24');
     C.EmitConstant (42);
+    C.MarkLine (12, 'other.a24');
     C.Emit (0);
     C.GlobalSlot ('Total');
     C.QualifiedSlot ('alpha', 'Shared');
@@ -796,6 +799,13 @@ begin
     AssertEqual (42, Back.Constants[0] as Integer);
     AssertEqual ('probe.a24', Back.SourceFile);
     AssertEqual (12, Back.LineAt (0));
+
+    // THE FILE IS CARRIED PER ENTRY, and the second entry proves it is a row
+    // rather than the chunk's own name: one line, two files, which is the
+    // script chunk's own shape where every unit's statements meet.
+    AssertEqual ('probe.a24', Back.FileAt (0));
+    AssertEqual ('other.a24', Back.FileAt (Back.Count));
+
     AssertEqual ('Total', Str (Back.GlobalNames[0]));
     AssertEqual ('alpha:shared', Str (Back.GlobalKeys[1]));
 

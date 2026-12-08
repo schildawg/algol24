@@ -14,6 +14,139 @@ go stale.
 
 ---
 
+## v0.5.7 — a name is asked at a scope, and a shift is a shift
+
+The language gains **one warning** and nothing else. Eight more reports from
+`prism`, building a voxel world — nine defects behind them, one report that
+turned out to be the language working as written, and a shift that cost a
+multiplication a bit.
+
+**A field may be named after a unit the file imports.**
+
+```algol24
+uses grass;
+
+class Patch;
+public:
+var Grass := nil;              // named after the unit, which is ordinary
+begin
+    procedure Forget ();
+    begin
+        Grass.Free ();         // Undefined name 'Free' in unit 'grass'.
+    end
+end
+```
+
+A unit name is a visible **name** and no visible **variable**, so a field of
+the receiver outranks it exactly as it outranks a subprogram, a class or an
+enumeration's member [CLS-019]. The ranking was already inconsistent, which is
+what settles it: a **local** of the name won, a file-scope **var** of the name
+won, and the field alone did not — so such a field could be neither read nor
+called, by any spelling. An inherited field wins too, and the qualifier is
+untouched where the class declares no field of the name.
+
+**A nested subprogram's own parameters and locals are its own.**
+
+```algol24
+procedure Outer ();
+begin
+    procedure Inner (Width : Integer);
+    begin
+        WriteLn (Width);       // printed the OUTER Width, compiled
+    end
+
+    var Width := 'the outer width';
+
+    Inner (4);
+end
+```
+
+Compiled, a nested subprogram read — and **wrote** — the enclosing frame's
+variable wherever the two shared a name, so a parameter answered the wrong
+value and an assignment to its own local changed a variable it never
+mentioned. Nothing was reported either way. A capture is the furthest binding
+such a subprogram has, not the nearest [FUN-009].
+
+**A deduced type crosses a `uses`.**
+
+```algol24
+uses math;
+
+var Latitude : Double := Degrees * Pi / 180.0;
+```
+
+`math` declares `const Pi := 3.141592653589793;` with no written type, and a
+type deduced from an initializer was not carried out of the unit that declared
+it — so an expression of Doubles was *an untyped expression* three files away,
+and a written type refused it [VAR-003]. Assigning the same expression to an
+inferred local was accepted, which is how a program carries this for months
+without meeting it. A deduced type is now handed to each importer, filtered by
+what the unit keeps `private` and no more transitive than any other name.
+
+**A local declared without a type is a local, not a field of its name.** A
+`var Made := Thing ();` inside a method of a class with a `Made : String`
+resolved to the local everywhere a program could tell — and `Exit Made` alone
+was refused as `Expected Thing, found String.`, that being the one place a type
+is compared.
+
+**A bare call reaches a member of the receiver before a built-in**, which is
+where a read already reached a field [CLS-019]. So a class may declare a method
+named `Length` and call it, that being the only spelling such a method has.
+The three processors gave three answers here, and at the built-in's own
+argument count the disagreement was silent.
+
+**Shifts are no longer a multiplication a bit.** `V >> 47` built two to the
+forty-seventh by multiplying, forty-seven times, each asking first whether its
+operand overloads `*`. A program packing fields into one Integer does nothing
+else, and `prism`'s octree reads every node that way: their world build goes
+from 10.9 s to 7.1, and a shift-bound loop here is seven times quicker. Every
+answer is what the arithmetic gave — a left shift still **grows** past the
+machine's width, a right shift past it still leaves the leading run, and an
+unbounded Integer keeps the old path.
+
+**Three diagnostics stopped being wrong about whose fault it was.** A name
+declared in a unit reached only through others was `A call to 'Leaf' is not
+supported by the C back end yet.` — a gap in the back end, reported about
+something it implements perfectly well; it now answers [MOD-009]'s own
+sentence, naming the unit that exports it. A qualifier written in another case
+than its unit's declaration was refused the same way, `system.Length ('abc')`
+with it, where both other processors answer: a unit name folds like any other
+identifier [MOD-018]. And a runtime error in the file a program started from
+named an imported unit's file instead, on the machine, because one file per
+chunk is true of a subprogram's body and false of the script.
+
+**The new warning is [ERR-010]'s sixth**, and it reports the silent half of
+[MOD-017]:
+
+```
+[WARN] diary.a24:94: 'Jot' is a member of Diary, so the visible subprogram of that name is called instead.
+```
+
+Where a top-level subprogram is visible, a bare call inside a class reaches it
+rather than the class's own member of that name — **even at the same argument
+count**, with nothing in either declaration to say so. A unit that grows a
+`uses` can change which body its own methods reach. `prism` met that twice in
+two days and renamed the method both times; it is now said where it is
+incurred. On its first run it found a method in this compiler's own sources
+that had been dead for releases, shadowed by an identical one an import
+exported.
+
+**One report was not a defect.** A method named `Round`, called from inside its
+class, reached `algol24-library`'s top-level `Round` instead — which is
+[MOD-017] exactly as written, and the warning above is what the language had
+to say about it rather than a repair. Its *title* named a real divergence all
+the same, which is the one above about built-ins.
+
+Also: appending nothing to an empty `Buffer` no longer adds zero to a null
+pointer, which is undefined in C and which a sanitizer build stops on.
+
+An image written by an earlier release is refused by this one, and the image
+**format** changed as well — a chunk now records a file per line-table entry,
+which is what lets a diagnostic name the right one. Re-emit with
+`algvm --emit`.
+
+---
+
 ## v0.5.6 — a nested name belongs to its body
 
 Nothing in the language changed. One defect `prism` reported while building its

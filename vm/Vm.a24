@@ -4704,8 +4704,15 @@ begin
                     // pays nothing for this until something fails.  IP points
                     // past the instruction that raised, so the lookup is one
                     // byte back.
-                    SITE_FILE := Str (Running.SourceFile);
+                    // THE FILE COMES FROM THE SAME TABLE AS THE LINE, because
+                    // the script chunk holds every unit's top-level statements
+                    // and the chunk's own name answers for the first of them
+                    // alone.  It is the fallback for a chunk whose table says
+                    // nothing, which is where the name still belongs.
+                    SITE_FILE := Running.FileAt (IP - 1);
                     SITE_LINE := Running.LineAt (IP - 1);
+
+                    if SITE_FILE = '' then SITE_FILE := Str (Running.SourceFile);
 
                     raise e;
                 end

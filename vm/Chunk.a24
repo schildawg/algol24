@@ -53,11 +53,12 @@ var
     /// keyed by spelling alone could hold only one of them.
     GlobalKeys : List;
 
-    /// Where the line changes, as code offsets, parallel to LineNumbers.
+    /// Where the line or the file changes, as code offsets, parallel to
+    /// LineNumbers and LineFiles.
     ///
     /// SPARSE, and that is the whole design: an entry is appended only where
-    /// the line a statement begins on differs from the last one recorded, so
-    /// this costs one pair per statement rather than clox's one line per BYTE
+    /// the place a statement begins differs from the last one recorded, so
+    /// this costs one row per statement rather than clox's one line per BYTE
     /// of code.  A lookup is a search, which is affordable because the only
     /// caller is a raise -- nothing reads this on the happy path, so the table
     /// costs memory and no time at all.
@@ -66,10 +67,19 @@ var
     /// The line at each of those offsets, parallel to LineStarts.
     LineNumbers : List;
 
-    /// The file the code was emitted from, as a diagnostic prints it.
+    /// The file at each of those offsets, parallel to LineStarts.
     ///
-    /// One per chunk rather than one per entry: a chunk is emitted from one
-    /// file, since a subprogram's body is a chunk of its own.
+    /// One per ENTRY, because the SCRIPT chunk is emitted from as many files as
+    /// the program has units: every unit's top-level statements go into it.
+    /// One per chunk was right for a subprogram's body and wrong for that one,
+    /// so every statement of the file the program started from reported
+    /// whichever unit was hoisted first -- the line correct, the file somebody
+    /// else's.  An entry is written where either changes, since two files can
+    /// hold a statement on the same line.
+    LineFiles   : List;
+
+    /// The file the chunk's FIRST statement came from, as a diagnostic prints
+    /// it where the table has nothing to say.
     SourceFile  : String := '';
 
 begin
@@ -78,6 +88,7 @@ begin
     begin
         this.LineStarts  := List ();
         this.LineNumbers := List ();
+        this.LineFiles   := List ();
 
         this.Code      := Buffer (CHUNK_ROOM);
         this.Count     := 0;
@@ -250,22 +261,29 @@ begin
         Exit A = B;
     end
 
-    /// Appends an instruction that takes no operand.
-    /// Records that the code from here on comes from this line, if it differs
-    /// from what was recorded last.
+    /// Records that the code from here on comes from this line of this file, if
+    /// either differs from what was recorded last.
     ///
-    /// Called by the emitter once per statement.  A line equal to the last
-    /// recorded one appends nothing, which is what keeps the table one entry
-    /// per statement rather than one per instruction.
-    procedure MarkLine (Line : Integer);
+    /// Called by the emitter once per statement.  A line and file equal to the
+    /// last recorded pair append nothing, which is what keeps the table one
+    /// entry per statement rather than one per instruction -- and asking about
+    /// both is what lets the script chunk hold every unit's statements, since
+    /// two files may each have one on the same line.
+    procedure MarkLine (Line : Integer, File : String);
     begin
         if Line <= 0 then Exit;
 
         if LineNumbers.Length > 0 then
-            if (LineNumbers[LineNumbers.Length - 1] as Integer) = Line then Exit;
+        begin
+            var Last := LineNumbers.Length - 1;
+
+            if (LineNumbers[Last] as Integer) = Line
+                    and Str (LineFiles[Last]) = File then Exit;
+        end
 
         LineStarts.Add (Count);
         LineNumbers.Add (Line);
+        LineFiles.Add (File);
     end
 
     /// Gets the line the code at an offset came from, or 0 where nothing was
@@ -283,6 +301,21 @@ begin
         Exit 0;
     end
 
+    /// Gets the file the code at an offset came from, or '' where nothing was
+    /// recorded.
+    ///
+    /// LineAt's own walk over the same table, so the line and the file a
+    /// diagnostic prints cannot come from different rows.
+    function FileAt (Offset : Integer) : String;
+    begin
+        for var I := LineStarts.Length - 1; I >= 0; I := I - 1 do
+            if (LineStarts[I] as Integer) <= Offset then
+                Exit Str (LineFiles[I]);
+
+        Exit '';
+    end
+
+    /// Appends an instruction that takes no operand.
     procedure Emit (Op : Integer);
     begin
         this.Write (Op);

@@ -771,6 +771,19 @@ var
     /// prefer a method for `B` on its way to `F`.
     MemberIsCallee : Boolean := False;
 
+    /// Whether the bare name being evaluated is a CALL's callee.
+    ///
+    /// A built-in comes LAST for a call exactly as it does for a read, and a
+    /// bare call asks for a MEMBER where a bare read asks for a field
+    /// [CLS-019], [CLS-007] -- so a method named after a built-in is reached by
+    /// calling it, which is the only spelling that can reach it at all.  This
+    /// interpreter answered the built-in and the machine answered the method,
+    /// with nothing between them: no case covered it, and at the built-in's own
+    /// argument count the disagreement was silent.
+    ///
+    /// Read and cleared where it is used, as MemberIsCallee is.
+    BareIsCallee : Boolean := False;
+
 begin
     /// Makes an interpreter with the built-ins defined and a program scope
     /// inside them.
@@ -1371,14 +1384,30 @@ begin
     /// [CLS-019]
     function VisitVariableExpr (TheExpr : VariableExpr);
     var
-        Found : Any;
+        Found  : Any;
+        Called : Boolean;
 
     begin
+        Called       := BareIsCallee;
+        BareIsCallee := False;
+
         try
             Found := LookupVariable (TheExpr.Name, TheExpr);
         except
             on e : String do Exit ThisField (TheExpr.Name, e);
         end
+
+        // A CALL of a built-in's name reaches a MEMBER of the receiver first,
+        // where a read reaches a field [CLS-007] -- so a method of that name is
+        // reachable at all.  Only a Native is passed over here: a visible
+        // top-level subprogram takes a bare call ahead of a member and keeps it
+        // [MOD-017], and that is the one thing a built-in is not.
+        if Found is Native and Called then
+            try
+                Exit ReceiverMember (TheExpr.Name);
+            except
+                on e : String do Exit Found;
+            end
 
         // A BUILT-IN is reached past the same way a subprogram, a class and an
         // enumeration's member are: none of the four is a visible VARIABLE, so
@@ -1402,8 +1431,8 @@ begin
     ///
     /// GetField rather than Get, because a bare name read without parentheses is
     /// a field read [CLS-007]: a method of that name is reached by 'this.M' or by
-    /// a call, never by the bare spelling, and both other processors answer the
-    /// BUILT-IN where a class declares a method of its name.
+    /// a call, never by the bare spelling.  The CALL is ReceiverMember, and
+    /// keeping the two apart is the whole of the difference.
     ///
     /// Separate from ThisField because the two want different answers when it
     /// fails: a name nothing declares must report the ORIGINAL
@@ -1417,6 +1446,25 @@ begin
         Obj := Env.Get (Token (TOKEN_THIS, 'this', Nil, Name.LineNumber));
 
         Exit Obj.GetField (Name);
+    end
+
+    /// Reads a bare name as a MEMBER of the receiver, for a call.
+    ///
+    /// A method or a field, where ReceiverField is the field alone: a bare call
+    /// reaches a member of the receiver before a built-in, so a class may
+    /// declare a method named after one and call it [CLS-019], [RT-027].
+    ///
+    /// # Satisfies
+    ///
+    /// [CLS-007]
+    function ReceiverMember (Name : Token) : Any;
+    var
+        Obj : Any;
+
+    begin
+        Obj := Env.Get (Token (TOKEN_THIS, 'this', Nil, Name.LineNumber));
+
+        Exit Obj.Get (Name);
     end
 
     /// Reads a bare name as a member of the receiver, for an implicit 'this'.
@@ -1765,10 +1813,12 @@ begin
         // A member read as a CALLEE prefers a method of the name, which is
         // what the field above records.
         MemberIsCallee := TheExpr.Callee is GetExpr;
+        BareIsCallee   := TheExpr.Callee is VariableExpr;
 
         Callee := Evaluate (TheExpr.Callee);
 
         MemberIsCallee := False;
+        BareIsCallee   := False;
 
         Arguments := List();
         for var Argument in TheExpr.Arguments do

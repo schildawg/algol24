@@ -483,6 +483,22 @@ var
     /// defined answer and this is where it comes from.
     UnitExports  : Map;
 
+    /// The spelling each unit was DECLARED with, by its folded name.
+    ///
+    /// A unit name folds like any other identifier wherever the language
+    /// decides anything with it [MOD-018], [SRC-011] -- and every unit-keyed
+    /// table here is keyed by the declaration's own spelling, while a qualifier
+    /// arrives spelled as the program wrote it.  So `Ball.Length` against
+    /// `unit ball;` matched nothing: the arm that reports an undefined name in
+    /// a unit was skipped, the arms that emit a call found no unit, and a
+    /// correct construct was refused as unsupported.  `System` is seeded,
+    /// because `system.Length ('abc')` is the same built-in [MOD-011].
+    ///
+    /// # Satisfies
+    ///
+    /// [MOD-018]
+    UnitCanonical : Map;
+
     /// Every top-level name each unit declares, private ones included -- what
     /// UnitExports is before 'private' is taken out of it.
     ///
@@ -622,6 +638,8 @@ begin
         this.VisibleObjects := Set();
         this.TopLevel := Set();
         this.UnitExports := Map();
+        this.UnitCanonical := Map();
+        this.UnitCanonical.Put ('system', 'System');
         this.UnitAll := Map();
         this.ShadowNames := Set();
         this.Warned := Set();
@@ -1284,6 +1302,7 @@ begin
                 Exported.Remove (Str (Hidden[I]));
 
             UnitExports.Put (Str (TheUnit.Name), Exported);
+            UnitCanonical.Put (FoldCase (Str (TheUnit.Name)), Str (TheUnit.Name));
         end
 
         var ExportedBy := Map();
@@ -2150,12 +2169,23 @@ begin
     /// A captured variable is a HEAP CELL, not a copy.  Counter () hands back a
     /// Bump that keeps incrementing the same Count, and a second Counter () gets
     /// its own -- so the capture has to outlive the call AND be shared with it.
+    ///
+    /// A name this frame declares is not a capture, and asking the capture
+    /// first was a SILENT WRONG ANSWER rather than a refusal.  A nested
+    /// subprogram inherits a cell per binding of the body that declares it, so
+    /// its own parameter or local of one of those names read -- and WROTE --
+    /// the enclosing frame's cell: `Inner (4)` printed the outer `Width`, and
+    /// an assignment to its own local corrupted the outer `Scale` as well.
+    /// Both other processors answer the parameter, which is what plain lexical
+    /// scope says: the nearest binding wins, and a capture is the furthest one
+    /// in this frame.  `prism`'s P-20.
     function Read (Name : String) : String;
     begin
+        if Boxed.Contains (Name)  then Exit '(*' + Cell (Name) + ')';
+        if Locals.Contains (Name) then Exit Guarded (Name, VariableName (Name));
+
         if Captured.Contains (Name) then
             Exit '(*cells[' + Str (Captured.Get (Name)) + '])';
-
-        if Boxed.Contains (Name) then Exit '(*' + Cell (Name) + ')';
 
         Exit Guarded (Name, VariableName (Name));
     end
@@ -4779,15 +4809,6 @@ begin
         Exit Result;
     end
 
-    /// Whether any argument at a call site named the parameter it fills.
-    function AnyNamed (Names : List) : Boolean;
-    begin
-        for var Name in Names do
-            if Str (Name) <> '' then Exit True;
-
-        Exit False;
-    end
-
     /// Builds the array of parameter names a named call passes.
     function NameArray (Names : List) : String;
     var
@@ -4983,13 +5004,31 @@ begin
         Exit '';
     end
 
-    /// Emits a call reaching through a unit qualifier.
-    function UnitCall (Unit : String, Name : String, Arguments : List, Joined : String,
-                       Names : List) : String;
+    /// The spelling a unit was declared with, for a qualifier the program wrote
+    /// in some other case.
+    ///
+    /// Asked of every lookup and of NO diagnostic: a message echoes what the
+    /// program wrote, which is what `Spelled` does for an ordinary name.
+    function UnitSpelled (Unit : String) : String;
     begin
+        if UnitCanonical.Contains (FoldCase (Unit)) then
+            Exit Str (UnitCanonical.Get (FoldCase (Unit)));
+
+        Exit Str (Unit);
+    end
+
+    /// Emits a call reaching through a unit qualifier.
+    function UnitCall (Written : String, Name : String, Arguments : List, Joined : String,
+                       Names : List) : String;
+    var
+        Unit : String;
+
+    begin
+        Unit := UnitSpelled (Written);
+
         if UnitExports.Contains (Unit) and not (UnitExports.Get (Unit) as Set).Contains (Name) then
             Exit '(alg_error(' + QuoteC ('Undefined name ''' + Name + ''' in unit '''
-                                       + Unit + '''.') + '), alg_nil())';
+                                       + Written + '''.') + '), alg_nil())';
 
         if Unit = 'System' then
         begin
@@ -5004,7 +5043,7 @@ begin
             var TheConstructor := ConstructorFor (Name, Arguments, Joined);
             if TheConstructor <> '' then Exit TheConstructor;
 
-            Unsupported ('A call to ''' + Unit + '.' + Name + '''');
+            Unsupported ('A call to ''' + Written + '.' + Name + '''');
         end
 
         var Saved := Renames;
@@ -5025,7 +5064,7 @@ begin
 
         if Built <> '' then Exit Built;
 
-        Unsupported ('A call to ''' + Unit + '.' + Name + '''');
+        Unsupported ('A call to ''' + Written + '.' + Name + '''');
         Exit '';
     end
 
@@ -5192,19 +5231,31 @@ begin
             Exit '(alg_error(' + QuoteC ('A built-in has no named parameters.')
                + '), alg_nil())';
 
-        if not Shadowed then
+        // A MEMBER OF THE RECEIVER COMES BEFORE A BUILT-IN, exactly as a field
+        // does for a bare read [CLS-019]: a built-in is the only name in the
+        // order nobody wrote down in this program, so it is the only one a
+        // member may take over.  Without this the answer depended on the
+        // COUNT -- a method of a built-in's name answered a call the built-in
+        // does not take and lost one it does, silently, where the machine
+        // answered the method either way.  The arm that emits the invoke is
+        // below, past the arms a declaration of the name answers.
+        var Member := CurrentClass <> '' and not VisibleSubprogram (Name)
+                                        and (VisibleMethods.Contains (FoldCase (Name))
+                                          or VisibleFields.Contains (FoldCase (Name)));
+
+        if not Shadowed and not Member then
         begin
             var Joining := JoiningBuiltin (Name, Arguments);
             if Joining <> '' then Exit Joining;
         end
 
-        if not Shadowed then
+        if not Shadowed and not Member then
         begin
             var TheBuiltin := Builtin (Name, Arguments.Length);
             if TheBuiltin <> '' then Exit TheBuiltin + '(' + Joined + ')';
         end
 
-        if not Shadowed then
+        if not Shadowed and not Member then
         begin
             var TheConstructor := ConstructorFor (Name, Arguments, Joined);
             if TheConstructor <> '' then Exit TheConstructor;
@@ -5213,7 +5264,7 @@ begin
         // Neither the declarations nor the built-in take this count, and a name
         // they share behaves as one overload set -- so the failure belongs to
         // the set rather than to whichever candidate was reached first.
-        if Declared.Contains (Name) and not Shadowed
+        if Declared.Contains (Name) and not Shadowed and not Member
                                     and BuiltinCounts (Name).Length > 0 then
             Exit '(alg_error(' + QuoteC ('No matching signature for ' + Name + '.')
                + '), alg_nil())';
@@ -5251,12 +5302,19 @@ begin
         // only call path either has.  Asked of the same implicit `this`, so
         // alg_invoke decides between a method and a field of one name rather
         // than this emitter choosing [CLS-007].
-        if CurrentClass <> '' and not VisibleSubprogram (Name)
-                              and (VisibleMethods.Contains (FoldCase (Name))
-                                or VisibleFields.Contains (FoldCase (Name))) then
+        if Member then
             Exit Invoking (ThisRef (), Name, Arguments, TheExpr.ArgumentNames);
 
-        if Declared.Contains (Name) and not ShadowNames.Contains (Name) then
+        // DECLARED SOMEWHERE AND VISIBLE NOWHERE HERE is a name this file
+        // cannot reach, whatever KIND declared it, so it answers [MOD-009]'s
+        // own diagnostic.  Only a subprogram was asked about: a CLASS reached
+        // only through another unit fell past every arm to
+        // `A call to 'Leaf' is not supported by the C back end yet.`, calling a
+        // perfectly ordinary construct unsupported where both other processors
+        // name the unit that exports it and say there is no 'uses' for it.
+        if (Declared.Contains (Name) or Classes.Contains (FoldCase (Name))
+                                     or Objects.Contains (FoldCase (Name)))
+                and not ShadowNames.Contains (Name) then
             Exit Missing (Name, TheExpr.Callee.Name);
 
         if Declared.Contains (Name) and IsOverloadSet (Name) then
@@ -5582,13 +5640,18 @@ begin
     end
 
     /// Emits a name read through a unit qualifier.
-    function UnitValue (Unit : String, Name : String) : String;
+    function UnitValue (Written : String, Name : String) : String;
+    var
+        Unit : String;
+
     begin
+        Unit := UnitSpelled (Written);
+
         if UnitExports.Contains (Unit) and not (UnitExports.Get (Unit) as Set).Contains (Name) then
             Exit '(alg_error(' + QuoteC ('Undefined name ''' + Name + ''' in unit '''
-                                       + Unit + '''.') + '), alg_nil())';
+                                       + Written + '''.') + '), alg_nil())';
 
-        if Unit = 'System' then Unsupported ('''' + Unit + '.' + Name + ''' as a value');
+        if Unit = 'System' then Unsupported ('''' + Written + '.' + Name + ''' as a value');
 
         var Saved := Renames;
         Renames := RenamesOf (Unit, Name);
@@ -5609,7 +5672,7 @@ begin
 
         if Built <> '' then Exit Built;
 
-        Unsupported ('''' + Unit + '.' + Name + ''' as a value');
+        Unsupported ('''' + Written + '.' + Name + ''' as a value');
         Exit '';
     end
 
@@ -5638,17 +5701,18 @@ begin
         if TheExpr.Unit <> '' then
         begin
             var Written := Evaluate (TheExpr.Value);
-            var Unit := Str (TheExpr.Unit);
+            var Spelt := Str (TheExpr.Unit);
+            var Unit := UnitSpelled (Spelt);
             var Name := Str (TheExpr.Name.Lexeme);
 
             if UnitExports.Contains (Unit) and not (UnitExports.Get (Unit) as Set).Contains (Name) then
                 Exit '(alg_error(' + QuoteC ('Undefined name ''' + Name + ''' in unit '''
-                                           + Unit + '''.') + '), alg_nil())';
+                                           + Spelt + '''.') + '), alg_nil())';
 
             if Unit <> 'System' and Globals.Contains (Name) then
                 Exit Guarded (Name, '(' + VariableName (Name) + ' = ' + Written + ')');
 
-            Unsupported ('An assignment to ''' + Unit + '.' + Name + '''');
+            Unsupported ('An assignment to ''' + Spelt + '.' + Name + '''');
         end
 
         var Obj   := Evaluate (TheExpr.Obj);

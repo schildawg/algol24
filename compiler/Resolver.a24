@@ -114,6 +114,30 @@ var
    /// the name.  Eighteen of algc's units are exactly that shape.
    Dottable : Set;
 
+   /// Each class's own field names, folded, by the class's folded name.
+   ///
+   /// Filled by a pre-pass for the reason Dottable is: a method may read a
+   /// field of a class declared below it, and the chain's parent may be
+   /// declared anywhere at all.
+   ///
+   /// A name TWO classes carry [MOD-016] is dropped rather than merged, which
+   /// is the direction this can be wrong in safely.  The only caller turns a
+   /// unit qualifier into a field read, so claiming a field a class has not got
+   /// would send a correct qualified name to a name that does not exist; losing
+   /// an entry only leaves the qualifier meaning what it means today.
+   ClassFields : Map;
+
+   /// Each class's parent, folded to folded, so the chain can be walked.
+   ///
+   /// A field of an ANCESTOR is a field of the receiver [CLS-019] -- an
+   /// instance carries every inherited field [CLS-006] -- so the question
+   /// CurrentFields answers is about the whole chain and not one declaration.
+   ClassParents : Map;
+
+   /// The fields of the class whose body is being resolved, its chain's
+   /// included, folded.  Empty outside a class.
+   CurrentFields : Set;
+
    /// The extensions visible in the file being resolved, each mapped to the
    /// unit that declared it -- '' for this file's own.
    ///
@@ -172,6 +196,9 @@ begin
         this.Units := Set();
         this.Units.Add ('system');
         this.Dottable := Set();
+        this.ClassFields := Map();
+        this.ClassParents := Map();
+        this.CurrentFields := Set();
         this.Extensions := Map();
         this.Exported := Map();
     end
@@ -265,6 +292,8 @@ begin
     /// qualifying its own unit of that name.  That direction is the safe one: it
     /// only ever declines to qualify, and never changes what a name already
     /// meant.
+    /// It fills ClassFields and ClassParents on the same walk, which want a
+    /// pre-pass for the same reason and reach the same statements.
     procedure CollectDottable (Statements : List);
     begin
         for var TheStmt in Statements do
@@ -278,9 +307,73 @@ begin
                 for var TheName in TheStmt.Names do
                     Dottable.Add (FoldCase (TheName.Lexeme));
 
+            if TheStmt is ClassStmt or TheStmt is ObjectStmt then ClaimFields (TheStmt);
+
             if TheStmt is ModuleStmt and TheStmt.Statements <> Nil then
                 CollectDottable (TheStmt.Statements);
         end
+    end
+
+    /// Records one class's own field names and its parent.
+    ///
+    /// A singleton goes through here too, since its methods read its fields by
+    /// the same bare spelling.
+    procedure ClaimFields (TheStmt : Any);
+    var
+        Folded : String;
+        Own    : Set;
+
+    begin
+        Folded := FoldCase (TheStmt.Name.Lexeme);
+
+        // A SECOND class of the name leaves NEITHER with fields, because
+        // nothing here can tell which of them a method belongs to -- see
+        // ClassFields for why that is the safe direction to be wrong in.
+        if ClassFields.Contains (Folded) then
+        begin
+            ClassFields.Put (Folded, Set ());
+            ClassParents.Put (Folded, '');
+
+            Exit;
+        end
+
+        Own := Set ();
+        for var Field in TheStmt.Fields do Own.Add (FoldCase (Field.Name.Lexeme));
+
+        ClassFields.Put (Folded, Own);
+
+        if TheStmt.Superclass = Nil then ClassParents.Put (Folded, '');
+        else ClassParents.Put (Folded, FoldCase (TheStmt.Superclass.Name.Lexeme));
+    end
+
+    /// Every field a class carries, its ancestors' included, folded.
+    ///
+    /// The walk is bounded by the classes it has already seen rather than by a
+    /// depth, so a cycle somebody wrote stops rather than hanging -- the
+    /// refusal for that belongs to VisitClassStmt and runs afterwards.
+    function FieldsOfChain (Name : String) : Set;
+    var
+        Gathered : Set;
+        Seen     : Set;
+        Folded   : String;
+
+    begin
+        Gathered := Set ();
+        Seen     := Set ();
+        Folded   := FoldCase (Name);
+
+        while Folded <> '' and not Seen.Contains (Folded) do
+        begin
+            Seen.Add (Folded);
+
+            if ClassFields.Contains (Folded) then
+                for var Each in (ClassFields.Get (Folded) as Set) do Gathered.Add (Str (Each));
+
+            if not ClassParents.Contains (Folded) then Folded := '';
+            else Folded := Str (ClassParents.Get (Folded));
+        end
+
+        Exit Gathered;
     end
 
     /// Whether the left of a dot names a unit rather than a value.
@@ -290,19 +383,33 @@ begin
     ///
     ///   1. a local or a parameter, which shadows everything;
     ///   2. a top-level name that can answer a dot (Dottable);
-    ///   3. a unit.
+    ///   3. a field of the receiver, inside a class;
+    ///   4. a unit.
     ///
     /// So a variable named Console shadows the unit Console exactly as it
     /// shadows anything else, and the Parser could not have decided this: 'A.B'
     /// is the same three tokens either way, and only scope tells them apart.
+    ///
+    /// Step 3 is [CLS-019]'s own step 4 asked of a dotted head.  A unit name is
+    /// a visible NAME and no visible VARIABLE, so a field outranks it exactly
+    /// as it outranks a subprogram, a class or an enumeration's member -- and
+    /// the three kinds already lost it by sitting in Dottable or by not being
+    /// units at all.  Without it a local of the name won, a file-scope var of
+    /// the name won, and a FIELD alone did not: `prism`'s P-14 and P-21, where
+    /// a field named after a used unit could not be read or called at all.
+    ///
+    /// # Satisfies
+    ///
+    /// [CLS-019]
     function IsUnitQualifier (Obj : Any) : Boolean;
     begin
         if not (Obj is VariableExpr) then Exit False;
 
         var Name := Str (Obj.Name.Lexeme);
 
-        if not Units.Contains (FoldCase (Name))  then Exit False;
-        if Dottable.Contains (FoldCase (Name))   then Exit False;
+        if not Units.Contains (FoldCase (Name))     then Exit False;
+        if Dottable.Contains (FoldCase (Name))      then Exit False;
+        if CurrentFields.Contains (FoldCase (Name)) then Exit False;
 
         for var I := Scopes.Length - 1; I >= 0; I := I - 1 do
             if Scopes[I].Contains (FoldCase (Name)) then Exit False;
@@ -333,11 +440,17 @@ begin
     /// [CLS-013]
     procedure VisitClassStmt (Stmt : ClassStmt);
     var
-        EnclosingClass : ClassType;
+        EnclosingClass  : ClassType;
+        EnclosingFields : Set;
 
     begin
         EnclosingClass := CurrentClass;
         CurrentClass := CLASS_CLASS;
+
+        // SAVED AND REPLACED, because a class may be declared inside another
+        // class's method and its own fields are what its own body reads.
+        EnclosingFields := CurrentFields;
+        CurrentFields := FieldsOfChain (Str (Stmt.Name.Lexeme));
 
         Declare (Stmt.Name);
         Define (Stmt.Name);
@@ -376,7 +489,8 @@ begin
 
         if Stmt.Superclass <> Nil then EndScope();
 
-        CurrentClass := EnclosingClass;
+        CurrentClass  := EnclosingClass;
+        CurrentFields := EnclosingFields;
     end
 
     /// Resolves an object, which is a class in every respect the resolver cares

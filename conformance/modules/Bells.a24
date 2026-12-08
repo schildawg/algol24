@@ -1,0 +1,14 @@
+// A fixture for chapter 15, not a conformance case.
+//
+// A unit whose name a class in the importing file also uses for a FIELD, so a
+// dotted name could mean either [CLS-019].  It exports a const and a
+// subprogram, which is what a qualifier reaching it can be seen to answer.
+
+unit Bells;
+
+const Peal := 3;
+
+function Ring (N : Integer) : Integer;
+begin
+    Exit N + 100;
+end

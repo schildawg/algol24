@@ -418,6 +418,32 @@ else
 fi
 echo
 
+echo "9b. P-14 -- a located diagnostic names the wrong file on the machine"
+# ⚠️ NEITHER CORPUS CAN HOLD THIS, which is why it lives here.  conform.sh and
+# vm/conform.sh both DROP the `at file:line` line, deliberately: the three
+# processors are meant to differ about carrying a location at all [ERR-003], so
+# comparing it there would read agreement as divergence.  So the only gate for
+# WHICH file a location names is a three-way comparison, and this is it.
+#
+# The machine kept one file per chunk, set by the first statement emitted into
+# it -- true of a subprogram's body and false of the SCRIPT chunk, which holds
+# every unit's top-level statements.  Every statement of the root file then
+# reported whichever unit was hoisted first: the line right, the file somebody
+# else's.
+D=$WORK/p14; mkdir -p "$D"
+printf 'unit helperp;\nfunction Twice (N : Integer) : Integer;\nbegin\n    Exit N * 2;\nend\n' > "$D/helperp.a24"
+printf 'uses helperp;\n\nWriteLn (Twice (4));\n\nvar X := 1;\nWriteLn (X div 0);\n' > "$D/p14.a24"
+_p14_algc=$(cd "$D" && "$ALGC"  p14.a24 2>&1 | grep '  *at ' || true)
+_p14_vm=$(cd "$D"   && "$ALGVM" p14.a24 2>&1 | grep '  *at ' || true)
+if printf '%s' "$_p14_algc" | grep -q 'p14.a24:6' \
+   && printf '%s' "$_p14_vm" | grep -q 'p14.a24:6'; then
+    report P-14 "a located diagnostic names an imported unit's file, not the root's" fixed ''
+else
+    report P-14 "a located diagnostic names an imported unit's file, not the root's" open \
+        "the fault is p14.a24:6; interpreted '$(printf '%s' "$_p14_algc" | tr -s ' \n' ' ')', machine '$(printf '%s' "$_p14_vm" | tr -s ' \n' ' ')'"
+fi
+echo
+
 echo "10. R-13 -- the interpreter's memory"
 # The report's own shape -- a long interpreted run -- needs shroom-slots, so
 # what is checked here is the CAUSE: the interpreter declined to collect.
