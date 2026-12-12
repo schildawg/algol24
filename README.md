@@ -154,8 +154,32 @@ reproduces it. `spec/HISTORY.md` holds how the language arrived.
 
 ## Status
 
-**v0.5.7.** The language is **stable, not closed**: it changes only on measured
+**v0.6.0.** The language is **stable, not closed**: it changes only on measured
 demand from a project using it, and the measurement goes in the proposal.
+
+v0.6.0 is **a cleanup that runs on every way out, and a walk hands over a
+fresh variable** — the first new keyword in the 0.5 line, which is why the
+minor version moves. A `try` may carry a **`finally`**, with or without
+handlers, and its statements run once whenever control leaves: off the end of
+the body or of the handler that ran, by an `Exit`, a `break`, a `continue` or a
+`goto`, or by a raise — after the handler that caught it, or before the raise
+goes on where none did. A raise inside the cleanup replaces whatever was
+leaving, and leaving a cleanup by a jump is refused where it is written, as C#
+refuses it and Java does not. Asked for by the library, which counted what not
+having one costs: a leaked file handle where a raise crosses a `ReadAll`, a
+terminal left in raw mode where one crosses an event loop, and set-then-restore
+pairs by the dozen that restore only on the way out. The compiler is paid back
+the day it lands — the machine's `NestedRun` hand-wrote one and the tree
+walker's `ExecuteBlock` kept two copies of another. A **`for … in` variable is
+now the pass's own**, as the locals its body declares already were, so a
+subprogram made on one pass keeps that pass's element; the counted `for` keeps
+one variable for the whole loop, and [DCL-008] now says which form is which and
+why. And a raise reaches the handler written around the **expression** that
+provoked a protocol call: an overloaded operator, a `ToString`, a `Compare` and
+their kind are ordinary calls that happen to have been made from inside the
+language's own machinery, which nothing in the specification had said — so the
+machine ran such a handler and then let the protected statements resume, with
+exit status 0 and nothing reported.
 
 v0.5.7 is **a name is asked at a scope, and a shift is a shift** — one new
 warning and nothing else in the language. Eight more reports from the voxel

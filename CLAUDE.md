@@ -16,11 +16,27 @@ an old thing, when the old-looking surface is the deliberate part and the
 capability behind it is the point. Pascal may be named as the *syntax's*
 lineage, never as the language's identity.
 
-**v0.5.7.** The language is **stable, not closed**: it changes only on measured
+**v0.6.0.** The language is **stable, not closed**: it changes only on measured
 demand from a project using it, and the measurement goes in the proposal. That
 is the whole policy, and it replaces the sentence this file used to carry about
 the language being done — which had to be rewritten at every release that
 disproved it.
+
+v0.6.0 is **a cleanup that runs on every way out, and a walk hands over a fresh
+variable**, and the language gains **`finally`** [STM-025] — a keyword, which
+is why the minor version moves. `algol24-library` asked for it and counted what
+not having one costs them. A raise inside the cleanup REPLACES whatever was
+leaving, and leaving a cleanup by `Exit`, `break`, `continue` or `goto` is
+refused where it is written, as C# refuses it and Java does not. The `for … in`
+variable is now the pass's own [DCL-008] where the counted `for` keeps one for
+the whole loop — a divergence rather than a redefinition, the machine having
+been the only processor that shared it. And **[STM-026]** says where a raise
+reaches, which nothing said before: a member a processor invoked on the
+program's behalf is an ordinary call, so the handler is the one written around
+the expression that provoked it. `conformance/0250`–`0254` are the cases,
+`refusals/0202`–`0203` the refusals. **This release is the first of a pair**:
+0.7.0 is coroutines and the library's `threads.a24`, bottled together, and
+`PLAN-THREADS.md` is the design both consumers signed off.
 
 v0.5.7 is **a name is asked at a scope, and a shift is a shift**, and the
 language gains [ERR-010]'s **sixth warning** and nothing else. Eight reports

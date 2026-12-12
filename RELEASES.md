@@ -14,6 +14,122 @@ go stale.
 
 ---
 
+## v0.6.0 — a cleanup that runs on every way out, and a walk hands over a fresh variable
+
+The language gains **`finally`**, a keyword, which is why the minor version
+moves. Asked for by `algol24-library`, which counted what it costs them not to
+have one: a leaked file handle where a raise crosses a `ReadAll`, a terminal
+left in raw mode where a raise crosses an event loop, and set-then-restore
+pairs by the dozen in `graph` and `crt` that restore only on the way out.
+
+**A `try` may carry a `finally`, with or without handlers.**
+
+```algol24
+try
+    Screen.StampTarget (Buffer);
+    Draw (World);
+finally
+    Screen.StampTarget (nil);      // every way out, not just the happy one
+end
+```
+
+The statements run **once, whenever control leaves the `try`**: falling off the
+end of the body or of the handler that ran; an `Exit`, a `break`, a `continue`
+or a `goto` that leaves it; and a raise — after the handler that caught it, or,
+where none did, before the raise goes on [STM-025]. A raise inside the cleanup
+**replaces** whatever was leaving, which is the one rule a reader has to carry.
+
+**Leaving a `finally` by a jump is refused where it is written.**
+
+```
+Uncaught: Can't leave a 'finally' by 'Exit'.
+```
+
+A cleanup that is itself abandoned part way through cleans nothing up. Java
+permits a `return` there and silently discards the exception in flight; this
+refuses it, as C# does, and `break`, `continue` and a `goto` out of its scope
+go the same way. A `break` or `continue` belonging to a loop written *inside*
+the cleanup is ordinary and stays legal.
+
+**And the compiler pays itself back the day it lands.** The bytecode machine's
+`NestedRun` hand-wrote one — catch into a pair of locals, put eleven pieces of
+state back, re-raise — and the tree walker's `ExecuteBlock` kept two copies of
+one scope restore. Both are a `finally` now. The machine's hand-written version
+was also incomplete in a way nobody had noticed: it caught a String alone, so a
+raise of anything else skipped the restore after all.
+
+### A `for … in` variable is the pass's own
+
+```algol24
+for var N in [1, 2, 3] do
+begin
+    procedure Shows (); begin Write (Str (N)); end
+
+    Made.Add (Shows);
+end
+```
+
+Each pass gets its **own** variable, as the locals the body declares already
+do, so a subprogram made on one pass keeps that pass's element. The counted
+`for` is unchanged and keeps **one** variable for the whole loop, which the
+program declares in the header and the header steps.
+
+[DCL-008] said the variable "belongs to the loop, in both forms" — which is
+**scope**, where this is **lifetime**, and the rule now says which is which.
+Only a subprogram declared in the body can tell the two forms apart, which is
+what makes the distinction worth writing down.
+
+This was a divergence rather than a redefinition: the tree walker and the
+compiled back end already answered per pass and the machine alone did not, so
+no program had one meaning here to change. C# draws the line in the same place,
+and for the same reason.
+
+### A raise reaches the handler written around the expression
+
+**[STM-026] is new, and the machine was wrong in the gap where no rule stood.**
+The chapter on exceptions said what a handler matches and how handlers are
+ordered, and nowhere said where a raise *reaches*. So: a raise leaves the
+subprogram it happened in and reaches the nearest enclosing handler however
+many calls away, the handler runs, and what was interrupted does not resume.
+
+A member a processor invoked **on the program's behalf** is no exception, and
+that is the half that matters. An overloaded operator, a `ToString`, a
+`Compare`, an `Elements`, a `Get`/`Put` and a constructor reached through `New`
+are each an ordinary call that happens to have been made from inside the
+language's own machinery — so the `try` is written around the expression that
+provoked the call, never inside the member.
+
+```algol24
+try
+    Sum := Money (100) + Money (-5);     // the operator raises
+except
+    on e : String do WriteLn ('caught: ' + e);
+end
+```
+
+On the machine the handler ran **and then the protected statements resumed**,
+with `Sum` holding the answer to an unrelated call further down the program —
+both arms of one `try`, and an exit status of 0. Where nothing later in the
+program fitted, it instead ran every statement correctly and died at the last
+one with `Index -1 out of range`. Which of the two a program got depended on
+what it did *after* the handler, and neither was reported. Both other
+processors were always right, for a structural reason: they unwind a host stack
+through the call, where the machine keeps an explicit frame stack and so had to
+be told what a handler below a nested call's floor means.
+
+It was found by writing the probe for `finally`'s own commit, not by a report.
+
+### Upgrading
+
+`finally` is a **keyword** now, so a program using it as a name is refused.
+Nothing does: `algol24-library`, `prism`, `shroom-slots`, `art-viewer`, `reel`
+and `algol24.com` were each searched and none declares one.
+
+An image written by an earlier release is refused by this one — the bytecode a
+number means is not interface between releases. Re-emit with `algvm --emit`.
+
+---
+
 ## v0.5.7 — a name is asked at a scope, and a shift is a shift
 
 The language gains **one warning** and nothing else. Eight more reports from
