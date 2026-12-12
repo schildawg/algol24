@@ -2437,14 +2437,14 @@ begin
                     end
                 end
             end
-        except
-            on e do
-                begin
-                    this.Env := PreviousEnv;
-                    raise e;
-                end
+        finally
+            // One copy [STM-025].  It was a catch-all arm that restored and
+            // re-raised, beside a second copy of the restore for the normal
+            // path -- correct, and two copies of a scope restore that could
+            // drift apart.  Every way out of a block leaves the scope it
+            // opened, which is the sentence a cleanup says once.
+            this.Env := PreviousEnv;
         end
-        this.Env := PreviousEnv;
     end
 
     /// Runs a block in a scope of its own.

@@ -883,9 +883,7 @@ begin
     // floor that ends the nested loop.
     StopDepth := FrameDepth + 1;
 
-    var Got    : Any;
-    var Failed : Any;
-    var Blew   := False;
+    var Got : Any;
 
     // ⚠️ THE SAVED STATE MUST GO BACK EVEN WHERE THE NESTED WORK RAISES, and
     // for the machine's whole life it did not.  Entering the callee can fail
@@ -896,9 +894,13 @@ begin
     // statement with `Index -1 out of range`, which names neither the nested
     // run nor the raise.
     //
-    // Caught and re-raised rather than restored twice: one restore cannot
-    // disagree with itself, and a nested subprogram holding it would cost a
-    // closure per render -- INSTANCE_RENDERER comes through here.
+    // `finally` is what says that in one place [STM-025].  It was written as an
+    // `on E : String` arm that restored and re-raised, beside a second copy of
+    // the restore for the normal path -- correct, and two copies that could
+    // disagree, and silently incomplete: a raise of anything BUT a String flew
+    // past the arm and skipped the restore after all.  A cleanup runs whichever
+    // way the region is left, so the re-raise is the language's and the restore
+    // is written once.
     try
         Push (Receiver);
         for var Each in Args do Push (Each);
@@ -913,43 +915,29 @@ begin
         // it is simply read back off the stack.
         if FrameDepth > WasDepth then Got := RunLoop ();
         else Got := Pop ();
-    except
-        // ⚠️ `on E : Any` MATCHES NOTHING, which is the trap this was written
-        // with first.  `Any` is the absence of a written type rather than a
-        // type a value can be tested against, so `X is Any` is false for
-        // everything [VAL-005] and the arm never selects -- the raise then
-        // flew past this handler to RunLoop's, which is exactly the symptom
-        // being fixed.  A String is complete here: a host error is one, and a
-        // guest raise no handler of the program's took reaches this as
-        // `raise Str (Value)` from DoRaise.
-        on E : String do
-        begin
-            Failed := E;
-            Blew   := True;
-        end
+    finally
+        // The machine is put back BEFORE a raise travels any further, so the
+        // guest's own handler unwinds from a state that describes this frame
+        // rather than the nested one's.
+        Running    := WasRunning as Chunk;
+        CodeBytes  := WasCode;
+        Constants  := WasConst;
+        IP         := WasIP;
+        SP         := WasSP;
+        Base       := WasBase;
+        Cells      := WasCells as List;
+
+        // And any region the nested run opened and did not close, for the
+        // reason DoReturn gives: its record would outlive the frame it belongs
+        // to.
+        while TryDepth > 0 and (TryFrame[TryDepth - 1] as Integer) > WasDepth do
+            TryDepth := TryDepth - 1;
+
+        FrameDepth := WasDepth;
+        StopDepth  := WasStop;
+        Answer     := WasAnswer;
+        Live       := WasLive;
     end
-
-    Running    := WasRunning as Chunk;
-    CodeBytes  := WasCode;
-    Constants  := WasConst;
-    IP         := WasIP;
-    SP         := WasSP;
-    Base       := WasBase;
-    Cells      := WasCells as List;
-
-    // And any region the nested run opened and did not close, for the reason
-    // DoReturn gives: its record would outlive the frame it belongs to.
-    while TryDepth > 0 and (TryFrame[TryDepth - 1] as Integer) > WasDepth do
-        TryDepth := TryDepth - 1;
-
-    FrameDepth := WasDepth;
-    StopDepth  := WasStop;
-    Answer     := WasAnswer;
-    Live       := WasLive;
-
-    // Re-raised with the machine put back, so the guest's own handler unwinds
-    // from a state that describes this frame rather than the nested one's.
-    if Blew then raise Failed;
 
     Exit Got;
 end
