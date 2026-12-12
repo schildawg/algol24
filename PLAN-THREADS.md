@@ -546,8 +546,15 @@ write stores one key against another's pointer, so "benign race" is not
 available without care — `all_files`, and the two append-only intern tables.
 None is hard; all need naming; none is needed for levels 1 and 2.
 
-⚠️ **CARRIERS ARE FOR COMPUTATION, AND THE DEVICE UNITS STAY ON ONE.** This
-belongs in the contract rather than in the library's documentation, because
+⚠️ **CARRIERS ARE FOR COMPUTATION, AND A CALL NOT DOCUMENTED THREAD-SAFE STAYS
+ON ONE.** That is the test, and it is narrower than naming units: `SDL_GetTicksNS`
+is documented safe from any thread and is called throughout `prism`'s build path,
+so a rule about *device units* would have forbidden what SDL permits — and
+`prism` keeps its own `sdl3.a24`, which a rule naming the library's units could
+never have reached. The history of how that wording was reached is at the end of
+this section, because the test is what a reader needs first.
+
+This belongs in the contract rather than in the library's documentation, because
 otherwise *"write as if threads are threads"* reads as a promise the core cannot
 keep. The library counted its own C: `randomffi.c` is **one** `static uint64_t
 state` — the whole generator, so two carriers drawing from it interleave the
@@ -594,13 +601,23 @@ computation, `Synchronize` real, and a seam that *can* be drawn — but it is
 prism's work to draw it, and saying so before level 3 is the point of having
 asked.
 
-⚠️ **AND THE CONTRACT'S WORDING WAS TOO COARSE.** "Device units stay on one
-carrier" is the wrong axis: `SDL_GetTicksNS` is called throughout `Advance` for
-deadlines and SDL documents it as safe from any thread. **The rule is calls not
-documented thread-safe**, which is narrower and is what the four library units
-actually fail. prism's `sdl3.a24` is its own anyway, so the library's version of
-the rule does not reach it — one more reason to state the rule by what it tests
-rather than by which units it names.
+⚠️ **HOW THAT WORDING WAS REACHED, since the test above is not what this plan
+first said.** The contract was written as *"device units stay on one carrier"*,
+naming the four. `prism` pointed out that `SDL_GetTicksNS` is called throughout
+`Advance` for deadlines and is documented safe from any thread, so the unit-named
+axis forbids what SDL permits; and that its own `sdl3.a24` is a separate shim a
+rule about the library's units could never have reached. The four still fail the
+narrower test, so the library's counting stands unchanged — what changed is how
+the rule reads to anyone auditing a fifth unit.
+
+⚠️ **AND IT WAS STATED COARSELY HERE AND CORRECTED FORTY-NINE LINES LATER, which
+`algol24-library` found by reading the committed file rather than the drafts.** A
+correction downstream of the claim teaches the reader the claim: anyone who read
+the contract and stopped got the axis `prism` had disproved. A grep for the test
+over the committed text returned nothing in the contract and two hits in the
+correction, which is the kind of thing five notifications about a working tree
+could not show — and the concrete argument for committing a document before
+relying on it.
 
 **The cost that decides it** is the proposal's +15% on a call-heavy compiled
 `Fib (27)` with the per-execution record made thread-local. That figure is
