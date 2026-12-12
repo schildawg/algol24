@@ -178,6 +178,33 @@ var
    /// leave the subprogram it is written in.
    LabelScopes : List := [];
 
+   /// How many 'finally' blocks the resolver is inside, within this body.
+   ///
+   /// Leaving one by a jump is refused where it is written, as [STM-024]'s own
+   /// check is: Java permits a return there and silently discards the exception
+   /// on its way out, which is the trap; C# refuses it and so does this. Both
+   /// emitters depend on the refusal as well as the reader -- a jump written
+   /// inside a cleanup would send them walking the stack of pending cleanups
+   /// they are in the middle of emitting.
+   FinallyDepth : Integer := 0;
+
+   /// The loop nesting and label-scope depth when the innermost enclosing
+   /// 'finally' began.
+   ///
+   /// What is refused is a jump that LEAVES the cleanup, so a `break` out of a
+   /// loop written inside it is perfectly ordinary. This records where the
+   /// cleanup started so the difference can be told.
+   FinallyLoops  : Integer := 0;
+
+   /// The label-scope depth when the innermost enclosing 'finally' began.
+   ///
+   /// A `goto` to a label declared inside the cleanup is ordinary too, so the
+   /// scope a label was found in is compared against this.
+   FinallyLabels : Integer := 0;
+
+   /// How many loops the resolver is inside, for the test above.
+   LoopDepth : Integer := 0;
+
 begin
     /// Makes a resolver that will record its bindings in an interpreter.
     ///
@@ -559,6 +586,23 @@ begin
         Keys := Stmt.Handlers.Keys();
         for var Key in Keys do
             Resolve (Stmt.Handlers.Get (Key).Body);
+
+        if Stmt.Ending <> Nil then
+        begin
+            var WasDepth  := FinallyDepth;
+            var WasLoops  := FinallyLoops;
+            var WasLabels := FinallyLabels;
+
+            FinallyDepth  := FinallyDepth + 1;
+            FinallyLoops  := LoopDepth;
+            FinallyLabels := LabelScopes.Length;
+
+            Resolve (Stmt.Ending);
+
+            FinallyDepth  := WasDepth;
+            FinallyLoops  := WasLoops;
+            FinallyLabels := WasLabels;
+        end
     end
 
     /// Resolves an imported file's statements with that file's own unit set and
@@ -646,18 +690,28 @@ begin
         BeginScope ();
         Declare (Stmt.Name);
         Define (Stmt.Name);
+
+        LoopDepth := LoopDepth + 1;
         Resolve (Stmt.Body);
+        LoopDepth := LoopDepth - 1;
+
         EndScope ();
     end
 
-    /// Resolves a 'break', which binds no names.
+    /// Resolves a `break`, which binds no names, and refuses one leaving a
+    /// cleanup.
     procedure VisitBreakStmt (Stmt : BreakStmt);
     begin
+        if FinallyDepth > 0 and LoopDepth <= FinallyLoops then
+            raise 'Can''t leave a ''finally'' by ''break''.';
     end
 
-    /// Resolves a 'continue', which binds no names.
+    /// Resolves a `continue`, which binds no names, and refuses one leaving a
+    /// cleanup.
     procedure VisitContinueStmt (Stmt : ContinueStmt);
     begin
+        if FinallyDepth > 0 and LoopDepth <= FinallyLoops then
+            raise 'Can''t leave a ''finally'' by ''continue''.';
     end
 
     /// Resolves a labelled statement, and marks the label if a goto names it.
@@ -695,6 +749,12 @@ begin
             raise 'Can''t return from top-level code.';
         end
 
+        // An Exit always leaves the cleanup, there being no loop it could be
+        // leaving instead.  Java allows it and DISCARDS the exception on the
+        // way out; C# refuses it (CS0157) and so does this.
+        if FinallyDepth > 0 then
+            raise 'Can''t leave a ''finally'' by ''Exit''.';
+
         if (Stmt.Value <> Nil) then
         begin
             if CurrentFunction = FUN_INITIALIZER then
@@ -710,7 +770,13 @@ begin
     procedure VisitWhileStmt (Stmt : WhileStmt);
     begin
         Resolve (Stmt.Condition);
+
+        // Counted so that a `break` inside a loop written in a 'finally' can be
+        // told from one leaving the cleanup.  A counted `for` is a WhileStmt
+        // with an Increment, so both forms arrive here.
+        LoopDepth := LoopDepth + 1;
         Resolve (Stmt.Body);
+        LoopDepth := LoopDepth - 1;
     end
 
     /// Resolves a subprogram declaration.
@@ -1258,6 +1324,25 @@ begin
         Exit Nil;
     end
 
+    /// Which label scope holds a name, innermost first, or -1 where none does.
+    ///
+    /// FindLabel's own walk, asked rather than acted on, so that a goto inside a
+    /// 'finally' can be told from one leaving it: a label found in a scope
+    /// opened BEFORE the cleanup began is outside it.
+    function LabelScopeOf (Named : String) : Integer;
+    begin
+        for var S := LabelScopes.Length - 1; S >= 0; S := S - 1 do
+        begin
+            var Scope := LabelScopes[S];
+
+            for var Each in Scope do
+                if FoldCase (Str (Each.Name.Lexeme)) = FoldCase (Named) then
+                    Exit S;
+        end
+
+        Exit -1;
+    end
+
     /// Resolves a goto, refusing one that names no reachable label.
     ///
     /// A goto may name a label in the same block or an enclosing one, and may
@@ -1281,6 +1366,12 @@ begin
 
         if Target = Nil then
             raise 'No label ''' + Stmt.Label + ''' is in scope.';
+
+        // A label declared inside the cleanup is a jump WITHIN it and is
+        // ordinary; one found in a scope opened before the cleanup began is a
+        // jump out of it.
+        if FinallyDepth > 0 and LabelScopeOf (Stmt.Label) < FinallyLabels then
+            raise 'Can''t leave a ''finally'' by ''goto''.';
 
         Target.Targeted := True;
     end
@@ -1312,7 +1403,19 @@ begin
         var EnclosingLabels := LabelScopes;
         LabelScopes := List();
 
+        // A BODY OF ITS OWN, so a subprogram declared inside a 'finally' may
+        // Exit, break and goto as freely as any other: its jumps leave ITS
+        // body and not the cleanup that encloses the declaration.
+        var EnclosingFinally := FinallyDepth;
+        var EnclosingLoops   := LoopDepth;
+
+        FinallyDepth := 0;
+        LoopDepth    := 0;
+
         ResolveAll (TheFunction.Body);
+
+        FinallyDepth := EnclosingFinally;
+        LoopDepth    := EnclosingLoops;
 
         LabelScopes := EnclosingLabels;
         EndScope();

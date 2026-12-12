@@ -1014,17 +1014,40 @@ exit: 70
 
 ### 4.4 Keywords
 
-**[LEX-010]**  The following 44 words are keywords and are matched
+**[LEX-010]**  The following 45 words are keywords and are matched
 case-insensitively per [SRC-010]:
 
 ```
 and     as       begin   break     case    class    const   constructor
 continue         div     do        else    end      except  exit
-external         false   for       function         goto    if
-in      is       mod     nil       not     object   of      operator
-or      private  procedure         property         public  raise
-super   then     this    true      try     type     uses
-var     while
+external         false   finally   for     function         goto
+if      in       is      mod       nil     not      object  of
+operator         or      private   procedure        property
+public  raise    super   then      this    true     try     type
+uses    var      while
+```
+
+    refusals     0203-finally-is-a-keyword.a24
+
+##### refusals/0203-finally-is-a-keyword.a24
+
+```algol24
+// LEX-010: 'finally' is a keyword [STM-025] and so cannot name a variable.
+// Nothing in the compiler, the machine, the library or either large consumer
+// used the word before it became one.
+
+var Finally := 1;
+
+WriteLn (Str (Finally));
+```
+
+```console
+$ algc refusals/0203-finally-is-a-keyword.a24
+[ERROR] refusals/0203-finally-is-a-keyword.a24: Expect variable name.
+[ERROR] 5 | var Finally := 1;
+[ERROR]   | ^^^
+Uncaught: Expect variable name.
+exit: 70
 ```
 
 No other word is a keyword. Every word not in this list is an identifier and
@@ -5330,8 +5353,69 @@ For the counted form this follows from [DCL-001] rather than being a rule of its
 own: `for` **desugars into a block** holding the initializer and a `while`, so
 the variable is scoped because it is inside a block.
 
+The two forms part on **lifetime**, which is a different question from scope.
+The counted variable is **one variable for the whole loop**: the program
+declares it in the header and the header steps it, so each pass reads what the
+one before it left. The `for … in` variable is **a fresh variable on each
+pass**, as the locals its body declares already are, because nothing carries
+over — it is handed the next element rather than stepped.
+
+Only a subprogram declared in the body can tell the two apart, which is what
+makes the distinction worth writing down. One made on a given pass of a
+`for … in` keeps that pass's element, by [FUN-009]'s capture by reference over a
+variable that pass alone has; one made inside a counted `for` shares the single
+variable with every other pass, and so reads whatever the loop finally left in
+it.
+
     unit         Parse For Statement
     conformance  0039-blocks-and-scope.a24
+
+##### conformance/0253-a-walk-hands-over-a-fresh-variable.a24
+
+```algol24
+// The `for ... in` variable is the pass's own, so a subprogram made on one
+// pass keeps that pass's element -- exactly as it keeps a local the body
+// declared, which is the comparison the first line draws.
+var Made := List ();
+
+for var N in [1, 2, 3] do
+begin
+    var Held := N;
+
+    procedure Shows ();
+    begin
+        Write (Str (Held) + Str (N) + ' ');
+    end
+
+    Made.Add (Shows);
+end
+
+for var Each in Made do Each ();
+WriteLn ('');
+
+// The counted variable is ONE variable for the whole loop, so every
+// subprogram made in the body shares it and reads what the loop left.
+var Counted := List ();
+
+for var I : Integer := 0; I < 3; I := I + 1 do
+begin
+    procedure Tells ();
+    begin
+        Write (Str (I) + ' ');
+    end
+
+    Counted.Add (Tells);
+end
+
+for var Each in Counted do Each ();
+WriteLn ('');
+```
+
+```console
+$ algc conformance/0253-a-walk-hands-over-a-fresh-variable.a24
+11 22 33 
+3 3 3 
+```
 
 ### 8.5 this and super
 
@@ -8207,6 +8291,282 @@ Wander ();
 $ algc refusals/0164-goto-out-of-a-subprogram.a24
 Uncaught: No label 'Home' is in scope.
 exit: 70
+```
+
+**[STM-025]**  A `try` may end with a **`finally`**, whose statements run
+**once, whenever control leaves the try**: by falling off the end of its body or
+of the handler that ran; by an `Exit`, a `break`, a `continue` or a `goto` that
+leaves it; and by a raise — after the handler that caught it, or, where none
+did, **before the raise goes on**.
+
+```
+TryStmt = "try" Statements
+          ( "except" Handlers [ "finally" Statements ] | "finally" Statements )
+          "end" .
+```
+
+**A raise inside the `finally` takes the place of whatever was leaving**, as in
+C# and Java. The statements run after the value of an `Exit` has been
+evaluated, so a cleanup cannot change what is answered.
+
+**`finally` closes the one statement rather than needing a second.** Delphi and
+Free Pascal write `try … finally … end` and `try … except … end` as two
+statements and make a program nest one inside the other to have both; this
+`try` is already one statement with its handlers inside it [STM-017], so the
+`finally` goes after them, where C# and Java put it.
+
+⚠️ **A `finally` WITHOUT HANDLERS CATCHES NOTHING.** `try S finally F end` runs
+`F` and lets the raise travel on; it is a cleanup and not a catch-all. The
+distinction matters because a `try` written with no `on` arms and trailing
+statements *is* a catch-all [STM-019], so the two forms sit one keyword apart.
+
+**Leaving a `finally` by a jump is refused where it is written**, with
+`Can't leave a 'finally' by 'Exit'.` and its siblings for `break`, `continue`
+and `goto`. **Java permits a `return` there and discards the exception
+silently** on its way out, which is the trap; C# refuses it and so does this.
+
+**What is refused is a jump that LEAVES the cleanup.** A `break` or `continue`
+of a loop written *inside* the `finally` is ordinary, a `goto` to a label
+declared inside it is ordinary, and a subprogram declared inside it may `Exit`
+as freely as any other — its jump leaves its own body. The check is the
+Resolver's, as [STM-024]'s is.
+
+    conformance  0250-finally-runs-on-every-way-out.a24
+    conformance  0251-a-raise-in-finally-replaces.a24
+    conformance  0252-except-then-finally.a24
+    refusals     0202-leaving-a-finally.a24
+    refusals     0203-finally-is-a-keyword.a24
+
+##### conformance/0250-finally-runs-on-every-way-out.a24
+
+```algol24
+// STM-025: the statements run once on every way out of the try.
+
+function Guarded (Blow : Boolean) : String;
+begin
+    try
+        if Blow then raise 'boom';
+        Exit 'exited';
+    finally
+        WriteLn ('cleanup');
+    end
+    Exit 'fell through';
+end
+
+begin
+    // An Exit through it.
+    WriteLn (Guarded (false));
+
+    // A raise through it, caught outside: the cleanup runs first.
+    try
+        WriteLn (Guarded (true));
+    except
+        on e : String do WriteLn ('caught ' + e);
+    end
+
+    // A break and a continue through it, and falling off the end.
+    for var I := 0; I < 3; I := I + 1 do
+    begin
+        try
+            if I = 1 then continue;
+            if I = 2 then break;
+            WriteLn ('body');
+        finally
+            WriteLn ('out ' + Str (I));
+        end
+    end
+end
+```
+
+```console
+$ algc conformance/0250-finally-runs-on-every-way-out.a24
+cleanup
+exited
+cleanup
+caught boom
+body
+out 0
+out 1
+out 2
+```
+
+##### conformance/0251-a-raise-in-finally-replaces.a24
+
+```algol24
+// STM-025: a raise in the finally takes the place of what was leaving, and a
+// finally without handlers is a cleanup rather than a catch-all.
+
+begin
+    try
+        try
+            raise 'original';
+        finally
+            raise 'from the cleanup';
+        end
+    except
+        on e : String do WriteLn ('caught ' + e);
+    end
+
+    // No handlers at all: the cleanup runs and the raise travels on.
+    try
+        try
+            raise 'not swallowed';
+        finally
+            WriteLn ('cleanup');
+        end
+    except
+        on e : String do WriteLn ('still caught ' + e);
+    end
+end
+```
+
+```console
+$ algc conformance/0251-a-raise-in-finally-replaces.a24
+caught from the cleanup
+cleanup
+still caught not swallowed
+```
+
+##### conformance/0252-except-then-finally.a24
+
+```algol24
+// STM-025: both in one try -- the handler runs, then the finally.  And a jump
+// written inside the finally that does not LEAVE it is ordinary.
+
+procedure Both (Blow : Boolean);
+begin
+    try
+        if Blow then raise 'thrown';
+        WriteLn ('quiet');
+    except
+        on e : String do WriteLn ('handled ' + e);
+    finally
+        for var I := 0; I < 3; I := I + 1 do
+        begin
+            if I = 1 then continue;
+            if I = 2 then break;
+            WriteLn ('  looping ' + Str (I));
+        end
+
+        function Inner () : Integer; begin Exit 7; end
+        WriteLn ('  cleanup ' + Str (Inner ()));
+    end
+end
+
+begin
+    Both (false);
+    Both (true);
+end
+```
+
+```console
+$ algc conformance/0252-except-then-finally.a24
+quiet
+  looping 0
+  cleanup 7
+handled thrown
+  looping 0
+  cleanup 7
+```
+
+##### refusals/0202-leaving-a-finally.a24
+
+```algol24
+// STM-025: an Exit out of a finally is refused where it is written.  break,
+// continue and goto are refused in the same way and read the same, differing
+// only in the word.
+
+function Guarded () : Integer;
+begin
+    try
+        WriteLn ('body');
+    finally
+        Exit 1;
+    end
+
+    Exit 0;
+end
+
+WriteLn (Str (Guarded ()));
+```
+
+```console
+$ algc refusals/0202-leaving-a-finally.a24
+Uncaught: Can't leave a 'finally' by 'Exit'.
+exit: 70
+```
+
+**[STM-026]**  A raise leaves the subprogram it happened in and reaches the
+**nearest enclosing handler**, however many calls away that is. The handler runs
+and the raise is over: what was interrupted does not resume.
+
+A member a processor invoked **on the program's behalf** is no exception, and
+that is the half worth writing down. An overloaded operator [EXP-020], a
+`ToString` [CLS-009], a `Compare` [VAL-014], an `Elements` [TYP-011], a
+`Get`/`Put` [COL-003] and a constructor reached through `New` [RT-034] are each
+an ordinary call that happens to have been made from inside the language's own
+machinery, so a raise in one travels exactly as a raise anywhere else does. The
+`try` need not — and usually cannot — be inside the member: it is written around
+the expression that provoked the call.
+
+Nothing in this chapter said so until a processor disagreed, which is the
+argument for the rule rather than for the case alone.
+
+##### conformance/0254-a-protocol-raise-reaches-the-expression.a24
+
+```algol24
+// STM-026: an overloaded operator is an ordinary call, so a raise inside one
+// reaches the handler written around the expression that provoked it -- and
+// the protected statements do NOT resume afterwards.
+class Money;
+var
+    Cents;
+
+begin
+    constructor Init (C : Integer);
+    begin
+        Cents := C;
+    end
+
+    operator + (Other : Money) : Money;
+    begin
+        if Other.Cents < 0 then raise 'a negative amount';
+
+        Exit Money (Cents + Other.Cents);
+    end
+
+    function ToString () : String;
+    begin
+        Exit Str (Cents) + 'c';
+    end
+end
+
+var Sum := Nil;
+
+try
+    Sum := Money (100) + Money (-5);
+
+    WriteLn ('the protected statements resumed, which they must not');
+except
+    on e : String do WriteLn ('caught: ' + e);
+end
+
+WriteLn ('Sum is ' + Str (Sum));
+
+// A SECOND such call after the handler, which is what tells a processor that
+// merely survives the first from one that put itself back: nothing of the
+// abandoned call may be waiting to be finished by this one.
+WriteLn (Money (7) + Money (1));
+
+WriteLn ('the last statement ran');
+```
+
+```console
+$ algc conformance/0254-a-protocol-raise-reaches-the-expression.a24
+caught: a negative amount
+Sum is nil
+8c
+the last statement ran
 ```
 
 ---
@@ -17577,6 +17937,9 @@ TestDecl   = "test" string_lit ";" Block .
 CaseStmt = "case" Expression "of" { Arm } [ "else" Statement ] "end" .
 Arm      = Expression { "," Expression } ":" Statement .
 GotoStmt = "goto" identifier ";" .
+TryStmt  = "try" Statements
+           ( "except" Handlers [ "finally" Statements ] | "finally" Statements )
+           "end" .
 ```
 
 ### What is specified in prose instead
@@ -17589,7 +17952,7 @@ production:
 | Operator precedence and associativity | [EXP-001], [EXP-002] — a table, derived by running distinguishing cases |
 | `if`, `while`, counted `for`, `for … in` | [STM-003] … [STM-007] |
 | `break`, `Exit`, `raise`, `print` | [STM-010], [STM-014], [STM-016], [STM-022] |
-| `try` / `except` / `on` handlers | [STM-017] … [STM-019] |
+| `try` / `except` / `on` handlers, and `finally` | [STM-017] … [STM-019], [STM-025] |
 | Blocks and expression statements | [STM-001], [STM-002] |
 | Visibility sections | [DCL-011], [DCL-012] |
 

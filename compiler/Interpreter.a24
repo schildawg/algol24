@@ -2437,14 +2437,14 @@ begin
                     end
                 end
             end
-        except
-            on e do
-                begin
-                    this.Env := PreviousEnv;
-                    raise e;
-                end
+        finally
+            // One copy [STM-025].  It was a catch-all arm that restored and
+            // re-raised, beside a second copy of the restore for the normal
+            // path -- correct, and two copies of a scope restore that could
+            // drift apart.  Every way out of a block leaves the scope it
+            // opened, which is the sentence a cleanup says once.
+            this.Env := PreviousEnv;
         end
-        this.Env := PreviousEnv;
     end
 
     /// Runs a block in a scope of its own.
@@ -2988,14 +2988,64 @@ begin
     ///
     /// [ERR-007], [STM-017], [STM-018], [STM-019], [STM-020], [STM-023]
     procedure VisitTryStmt (TheStmt : TryStmt);
+    var
+        Failed : Any;
+        Blew   : Boolean;
+
     begin
-        try
-            Execute (TheStmt.TryBlock);
-        except
-            on e : Return do raise e;
-            on e : Raised do Handle (TheStmt, e.Value, e);
-            on e : String do Handle (TheStmt, e, e);
+        if TheStmt.Ending = Nil then
+        begin
+            try
+                Execute (TheStmt.TryBlock);
+            except
+                on e : Return do raise e;
+                on e : Raised do Handle (TheStmt, e.Value, e);
+                on e : String do Handle (TheStmt, e, e);
+            end
+            Exit;
         end
+
+        // ⚠️ EVERY WAY OUT IS A HOST RAISE HERE, which is what makes one place
+        // enough: Exit, break, continue and goto travel as Return, Broke,
+        // Continued and Jumped -- the reason [STM-024] cannot jump inward -- and
+        // a guest raise arrives as Raised while a host error arrives as a
+        // String.  So the finally runs after catching all six and the arrival is
+        // sent on afterwards.
+        //
+        // ⚠️ AND `on e : Any` COULD NOT HAVE DONE IT.  Any is the absence of a
+        // written type rather than a type a value can be tested against, so
+        // `X is Any` is false for everything and such an arm NEVER SELECTS
+        // [VAL-005].  The machine's own NestedRun met that trap and its comment
+        // records it; this names the six instead.
+        //
+        // ⚠️ A SEVENTH KIND OF CONTROL FLOW WOULD FLY PAST THIS, which is the
+        // same shape as DeclaresNested missing a statement kind: a wrong answer
+        // rather than a refusal, the finally silently skipped. Anything added
+        // beside Return, Broke, Continued and Jumped belongs in this list.
+        Blew := False;
+
+        try
+            try
+                Execute (TheStmt.TryBlock);
+            except
+                on e : Return do raise e;
+                on e : Raised do Handle (TheStmt, e.Value, e);
+                on e : String do Handle (TheStmt, e, e);
+            end
+        except
+            on e : Return    do begin Failed := e; Blew := True; end
+            on e : Broke     do begin Failed := e; Blew := True; end
+            on e : Continued do begin Failed := e; Blew := True; end
+            on e : Jumped    do begin Failed := e; Blew := True; end
+            on e : Raised    do begin Failed := e; Blew := True; end
+            on e : String    do begin Failed := e; Blew := True; end
+        end
+
+        // Outside the catch, so a raise HERE replaces what was leaving rather
+        // than being caught by this statement's own arms, as in C# and Java.
+        Execute (TheStmt.Ending);
+
+        if Blew then raise Failed;
     end
 
     /// Returns from a subprogram, by raising a value the call catches.

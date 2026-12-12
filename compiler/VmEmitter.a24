@@ -165,6 +165,21 @@ var LABEL_PENDING : List := List ();
 /// How many `try` blocks the emitter is inside.
 var TryNesting : Integer := 0;
 
+/// The 'finally' owed at each of those levels, nil where none was written.
+///
+/// TryNesting is a COUNT, and a jump out of several trys must run several
+/// cleanups, innermost first -- which a count cannot name. Kept the same length
+/// as it.
+var VM_ENDINGS : List := List ();
+
+/// Whether each of those levels still owes an OP_UNTRY.
+///
+/// A HANDLER ARM IS A LEVEL OWING NO OP_UNTRY. Unwind closed the region before
+/// the arm ran, so a jump out of an arm owes the cleanup alone; without a level
+/// of its own that jump would skip the cleanup, the try's own level having been
+/// popped before any arm is emitted.
+var VM_UNTRIES : List := List ();
+
 /// How many locals were in scope when each loop opened.
 ///
 /// A `break` out of a nested scope has to discard what that scope pushed, or
@@ -2442,6 +2457,30 @@ begin
     Exit;
 end
 
+/// Emits a handler arm inside a level owing its try's 'finally' and no
+/// OP_UNTRY, so a jump out of the arm still runs the cleanup.
+///
+/// The arm's own completion does NOT emit it: every arm jumps past the handlers
+/// to the single copy there. This level exists for the jumps that leave instead.
+procedure EmitHandlerArm (Arm : Any, Ending : Any);
+begin
+    if Ending = Nil then
+    begin
+        EmitHandlerArm (Arm);
+        Exit;
+    end
+
+    VM_ENDINGS.Add (Ending);
+    VM_UNTRIES.Add (False);
+    TryNesting := TryNesting + 1;
+
+    EmitHandlerArm (Arm);
+
+    TryNesting := TryNesting - 1;
+    VM_ENDINGS.RemoveAt (VM_ENDINGS.Length - 1);
+    VM_UNTRIES.RemoveAt (VM_UNTRIES.Length - 1);
+end
+
 /// Emits one `except` arm, with the raised value bound to its name.
 ///
 /// The value is already on the stack, so the binding is a local in the arm's
@@ -3433,6 +3472,12 @@ begin
         // A declared return type is an assignment context too [VAL-001].
         if TheStmt.Value <> Nil then EmitWidening (Returning);
 
+        // ⚠️ AFTER THE VALUE AND BEFORE THE RETURN, so a cleanup cannot change
+        // what is answered -- the value is already on the stack and every
+        // statement leaves the stack as it found it, so the return still takes
+        // it.  No OP_UNTRY: DoReturn truncates the handler stack itself.
+        EmitEndingsTo (0, False);
+
         Into.Emit (OP_RETURN);
 
         Exit;
@@ -3501,14 +3546,23 @@ begin
     begin
         var Opened := Into.EmitJump (OP_TRY);
 
+        VM_ENDINGS.Add (TheStmt.Ending);
+        VM_UNTRIES.Add (True);
         TryNesting := TryNesting + 1;
 
         EmitStmt (TheStmt.TryBlock);
 
         TryNesting := TryNesting - 1;
+        VM_ENDINGS.RemoveAt (VM_ENDINGS.Length - 1);
+        VM_UNTRIES.RemoveAt (VM_UNTRIES.Length - 1);
 
         Into.Emit (OP_UNTRY);
 
+        // ⚠️ THE NORMAL PATH AND EVERY COMPLETED ARM MEET AT ONE COPY of the
+        // cleanup rather than carrying one each: Survived and the arms' jumps
+        // are all patched past the handlers, so emitting it there serves them
+        // all.  Only the no-match path needs its own, because it must RAISE
+        // rather than fall through.
         var Survived := Into.EmitJump (OP_JUMP);
 
         // The handlers begin here, and the raised value is on the stack --
@@ -3536,7 +3590,7 @@ begin
                 var Next := Into.EmitJump (OP_JUMP_IF_FALSE);
                 Into.Emit (OP_POP);
 
-                EmitHandlerArm (Arm);
+                EmitHandlerArm (Arm, TheStmt.Ending);
 
                 Leaving.Add (Into.EmitJump (OP_JUMP));
 
@@ -3545,18 +3599,24 @@ begin
             end
         end
 
-        if CatchAll <> Nil then EmitHandlerArm (CatchAll);
+        if CatchAll <> Nil then EmitHandlerArm (CatchAll, TheStmt.Ending);
         else
         begin
             // Nothing matched, so the raise continues outward -- which is what
             // makes a handler for the wrong type transparent rather than a
-            // silent swallow.
+            // silent swallow.  The cleanup goes first: it belongs to the try
+            // being left, not to whoever catches this next.
+            if TheStmt.Ending <> Nil then EmitStmt (TheStmt.Ending);
+
             Into.Emit (OP_RAISE);
         end
 
         for var Hole in Leaving do Into.PatchJump (Hole);
 
         Into.PatchJump (Survived);
+
+        // The one copy the normal path and every completed arm share.
+        if TheStmt.Ending <> Nil then EmitStmt (TheStmt.Ending);
 
         Exit;
     end
@@ -3644,10 +3704,19 @@ begin
         Into.EmitConstant (0);
         var At := AddLocal (' for-in index ');
 
-        // The loop variable is declared ONCE and assigned per iteration.  A
-        // fresh one each time would want a scope per iteration, and nothing
-        // in this language can observe the difference -- there are no closures
-        // over it yet, which is the only thing that could.
+        // The loop variable gets ONE slot and a FRESH CELL each pass, which is
+        // what makes it the pass's own [DCL-008].  This used to assign into
+        // one standing cell, reasoned as `nothing in this language can observe
+        // the difference -- there are no closures over it yet, which is the
+        // only thing that could`.  Closures arrived, and that is exactly what
+        // observed it: a subprogram made on one pass read whatever the LAST
+        // pass had left, so `13 23 33` where both other processors answer
+        // `11 22 33`.  A fresh cell is the whole fix, because a capture takes
+        // whatever cell the slot holds at the moment the closure is made.
+        //
+        // Half of that comment was right and is what keeps this small: a
+        // NON-boxing frame has nothing that can capture, so one slot written
+        // per pass is unobservable there and the emitter still does it.
         //
         // ⚠️ AND BOXED like any other local of a frame that declares a nested
         // subprogram, which this did not do.  In such a frame EVERY local read
@@ -3682,10 +3751,15 @@ begin
         Into.EmitIndexed (OP_GET_LOCAL, At);
         Into.Emit (OP_SUBSCRIPT_GET);
 
-        // Through the BOX where there is one, or the assignment would replace
-        // the cell with a raw value and undo the boxing on the first
-        // iteration.
-        if Boxing then Into.EmitIndexed (OP_SET_BOX, Each);
+        // A NEW cell holding this element, written over the slot -- not
+        // OP_SET_BOX into the cell already there, which is what made every
+        // pass share one variable.  The pair is prism's P-2 used the other way
+        // round: there the fix was to keep the cell, here it is to replace it.
+        if Boxing then
+        begin
+            Into.Emit (OP_CELL);
+            Into.EmitIndexed (OP_SET_LOCAL, Each);
+        end
         else Into.EmitIndexed (OP_SET_LOCAL, Each);
 
         Into.Emit (OP_POP);
@@ -4268,8 +4342,7 @@ begin
         begin
             var Found := Scope.Get (Key) as List;
 
-            for var T : Integer := TryNesting; T > (Found[2] as Integer); T := T - 1 do
-                Into.Emit (OP_UNTRY);
+            EmitEndingsTo (Found[2] as Integer, True);
 
             for var L : Integer := Locals.Length; L > (Found[1] as Integer); L := L - 1 do
                 Into.Emit (OP_POP);
@@ -4297,6 +4370,27 @@ end
 
 /// Discards the locals a `break` or `continue` leaves behind.
 ///
+/// Leaves the try levels down to a given nesting: each one's region closed and
+/// its 'finally' run, innermost first.
+///
+/// INNERMOST FIRST, which is why this counts downward where the OP_UNTRYs alone
+/// could have counted either way -- closing a region is symmetric and a cleanup
+/// is not.
+///
+/// `Closing` is False on the RETURN path, where the runtime truncates the
+/// handler stack itself: DoReturn does it because a frame is left four ways and
+/// one truncation covers all of them. Emitting OP_UNTRY there as well would
+/// close each region twice.
+procedure EmitEndingsTo (Protected : Integer, Closing : Boolean);
+begin
+    for var T : Integer := TryNesting - 1; T >= Protected; T := T - 1 do
+    begin
+        if Closing and (VM_UNTRIES[T] as Boolean) then Into.Emit (OP_UNTRY);
+
+        if VM_ENDINGS[T] <> Nil then EmitStmt (VM_ENDINGS[T]);
+    end
+end
+
 /// Everything declared since the loop opened, because the jump skips the
 /// PopScope that would otherwise have done it.
 procedure UnwindTo (Which : Integer);
@@ -4305,8 +4399,7 @@ begin
     // outlives the jump and the next raise reaches a stale frame depth.
     var Protected := LoopTries[Which] as Integer;
 
-    for var T : Integer := TryNesting; T > Protected; T := T - 1 do
-        Into.Emit (OP_UNTRY);
+    EmitEndingsTo (Protected, True);
 
     var Wanted := LoopLocals[Which] as Integer;
 
@@ -4549,6 +4642,8 @@ begin
     AMBIGUOUS_MEMBERS := Map ();
     MEMBER_OWNER      := Map ();
     TryNesting    := 0;
+    VM_ENDINGS    := List ();
+    VM_UNTRIES    := List ();
     DECLARED_NAMES  := Map ();
     UNIT_VARIABLES  := Map ();
     HIDDEN_NAMES    := Map ();

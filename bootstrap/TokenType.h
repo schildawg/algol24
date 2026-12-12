@@ -69,6 +69,7 @@ extern Value e_tokentype_tokenVtrue;
 extern Value e_tokentype_tokenVtype;
 extern Value e_tokentype_tokenVtry;
 extern Value e_tokentype_tokenVexcept;
+extern Value e_tokentype_tokenVfinally;
 extern Value e_tokentype_tokenVraise;
 extern Value e_tokentype_tokenVuses;
 extern Value e_tokentype_tokenVprivate;

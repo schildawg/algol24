@@ -16,11 +16,27 @@ an old thing, when the old-looking surface is the deliberate part and the
 capability behind it is the point. Pascal may be named as the *syntax's*
 lineage, never as the language's identity.
 
-**v0.5.7.** The language is **stable, not closed**: it changes only on measured
+**v0.6.0.** The language is **stable, not closed**: it changes only on measured
 demand from a project using it, and the measurement goes in the proposal. That
 is the whole policy, and it replaces the sentence this file used to carry about
 the language being done — which had to be rewritten at every release that
 disproved it.
+
+v0.6.0 is **a cleanup that runs on every way out, and a walk hands over a fresh
+variable**, and the language gains **`finally`** [STM-025] — a keyword, which
+is why the minor version moves. `algol24-library` asked for it and counted what
+not having one costs them. A raise inside the cleanup REPLACES whatever was
+leaving, and leaving a cleanup by `Exit`, `break`, `continue` or `goto` is
+refused where it is written, as C# refuses it and Java does not. The `for … in`
+variable is now the pass's own [DCL-008] where the counted `for` keeps one for
+the whole loop — a divergence rather than a redefinition, the machine having
+been the only processor that shared it. And **[STM-026]** says where a raise
+reaches, which nothing said before: a member a processor invoked on the
+program's behalf is an ordinary call, so the handler is the one written around
+the expression that provoked it. `conformance/0250`–`0254` are the cases,
+`refusals/0202`–`0203` the refusals. **This release is the first of a pair**:
+0.7.0 is coroutines and the library's `threads.a24`, bottled together, and
+`PLAN-THREADS.md` is the design both consumers signed off.
 
 v0.5.7 is **a name is asked at a scope, and a shift is a shift**, and the
 language gains [ERR-010]'s **sixth warning** and nothing else. Eight reports
@@ -984,12 +1000,29 @@ shared table surfaced in a case about an unrelated feature: run `conform.sh`
   name cannot discover that the name is broken.
 
   ⚠️ **BOTH HALVES OF THAT FIX ARE LOAD-BEARING, measured by breaking one.**
-  `OP_CELL` alone is not enough: the per-iteration write has to be
-  `OP_SET_BOX`, or the first iteration stores a raw value over the cell and
-  undoes the boxing. A machine built with the cell and without the box read
-  goes red on the case's first line. The two internal slots stay RAW
-  deliberately — their names hold spaces, so no program can write one and no
-  nested subprogram can capture one.
+  `OP_CELL` alone is not enough: the per-pass write must store a **cell**, or
+  the first pass puts a raw value over the one the declaration made and undoes
+  the boxing. A machine built with the cell and without that goes red on the
+  case's first line. The two internal slots stay RAW deliberately — their names
+  hold spaces, so no program can write one and no nested subprogram can capture
+  one.
+
+  ⚠️ **THAT WRITE WAS `OP_SET_BOX` AND IS NOW `OP_CELL` + `OP_SET_LOCAL`, the
+  same pair used the other way round.** Writing INTO the standing cell kept the
+  boxing and made every pass share one variable, so a subprogram made on one
+  pass read whatever the LAST pass left — `13 23 33` where both other
+  processors answer `11 22 33`. A **fresh cell per pass** is what makes the
+  `for … in` variable the pass's own [DCL-008], because a capture takes
+  whichever cell the slot holds at the moment the closure is made. P-2's fix
+  was to keep the cell; this one is to replace it. `conformance/0253`.
+
+  ⚠️ **It costs about 10% on a loop that does nothing and NOTHING on a real
+  program**, which is the shape of a per-iteration allocation. Four million
+  passes of `Total := Total + Each` in a boxing frame read 4.76 s against 5.26
+  interleaved; the machine hosting the whole compiler reads **6.47 s either
+  way**. Only a boxing frame pays at all — nothing in a plain frame can
+  capture, so one slot written per pass is unobservable there and the emitter
+  still does it.
 
   ⚠️ **THE REPORT'S DIAGNOSIS WAS WRONG WHERE ITS DATA WAS RIGHT, and that is
   worth reading for.** P-2 was filed as *a captured variable lost by a loop
@@ -1556,7 +1589,65 @@ shared table surfaced in a case about an unrelated feature: run `conform.sh`
   at its **last statement** with `Index -1 out of range`, which is `FrameOf[-1]`
   after the floor test `FrameDepth = StopDepth` compared 0 against the stale 1.
   Reachable through `Invoke` from the day it was written; `New` reached it the
-  same way. Caught and re-raised rather than restored twice.
+  same way. It is a **`finally`** now [STM-025] rather than a handler that
+  restored and re-raised beside a second copy for the normal path — and the
+  handler was `on E : String`, so a raise of anything else flew past it and
+  skipped the restore after all.
+
+  ⚠️ **AND THAT WAS HALF THE STORY: A HANDLER BELOW THE FLOOR WAS TAKEN, WHICH
+  NO CLEANUP CAN FIX, because control never LEAVES.** `StopDepth` bounds
+  returns and nothing bounded raises, so a `try` written around the expression
+  that provoked a protocol call was still a candidate from inside that call —
+  and `Unwind` took it, leaving `FrameDepth` below the floor with the nested
+  loop running the program and the outer loop suspended inside the host
+  operation. No host exception travels, so `NestedRun`'s cleanup never runs,
+  `finally` or not. **What the program saw depended on what it did NEXT**,
+  which is the worst property a defect can have: the rest of it running in the
+  nested loop and dying at the script's own return with `Index -1 out of
+  range`, or a LATER protocol call returning at the stale floor, its value
+  handed back as the first operation's answer and the protected statements
+  **resuming** after the handler had already run. Both arms of one `try` ran
+  and the exit status was 0. `Unwind` declines at the floor now, leaving the
+  record for whoever is entitled to it: the raise escapes as a host exception,
+  the `finally` puts the machine back, and the raise goes on from the host
+  operation where that handler is an ordinary candidate in its own frame.
+  [STM-026], `conformance/0254`.
+
+  ⚠️ **IT IS EVERY CLASS PROTOCOL AND NOT A REFLECTION CORNER**, which is what
+  makes the silent half serious: the twelve overloaded operators, `ToString`
+  [CLS-009], `Compare` [VAL-014], `Elements` [TYP-011], `Get`/`Put` [COL-003],
+  a property method, `New`/`Invoke`/`Member` and a singleton's `Init` — about
+  twenty-five `CallNested` sites. **Both other processors are immune for a
+  structural reason**: they are recursive host evaluators, so a protocol call
+  is an ordinary host call and a guest raise unwinds the host stack through it
+  for free. Only the machine has an explicit frame stack, so only the machine
+  has to say what a handler below the floor means.
+
+  ⚠️ **THE VALUE NEEDS A CARRIER, and without one the WRONG HANDLER selects.**
+  A host exception carries a String, so a declined raise of `Fault ('why')`
+  would reach the handler that does take it as the text `Fault instance` and
+  `on e : Fault` would stop matching. `PENDING_VALUE`/`PENDING_SET` carry it
+  beside the String — armed in `DoRaise`, read where `RunLoop` re-enters
+  `Unwind`, and **cleared only where a handler is found**, so a raise declined
+  at several floors in turn keeps its value for each level out. Seen to fail:
+  with the carrier ignored, a two-floor case prints
+  `arrived as a STRING, losing its type: Fault instance`.
+
+  ⚠️ **A PROGRAM'S OWN RAISE CANNOT REACH THE NEW BRANCH**, which is what
+  bounds the risk of it: `StopDepth` is 0 outside a nested run and a recorded
+  frame depth is never negative, so the compare costs one integer test and
+  decides nothing until a protocol call is on the stack.
+
+  ⚠️ **TWO HARNESS HAZARDS COST A WRONG READING HERE, and one is not the rule
+  already written down.** `vm/conform.sh` BUILDS ITS OWN MACHINE from
+  `vm/Vm.a24`, so editing that source while it runs makes it test the edit —
+  it reported green for a fix that was not yet built, and the result was true
+  while the method was not. CLAUDE.md's existing note covers rebuilding a
+  BINARY mid-run; this is the source a gate builds from. And `spec/spec.sh`
+  checks that every cited case file exists in the GENERATED `conformance/`
+  directory, so run alone after adding a case it fails as
+  `the specification cites things that do not exist` — a corpus not yet
+  extracted, reading exactly like a bad citation. Run `conform.sh` first.
 
   ⚠️ **Subprograms, classes and enums are HOISTED; a `var` is not.** A class is
   hoisted but its **parent is attached in source order** — binding the parent

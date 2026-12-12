@@ -366,6 +366,23 @@ var
     /// It did not survive algc compiling itself, which is where it was found.
     TryDepth     : Integer := 0;
 
+    /// The 'finally' owed at each open try level, nil where none was written.
+    ///
+    /// Parallel to TryDepth, which is a COUNT and cannot carry statements: a
+    /// jump out of N trys must run N cleanups, innermost first, and a count
+    /// cannot say which statements those are. Kept the same length as TryDepth.
+    TryEndings   : List := [];
+
+    /// Whether each of those levels still owes a frame pop.
+    ///
+    /// A HANDLER BODY IS A LEVEL WITH NO FRAME, which is why this list exists
+    /// beside the other. The raise has already unwound the frame by the time a
+    /// handler runs, so a jump out of the handler owes the cleanup and not a
+    /// pop -- and without a level of its own, that jump would skip the cleanup
+    /// entirely, this try's own level being off the stack before any handler is
+    /// emitted.
+    TryFramed    : List := [];
+
     /// TryDepth as it was when the enclosing loop began, so 'break' pops only the
     /// frames opened inside the loop.
     LoopTryDepth : Integer := 0;
@@ -1897,8 +1914,15 @@ begin
         var EnclosingTryDepth := TryDepth;
         var EnclosingLoopTry := LoopTryDepth;
 
+        // A body of its own: its jumps leave ITS frames, never the enclosing
+        // ones, so the ending lists are saved and replaced with the depth.
+        var EnclosingEndings := TryEndings;
+        var EnclosingFramed  := TryFramed;
+
         TryDepth := 0;
         LoopTryDepth := 0;
+        TryEndings := [];
+        TryFramed  := [];
 
         // ⚠️ A TEST BLOCK IS AN ENCLOSURE LIKE ANY OTHER BODY, and this was
         // the one that did not say so.  A nested subprogram's C symbol is
@@ -1945,6 +1969,8 @@ begin
         Cells := EnclosingCells;
         TryDepth := EnclosingTryDepth;
         LoopTryDepth := EnclosingLoopTry;
+        TryEndings := EnclosingEndings as List;
+        TryFramed  := EnclosingFramed as List;
 
         // Restored BEFORE this block's own prototype is written, which is the
         // order VisitFunctionStmt keeps for the same reason.
@@ -2662,7 +2688,36 @@ begin
         end
     end
 
-    /// Emits one 'on' handler, with the raised value bound to its name.
+    /// Emits a handler body inside a level owing its try's 'finally'.
+    ///
+    /// The level is UNFRAMED: the raise unwound the frame before the handler was
+    /// entered, so a jump out of here owes the cleanup and not a pop. Without
+    /// the level such a jump would skip the cleanup, this try's own level
+    /// leaving the stack before any handler is emitted. The body's own
+    /// completion falls through to the one shared copy instead.
+    procedure EmitHandlerBody (Handler : Any, Frame : String, Ending : Any);
+    begin
+        if Ending = Nil then
+        begin
+            EmitHandlerBody (Handler, Frame);
+            Exit;
+        end
+
+        TryEndings.Add (Ending);
+        TryFramed.Add (False);
+        TryDepth := TryDepth + 1;
+
+        EmitHandlerBody (Handler, Frame);
+
+        TryDepth := TryDepth - 1;
+        TryEndings.RemoveAt (TryEndings.Length - 1);
+        TryFramed.RemoveAt (TryFramed.Length - 1);
+
+        // The arm's own completion falls through to the shared copy; this level
+        // existed only for the jumps that leave instead.
+    end
+
+    /// Emits one handler's body, binding the raised value to its variable.
     procedure EmitHandlerBody (Handler : Any, Frame : String);
     begin
         var Mark := OpenScope ();
@@ -2933,8 +2988,15 @@ begin
         var EnclosingTryDepth := TryDepth;
         var EnclosingLoopTry := LoopTryDepth;
 
+        // A body of its own: its jumps leave ITS frames, never the enclosing
+        // ones, so the ending lists are saved and replaced with the depth.
+        var EnclosingEndings := TryEndings;
+        var EnclosingFramed  := TryFramed;
+
         TryDepth := 0;
         LoopTryDepth := 0;
+        TryEndings := [];
+        TryFramed  := [];
 
         for var I := 0; I < TheMethod.Params.Length; I := I + 1 do
         begin
@@ -2998,6 +3060,8 @@ begin
         Cells := EnclosingCells;
         TryDepth := EnclosingTryDepth;
         LoopTryDepth := EnclosingLoopTry;
+        TryEndings := EnclosingEndings as List;
+        TryFramed  := EnclosingFramed as List;
         FrameRoots := EnclosingFrameRoots;
         NestedIn := EnclosingNestedIn;
     end
@@ -3454,8 +3518,10 @@ begin
 
         Line (Local () + Slot + ' = ' + Value + ';');
 
-        for var I := 0; I < TryDepth; I := I + 1 do
-            Line ('alg_pop_frame();');
+        // The value is in a slot already, so a finally cannot change what is
+        // returned -- the same ordering the tree walker gets from Return
+        // carrying its value.
+        PopFramesTo (0);
 
         if FrameRoots <> '' then Line ('alg_root_top = ' + FrameRoots + ';');
 
@@ -3630,8 +3696,15 @@ begin
         var EnclosingTryDepth := TryDepth;
         var EnclosingLoopTry := LoopTryDepth;
 
+        // A body of its own: its jumps leave ITS frames, never the enclosing
+        // ones, so the ending lists are saved and replaced with the depth.
+        var EnclosingEndings := TryEndings;
+        var EnclosingFramed  := TryFramed;
+
         TryDepth := 0;
         LoopTryDepth := 0;
+        TryEndings := [];
+        TryFramed  := [];
 
         Boxed := List();
         if DeclaresNested (TheStmt.Body) then Boxed := BoundNames (TheStmt);
@@ -3737,6 +3810,8 @@ begin
         Cells := EnclosingCells;
         TryDepth := EnclosingTryDepth;
         LoopTryDepth := EnclosingLoopTry;
+        TryEndings := EnclosingEndings as List;
+        TryFramed  := EnclosingFramed as List;
         InsideNested := EnclosingNested;
 
         var Name := Str (TheStmt.Name.Lexeme);
@@ -5837,13 +5912,31 @@ begin
         Depth := Depth + 1;
 
         Line ('AlgFrame ' + Frame + ';');
+
+        // ⚠️ ONE COPY OF THE CLEANUP, REACHED BY FALLING THROUGH, and the flag
+        // is what lets the unmatched raise join it.  Both arms of the `if` fall
+        // out of it, so the normal path and every handler that completes meet
+        // after it; the raise cannot fall through, so it sets this and is made
+        // again below.
+        //
+        // ⚠️ EMITTING A COPY PER PATH IS WHAT THIS REPLACES, and a nested
+        // subprogram showed why: `Inner` declared inside a cleanup got two C
+        // definitions and `cc` answered `redefinition of 'f_inner_in_f_both'`.
+        // The machine never had it, sharing one copy from the start.
+        if TheStmt.Ending <> Nil then
+            Line ('int32_t reraise_' + Str (Id) + ' = 0;');
+
         Line ('alg_push_frame(&' + Frame + ');');
         Line ('if (ALG_SETJMP(' + Frame + '.jump) == 0) {');
         Depth := Depth + 1;
 
+        TryEndings.Add (TheStmt.Ending);
+        TryFramed.Add (True);
         TryDepth := TryDepth + 1;
         Execute (TheStmt.TryBlock);
         TryDepth := TryDepth - 1;
+        TryEndings.RemoveAt (TryEndings.Length - 1);
+        TryFramed.RemoveAt (TryFramed.Length - 1);
 
         Line ('alg_pop_frame();');
 
@@ -5852,7 +5945,17 @@ begin
         Line ('else {');
         Depth := Depth + 1;
 
-        if Handlers.Length = 0 then EmitHandlerBody (CatchAll, Frame);
+        // ⚠️ A 'finally' WITHOUT HANDLERS HAS NO HANDLER TO EMIT, and before it
+        // existed this branch could not be reached with none: the parser gave a
+        // try with no 'on' arms a 'default' handler over its trailing
+        // statements, so CatchAll was never nil here. `try S finally F end` runs
+        // F and lets the raise go on.
+        if Handlers.Length = 0 and CatchAll = Nil then
+        begin
+            if TheStmt.Ending <> Nil then Line ('reraise_' + Str (Id) + ' = 1;');
+            else Line ('alg_raise(' + Frame + '.raised);');
+        end
+        else if Handlers.Length = 0 then EmitHandlerBody (CatchAll, Frame, TheStmt.Ending);
         else
         begin
             var Names := '';
@@ -5876,7 +5979,7 @@ begin
                 Line (Lead + ' (which_' + Str (Id) + ' == ' + Str (I) + ') {');
                 Depth := Depth + 1;
 
-                EmitHandlerBody (TheStmt.Handlers.Get (Handlers[I]), Frame);
+                EmitHandlerBody (TheStmt.Handlers.Get (Handlers[I]), Frame, TheStmt.Ending);
 
                 Depth := Depth - 1;
                 Line ('}');
@@ -5885,7 +5988,8 @@ begin
             Line ('else {');
             Depth := Depth + 1;
 
-            if CatchAll <> Nil then EmitHandlerBody (CatchAll, Frame);
+            if CatchAll <> Nil then EmitHandlerBody (CatchAll, Frame, TheStmt.Ending);
+            else if TheStmt.Ending <> Nil then Line ('reraise_' + Str (Id) + ' = 1;');
             else Line ('alg_raise(' + Frame + '.raised);');
 
             Depth := Depth - 1;
@@ -5894,6 +5998,17 @@ begin
 
         Depth := Depth - 1;
         Line ('}');
+
+        // The one copy, after both arms: the normal path and every handler that
+        // completed arrive here by falling through, and the unmatched raise is
+        // made again afterwards so that the cleanup belongs to the try being
+        // left rather than to whoever catches next.
+        if TheStmt.Ending <> Nil then
+        begin
+            Execute (TheStmt.Ending);
+
+            Line ('if (reraise_' + Str (Id) + ') alg_raise(' + Frame + '.raised);');
+        end
 
         Depth := Depth - 1;
         Line ('}');
@@ -6013,11 +6128,24 @@ begin
         Exit LoopTryDepth;
     end
 
-    /// Pops try frames down to a given depth, before a jump leaves them.
+    /// Leaves the try levels down to a given depth, before a jump leaves them:
+    /// each one's frame popped and its 'finally' run.
+    ///
+    /// INNERMOST FIRST, which is the whole reason this counts downward where the
+    /// frame pops alone could count either way: a pop is symmetric and a
+    /// cleanup is not.
+    ///
+    /// THE POP COMES BEFORE THE FINALLY, so that a raise inside the block does
+    /// not longjmp back into the try the block is leaving. The tree walker runs
+    /// its finally outside its own catch for the same reason.
     procedure PopFramesTo (From : Integer);
     begin
-        for var I := From; I < TryDepth; I := I + 1 do
-            Line ('alg_pop_frame();');
+        for var I := TryDepth - 1; I >= From; I := I - 1 do
+        begin
+            if TryFramed[I] as Boolean then Line ('alg_pop_frame();');
+
+            if TryEndings[I] <> Nil then Execute (TryEndings[I]);
+        end
     end
 
     /// Emits a break, popping the frames opened inside the loop it leaves.

@@ -458,12 +458,33 @@ var
     /// the parser rejects.
     Handlers : Map;
 
+    /// The `finally` block, or nil where none was written.
+    ///
+    /// It runs on EVERY way out of the try -- falling off the end of the body or
+    /// of the handler that ran, a jump that leaves it, and a raise, after the
+    /// handler that caught it or before one that nothing caught goes on.  Each
+    /// processor arranges that itself; the node only carries the statements.
+    Ending : Stmt := Nil;
+
 begin
-    /// Makes a try statement.
+    /// Makes a try statement with no 'finally'.
     constructor Init (TryBlock : Stmt, Handlers : Map);
     begin
         this.TryBlock := TryBlock;
         this.Handlers := Handlers;
+        this.Ending  := Nil;
+    end
+
+    /// Makes a try statement with one.
+    ///
+    /// A second constructor rather than an optional argument, because the
+    /// language selects on the whole signature [FUN-013] and the one-argument
+    /// form is what every caller wrote before 'finally' existed.
+    constructor Init (TryBlock : Stmt, Handlers : Map, Ending : Stmt);
+    begin
+        this.TryBlock := TryBlock;
+        this.Handlers := Handlers;
+        this.Ending  := Ending;
     end
 
     /// Dispatches to the visitor method for this node.
