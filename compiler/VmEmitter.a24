@@ -3704,10 +3704,19 @@ begin
         Into.EmitConstant (0);
         var At := AddLocal (' for-in index ');
 
-        // The loop variable is declared ONCE and assigned per iteration.  A
-        // fresh one each time would want a scope per iteration, and nothing
-        // in this language can observe the difference -- there are no closures
-        // over it yet, which is the only thing that could.
+        // The loop variable gets ONE slot and a FRESH CELL each pass, which is
+        // what makes it the pass's own [DCL-008].  This used to assign into
+        // one standing cell, reasoned as `nothing in this language can observe
+        // the difference -- there are no closures over it yet, which is the
+        // only thing that could`.  Closures arrived, and that is exactly what
+        // observed it: a subprogram made on one pass read whatever the LAST
+        // pass had left, so `13 23 33` where both other processors answer
+        // `11 22 33`.  A fresh cell is the whole fix, because a capture takes
+        // whatever cell the slot holds at the moment the closure is made.
+        //
+        // Half of that comment was right and is what keeps this small: a
+        // NON-boxing frame has nothing that can capture, so one slot written
+        // per pass is unobservable there and the emitter still does it.
         //
         // ⚠️ AND BOXED like any other local of a frame that declares a nested
         // subprogram, which this did not do.  In such a frame EVERY local read
@@ -3742,10 +3751,15 @@ begin
         Into.EmitIndexed (OP_GET_LOCAL, At);
         Into.Emit (OP_SUBSCRIPT_GET);
 
-        // Through the BOX where there is one, or the assignment would replace
-        // the cell with a raw value and undo the boxing on the first
-        // iteration.
-        if Boxing then Into.EmitIndexed (OP_SET_BOX, Each);
+        // A NEW cell holding this element, written over the slot -- not
+        // OP_SET_BOX into the cell already there, which is what made every
+        // pass share one variable.  The pair is prism's P-2 used the other way
+        // round: there the fix was to keep the cell, here it is to replace it.
+        if Boxing then
+        begin
+            Into.Emit (OP_CELL);
+            Into.EmitIndexed (OP_SET_LOCAL, Each);
+        end
         else Into.EmitIndexed (OP_SET_LOCAL, Each);
 
         Into.Emit (OP_POP);

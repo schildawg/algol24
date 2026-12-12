@@ -984,12 +984,29 @@ shared table surfaced in a case about an unrelated feature: run `conform.sh`
   name cannot discover that the name is broken.
 
   ⚠️ **BOTH HALVES OF THAT FIX ARE LOAD-BEARING, measured by breaking one.**
-  `OP_CELL` alone is not enough: the per-iteration write has to be
-  `OP_SET_BOX`, or the first iteration stores a raw value over the cell and
-  undoes the boxing. A machine built with the cell and without the box read
-  goes red on the case's first line. The two internal slots stay RAW
-  deliberately — their names hold spaces, so no program can write one and no
-  nested subprogram can capture one.
+  `OP_CELL` alone is not enough: the per-pass write must store a **cell**, or
+  the first pass puts a raw value over the one the declaration made and undoes
+  the boxing. A machine built with the cell and without that goes red on the
+  case's first line. The two internal slots stay RAW deliberately — their names
+  hold spaces, so no program can write one and no nested subprogram can capture
+  one.
+
+  ⚠️ **THAT WRITE WAS `OP_SET_BOX` AND IS NOW `OP_CELL` + `OP_SET_LOCAL`, the
+  same pair used the other way round.** Writing INTO the standing cell kept the
+  boxing and made every pass share one variable, so a subprogram made on one
+  pass read whatever the LAST pass left — `13 23 33` where both other
+  processors answer `11 22 33`. A **fresh cell per pass** is what makes the
+  `for … in` variable the pass's own [DCL-008], because a capture takes
+  whichever cell the slot holds at the moment the closure is made. P-2's fix
+  was to keep the cell; this one is to replace it. `conformance/0253`.
+
+  ⚠️ **It costs about 10% on a loop that does nothing and NOTHING on a real
+  program**, which is the shape of a per-iteration allocation. Four million
+  passes of `Total := Total + Each` in a boxing frame read 4.76 s against 5.26
+  interleaved; the machine hosting the whole compiler reads **6.47 s either
+  way**. Only a boxing frame pays at all — nothing in a plain frame can
+  capture, so one slot written per pass is unobservable there and the emitter
+  still does it.
 
   ⚠️ **THE REPORT'S DIAGNOSIS WAS WRONG WHERE ITS DATA WAS RIGHT, and that is
   worth reading for.** P-2 was filed as *a captured variable lost by a loop

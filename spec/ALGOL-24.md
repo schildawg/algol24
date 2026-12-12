@@ -5353,8 +5353,69 @@ For the counted form this follows from [DCL-001] rather than being a rule of its
 own: `for` **desugars into a block** holding the initializer and a `while`, so
 the variable is scoped because it is inside a block.
 
+The two forms part on **lifetime**, which is a different question from scope.
+The counted variable is **one variable for the whole loop**: the program
+declares it in the header and the header steps it, so each pass reads what the
+one before it left. The `for … in` variable is **a fresh variable on each
+pass**, as the locals its body declares already are, because nothing carries
+over — it is handed the next element rather than stepped.
+
+Only a subprogram declared in the body can tell the two apart, which is what
+makes the distinction worth writing down. One made on a given pass of a
+`for … in` keeps that pass's element, by [FUN-009]'s capture by reference over a
+variable that pass alone has; one made inside a counted `for` shares the single
+variable with every other pass, and so reads whatever the loop finally left in
+it.
+
     unit         Parse For Statement
     conformance  0039-blocks-and-scope.a24
+
+##### conformance/0253-a-walk-hands-over-a-fresh-variable.a24
+
+```algol24
+// The `for ... in` variable is the pass's own, so a subprogram made on one
+// pass keeps that pass's element -- exactly as it keeps a local the body
+// declared, which is the comparison the first line draws.
+var Made := List ();
+
+for var N in [1, 2, 3] do
+begin
+    var Held := N;
+
+    procedure Shows ();
+    begin
+        Write (Str (Held) + Str (N) + ' ');
+    end
+
+    Made.Add (Shows);
+end
+
+for var Each in Made do Each ();
+WriteLn ('');
+
+// The counted variable is ONE variable for the whole loop, so every
+// subprogram made in the body shares it and reads what the loop left.
+var Counted := List ();
+
+for var I : Integer := 0; I < 3; I := I + 1 do
+begin
+    procedure Tells ();
+    begin
+        Write (Str (I) + ' ');
+    end
+
+    Counted.Add (Tells);
+end
+
+for var Each in Counted do Each ();
+WriteLn ('');
+```
+
+```console
+$ algc conformance/0253-a-walk-hands-over-a-fresh-variable.a24
+11 22 33 
+3 3 3 
+```
 
 ### 8.5 this and super
 
