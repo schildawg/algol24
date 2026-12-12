@@ -16,11 +16,40 @@ an old thing, when the old-looking surface is the deliberate part and the
 capability behind it is the point. Pascal may be named as the *syntax's*
 lineage, never as the language's identity.
 
-**v0.6.0.** The language is **stable, not closed**: it changes only on measured
+**v0.6.1.** The language is **stable, not closed**: it changes only on measured
 demand from a project using it, and the measurement goes in the proposal. That
 is the whole policy, and it replaces the sentence this file used to carry about
 the language being done — which had to be rewritten at every release that
 disproved it.
+
+v0.6.1 is **the pass between two that located said nothing**, and nothing in the
+language changed — only what a refused program is told. A **resolution** error
+prints [ERR-005]'s three-line excerpt now; the Resolver printed its message
+alone for all of its refusals, which made resolution the only unlocated kind
+here, with a parse error locating above it and a runtime error below it
+[DEF-38]. And a duplicate name answers [VAR-007]'s own wording **in every
+scope**: the top level did, a block, a body and a parameter list gave
+`Already a variable with this name in this scope.` instead, naming neither the
+identifier nor either declaration [DEF-39]. `algol24-library`'s L-8.
+
+⚠️ **FOUR CASES IN THE CORPUS WERE EMPTY PROGRAMS, which is why neither
+survived scrutiny and both survived every gate.** `refusals/0016`, `0017`,
+`0022` and `0027` were one byte each, expecting `exit: 0` — all four resolution
+errors, so none printed a diagnostic to compare against. A case that cannot
+fail reads identically to a passing one in every report. They carry real
+programs now, eleven recorded fixtures gained the excerpt they should always
+have had, and `refusals/0204` covers the scope [VAR-007] had never been
+measured in.
+
+⚠️ **AND THE FIXTURES WERE RECORDED CORRECTLY, BY THE RULE THAT SAYS TO.**
+*Copy the output rather than retyping it* appears throughout this file and is
+right — it prevents a typo. It is worthless for checking a claim, and nothing
+in the advice says which of the two you are doing. [ERR-005] stated the correct
+answer in the authoritative place, twenty lines from fixtures that contradicted
+it, both halves machine-readable, and no script read both. So the sentence
+below about citations being the sharpest thing no script can check is **wrong
+about which case is sharpest**: a rule quoting an exact diagnostic beside a
+fixture recording a different one is sharper, both being machine-readable.
 
 v0.6.0 is **a cleanup that runs on every way out, and a walk hands over a fresh
 variable**, and the language gains **`finally`** [STM-025] — a keyword, which

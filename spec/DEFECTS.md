@@ -78,8 +78,21 @@ declaration rather than about constants.
 
     defect  DEF-35-inference-stops-at-a-later-declaration.a24
 
-⚠️ **This annex held thirty-three defects and holds two.** Every other one has
-been fixed and its reproduction removed. The latest was DEF-37, `Foreign`
+⚠️ **This annex held thirty-five defects and holds two.** Every other one has
+been fixed and its reproduction removed. The latest were **DEF-38 and DEF-39**,
+which arrived together because the first was found by adopting a feature and the
+second by scoping its fix: a **resolution** error printed no excerpt where
+[ERR-005] asks for one, making resolution the only unlocated kind in a toolchain
+that locates a parse error above it and a runtime error below; and a duplicate
+name in a **local** scope answered words of its own instead of [VAR-007]'s, so
+one fault read two ways and the half that named neither the identifier nor
+either declaration was the one inside a body. `refusals/0204` is the scope
+[VAR-007] had never been measured in, eleven recorded fixtures gained the
+excerpt they should always have carried, and the four empty cases that had
+hidden the first — `0016`, `0017`, `0022` and `0027`, each a one-byte program
+expecting `exit: 0` — carry real programs.
+
+Before them was DEF-37, `Foreign`
 handed a guest List where the runtime reads a host sequence: the count it took
 from the wrong field happened to exceed eight on macOS, and on Windows moved
 with ASLR, so one program answered two ways run to run — which is what found it.

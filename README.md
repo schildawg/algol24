@@ -154,8 +154,27 @@ reproduces it. `spec/HISTORY.md` holds how the language arrived.
 
 ## Status
 
-**v0.6.0.** The language is **stable, not closed**: it changes only on measured
+**v0.6.1.** The language is **stable, not closed**: it changes only on measured
 demand from a project using it, and the measurement goes in the proposal.
+
+v0.6.1 is **the pass between two that located said nothing**, and nothing in
+the language changed: every program 0.6.0 accepted it accepts and every one it
+refused it refuses. What changed is what a refused program is told. A
+**resolution** error now prints the three-line excerpt [ERR-005] has always
+asked it for — the file, the line and a caret under the offending token — where
+the Resolver printed its message alone for every refusal it had, which made
+resolution the only unlocated kind in the language: a parse error located above
+it and a runtime error below it, and the pass between them said nothing. And a
+**duplicate name now says which name, in every scope**: a duplicate at the top
+level gave [VAR-007]'s own wording while one in a block, a body or a parameter
+list gave words of its own that named neither the identifier nor either
+declaration, so one fault read two ways and the half that named nothing was the
+one inside a body. Reported by the library, by adopting `finally` the day it
+shipped. What no gate could catch is the part worth reading: four cases in the
+corpus were **empty programs** expecting `exit: 0`, all four resolution errors,
+so nothing ever printed a diagnostic to compare — and every fixture in the
+family had been recorded from actual output, which is the advice everywhere
+else, and which prevents a typo while proving nothing about a claim.
 
 v0.6.0 is **a cleanup that runs on every way out, and a walk hands over a
 fresh variable** — the first new keyword in the 0.5 line, which is why the
