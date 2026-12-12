@@ -1014,17 +1014,40 @@ exit: 70
 
 ### 4.4 Keywords
 
-**[LEX-010]**  The following 44 words are keywords and are matched
+**[LEX-010]**  The following 45 words are keywords and are matched
 case-insensitively per [SRC-010]:
 
 ```
 and     as       begin   break     case    class    const   constructor
 continue         div     do        else    end      except  exit
-external         false   for       function         goto    if
-in      is       mod     nil       not     object   of      operator
-or      private  procedure         property         public  raise
-super   then     this    true      try     type     uses
-var     while
+external         false   finally   for     function         goto
+if      in       is      mod       nil     not      object  of
+operator         or      private   procedure        property
+public  raise    super   then      this    true     try     type
+uses    var      while
+```
+
+    refusals     0203-finally-is-a-keyword.a24
+
+##### refusals/0203-finally-is-a-keyword.a24
+
+```algol24
+// LEX-010: 'finally' is a keyword [STM-025] and so cannot name a variable.
+// Nothing in the compiler, the machine, the library or either large consumer
+// used the word before it became one.
+
+var Finally := 1;
+
+WriteLn (Str (Finally));
+```
+
+```console
+$ algc refusals/0203-finally-is-a-keyword.a24
+[ERROR] refusals/0203-finally-is-a-keyword.a24: Expect variable name.
+[ERROR] 5 | var Finally := 1;
+[ERROR]   | ^^^
+Uncaught: Expect variable name.
+exit: 70
 ```
 
 No other word is a keyword. Every word not in this list is an identifier and
@@ -8206,6 +8229,209 @@ Wander ();
 ```console
 $ algc refusals/0164-goto-out-of-a-subprogram.a24
 Uncaught: No label 'Home' is in scope.
+exit: 70
+```
+
+**[STM-025]**  A `try` may end with a **`finally`**, whose statements run
+**once, whenever control leaves the try**: by falling off the end of its body or
+of the handler that ran; by an `Exit`, a `break`, a `continue` or a `goto` that
+leaves it; and by a raise — after the handler that caught it, or, where none
+did, **before the raise goes on**.
+
+```
+TryStmt = "try" Statements
+          ( "except" Handlers [ "finally" Statements ] | "finally" Statements )
+          "end" .
+```
+
+**A raise inside the `finally` takes the place of whatever was leaving**, as in
+C# and Java. The statements run after the value of an `Exit` has been
+evaluated, so a cleanup cannot change what is answered.
+
+**`finally` closes the one statement rather than needing a second.** Delphi and
+Free Pascal write `try … finally … end` and `try … except … end` as two
+statements and make a program nest one inside the other to have both; this
+`try` is already one statement with its handlers inside it [STM-017], so the
+`finally` goes after them, where C# and Java put it.
+
+⚠️ **A `finally` WITHOUT HANDLERS CATCHES NOTHING.** `try S finally F end` runs
+`F` and lets the raise travel on; it is a cleanup and not a catch-all. The
+distinction matters because a `try` written with no `on` arms and trailing
+statements *is* a catch-all [STM-019], so the two forms sit one keyword apart.
+
+**Leaving a `finally` by a jump is refused where it is written**, with
+`Can't leave a 'finally' by 'Exit'.` and its siblings for `break`, `continue`
+and `goto`. **Java permits a `return` there and discards the exception
+silently** on its way out, which is the trap; C# refuses it and so does this.
+
+**What is refused is a jump that LEAVES the cleanup.** A `break` or `continue`
+of a loop written *inside* the `finally` is ordinary, a `goto` to a label
+declared inside it is ordinary, and a subprogram declared inside it may `Exit`
+as freely as any other — its jump leaves its own body. The check is the
+Resolver's, as [STM-024]'s is.
+
+    conformance  0250-finally-runs-on-every-way-out.a24
+    conformance  0251-a-raise-in-finally-replaces.a24
+    conformance  0252-except-then-finally.a24
+    refusals     0202-leaving-a-finally.a24
+    refusals     0203-finally-is-a-keyword.a24
+
+##### conformance/0250-finally-runs-on-every-way-out.a24
+
+```algol24
+// STM-025: the statements run once on every way out of the try.
+
+function Guarded (Blow : Boolean) : String;
+begin
+    try
+        if Blow then raise 'boom';
+        Exit 'exited';
+    finally
+        WriteLn ('cleanup');
+    end
+    Exit 'fell through';
+end
+
+begin
+    // An Exit through it.
+    WriteLn (Guarded (false));
+
+    // A raise through it, caught outside: the cleanup runs first.
+    try
+        WriteLn (Guarded (true));
+    except
+        on e : String do WriteLn ('caught ' + e);
+    end
+
+    // A break and a continue through it, and falling off the end.
+    for var I := 0; I < 3; I := I + 1 do
+    begin
+        try
+            if I = 1 then continue;
+            if I = 2 then break;
+            WriteLn ('body');
+        finally
+            WriteLn ('out ' + Str (I));
+        end
+    end
+end
+```
+
+```console
+$ algc conformance/0250-finally-runs-on-every-way-out.a24
+cleanup
+exited
+cleanup
+caught boom
+body
+out 0
+out 1
+out 2
+```
+
+##### conformance/0251-a-raise-in-finally-replaces.a24
+
+```algol24
+// STM-025: a raise in the finally takes the place of what was leaving, and a
+// finally without handlers is a cleanup rather than a catch-all.
+
+begin
+    try
+        try
+            raise 'original';
+        finally
+            raise 'from the cleanup';
+        end
+    except
+        on e : String do WriteLn ('caught ' + e);
+    end
+
+    // No handlers at all: the cleanup runs and the raise travels on.
+    try
+        try
+            raise 'not swallowed';
+        finally
+            WriteLn ('cleanup');
+        end
+    except
+        on e : String do WriteLn ('still caught ' + e);
+    end
+end
+```
+
+```console
+$ algc conformance/0251-a-raise-in-finally-replaces.a24
+caught from the cleanup
+cleanup
+still caught not swallowed
+```
+
+##### conformance/0252-except-then-finally.a24
+
+```algol24
+// STM-025: both in one try -- the handler runs, then the finally.  And a jump
+// written inside the finally that does not LEAVE it is ordinary.
+
+procedure Both (Blow : Boolean);
+begin
+    try
+        if Blow then raise 'thrown';
+        WriteLn ('quiet');
+    except
+        on e : String do WriteLn ('handled ' + e);
+    finally
+        for var I := 0; I < 3; I := I + 1 do
+        begin
+            if I = 1 then continue;
+            if I = 2 then break;
+            WriteLn ('  looping ' + Str (I));
+        end
+
+        function Inner () : Integer; begin Exit 7; end
+        WriteLn ('  cleanup ' + Str (Inner ()));
+    end
+end
+
+begin
+    Both (false);
+    Both (true);
+end
+```
+
+```console
+$ algc conformance/0252-except-then-finally.a24
+quiet
+  looping 0
+  cleanup 7
+handled thrown
+  looping 0
+  cleanup 7
+```
+
+##### refusals/0202-leaving-a-finally.a24
+
+```algol24
+// STM-025: an Exit out of a finally is refused where it is written.  break,
+// continue and goto are refused in the same way and read the same, differing
+// only in the word.
+
+function Guarded () : Integer;
+begin
+    try
+        WriteLn ('body');
+    finally
+        Exit 1;
+    end
+
+    Exit 0;
+end
+
+WriteLn (Str (Guarded ()));
+```
+
+```console
+$ algc refusals/0202-leaving-a-finally.a24
+Uncaught: Can't leave a 'finally' by 'Exit'.
 exit: 70
 ```
 
@@ -17577,6 +17803,9 @@ TestDecl   = "test" string_lit ";" Block .
 CaseStmt = "case" Expression "of" { Arm } [ "else" Statement ] "end" .
 Arm      = Expression { "," Expression } ":" Statement .
 GotoStmt = "goto" identifier ";" .
+TryStmt  = "try" Statements
+           ( "except" Handlers [ "finally" Statements ] | "finally" Statements )
+           "end" .
 ```
 
 ### What is specified in prose instead
@@ -17589,7 +17818,7 @@ production:
 | Operator precedence and associativity | [EXP-001], [EXP-002] — a table, derived by running distinguishing cases |
 | `if`, `while`, counted `for`, `for … in` | [STM-003] … [STM-007] |
 | `break`, `Exit`, `raise`, `print` | [STM-010], [STM-014], [STM-016], [STM-022] |
-| `try` / `except` / `on` handlers | [STM-017] … [STM-019] |
+| `try` / `except` / `on` handlers, and `finally` | [STM-017] … [STM-019], [STM-025] |
 | Blocks and expression statements | [STM-001], [STM-002] |
 | Visibility sections | [DCL-011], [DCL-012] |
 

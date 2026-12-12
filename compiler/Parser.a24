@@ -1457,11 +1457,30 @@ begin
         Key         : String;
         Trailing    : Token;
         ExceptStmts : List;
+        Ending      : List;
 
     begin
         Statements := List();
-        while Not Check (TOKEN_EXCEPT) and Not IsAtEnd () do
+        while Not Check (TOKEN_EXCEPT) and Not Check (TOKEN_FINALLY) and Not IsAtEnd () do
             Statements.Add (Statement ());
+
+        // ⚠️ A 'finally' WITHOUT HANDLERS IS A WHOLE TRY, and taking that branch
+        // here is what keeps the raise travelling.  The handler-collecting path
+        // below gives a try with no 'on' arms a 'default' handler over its
+        // trailing statements -- which for `try S finally F end` would SWALLOW
+        // every raise S makes, turning a cleanup into a catch-all.  So the two
+        // forms are parsed apart rather than sharing that tail.
+        if Not Check (TOKEN_EXCEPT) then
+        begin
+            Consume (TOKEN_FINALLY, 'Expect ''except'' or ''finally'' after try block.');
+
+            Ending := List();
+            while Not Check (TOKEN_END) and Not IsAtEnd () do
+                Ending.Add (Statement ());
+
+            Consume (TOKEN_END, 'Expect ''end'' after finally block.');
+            Exit TryStmt (BlockStmt (Statements), Map(), BlockStmt (Ending));
+        end
 
         Consume (TOKEN_EXCEPT, 'Expect ''except'' after try block.');
 
@@ -1498,7 +1517,7 @@ begin
         Trailing := Peek ();
 
         ExceptStmts := List();
-        while Not Check (TOKEN_END) and Not IsAtEnd () do
+        while Not Check (TOKEN_END) and Not Check (TOKEN_FINALLY) and Not IsAtEnd () do
             ExceptStmts.Add (Statement ());
 
         if Not HasHandlers or Not ExceptStmts.IsEmpty then
@@ -1508,6 +1527,18 @@ begin
                     'A handler for any exception is already given by an untyped ''on''.');
 
             Handlers.Put ('default', ExceptHandler ('Any', BlockStmt (ExceptStmts)));
+        end
+
+        // After the handlers, where C and Java put it [STM-017 is one statement
+        // already, so this closes it rather than needing a second try].
+        if Match (TOKEN_FINALLY) then
+        begin
+            Ending := List();
+            while Not Check (TOKEN_END) and Not IsAtEnd () do
+                Ending.Add (Statement ());
+
+            Consume (TOKEN_END, 'Expect ''end'' after finally block.');
+            Exit TryStmt (BlockStmt (Statements), Handlers, BlockStmt (Ending));
         end
 
         Consume (TOKEN_END, 'Expect ''end'' after except block.');
@@ -3769,7 +3800,7 @@ end
 // there instead -- 'try 1; end' reports 'Expect expression!' against the
 // 'end'.
 //
-test 'Parse Try Expects Except';
+test 'Parse Try Expects Except Or Finally';
 begin
     var TheScanner := Scanner ('try 1;');
     var TheParser := Parser (TheScanner.ScanTokens());
@@ -3779,7 +3810,7 @@ begin
     except
         on e : String do
             begin
-                AssertEqual ('Expect ''except'' after try block.', e);
+                AssertEqual ('Expect ''except'' or ''finally'' after try block.', e);
                 Exit;
             end
     end

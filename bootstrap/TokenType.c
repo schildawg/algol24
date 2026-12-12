@@ -66,6 +66,7 @@ Value e_tokentype_tokenVtrue;
 Value e_tokentype_tokenVtype;
 Value e_tokentype_tokenVtry;
 Value e_tokentype_tokenVexcept;
+Value e_tokentype_tokenVfinally;
 Value e_tokentype_tokenVraise;
 Value e_tokentype_tokenVuses;
 Value e_tokentype_tokenVprivate;
@@ -145,6 +146,7 @@ static Value *roots_TokenType[] = {
     &e_tokentype_tokenVtype,
     &e_tokentype_tokenVtry,
     &e_tokentype_tokenVexcept,
+    &e_tokentype_tokenVfinally,
     &e_tokentype_tokenVraise,
     &e_tokentype_tokenVuses,
     &e_tokentype_tokenVprivate,
@@ -160,7 +162,7 @@ static Value *roots_TokenType[] = {
 };
 
 void init_TokenType(void) {
-    alg_roots(roots_TokenType, 77);
+    alg_roots(roots_TokenType, 78);
     e_tokentype = alg_enum_type("TokenType");
     e_tokentype_tokenVleftVparen = alg_enum_member(e_tokentype, "TOKEN_LEFT_PAREN");
     e_tokentype_tokenVrightVparen = alg_enum_member(e_tokentype, "TOKEN_RIGHT_PAREN");
@@ -226,6 +228,7 @@ void init_TokenType(void) {
     e_tokentype_tokenVtype = alg_enum_member(e_tokentype, "TOKEN_TYPE");
     e_tokentype_tokenVtry = alg_enum_member(e_tokentype, "TOKEN_TRY");
     e_tokentype_tokenVexcept = alg_enum_member(e_tokentype, "TOKEN_EXCEPT");
+    e_tokentype_tokenVfinally = alg_enum_member(e_tokentype, "TOKEN_FINALLY");
     e_tokentype_tokenVraise = alg_enum_member(e_tokentype, "TOKEN_RAISE");
     e_tokentype_tokenVuses = alg_enum_member(e_tokentype, "TOKEN_USES");
     e_tokentype_tokenVprivate = alg_enum_member(e_tokentype, "TOKEN_PRIVATE");

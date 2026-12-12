@@ -41,6 +41,7 @@ static const char *t_gotostmt_init_2_token_string[] = { "Keyword : Token", "Labe
 static const char *t_gotostmt_accept_1[] = { "Visitor : Any" };
 Value k_trystmt;
 static const char *t_trystmt_init_2_stmt_map[] = { "TryBlock : Stmt", "Handlers : Map" };
+static const char *t_trystmt_init_3_stmt_map_stmt[] = { "TryBlock : Stmt", "Handlers : Map", "Ending : Stmt" };
 static const char *t_trystmt_accept_1[] = { "Visitor : Any" };
 Value k_raisestmt;
 static const char *t_raisestmt_init_2_token_expr[] = { "Keyword : Token", "Value : Expr" };
@@ -667,6 +668,7 @@ static Value i_trystmt(Value v_this, Value *args, int32_t count) {
     alg_root(&v_this, 1);
     alg_set_property(v_this, "TryBlock", alg_nil());
     alg_set_property(v_this, "Handlers", alg_nil());
+    alg_set_property(v_this, "Ending", alg_widen(alg_nil(), "Stmt"));
     alg_root_top = rt_base;
     return alg_nil();
 }
@@ -687,9 +689,37 @@ static Value m_trystmt_init_2_stmt_map(Value v_this, Value *args, int32_t count)
     alg_hold_top = rh_68;
     (void)(alg_hold(alg_set_property(v_this, "Handlers", v_handlers)));
     alg_hold_top = rh_68;
+    (void)(alg_hold(alg_set_property(v_this, "Ending", alg_widen(alg_nil(), "Stmt"))));
+    alg_hold_top = rh_68;
     Value ret_34 = alg_nil();
     alg_root_top = rt_base;
     return ret_34;
+}
+
+static Value m_trystmt_init_3_stmt_map_stmt(Value v_this, Value *args, int32_t count) {
+    (void)v_this; (void)args; (void)count;
+    int32_t rt_base = alg_root_top;
+    alg_root(&v_this, 1);
+    alg_root(args, count);
+    Value v_tryblock = alg_widen(args[0], "Stmt");
+    (void)v_tryblock;
+    alg_root(&v_tryblock, 1);
+    Value v_handlers = alg_widen(args[1], "Map");
+    (void)v_handlers;
+    alg_root(&v_handlers, 1);
+    Value v_ending = alg_widen(args[2], "Stmt");
+    (void)v_ending;
+    alg_root(&v_ending, 1);
+    int32_t rh_69 = alg_hold_top;
+    (void)(alg_hold(alg_set_property(v_this, "TryBlock", v_tryblock)));
+    alg_hold_top = rh_69;
+    (void)(alg_hold(alg_set_property(v_this, "Handlers", v_handlers)));
+    alg_hold_top = rh_69;
+    (void)(alg_hold(alg_set_property(v_this, "Ending", v_ending)));
+    alg_hold_top = rh_69;
+    Value ret_35 = alg_nil();
+    alg_root_top = rt_base;
+    return ret_35;
 }
 
 static Value m_trystmt_accept_1(Value v_this, Value *args, int32_t count) {
@@ -700,14 +730,14 @@ static Value m_trystmt_accept_1(Value v_this, Value *args, int32_t count) {
     Value v_visitor = args[0];
     (void)v_visitor;
     alg_root(&v_visitor, 1);
-    int32_t rh_69 = alg_hold_top;
-    Value ret_35 = alg_hold(alg_invoke(v_visitor, "VisitTryStmt", (Value[]){v_this}, 1));
-    alg_root_top = rt_base;
-    return ret_35;
-    alg_hold_top = rh_69;
-    Value ret_36 = alg_nil();
+    int32_t rh_70 = alg_hold_top;
+    Value ret_36 = alg_hold(alg_invoke(v_visitor, "VisitTryStmt", (Value[]){v_this}, 1));
     alg_root_top = rt_base;
     return ret_36;
+    alg_hold_top = rh_70;
+    Value ret_37 = alg_nil();
+    alg_root_top = rt_base;
+    return ret_37;
 }
 
 static Value i_raisestmt(Value v_this, Value *args, int32_t count) {
@@ -731,14 +761,14 @@ static Value m_raisestmt_init_2_token_expr(Value v_this, Value *args, int32_t co
     Value v_value = alg_widen(args[1], "Expr");
     (void)v_value;
     alg_root(&v_value, 1);
-    int32_t rh_70 = alg_hold_top;
+    int32_t rh_71 = alg_hold_top;
     (void)(alg_hold(alg_set_property(v_this, "Keyword", v_keyword)));
-    alg_hold_top = rh_70;
+    alg_hold_top = rh_71;
     (void)(alg_hold(alg_set_property(v_this, "Value", v_value)));
-    alg_hold_top = rh_70;
-    Value ret_37 = alg_nil();
+    alg_hold_top = rh_71;
+    Value ret_38 = alg_nil();
     alg_root_top = rt_base;
-    return ret_37;
+    return ret_38;
 }
 
 static Value m_raisestmt_accept_1(Value v_this, Value *args, int32_t count) {
@@ -749,14 +779,14 @@ static Value m_raisestmt_accept_1(Value v_this, Value *args, int32_t count) {
     Value v_visitor = args[0];
     (void)v_visitor;
     alg_root(&v_visitor, 1);
-    int32_t rh_71 = alg_hold_top;
-    Value ret_38 = alg_hold(alg_invoke(v_visitor, "VisitRaiseStmt", (Value[]){v_this}, 1));
-    alg_root_top = rt_base;
-    return ret_38;
-    alg_hold_top = rh_71;
-    Value ret_39 = alg_nil();
+    int32_t rh_72 = alg_hold_top;
+    Value ret_39 = alg_hold(alg_invoke(v_visitor, "VisitRaiseStmt", (Value[]){v_this}, 1));
     alg_root_top = rt_base;
     return ret_39;
+    alg_hold_top = rh_72;
+    Value ret_40 = alg_nil();
+    alg_root_top = rt_base;
+    return ret_40;
 }
 
 static Value i_forinstmt(Value v_this, Value *args, int32_t count) {
@@ -785,16 +815,16 @@ static Value m_forinstmt_init_3_token_expr_stmt(Value v_this, Value *args, int32
     Value v_body = alg_widen(args[2], "Stmt");
     (void)v_body;
     alg_root(&v_body, 1);
-    int32_t rh_72 = alg_hold_top;
+    int32_t rh_73 = alg_hold_top;
     (void)(alg_hold(alg_set_property(v_this, "Name", v_name)));
-    alg_hold_top = rh_72;
+    alg_hold_top = rh_73;
     (void)(alg_hold(alg_set_property(v_this, "Iterable", v_iterable)));
-    alg_hold_top = rh_72;
+    alg_hold_top = rh_73;
     (void)(alg_hold(alg_set_property(v_this, "Body", v_body)));
-    alg_hold_top = rh_72;
-    Value ret_40 = alg_nil();
+    alg_hold_top = rh_73;
+    Value ret_41 = alg_nil();
     alg_root_top = rt_base;
-    return ret_40;
+    return ret_41;
 }
 
 static Value m_forinstmt_accept_1(Value v_this, Value *args, int32_t count) {
@@ -805,14 +835,14 @@ static Value m_forinstmt_accept_1(Value v_this, Value *args, int32_t count) {
     Value v_visitor = args[0];
     (void)v_visitor;
     alg_root(&v_visitor, 1);
-    int32_t rh_73 = alg_hold_top;
-    Value ret_41 = alg_hold(alg_invoke(v_visitor, "VisitForInStmt", (Value[]){v_this}, 1));
-    alg_root_top = rt_base;
-    return ret_41;
-    alg_hold_top = rh_73;
-    Value ret_42 = alg_nil();
+    int32_t rh_74 = alg_hold_top;
+    Value ret_42 = alg_hold(alg_invoke(v_visitor, "VisitForInStmt", (Value[]){v_this}, 1));
     alg_root_top = rt_base;
     return ret_42;
+    alg_hold_top = rh_74;
+    Value ret_43 = alg_nil();
+    alg_root_top = rt_base;
+    return ret_43;
 }
 
 static Value i_whilestmt(Value v_this, Value *args, int32_t count) {
@@ -838,14 +868,14 @@ static Value m_whilestmt_init_2_expr_stmt(Value v_this, Value *args, int32_t cou
     Value v_body = alg_widen(args[1], "Stmt");
     (void)v_body;
     alg_root(&v_body, 1);
-    int32_t rh_74 = alg_hold_top;
+    int32_t rh_75 = alg_hold_top;
     (void)(alg_hold(alg_set_property(v_this, "Condition", v_condition)));
-    alg_hold_top = rh_74;
+    alg_hold_top = rh_75;
     (void)(alg_hold(alg_set_property(v_this, "Body", v_body)));
-    alg_hold_top = rh_74;
-    Value ret_43 = alg_nil();
+    alg_hold_top = rh_75;
+    Value ret_44 = alg_nil();
     alg_root_top = rt_base;
-    return ret_43;
+    return ret_44;
 }
 
 static Value m_whilestmt_accept_1(Value v_this, Value *args, int32_t count) {
@@ -856,14 +886,14 @@ static Value m_whilestmt_accept_1(Value v_this, Value *args, int32_t count) {
     Value v_visitor = args[0];
     (void)v_visitor;
     alg_root(&v_visitor, 1);
-    int32_t rh_75 = alg_hold_top;
-    Value ret_44 = alg_hold(alg_invoke(v_visitor, "VisitWhileStmt", (Value[]){v_this}, 1));
-    alg_root_top = rt_base;
-    return ret_44;
-    alg_hold_top = rh_75;
-    Value ret_45 = alg_nil();
+    int32_t rh_76 = alg_hold_top;
+    Value ret_45 = alg_hold(alg_invoke(v_visitor, "VisitWhileStmt", (Value[]){v_this}, 1));
     alg_root_top = rt_base;
     return ret_45;
+    alg_hold_top = rh_76;
+    Value ret_46 = alg_nil();
+    alg_root_top = rt_base;
+    return ret_46;
 }
 
 static Value i_functionstmt(Value v_this, Value *args, int32_t count) {
@@ -899,16 +929,16 @@ static Value m_functionstmt_init_3_token_list_list(Value v_this, Value *args, in
     Value v_body = alg_widen(args[2], "List");
     (void)v_body;
     alg_root(&v_body, 1);
-    int32_t rh_76 = alg_hold_top;
+    int32_t rh_77 = alg_hold_top;
     (void)(alg_hold(alg_set_property(v_this, "Name", v_name)));
-    alg_hold_top = rh_76;
+    alg_hold_top = rh_77;
     (void)(alg_hold(alg_set_property(v_this, "Params", v_params)));
-    alg_hold_top = rh_76;
+    alg_hold_top = rh_77;
     (void)(alg_hold(alg_set_property(v_this, "Body", v_body)));
-    alg_hold_top = rh_76;
-    Value ret_46 = alg_nil();
+    alg_hold_top = rh_77;
+    Value ret_47 = alg_nil();
     alg_root_top = rt_base;
-    return ret_46;
+    return ret_47;
 }
 
 static Value m_functionstmt_accept_1(Value v_this, Value *args, int32_t count) {
@@ -919,14 +949,14 @@ static Value m_functionstmt_accept_1(Value v_this, Value *args, int32_t count) {
     Value v_visitor = args[0];
     (void)v_visitor;
     alg_root(&v_visitor, 1);
-    int32_t rh_77 = alg_hold_top;
-    Value ret_47 = alg_hold(alg_invoke(v_visitor, "VisitFunctionStmt", (Value[]){v_this}, 1));
-    alg_root_top = rt_base;
-    return ret_47;
-    alg_hold_top = rh_77;
-    Value ret_48 = alg_nil();
+    int32_t rh_78 = alg_hold_top;
+    Value ret_48 = alg_hold(alg_invoke(v_visitor, "VisitFunctionStmt", (Value[]){v_this}, 1));
     alg_root_top = rt_base;
     return ret_48;
+    alg_hold_top = rh_78;
+    Value ret_49 = alg_nil();
+    alg_root_top = rt_base;
+    return ret_49;
 }
 
 static Value i_returnstmt(Value v_this, Value *args, int32_t count) {
@@ -950,14 +980,14 @@ static Value m_returnstmt_init_2_token_expr(Value v_this, Value *args, int32_t c
     Value v_value = alg_widen(args[1], "Expr");
     (void)v_value;
     alg_root(&v_value, 1);
-    int32_t rh_78 = alg_hold_top;
+    int32_t rh_79 = alg_hold_top;
     (void)(alg_hold(alg_set_property(v_this, "Keyword", v_keyword)));
-    alg_hold_top = rh_78;
+    alg_hold_top = rh_79;
     (void)(alg_hold(alg_set_property(v_this, "Value", v_value)));
-    alg_hold_top = rh_78;
-    Value ret_49 = alg_nil();
+    alg_hold_top = rh_79;
+    Value ret_50 = alg_nil();
     alg_root_top = rt_base;
-    return ret_49;
+    return ret_50;
 }
 
 static Value m_returnstmt_accept_1(Value v_this, Value *args, int32_t count) {
@@ -968,14 +998,14 @@ static Value m_returnstmt_accept_1(Value v_this, Value *args, int32_t count) {
     Value v_visitor = args[0];
     (void)v_visitor;
     alg_root(&v_visitor, 1);
-    int32_t rh_79 = alg_hold_top;
-    Value ret_50 = alg_hold(alg_invoke(v_visitor, "VisitReturnStmt", (Value[]){v_this}, 1));
-    alg_root_top = rt_base;
-    return ret_50;
-    alg_hold_top = rh_79;
-    Value ret_51 = alg_nil();
+    int32_t rh_80 = alg_hold_top;
+    Value ret_51 = alg_hold(alg_invoke(v_visitor, "VisitReturnStmt", (Value[]){v_this}, 1));
     alg_root_top = rt_base;
     return ret_51;
+    alg_hold_top = rh_80;
+    Value ret_52 = alg_nil();
+    alg_root_top = rt_base;
+    return ret_52;
 }
 
 static Value i_enumstmt(Value v_this, Value *args, int32_t count) {
@@ -999,14 +1029,14 @@ static Value m_enumstmt_init_2_token_list(Value v_this, Value *args, int32_t cou
     Value v_members = alg_widen(args[1], "List");
     (void)v_members;
     alg_root(&v_members, 1);
-    int32_t rh_80 = alg_hold_top;
+    int32_t rh_81 = alg_hold_top;
     (void)(alg_hold(alg_set_property(v_this, "Name", v_name)));
-    alg_hold_top = rh_80;
+    alg_hold_top = rh_81;
     (void)(alg_hold(alg_set_property(v_this, "Members", v_members)));
-    alg_hold_top = rh_80;
-    Value ret_52 = alg_nil();
+    alg_hold_top = rh_81;
+    Value ret_53 = alg_nil();
     alg_root_top = rt_base;
-    return ret_52;
+    return ret_53;
 }
 
 static Value m_enumstmt_accept_1(Value v_this, Value *args, int32_t count) {
@@ -1017,14 +1047,14 @@ static Value m_enumstmt_accept_1(Value v_this, Value *args, int32_t count) {
     Value v_visitor = args[0];
     (void)v_visitor;
     alg_root(&v_visitor, 1);
-    int32_t rh_81 = alg_hold_top;
-    Value ret_53 = alg_hold(alg_invoke(v_visitor, "VisitEnumStmt", (Value[]){v_this}, 1));
-    alg_root_top = rt_base;
-    return ret_53;
-    alg_hold_top = rh_81;
-    Value ret_54 = alg_nil();
+    int32_t rh_82 = alg_hold_top;
+    Value ret_54 = alg_hold(alg_invoke(v_visitor, "VisitEnumStmt", (Value[]){v_this}, 1));
     alg_root_top = rt_base;
     return ret_54;
+    alg_hold_top = rh_82;
+    Value ret_55 = alg_nil();
+    alg_root_top = rt_base;
+    return ret_55;
 }
 
 static Value i_subrangestmt(Value v_this, Value *args, int32_t count) {
@@ -1052,16 +1082,16 @@ static Value m_subrangestmt_init_3_token_integer_integer(Value v_this, Value *ar
     Value v_high = alg_widen(args[2], "Integer");
     (void)v_high;
     alg_root(&v_high, 1);
-    int32_t rh_82 = alg_hold_top;
+    int32_t rh_83 = alg_hold_top;
     (void)(alg_hold(alg_set_property(v_this, "Name", v_name)));
-    alg_hold_top = rh_82;
+    alg_hold_top = rh_83;
     (void)(alg_hold(alg_set_property(v_this, "Low", v_low)));
-    alg_hold_top = rh_82;
+    alg_hold_top = rh_83;
     (void)(alg_hold(alg_set_property(v_this, "High", v_high)));
-    alg_hold_top = rh_82;
-    Value ret_55 = alg_nil();
+    alg_hold_top = rh_83;
+    Value ret_56 = alg_nil();
     alg_root_top = rt_base;
-    return ret_55;
+    return ret_56;
 }
 
 static Value m_subrangestmt_accept_1(Value v_this, Value *args, int32_t count) {
@@ -1072,14 +1102,14 @@ static Value m_subrangestmt_accept_1(Value v_this, Value *args, int32_t count) {
     Value v_visitor = args[0];
     (void)v_visitor;
     alg_root(&v_visitor, 1);
-    int32_t rh_83 = alg_hold_top;
-    Value ret_56 = alg_hold(alg_invoke(v_visitor, "VisitSubrangeStmt", (Value[]){v_this}, 1));
-    alg_root_top = rt_base;
-    return ret_56;
-    alg_hold_top = rh_83;
-    Value ret_57 = alg_nil();
+    int32_t rh_84 = alg_hold_top;
+    Value ret_57 = alg_hold(alg_invoke(v_visitor, "VisitSubrangeStmt", (Value[]){v_this}, 1));
     alg_root_top = rt_base;
     return ret_57;
+    alg_hold_top = rh_84;
+    Value ret_58 = alg_nil();
+    alg_root_top = rt_base;
+    return ret_58;
 }
 
 static Value i_classstmt(Value v_this, Value *args, int32_t count) {
@@ -1112,18 +1142,18 @@ static Value m_classstmt_init_4_token_variableexpr_list_list(Value v_this, Value
     Value v_fields = alg_widen(args[3], "List");
     (void)v_fields;
     alg_root(&v_fields, 1);
-    int32_t rh_84 = alg_hold_top;
+    int32_t rh_85 = alg_hold_top;
     (void)(alg_hold(alg_set_property(v_this, "Name", v_name)));
-    alg_hold_top = rh_84;
+    alg_hold_top = rh_85;
     (void)(alg_hold(alg_set_property(v_this, "Superclass", v_superclass)));
-    alg_hold_top = rh_84;
+    alg_hold_top = rh_85;
     (void)(alg_hold(alg_set_property(v_this, "Methods", v_methods)));
-    alg_hold_top = rh_84;
+    alg_hold_top = rh_85;
     (void)(alg_hold(alg_set_property(v_this, "Fields", v_fields)));
-    alg_hold_top = rh_84;
-    Value ret_58 = alg_nil();
+    alg_hold_top = rh_85;
+    Value ret_59 = alg_nil();
     alg_root_top = rt_base;
-    return ret_58;
+    return ret_59;
 }
 
 static Value m_classstmt_accept_1(Value v_this, Value *args, int32_t count) {
@@ -1134,14 +1164,14 @@ static Value m_classstmt_accept_1(Value v_this, Value *args, int32_t count) {
     Value v_visitor = args[0];
     (void)v_visitor;
     alg_root(&v_visitor, 1);
-    int32_t rh_85 = alg_hold_top;
-    Value ret_59 = alg_hold(alg_invoke(v_visitor, "VisitClassStmt", (Value[]){v_this}, 1));
-    alg_root_top = rt_base;
-    return ret_59;
-    alg_hold_top = rh_85;
-    Value ret_60 = alg_nil();
+    int32_t rh_86 = alg_hold_top;
+    Value ret_60 = alg_hold(alg_invoke(v_visitor, "VisitClassStmt", (Value[]){v_this}, 1));
     alg_root_top = rt_base;
     return ret_60;
+    alg_hold_top = rh_86;
+    Value ret_61 = alg_nil();
+    alg_root_top = rt_base;
+    return ret_61;
 }
 
 static Value *roots_Stmt[] = {
@@ -1283,8 +1313,10 @@ void init_Stmt(void) {
     alg_class_super(k_trystmt, k_stmt);
     alg_class_field(k_trystmt, "TryBlock", "Stmt");
     alg_class_field(k_trystmt, "Handlers", "Map");
+    alg_class_field(k_trystmt, "Ending", "Stmt");
     alg_class_initializer(k_trystmt, i_trystmt);
     alg_class_method(k_trystmt, "Init", m_trystmt_init_2_stmt_map, 2, t_trystmt_init_2_stmt_map);
+    alg_class_method(k_trystmt, "Init", m_trystmt_init_3_stmt_map_stmt, 3, t_trystmt_init_3_stmt_map_stmt);
     alg_class_method(k_trystmt, "Accept", m_trystmt_accept_1, 1, t_trystmt_accept_1);
     alg_class_super(k_raisestmt, k_stmt);
     alg_class_field(k_raisestmt, "Keyword", "Token");

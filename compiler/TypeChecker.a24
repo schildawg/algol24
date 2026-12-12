@@ -1121,6 +1121,8 @@ begin
             for var Key in Keys do
                 Check (TheStmt.Handlers.Get (Key).Body);
 
+            if TheStmt.Ending <> Nil then Check (TheStmt.Ending);
+
             Exit;
         end
 

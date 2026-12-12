@@ -82,7 +82,7 @@ var  Keywords := [
     'const':TOKEN_CONST, 'constructor':TOKEN_CONSTRUCTOR,
     'div':TOKEN_DIV, 'do':TOKEN_DO, 'else':TOKEN_ELSE,
     'end':TOKEN_END, 'except':TOKEN_EXCEPT, 'exit':TOKEN_EXIT,
-    'false':TOKEN_FALSE, 'for':TOKEN_FOR,
+    'false':TOKEN_FALSE, 'finally':TOKEN_FINALLY, 'for':TOKEN_FOR,
     'function':TOKEN_FUNCTION, 'if':TOKEN_IF, 'in':TOKEN_IN, 'is':TOKEN_IS,
     'mod':TOKEN_MOD, 'nil':TOKEN_NIL,
     'not':TOKEN_NOT, 'object':TOKEN_OBJECT, 'of':TOKEN_OF, 'or':TOKEN_OR,
