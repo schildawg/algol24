@@ -2,6 +2,7 @@
 /// the scope it came from, and refuses what no later pass could catch.
 unit Resolver;
 
+uses Console;
 uses Expr;
 uses Interpreter;
 uses Parser;
@@ -228,6 +229,33 @@ begin
         this.CurrentFields := Set();
         this.Extensions := Map();
         this.Exported := Map();
+    end
+
+    /// Reports a resolution error against a token and answers it to be raised.
+    ///
+    /// [ERR-005] asks a resolution error for the same three-line excerpt a
+    /// parse error prints -- the file, the line and a caret under the offending
+    /// token -- and for the whole of this pass's life it printed the message
+    /// alone. Resolution was the only unlocated kind in the language: a parse
+    /// error located, a runtime error located in [ERR-003]'s own shape, and the
+    /// pass between them said nothing, so a refusal in a program with more than
+    /// one candidate site named none of them. DEF-38, reported by
+    /// `algol24-library` as L-8 after `finally`'s jump-out refusal inherited
+    /// the gap.
+    ///
+    /// Every refusal here goes through this, which is why it answers the
+    /// message rather than raising: `raise Fail (Token, '...')` keeps the raise
+    /// where a reader expects it and makes a site that forgets to report
+    /// visible as a site that does not call this.
+    ///
+    /// # Satisfies
+    ///
+    /// [ERR-005]
+    function Fail (Where : Token, Message : String) : Any;
+    begin
+        Console.Error (Where, Message);
+
+        Exit Message;
     end
 
     /// Records the extensions a statement list's own top level declares.
@@ -484,7 +512,7 @@ begin
 
         if Stmt.Superclass <> Nil and Stmt.Name.Lexeme = Stmt.Superclass.Name.Lexeme then
         begin
-            raise 'A class can''t inherit from itself.';
+            raise Fail (Stmt.Name, 'A class can''t inherit from itself.');
         end
 
         if Stmt.Superclass <> Nil then
@@ -703,7 +731,7 @@ begin
     procedure VisitBreakStmt (Stmt : BreakStmt);
     begin
         if FinallyDepth > 0 and LoopDepth <= FinallyLoops then
-            raise 'Can''t leave a ''finally'' by ''break''.';
+            raise Fail (Stmt.Keyword, 'Can''t leave a ''finally'' by ''break''.');
     end
 
     /// Resolves a `continue`, which binds no names, and refuses one leaving a
@@ -711,7 +739,7 @@ begin
     procedure VisitContinueStmt (Stmt : ContinueStmt);
     begin
         if FinallyDepth > 0 and LoopDepth <= FinallyLoops then
-            raise 'Can''t leave a ''finally'' by ''continue''.';
+            raise Fail (Stmt.Keyword, 'Can''t leave a ''finally'' by ''continue''.');
     end
 
     /// Resolves a labelled statement, and marks the label if a goto names it.
@@ -746,20 +774,20 @@ begin
     begin
         if CurrentFunction = FUN_NONE then
         begin
-            raise 'Can''t return from top-level code.';
+            raise Fail (Stmt.Keyword, 'Can''t return from top-level code.');
         end
 
         // An Exit always leaves the cleanup, there being no loop it could be
         // leaving instead.  Java allows it and DISCARDS the exception on the
         // way out; C# refuses it (CS0157) and so does this.
         if FinallyDepth > 0 then
-            raise 'Can''t leave a ''finally'' by ''Exit''.';
+            raise Fail (Stmt.Keyword, 'Can''t leave a ''finally'' by ''Exit''.');
 
         if (Stmt.Value <> Nil) then
         begin
             if CurrentFunction = FUN_INITIALIZER then
             begin
-                raise 'Can''t return a value from an initializer.';
+                raise Fail (Stmt.Keyword, 'Can''t return a value from an initializer.');
             end
 
             Resolve (Stmt.Value);
@@ -831,7 +859,7 @@ begin
         TheExpr.FieldFirst := FieldFirstFor (TheExpr.Name);
 
         if not TheExpr.FieldFirst and IsConstant (TheExpr.Name) then
-            raise 'Can''t assign to constant ''' + TheExpr.Name.Lexeme + '''.';
+            raise Fail (TheExpr.Name, 'Can''t assign to constant ''' + TheExpr.Name.Lexeme + '''.');
 
         Resolve (TheExpr.Value);
         ResolveLocal (TheExpr, TheExpr.Name);
@@ -938,9 +966,9 @@ begin
     procedure VisitSuperExpr (TheExpr : SuperExpr);
     begin
         if CurrentClass = CLASS_NONE then
-           raise 'Can''t use ''super'' outside a class.';
+           raise Fail (TheExpr.Keyword, 'Can''t use ''super'' outside a class.');
         else if CurrentClass <> CLASS_SUBCLASS then
-           raise 'Can''t use ''super'' in a class with no superclass.';
+           raise Fail (TheExpr.Keyword, 'Can''t use ''super'' in a class with no superclass.');
 
         ResolveLocal(TheExpr, TheExpr.Keyword);
     end
@@ -958,7 +986,7 @@ begin
     begin
         if CurrentClass = CLASS_NONE then
         begin
-            raise 'Can''t use ''this'' outside a class.';
+            raise Fail (TheExpr.Keyword, 'Can''t use ''this'' outside a class.');
         end
 
         ResolveLocal (TheExpr, TheExpr.Keyword);
@@ -1025,7 +1053,7 @@ begin
     begin
         if Not Scopes.IsEmpty and Scopes.Peek().Get(FoldCase (TheExpr.Name.Lexeme)) = False then
         begin
-           raise 'Can''t read local variable in its own initializer.';
+           raise Fail (TheExpr.Name, 'Can''t read local variable in its own initializer.');
         end
 
         if not AsCallee then TheExpr.FieldFirst := FieldFirstFor (TheExpr.Name);
@@ -1075,7 +1103,7 @@ begin
                     var Signature := SignatureOf (TheStmt);
 
                     if Seen.Contains (FnName) or MemberOwner.Contains (FnName) then
-                        raise '''' + Str (TheStmt.Name.Lexeme) + ''' is already defined.';
+                        raise Fail (TheStmt.Name, '''' + Str (TheStmt.Name.Lexeme) + ''' is already defined.');
 
                     if not Signatures.Contains (FnName) then
                         Signatures.Put (FnName, List());
@@ -1083,8 +1111,9 @@ begin
                     var Taken := Signatures.Get (FnName);
                     for var Item in Taken do
                         if Str (Item) = Signature then
-                            raise '''' + Str (TheStmt.Name.Lexeme)
-                                + ''' is already defined.';
+                            raise Fail (TheStmt.Name,
+                                        '''' + Str (TheStmt.Name.Lexeme)
+                                        + ''' is already defined.');
 
                     Taken.Add (Signature);
                 end
@@ -1108,11 +1137,13 @@ begin
                         var AsWritten := Str (TheMember.Lexeme);
 
                         if Seen.Contains (Member) then
-                            raise '''' + AsWritten + ''' is already defined.';
+                            raise Fail (TheMember,
+                                        '''' + AsWritten + ''' is already defined.');
 
                         if MemberOwner.Contains (Member) then
                             if Str (MemberOwner.Get (Member)) = Owner then
-                                raise '''' + AsWritten + ''' is already defined.';
+                                raise Fail (TheMember,
+                                            '''' + AsWritten + ''' is already defined.');
 
                         MemberOwner.Put (Member, Owner);
                     end
@@ -1127,13 +1158,16 @@ begin
                         var Each := FoldCase (EachName.Lexeme);
 
                         if Seen.Contains (Each) then
-                            raise '''' + Str (EachName.Lexeme) + ''' is already defined.';
+                            raise Fail (EachName,
+                                        '''' + Str (EachName.Lexeme) + ''' is already defined.');
 
                         if MemberOwner.Contains (Each) then
-                            raise '''' + Str (EachName.Lexeme) + ''' is already defined.';
+                            raise Fail (EachName,
+                                        '''' + Str (EachName.Lexeme) + ''' is already defined.');
 
                         if Signatures.Contains (Each) then
-                            raise '''' + Str (EachName.Lexeme) + ''' is already defined.';
+                            raise Fail (EachName,
+                                        '''' + Str (EachName.Lexeme) + ''' is already defined.');
 
                         Seen.Add (Each);
                     end
@@ -1141,13 +1175,16 @@ begin
                 if TheName <> '' then
                 begin
                     if Seen.Contains (TheName) then
-                        raise '''' + Written + ''' is already defined.';
+                        raise Fail (TheStmt.Name,
+                                    '''' + Written + ''' is already defined.');
 
                     if MemberOwner.Contains (TheName) then
-                        raise '''' + Written + ''' is already defined.';
+                        raise Fail (TheStmt.Name,
+                                    '''' + Written + ''' is already defined.');
 
                     if Signatures.Contains (TheName) then
-                        raise '''' + Written + ''' is already defined.';
+                        raise Fail (TheStmt.Name,
+                                    '''' + Written + ''' is already defined.');
 
                     Seen.Add (TheName);
                 end
@@ -1216,7 +1253,7 @@ begin
             var Taken := Signatures.Get (FnName);
             for var Item in Taken do
                 if Str (Item) = Signature then
-                    raise '''' + Str (Method.Name.Lexeme) + ''' is already defined.';
+                    raise Fail (Method.Name, '''' + Str (Method.Name.Lexeme) + ''' is already defined.');
 
             Taken.Add (Signature);
         end
@@ -1237,15 +1274,27 @@ begin
     procedure CheckInheritance (Statements : List);
     var
         Parent : Map;
+        Named  : Map;
 
     begin
         Parent := Map();
 
+        // The cycle is walked over FOLDED names, so this is the one refusal in
+        // the pass with no token of its own in reach -- and [ERR-005] wants one
+        // [DEF-38].  `Named` keeps each class's own name token beside the edge
+        // it contributed, which is cheaper than threading the statement list
+        // into the walk and puts the caret on the class whose chain closed.
+        Named := Map();
+
         for var Statement in Statements do
             if Statement is ClassStmt then
                 if Statement.Superclass <> Nil then
+                begin
                     Parent.Put (FoldCase (Statement.Name.Lexeme),
                                 FoldCase (Statement.Superclass.Name.Lexeme));
+
+                    Named.Put (FoldCase (Statement.Name.Lexeme), Statement.Name);
+                end
 
         for var Name in Parent.Keys() do
         begin
@@ -1255,7 +1304,8 @@ begin
             while Parent.Contains (At) do
             begin
                 if Seen.Contains (At) then
-                    raise 'A class can''t inherit from itself.';
+                    raise Fail (Named.Get (Str (Name)) as Token,
+                                'A class can''t inherit from itself.');
 
                 Seen.Add (At);
                 At := Str (Parent.Get (At));
@@ -1365,13 +1415,13 @@ begin
         Target := FindLabel (Stmt.Label);
 
         if Target = Nil then
-            raise 'No label ''' + Stmt.Label + ''' is in scope.';
+            raise Fail (Stmt.Keyword, 'No label ''' + Stmt.Label + ''' is in scope.');
 
         // A label declared inside the cleanup is a jump WITHIN it and is
         // ordinary; one found in a scope opened before the cleanup began is a
         // jump out of it.
         if FinallyDepth > 0 and LabelScopeOf (Stmt.Label) < FinallyLabels then
-            raise 'Can''t leave a ''finally'' by ''goto''.';
+            raise Fail (Stmt.Keyword, 'Can''t leave a ''finally'' by ''goto''.');
 
         Target.Targeted := True;
     end
@@ -1477,7 +1527,15 @@ begin
         Scope := Scopes.Peek() as Map;
         if Scope.Contains (FoldCase (Name.Lexeme)) then
         begin
-           raise 'Already a variable with this name in this scope.';
+           // [VAR-007]'s own wording, which this answered for the top level
+           // and not here: the message was `Already a variable with this name
+           // in this scope.`, naming neither the identifier nor either
+           // declaration, so ONE FAULT read two ways and the nameless half
+           // was the LOCAL one -- inside a body, where a reader has least
+           // context. The rule says "in one scope" unqualified, and
+           // refusals/0009 tests the global scope only, so nothing measured
+           // the half that broke it. DEF-39.
+           raise Fail (Name, '''' + Str (Name.Lexeme) + ''' is already defined.');
         end
 
         Scope.Put (FoldCase (Name.Lexeme), False);
@@ -1913,7 +1971,7 @@ begin
     except
        on e : String do
             begin
-               AssertEqual('Already a variable with this name in this scope.', e);
+               AssertEqual('''a'' is already defined.', e);
                Exit;
             end
     end

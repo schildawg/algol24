@@ -14,6 +14,79 @@ go stale.
 
 ---
 
+## v0.6.1 — the pass between two that located said nothing
+
+**Nothing in the language changed**: every program v0.6.0 accepted it accepts,
+and every program it refused it refuses. What changed is what a *refused*
+program is told. Reported by `algol24-library` as L-8, by adopting `finally` the
+day it shipped rather than the week after.
+
+**A resolution error now prints its excerpt.**
+
+```
+[ERROR] never.a24: Can't leave a 'finally' by 'Exit'.
+[ERROR] 10 |         Exit 1;
+[ERROR]    |         ^^^^
+Uncaught: Can't leave a 'finally' by 'Exit'.
+```
+
+The second and third lines are new. [ERR-005] has always asked a "**parse** or
+**resolution** error" for a three-line excerpt naming the file, the line and the
+offending token; the Resolver printed the message alone, for all of its
+refusals, since the pass was written. So **resolution was the only unlocated
+kind in the language** — a parse error located above it, a runtime error located
+below it in [ERR-003]'s own `at file:line` shape, and the pass between them said
+nothing. A program with more than one candidate site named none of them.
+
+Every refusal in that pass goes through one funnel now, as the Parser's do. A
+token was already in reach at each: a jump statement carries its keyword, a
+declaration its name, an expression its own token. One site needed more — the
+inheritance-cycle check walks a map of folded names with no statement in scope,
+so it keeps each class's name token beside the edge it contributed, and the
+caret lands on the class whose chain closed.
+
+**And a duplicate name says which name, in every scope.**
+
+```algol24
+procedure Holds ();
+begin
+    var Twin := 1;
+    var Twin := 2;      // 'Twin' is already defined.
+end
+```
+
+[VAR-007] says a name may not be declared twice "in one scope" and gives the
+wording `'X' is already defined.` A duplicate at the **top level** answered
+that; a duplicate in a block, a subprogram body or a parameter list answered
+`Already a variable with this name in this scope.`, which names neither the
+identifier nor either declaration. **One fault read two ways, and the half that
+named nothing was the one inside a body** — where a reader has least context,
+and where it was also unlocated. The wording is now the rule's in both, and the
+nameless message is gone from the language.
+
+### Why nothing caught either
+
+Worth more than the fix. **Four cases in the corpus were empty programs.**
+`refusals/0016` (`this` outside a class), `0017` (`super` outside a class),
+`0022` (`Exit` at top level) and `0027` (inherit from self) were each one byte
+and expected `exit: 0`. They printed no diagnostic, so there was nothing to
+compare — and all four are resolution errors. The corpus hole and the defect
+were the same hole. All four carry real programs now, and eleven recorded
+fixtures gained the excerpt they should always have carried.
+
+**And the fixtures were recorded correctly, by the rule that says to.** Copy the
+output rather than retyping it is the advice throughout this project, and it is
+right: it prevents a typo. It is also worthless for checking a claim, and
+nothing in the advice says which of the two you are doing. [ERR-005] stated the
+correct answer in the authoritative place, twenty lines from fixtures that
+contradicted it, both halves machine-readable, and no script read both.
+
+`refusals/0204` covers the scope [VAR-007] had never been measured in:
+`refusals/0009` is a duplicate at the top level, which took the correct path, so
+the rule's own case could never reach the message that broke it.
+
+---
+
 ## v0.6.0 — a cleanup that runs on every way out, and a walk hands over a fresh variable
 
 The language gains **`finally`**, a keyword, which is why the minor version

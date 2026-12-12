@@ -716,6 +716,9 @@ var xyz := 2;
 
 ```console
 $ algc refusals/0036-case-insensitive-duplicate.a24
+[ERROR] refusals/0036-case-insensitive-duplicate.a24: 'xyz' is already defined.
+[ERROR] 2 | var xyz := 2;
+[ERROR]   |     ^^^
 Uncaught: 'xyz' is already defined.
 exit: 70
 ```
@@ -2405,6 +2408,16 @@ refused with `'X' is already defined.`
 differ: they are overloads [FUN-013], selected between at the call. Two with the
 *same* signature are a duplicate like any other name.
 
+⚠️ **"IN ONE SCOPE" MEANS EVERY SCOPE, AND A LOCAL ONE ANSWERED DIFFERENT WORDS
+FOR YEARS.** A duplicate at the top level gave the wording above; a duplicate in
+a block, a subprogram body or a parameter list gave
+`Already a variable with this name in this scope.`, naming neither the
+identifier nor either declaration — so one fault read two ways, and the half
+that named nothing was the one **inside a body**, where a reader has least
+context. DEF-39, and `refusals/0009` is why it lasted: the rule's own case is a
+duplicate at the top level, so nothing measured the path that broke it.
+`refusals/0204` is the other scope.
+
     unit         Resolve Duplicate Variable
 
 ##### refusals/0009-no-redeclaration.a24
@@ -2416,7 +2429,37 @@ var X := 2;
 
 ```console
 $ algc refusals/0009-no-redeclaration.a24
+[ERROR] refusals/0009-no-redeclaration.a24: 'X' is already defined.
+[ERROR] 2 | var X := 2;
+[ERROR]   |     ^
 Uncaught: 'X' is already defined.
+exit: 70
+```
+
+##### refusals/0204-a-local-duplicate.a24
+
+```algol24
+// VAR-007: a name may not be declared twice in ONE SCOPE, and a local scope is
+// one of those -- which is the half refusals/0009 does not reach, that case
+// being a duplicate at the top level.  The two took different paths and gave
+// different messages until DEF-39.
+procedure Holds ();
+begin
+    var Twin := 1;
+    var Twin := 2;
+
+    WriteLn (Twin);
+end
+
+Holds ();
+```
+
+```console
+$ algc refusals/0204-a-local-duplicate.a24
+[ERROR] refusals/0204-a-local-duplicate.a24: 'Twin' is already defined.
+[ERROR] 8 |     var Twin := 2;
+[ERROR]   |         ^^^^
+Uncaught: 'Twin' is already defined.
 exit: 70
 ```
 
@@ -2884,6 +2927,9 @@ C := 2;
 
 ```console
 $ algc refusals/0012-const-is-not-assignable.a24
+[ERROR] refusals/0012-const-is-not-assignable.a24: Can't assign to constant 'C'.
+[ERROR] 2 | C := 2;
+[ERROR]   | ^
 Uncaught: Can't assign to constant 'C'.
 exit: 70
 ```
@@ -4981,6 +5027,9 @@ end
 
 ```console
 $ algc refusals/0015-own-initializer.a24
+[ERROR] refusals/0015-own-initializer.a24: Can't read local variable in its own initializer.
+[ERROR] 4 |     var X := X;
+[ERROR]   |              ^
 Uncaught: Can't read local variable in its own initializer.
 exit: 70
 ```
@@ -5427,11 +5476,18 @@ class.`
 ##### refusals/0016-this-outside-a-class.a24
 
 ```algol24
-
+// DCL-009: `this` means the receiver of the method it is written in, so it has
+// no meaning at the top level of a program and the Resolver refuses it there.
+WriteLn (this.Name);
 ```
 
 ```console
 $ algc refusals/0016-this-outside-a-class.a24
+[ERROR] refusals/0016-this-outside-a-class.a24: Can't use 'this' outside a class.
+[ERROR] 3 | WriteLn (this.Name);
+[ERROR]   |          ^^^^
+Uncaught: Can't use 'this' outside a class.
+exit: 70
 ```
 
 **[DCL-010]**  `super` outside a class is refused with `Can't use 'super'
@@ -5441,11 +5497,18 @@ outside a class.`, and inside a class having no superclass with `Can't use
 ##### refusals/0017-super-outside-a-class.a24
 
 ```algol24
-
+// DCL-010: `super` reaches the superclass of the class whose method it is
+// written in, so outside a class there is nothing for it to reach.
+super.Draw ();
 ```
 
 ```console
 $ algc refusals/0017-super-outside-a-class.a24
+[ERROR] refusals/0017-super-outside-a-class.a24: Can't use 'super' outside a class.
+[ERROR] 3 | super.Draw ();
+[ERROR]   | ^^^^^
+Uncaught: Can't use 'super' outside a class.
+exit: 70
 ```
 
 ##### refusals/0018-super-with-no-superclass.a24
@@ -5464,6 +5527,9 @@ Lonely ().Attempt ();
 
 ```console
 $ algc refusals/0018-super-with-no-superclass.a24
+[ERROR] refusals/0018-super-with-no-superclass.a24: Can't use 'super' in a class with no superclass.
+[ERROR] 5 |         super.Something ();
+[ERROR]   |         ^^^^^
 Uncaught: Can't use 'super' in a class with no superclass.
 exit: 70
 ```
@@ -7975,12 +8041,26 @@ top-level code.`
 ##### refusals/0022-exit-at-top-level.a24
 
 ```algol24
+// STM-015: `Exit` leaves the subprogram it is written in, and the top level is
+// not one -- a program ends by reaching its end or by Halt.
+WriteLn ('before');
 
+Exit;
 ```
 
 ```console
 $ algc refusals/0022-exit-at-top-level.a24
+[ERROR] refusals/0022-exit-at-top-level.a24: Can't return from top-level code.
+[ERROR] 5 | Exit;
+[ERROR]   | ^^^^
+Uncaught: Can't return from top-level code.
+exit: 70
 ```
+
+**Nothing is printed before the refusal**, which is [ERR-002] rather than an
+accident of this program: a resolution error means no statement runs, so the
+`WriteLn` above the `Exit` never reaches the output. A case that printed first
+would be a case about the runtime instead.
 
 ### 10.6 Exceptions
 
@@ -8269,6 +8349,9 @@ end
 
 ```console
 $ algc refusals/0163-goto-into-a-nested-block.a24
+[ERROR] refusals/0163-goto-into-a-nested-block.a24: No label 'Inside' is in scope.
+[ERROR] 1 | goto Inside;
+[ERROR]   | ^^^^
 Uncaught: No label 'Inside' is in scope.
 exit: 70
 ```
@@ -8289,6 +8372,9 @@ Wander ();
 
 ```console
 $ algc refusals/0164-goto-out-of-a-subprogram.a24
+[ERROR] refusals/0164-goto-out-of-a-subprogram.a24: No label 'Home' is in scope.
+[ERROR] 6 |     goto Home;
+[ERROR]   |     ^^^^
 Uncaught: No label 'Home' is in scope.
 exit: 70
 ```
@@ -8492,6 +8578,9 @@ WriteLn (Str (Guarded ()));
 
 ```console
 $ algc refusals/0202-leaving-a-finally.a24
+[ERROR] refusals/0202-leaving-a-finally.a24: Can't leave a 'finally' by 'Exit'.
+[ERROR] 10 |         Exit 1;
+[ERROR]    |         ^^^^
 Uncaught: Can't leave a 'finally' by 'Exit'.
 exit: 70
 ```
@@ -9529,6 +9618,9 @@ function F (M : Integer); begin Exit 2; end
 
 ```console
 $ algc refusals/0043-same-signature-twice.a24
+[ERROR] refusals/0043-same-signature-twice.a24: 'F' is already defined.
+[ERROR] 2 | function F (M : Integer); begin Exit 2; end
+[ERROR]   |          ^
 Uncaught: 'F' is already defined.
 exit: 70
 ```
@@ -9545,6 +9637,9 @@ end
 
 ```console
 $ algc refusals/0186-duplicate-method-signature.a24
+[ERROR] refusals/0186-duplicate-method-signature.a24: 'Twin' is already defined.
+[ERROR] 4 |     procedure Twin (X : Integer, Y : Integer); begin end
+[ERROR]   |               ^^^^
 Uncaught: 'Twin' is already defined.
 exit: 70
 ```
@@ -11282,11 +11377,22 @@ itself.`
 ##### refusals/0027-inherit-from-self.a24
 
 ```algol24
+// A class may not inherit from itself, directly or around a cycle.  The
+// refusal names the class whose chain closed.
+class Ouroboros (Ouroboros);
+begin
+end
 
+WriteLn (Ouroboros ());
 ```
 
 ```console
 $ algc refusals/0027-inherit-from-self.a24
+[ERROR] refusals/0027-inherit-from-self.a24: A class can't inherit from itself.
+[ERROR] 3 | class Ouroboros (Ouroboros);
+[ERROR]   |       ^^^^^^^^^
+Uncaught: A class can't inherit from itself.
+exit: 70
 ```
 
 **[CLS-014]**  A superclass must be a class, and is checked **where it is
@@ -11339,6 +11445,9 @@ end
 
 ```console
 $ algc refusals/0047-inheritance-cycle.a24
+[ERROR] refusals/0047-inheritance-cycle.a24: A class can't inherit from itself.
+[ERROR] 1 | class A (B);
+[ERROR]   |       ^
 Uncaught: A class can't inherit from itself.
 exit: 70
 ```
@@ -16993,6 +17102,29 @@ appear first merely because the excerpt was still in a buffer — which also mea
 a *program's* own output appeared after the error that stopped it [ERR-003].
 Flushing standard output before a diagnostic fixes that and puts these in the
 order they are actually written.
+
+⚠️ **A RESOLUTION ERROR PRINTED NO EXCERPT AT ALL UNTIL DEF-38, which made
+resolution the only unlocated kind in the language.** A parse error located, a
+runtime error located in [ERR-003]'s own second-line shape, and the pass between
+them printed its message alone — so a refusal in a program with more than one
+candidate site named none of them. Every one of the Resolver's refusals goes
+through one funnel now, as the Parser's do.
+
+⚠️ **NO GATE COULD CATCH IT, AND THE CORPUS PINNED IT.** Every fixture in that
+family had been transcribed from actual output — which is the advice everywhere
+else, copying output beating retyping it — so the recorded answer agreed with
+the implementation rather than with this rule, and `spec/spec.sh` checks that a
+citation resolves and never that a sentence is true. **Worse, the four cases
+that would have shown it were empty programs**: `refusals/0016`, `0017`, `0022`
+and `0027` were each one byte, expecting `exit: 0`, so they printed no
+diagnostic to compare. All four are resolution errors, and all four carry real
+programs now. A case that cannot fail is not a weaker check than a wrong one —
+it is no check, and it reads identically to a passing one in every report.
+
+⚠️ **It was reported by `algol24-library` as L-8, by ADOPTING a feature rather
+than by reading the design.** `finally`'s jump-out refusal is the Resolver's, so
+a diagnostic shipped in v0.6.0 inherited a gap older than itself, and the
+project that wrote the first `try … finally` met it on its first run.
 
 ##### conformance/0100-parse-error-shape.a24
 
