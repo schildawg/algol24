@@ -156,11 +156,53 @@ every later pass treats it as one: a member of the name always wins at a call
 [MOD-015], and `extension` is a context-sensitive identifier rather than a
 keyword [LEX-011].
 
-⚠️ **There are six `[WARN]`s**, all in `ERR-010` and all checked against what
-`algc` prints by `spec/spec.sh` — the lines compared **in order**. A warning
-raised and not quoted there fails the run, so adding one means editing the
-rule, a fixture and nothing else. Nothing in `compiler/*.a24` or `vm/*.a24`
-raises any of them, which is checked by compiling both.
+⚠️ **There are seven `[WARN]`s**, all in `ERR-010`, and **six of them are the
+compiler's** — those are checked against what `algc` prints by `spec/spec.sh`,
+the lines compared **in order**. A compiler warning raised and not quoted there
+fails the run, so adding one means editing the rule, a fixture and nothing
+else. Nothing in `compiler/*.a24` or `vm/*.a24` raises any of them, which is
+checked by compiling both.
+
+⚠️ **THE SEVENTH IS THE RUNTIME'S AND `spec/spec.sh` STRUCTURALLY CANNOT HOLD
+IT.** It says a foreign library was resolved past a different file of that name
+in the working directory — raised when the library is opened, so no fixture can
+provoke it: every conformance and specification run is a build without libffi
+[INI-008], where no library is opened at all. Its quoted line carries
+`<!-- spec.sh: raised-at-run-time -->` and the comparison skips it, which is
+read from the document rather than hard-coded; `./installed.sh` holds it
+instead, and the marker sits beside the sentence naming that harness. **A
+quoted line exempt from checking is the rot this whole arrangement exists to
+prevent**, so the exemption is written next to its reason — the same shape
+`vm/reference.sh`'s `not-an-opcode` marker has.
+
+⚠️ **AND IT IS DECIDED ON FILE IDENTITY, NOT EXISTENCE, because the two paths
+are routinely one file.** A project developing shims can put a copy of the
+processor in its own directory so the search finds them first — which is the
+answer offered to `algol24-library`'s report — and then *beside the binary* and
+*the working directory* name the same place. Existence alone warned on every
+run of exactly the arrangement that fixes the problem. `stat`'s `st_dev` and
+`st_ino` answer it, so a symlink and a second spelling of one path are one
+file; on Windows MSVCRT answers `st_ino` 0 for everything, so the warning does
+not fire there — a gap toward silence rather than a false alarm, and the same
+shape as this script's checks that cannot go red on macOS. Both halves were
+seen red: removing the message fails two checks, deciding on existence fails
+the third.
+
+⚠️ **AND IT MUST NOT GO THROUGH `alg_stderr_line`, which is the trap that would
+have made it useless.** That function returns early under `in_tests`, so a test
+body's output does not interleave with the report — the same reason `DoPrint`
+swallows a print under `TESTING`. A **test suite is exactly what this warning
+exists to save**, so sent down the ordinary path it would be silent in the one
+mode that matters and would read as a feature that does not work. It writes to
+stderr itself, flushing stdout by hand [RT-030], and `installed.sh` checks that
+it is heard under `--test`.
+
+⚠️ **`grep -c` EXITS 1 ON ZERO AND `installed.sh` IS `set -eu`, so a count of
+none KILLS the run** — which is exactly the state a broken diagnostic leaves.
+The script died after the first failing check, printed nothing more, and the
+check below it never ran: the red probe read as that check passing. Every count
+there takes `|| true`, because a count is data and not a test. Second time this
+session that a green result meant *nothing ran*.
 
 ⚠️ **THE NEWEST ONE IS THE FIFTH IN ORDER AND THE SIXTH TO EXIST, and this
 file called it the sixth in one place and the emitted one the sixth in two

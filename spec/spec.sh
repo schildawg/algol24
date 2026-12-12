@@ -792,9 +792,19 @@ if [ -x bootstrap/algc ]; then
       | sed "s/$(printf '\033')\\[[0-9;]*m//g" \
       | grep '^\[WARN\]' >> "$WORK/warn_actual" || true
 
+    # ⚠️ AND ONE QUOTED WARNING IS EXEMPT, by a marker on the line above its
+    # fence.  The seventh is raised by the RUNTIME when a foreign library is
+    # opened, and no fixture can reach it: every run here is a build without
+    # libffi [INI-008], where no library is opened at all.  ./installed.sh
+    # holds that one, and the rule says so beside the marker.  The exemption is
+    # read from the document rather than hard-coded, so a second runtime
+    # warning needs no edit here -- and a marker on a warning the compiler DOES
+    # raise would fail the comparison by leaving a line unaccounted for, which
+    # is the direction that keeps it honest.
     awk '/\*\*\[ERR-010\]\*\*/{f=1; next}
          f && /^\*\*\[[A-Z]+-[0-9]+\]\*\*/{exit}
-         f && /^\[WARN\] /{print}' "$SPEC" > "$WORK/warn_spec"
+         f && /<!-- spec\.sh: raised-at-run-time -->/{skip = 1; next}
+         f && /^\[WARN\] /{ if (skip) { skip = 0; next } print }' "$SPEC" > "$WORK/warn_spec"
 
     # ⚠️ AND NOTHING ON STANDARD OUTPUT, which is the half the comparison above
     # cannot see: it greps a merged capture, so a warning written to the wrong

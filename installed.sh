@@ -209,6 +209,12 @@ cat > "$WORK/probe.c" <<'C'
 int alg_probe_twice(int n) { return n * 2; }
 C
 
+# The same symbol answering a DIFFERENT number, for the shadowing checks below:
+# which copy ran is then readable from the output rather than inferred.
+cat > "$WORK/thrice.c" <<'C'
+int alg_probe_twice(int n) { return n * 3; }
+C
+
 if "${CC:-cc}" -std=c11 -O2 -DALG_FFI -o "$P/bin/algc" "$ROOT"/bootstrap/*.c -lffi -lm \
         > "$WORK/shim.log" 2>&1 &&
    "${CC:-cc}" $SHIM_FLAGS -o "$P/share/algol24/lib/$SHIM" "$WORK/probe.c" \
@@ -268,6 +274,83 @@ UNIT
            echo "  FAIL  a missing shim names the places it looked"
            echo "        got: $GONE" ;;
     esac
+
+    # ------------------------------- a shim SHADOWED by one in the working --
+    #
+    # ⚠️ [ERR-010]'s SEVENTH WARNING, AND THIS IS THE ONLY HARNESS THAT CAN
+    # HOLD IT.  spec/spec.sh compares what two fixtures raise, and no fixture
+    # can reach this one: every conformance and specification run is a build
+    # without libffi [INI-008], where no library is opened at all.  So the rule
+    # marks that line exempt from the comparison and names this script instead.
+    #
+    # The pairing [FUN-017] names: a unit taken from the working directory with
+    # a shim taken from an install.  algol24-library reported what it costs to
+    # leave unsaid -- its suite built eight shims and tested the installed
+    # ones, so a Round rebuilt to answer a wrong number passed all 78 tests
+    # covering it, under both processors and in silence.
+    #
+    # ⚠️ THE LOCAL SHIM ANSWERS A DIFFERENT NUMBER ON PURPOSE, so this says
+    # which copy ran as well as whether anything was said.  A check asserting
+    # only the warning would pass against a resolution that had quietly
+    # changed.
+    # shellcheck disable=SC2086
+    if "${CC:-cc}" $SHIM_FLAGS -o "$P/work/$SHIM" "$WORK/thrice.c" \
+            >> "$WORK/shim.log" 2>&1; then
+
+        cd "$P/work"
+        SHADOW=$("$P/bin/algc" prog.a24 2>&1)
+        cd "$ROOT"
+
+        check "a shadowed shim still answers from the install" "42" \
+              "$(printf '%s\n' "$SHADOW" | tail -1)"
+
+        check "and says so, naming the shape and no path" \
+              "[WARN] '$SHIM' was resolved '../share/algol24/lib' beside the binary, and a file of that name is in the working directory." \
+              "$(printf '%s\n' "$SHADOW" | grep '^\[WARN\]' | head -1)"
+
+        # ⚠️ AND IT IS HEARD UNDER --test, WHICH IS THE WHOLE POINT.  The
+        # runtime's ordinary error line returns early while a test runs, so
+        # that a test body's output does not interleave with the report --
+        # and a test suite is exactly what this warning exists to save.  Sent
+        # down that path it would be silent in the one mode that matters and
+        # would read as a feature that does not work.
+        printf "uses Probe;\n\ntest 'the shim answers';\nbegin\n    AssertEqual (42, Twice (21));\nend\n\nbegin end\n" \
+            > "$P/work/tested.a24"
+
+        # ⚠️ `|| true` BECAUSE grep -c EXITS 1 ON ZERO, and this script is
+        # `set -eu`: without it the run DIES at the first count of none, which
+        # is precisely the state a broken diagnostic leaves -- so the check
+        # below never ran and reported nothing, and the red probe read as the
+        # check passing.  A count is data here, not a test.
+        cd "$P/work"
+        TESTED=$("$P/bin/algc" --test tested.a24 2>&1 | grep -c '^\[WARN\]' || true)
+        cd "$ROOT"
+
+        check "a shadowed shim is reported under --test too" "1" "$TESTED"
+
+        # ⚠️ AND NOT WHERE THE TWO PATHS ARE ONE FILE, which is the half that
+        # keeps it a scalpel.  A project developing shims can put a copy of
+        # the processor in its own directory so the search finds them first --
+        # the answer offered to algol24-library -- and then `beside the
+        # binary` and `the working directory` name the same place.  Decided on
+        # existence alone this fired on every run of exactly that arrangement.
+        cp "$P/bin/algc" "$P/work/algc"
+
+        cd "$P/work"
+        OWNED=$(./algc prog.a24 2>&1)
+        cd "$ROOT"
+
+        check "the local shim answers when the binary sits beside it" "63" \
+              "$(printf '%s\n' "$OWNED" | tail -1)"
+
+        check "and nothing is said, the two paths being one file" "0" \
+              "$(printf '%s\n' "$OWNED" | grep -c '^\[WARN\]' || true)"
+
+        rm -f "$P/work/algc" "$P/work/$SHIM" "$P/work/tested.a24"
+    else
+        FAIL=$((FAIL + 1))
+        echo "  FAIL  could not build the shadowing shim"
+    fi
 
     # ------------------------------------------- a shim INSIDE the program --
     #

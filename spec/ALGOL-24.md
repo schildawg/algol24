@@ -16846,7 +16846,8 @@ version — able to narrate into the output of a program that had done nothing
 wrong. Standard output is flushed first [RT-030], so a warning never appears
 ahead of output already written.
 
-**Six warnings are raised.** The first: a call that will select among
+**Seven warnings are raised**, six of them by the compiler and the seventh by
+the runtime. The first: a call that will select among
 overloads **at run time** [FUN-013] says so.
 
 ```
@@ -16876,6 +16877,14 @@ argument *types* could tell them apart and no static rule may read those.
 lines quoted here, in order — the treatment the keyword table, Annex B and [COL-003]'s
 matrix already get, and for the same reason. A message quoted in a specification
 and checked by nobody is the most rot-prone thing this document can hold.
+
+**The compiler's six are what that comparison covers.** The seventh is raised
+by the runtime when a foreign library is opened, which no run of a fixture can
+reach — every conformance and specification run is a build without libffi
+[INI-008] — so it carries a marker excluding it from the comparison and names
+the harness that does hold it. A quoted line exempted from checking is exactly
+what this paragraph warns about, so the exemption is written beside its reason
+and `./installed.sh` is the reason.
 
 **The second: a member hides a visible extension of its name** [EXP-022].
 
@@ -16991,6 +17000,53 @@ would warn about every unit that has tests.
 
 Because it is raised while emitting, an interpreted run cannot provoke it: it
 has a fixture of its own, `spec/warning-emitted.a24`, compiled rather than run.
+
+**The seventh: a foreign library was resolved past a different file of that
+name in the working directory** [FUN-017], raised by the **runtime** when the
+library is opened.
+
+<!-- spec.sh: raised-at-run-time -->
+```
+[WARN] 'libmathffi.so' was resolved 'lib' beside the binary, and a file of that name is in the working directory.
+```
+
+**The order is deliberate and this says so rather than arguing with it**
+[FUN-017]. A bare name is searched beside the running binary, then in an
+installed library, then in the working directory: last of ours, because second
+would change which file an existing program opens where last can only turn a
+failure into a success. So a unit taken from the working directory may pair
+with a shim taken from an install, and that pairing is what this reports. It
+reports it; it does not reorder anything.
+
+**What it costs to leave unsaid was measured by the project it happened to.**
+`algol24-library` builds its own eight shims and its suite then resolved the
+**installed** ones, so a `Round` rebuilt to answer a wrong number by five
+orders of magnitude passed all 78 tests covering it, under both processors. A
+silently green gate is the worst shape a failure takes, and nothing in the
+toolchain said a word: no line of code changed anywhere to bring it about, a
+package merely gained eight files.
+
+**It names SHAPES and not paths**, like the failure message [FUN-017] gives
+when nothing is found, and for the same reason: the places come from the
+running binary's own location, so a harness comparing two builds in different
+directories would read two honest messages as a divergence.
+
+**Identity, not existence.** The two paths are routinely one file — a project
+developing shims may put a copy of the processor in its own directory so that
+the search finds them first, and then *beside the binary* and *the working
+directory* name the same place. A warning decided on existence alone would fire
+on every run of exactly the arrangement that resolves the problem.
+
+**Once per library.** A program reaching twenty symbols in one library opens it
+twenty times, and what is worth saying is about the file.
+
+⚠️ **`spec/spec.sh` CANNOT HOLD THIS ONE, which is why it is marked above.**
+Every conformance and specification run is a build without libffi [INI-008],
+where no library is opened at all, so no fixture can provoke it however it is
+written — and the comparison below covers the six the **compiler** raises.
+`./installed.sh` is the harness that builds an install layout and is where this
+one is held, both that it fires and that it stays quiet where the two paths are
+one file.
 
 `and`, `or` and `not` test truthiness and yield an *operand* [EXP-010]; `&`,
 `|` and `~` combine bits. A reader arriving from Pascal — where `and` on

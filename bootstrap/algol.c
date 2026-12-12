@@ -7078,6 +7078,21 @@ static void *dlsym(void *handle, const char *symbol) {
 static const char *library_folders[FOREIGN_FOLDERS];
 static int32_t     library_folder_count = -1;
 
+/* What each folder IS, in the words the failure message already uses.
+   Parallel to library_folders and filled beside it, because the entries exist
+   only when the binary's own path says something -- so a shape read off a
+   fixed table would name the wrong place in a build where it does not. */
+static const char *library_shapes[FOREIGN_FOLDERS];
+
+/* Libraries a resolution has already spoken about.  A program calling twenty
+   symbols out of one library opens it twenty times -- foreign_symbol caches by
+   (symbol, library), not by library -- and the thing worth saying is about the
+   file rather than the call, so it is said once. */
+#define FOREIGN_WARNED_SLOTS 64
+
+static const char *foreign_warned[FOREIGN_WARNED_SLOTS];
+static int32_t     foreign_warned_count = 0;
+
 /* The directory holding the running binary, or NULL when its path says
    nothing.  Cut at the last separator of EITHER kind, because the path came
    from the operating system and arrives with backslashes on Windows -- the
@@ -7117,12 +7132,18 @@ static int32_t library_search(void) {
         static const char *const under[] = {
             "", "/lib", "/../share/algol24/lib"
         };
+        static const char *const shapes[] = {
+            "beside the binary",
+            "'lib' beside the binary",
+            "'../share/algol24/lib' beside the binary"
+        };
 
         for (size_t at = 0; at < sizeof under / sizeof *under; at++) {
             size_t room   = strlen(own) + strlen(under[at]) + 1;
             char  *folder = arena_alloc(room);
 
             snprintf(folder, room, "%s%s", own, under[at]);
+            library_shapes[library_folder_count]    = shapes[at];
             library_folders[library_folder_count++] = folder;
         }
     }
@@ -7147,6 +7168,7 @@ static int32_t library_search(void) {
        needs both names duplicated across both places to happen at all, and
        moving this entry is a decision for a release that may change what a
        program means. */
+    library_shapes[library_folder_count]    = "the working directory";
     library_folders[library_folder_count++] = ".";
 
     return library_folder_count;
@@ -7155,6 +7177,70 @@ static int32_t library_search(void) {
 static bool library_is_a_path(const char *library) {
 
     return strchr(library, '/') != NULL || strchr(library, '\\') != NULL;
+}
+
+/* Says, once, that a bare name resolved past a file of that name sitting in
+   the working directory.
+
+   ⚠️ [ERR-010]'s SEVENTH [WARN] AND THE ONLY ONE THE RUNTIME RAISES, so
+   spec/spec.sh cannot hold it: every conformance and spec run is a build
+   without libffi [INI-008], where no library is opened at all.  ./installed.sh
+   is the one harness that builds an install layout, and the rule names it.
+
+   ⚠️ AND IT DOES NOT GO THROUGH alg_stderr_line, which returns early under
+   in_tests so that a test body's output does not interleave with the report.
+   A test suite is exactly what this exists to save -- algol24-library's own
+   had stopped testing its C and said nothing -- so the ordinary path would be
+   silent in the one mode that matters.  stdout is flushed by hand for the
+   reason that function does it [RT-030].
+
+   Named as SHAPES and not as paths, like the failure message below it: the
+   paths come from the running binary's own location, so vm/conform.sh, which
+   compares a foreign case between two builds in different directories, would
+   read two honest messages as a divergence. */
+static const char *foreign_key(const char *text);
+
+static void library_shadowed(const char *library, int32_t at) {
+    for (int32_t seen = 0; seen < foreign_warned_count; seen++)
+        if (strcmp(foreign_warned[seen], library) == 0) return;
+
+    if (foreign_warned_count < FOREIGN_WARNED_SLOTS)
+        foreign_warned[foreign_warned_count++] = foreign_key(library);
+
+    fflush(stdout);
+    fprintf(stderr, "[WARN] '%s' was resolved %s, and a file of that name is "
+                    "in the working directory.\n",
+            library, library_shapes[at]);
+}
+
+/* Whether the working directory holds a DIFFERENT file of this name from the
+   one that answered.
+
+   ⚠️ IDENTITY AND NOT EXISTENCE, because the two paths are routinely the same
+   file.  A project whose shims are what it is developing can put a copy of the
+   compiler in its own directory and have the search find them first -- which is
+   the answer offered to algol24-library's report -- and then "beside the
+   binary" and "the working directory" name one place.  Asking only whether a
+   file of the name exists there warned about every run of exactly the
+   arrangement that fixes the problem.
+
+   st_dev and st_ino, so a symlink, a hard link and a second spelling of one
+   path all answer the same file.  On Windows MSVCRT answers st_ino 0 for
+   everything, so this reports "the same file" for any two paths on one drive
+   and the warning does not fire there -- a gap in the direction of silence
+   rather than of a false alarm, and the same shape as ./installed.sh's checks
+   that cannot go red on macOS. */
+static bool library_shadows(const char *answered, const char *library) {
+    char here[4096];
+    struct stat theirs;
+    struct stat ours;
+
+    snprintf(here, sizeof here, "./%s", library);
+
+    if (stat(here, &ours) != 0)        return false;
+    if (stat(answered, &theirs) != 0)  return false;
+
+    return !(theirs.st_dev == ours.st_dev && theirs.st_ino == ours.st_ino);
 }
 
 static void *foreign_open(const char *library) {
@@ -7168,7 +7254,16 @@ static void *foreign_open(const char *library) {
         snprintf(tried, sizeof tried, "%s/%s", library_folders[at], library);
 
         void *handle = dlopen(tried, RTLD_LAZY);
-        if (handle != NULL) return handle;
+        if (handle != NULL) {
+            /* The pairing [FUN-017] names: a unit taken from the working
+               directory with a shim taken from an install.  Only worth saying
+               where the two could differ, so the last place -- the working
+               directory itself -- says nothing. */
+            if (at < count - 1 && library_shadows(tried, library))
+                library_shadowed(library, at);
+
+            return handle;
+        }
     }
 
     return dlopen(library, RTLD_LAZY);
