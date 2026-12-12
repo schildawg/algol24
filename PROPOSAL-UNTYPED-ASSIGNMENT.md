@@ -304,9 +304,40 @@ bricks the bootstrap."*
 
 So the order is the same one that worked then: emit the guard as a `[WARN]`
 first, count what it fires on across this repository, the library,
-`shroom-slots` and `prism`, fix the annotations, then make it raise. That
-measurement is the thing to do before any of this is written, because it also
-says whether row five belongs in this proposal at all or in one of its own.
+`shroom-slots` and `prism`, fix the annotations, then make it raise.
+
+### What that measurement found
+
+Taken early, with a checker instrumented to report every `Exit` of an untyped
+expression against a written return type, and an interpreter instrumented to
+report every returned value that does not satisfy one. The coverage column is
+part of the result rather than a footnote:
+
+| | unchecked sites | suites that ran | violations |
+| --- | --- | --- | --- |
+| the core | **59** — 22 under `compiler/Main.a24`, 37 under `vm/run.a24` | 255, 140 and 40 tests | **0** |
+| `algol24-library` | 43 | 13 units, none failed to load | **0** |
+| `shroom-slots` | 43 | 28 units, 2 could not load | **0** |
+| `prism` | 8 | partial | **0** so far |
+
+131 sites, mostly `Integer` and `String`. **No wrong annotation anywhere.** The
+only dynamic reports at all were `OpShape` in `vm/Vm.a24` answering a `Char`
+where it declares `String`, 81 times — a widening [VAL-001] that the guard
+accepts, so a false positive of the probe rather than a finding.
+
+⚠️ **THE FIRST RUN OF THAT MEASUREMENT WAS WORTHLESS AND LOOKED EXACTLY LIKE
+THIS.** The probe was built in a scratch directory, so it had no library beside
+it and no libffi: `prism` could not load a single unit, the library's own
+`math.a24` failed 42 of its 78 tests, and `shroom-slots`' `inn.a24` died at its
+first foreign call. It reported zero violations everywhere. A violation count
+without the set it walked is the same silently green gate
+`PROPOSAL-SHADOWED-LIBRARY.md` is about — and that proposal's diagnostic would
+have said so on the first run instead of after four numbers had been believed.
+
+So row five has **no migration to speak of**, which answers open question 1
+below: it belongs in this increment rather than one of its own. The `[WARN]`
+step stays in the plan anyway, because this measurement covers four
+repositories and the population is everyone's.
 
 ### Conformance cases this would add
 
@@ -326,10 +357,12 @@ without the guard, which is the failure this proposal would otherwise be.
 
 ## Open questions
 
-1. **Does row five belong here?** A declared return type being unenforced is a
-   defect against [VAL-001] independent of everything else in this document,
-   and it is the only part with a migration. It may be worth its own increment,
-   fixed first — the rest of this is then a pure loosening with a guard.
+1. **Does row five belong here? — ANSWERED: yes.** It was the only part with a
+   migration, and the measurement above found no wrong annotation in four
+   repositories across 131 unchecked sites. So it is one increment, not two.
+   A declared return type being unenforced remains a defect against [VAL-001]
+   independent of everything else here, and `spec/DEFECTS.md` should record it
+   as one whether or not this proceeds.
 2. **What does a declaration's run-time refusal say?**
    `Expected Double, found String.` matches the checker's wording, which is
    the argument for it; it is also the wording of a *compile-time* message, and
