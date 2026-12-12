@@ -1573,7 +1573,65 @@ shared table surfaced in a case about an unrelated feature: run `conform.sh`
   at its **last statement** with `Index -1 out of range`, which is `FrameOf[-1]`
   after the floor test `FrameDepth = StopDepth` compared 0 against the stale 1.
   Reachable through `Invoke` from the day it was written; `New` reached it the
-  same way. Caught and re-raised rather than restored twice.
+  same way. It is a **`finally`** now [STM-025] rather than a handler that
+  restored and re-raised beside a second copy for the normal path — and the
+  handler was `on E : String`, so a raise of anything else flew past it and
+  skipped the restore after all.
+
+  ⚠️ **AND THAT WAS HALF THE STORY: A HANDLER BELOW THE FLOOR WAS TAKEN, WHICH
+  NO CLEANUP CAN FIX, because control never LEAVES.** `StopDepth` bounds
+  returns and nothing bounded raises, so a `try` written around the expression
+  that provoked a protocol call was still a candidate from inside that call —
+  and `Unwind` took it, leaving `FrameDepth` below the floor with the nested
+  loop running the program and the outer loop suspended inside the host
+  operation. No host exception travels, so `NestedRun`'s cleanup never runs,
+  `finally` or not. **What the program saw depended on what it did NEXT**,
+  which is the worst property a defect can have: the rest of it running in the
+  nested loop and dying at the script's own return with `Index -1 out of
+  range`, or a LATER protocol call returning at the stale floor, its value
+  handed back as the first operation's answer and the protected statements
+  **resuming** after the handler had already run. Both arms of one `try` ran
+  and the exit status was 0. `Unwind` declines at the floor now, leaving the
+  record for whoever is entitled to it: the raise escapes as a host exception,
+  the `finally` puts the machine back, and the raise goes on from the host
+  operation where that handler is an ordinary candidate in its own frame.
+  [STM-026], `conformance/0254`.
+
+  ⚠️ **IT IS EVERY CLASS PROTOCOL AND NOT A REFLECTION CORNER**, which is what
+  makes the silent half serious: the twelve overloaded operators, `ToString`
+  [CLS-009], `Compare` [VAL-014], `Elements` [TYP-011], `Get`/`Put` [COL-003],
+  a property method, `New`/`Invoke`/`Member` and a singleton's `Init` — about
+  twenty-five `CallNested` sites. **Both other processors are immune for a
+  structural reason**: they are recursive host evaluators, so a protocol call
+  is an ordinary host call and a guest raise unwinds the host stack through it
+  for free. Only the machine has an explicit frame stack, so only the machine
+  has to say what a handler below the floor means.
+
+  ⚠️ **THE VALUE NEEDS A CARRIER, and without one the WRONG HANDLER selects.**
+  A host exception carries a String, so a declined raise of `Fault ('why')`
+  would reach the handler that does take it as the text `Fault instance` and
+  `on e : Fault` would stop matching. `PENDING_VALUE`/`PENDING_SET` carry it
+  beside the String — armed in `DoRaise`, read where `RunLoop` re-enters
+  `Unwind`, and **cleared only where a handler is found**, so a raise declined
+  at several floors in turn keeps its value for each level out. Seen to fail:
+  with the carrier ignored, a two-floor case prints
+  `arrived as a STRING, losing its type: Fault instance`.
+
+  ⚠️ **A PROGRAM'S OWN RAISE CANNOT REACH THE NEW BRANCH**, which is what
+  bounds the risk of it: `StopDepth` is 0 outside a nested run and a recorded
+  frame depth is never negative, so the compare costs one integer test and
+  decides nothing until a protocol call is on the stack.
+
+  ⚠️ **TWO HARNESS HAZARDS COST A WRONG READING HERE, and one is not the rule
+  already written down.** `vm/conform.sh` BUILDS ITS OWN MACHINE from
+  `vm/Vm.a24`, so editing that source while it runs makes it test the edit —
+  it reported green for a fix that was not yet built, and the result was true
+  while the method was not. CLAUDE.md's existing note covers rebuilding a
+  BINARY mid-run; this is the source a gate builds from. And `spec/spec.sh`
+  checks that every cited case file exists in the GENERATED `conformance/`
+  directory, so run alone after adding a case it fails as
+  `the specification cites things that do not exist` — a corpus not yet
+  extracted, reading exactly like a bad citation. Run `conform.sh` first.
 
   ⚠️ **Subprograms, classes and enums are HOISTED; a `var` is not.** A class is
   hoisted but its **parent is attached in source order** — binding the parent

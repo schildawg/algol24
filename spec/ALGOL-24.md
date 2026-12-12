@@ -8496,6 +8496,79 @@ Uncaught: Can't leave a 'finally' by 'Exit'.
 exit: 70
 ```
 
+**[STM-026]**  A raise leaves the subprogram it happened in and reaches the
+**nearest enclosing handler**, however many calls away that is. The handler runs
+and the raise is over: what was interrupted does not resume.
+
+A member a processor invoked **on the program's behalf** is no exception, and
+that is the half worth writing down. An overloaded operator [EXP-020], a
+`ToString` [CLS-009], a `Compare` [VAL-014], an `Elements` [TYP-011], a
+`Get`/`Put` [COL-003] and a constructor reached through `New` [RT-034] are each
+an ordinary call that happens to have been made from inside the language's own
+machinery, so a raise in one travels exactly as a raise anywhere else does. The
+`try` need not — and usually cannot — be inside the member: it is written around
+the expression that provoked the call.
+
+Nothing in this chapter said so until a processor disagreed, which is the
+argument for the rule rather than for the case alone.
+
+##### conformance/0254-a-protocol-raise-reaches-the-expression.a24
+
+```algol24
+// STM-026: an overloaded operator is an ordinary call, so a raise inside one
+// reaches the handler written around the expression that provoked it -- and
+// the protected statements do NOT resume afterwards.
+class Money;
+var
+    Cents;
+
+begin
+    constructor Init (C : Integer);
+    begin
+        Cents := C;
+    end
+
+    operator + (Other : Money) : Money;
+    begin
+        if Other.Cents < 0 then raise 'a negative amount';
+
+        Exit Money (Cents + Other.Cents);
+    end
+
+    function ToString () : String;
+    begin
+        Exit Str (Cents) + 'c';
+    end
+end
+
+var Sum := Nil;
+
+try
+    Sum := Money (100) + Money (-5);
+
+    WriteLn ('the protected statements resumed, which they must not');
+except
+    on e : String do WriteLn ('caught: ' + e);
+end
+
+WriteLn ('Sum is ' + Str (Sum));
+
+// A SECOND such call after the handler, which is what tells a processor that
+// merely survives the first from one that put itself back: nothing of the
+// abandoned call may be waiting to be finished by this one.
+WriteLn (Money (7) + Money (1));
+
+WriteLn ('the last statement ran');
+```
+
+```console
+$ algc conformance/0254-a-protocol-raise-reaches-the-expression.a24
+caught: a negative amount
+Sum is nil
+8c
+the last statement ran
+```
+
 ---
 
 ## 11. Functions, procedures and closures
