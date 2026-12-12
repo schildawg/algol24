@@ -19,8 +19,9 @@ repository root. Those are live documents; these are not.
 | `PROPOSAL-GC.md` | v0.2.0 — a precise collector under every processor | four questions about arena sizing and region lifetimes |
 | `PROPOSAL-VM.md` | v0.2.0 — `algvm`, a third processor | the bytecode artifact, a `case` jump table, and whether 25 fps suits the Inn |
 | `PROPOSAL-RUNTIME-LOCATION.md` | v0.2.4 — a runtime error names its file and line | the call stack, deliberately deferred |
+| `PROPOSAL-COLLECTABLE-TEXT.md` | v0.2.6 — every String and Char is swept | the value representation, which this deliberately did not change |
 | `PROPOSAL-CHAR-EQUALITY.md` | v0.3.0 — a Char equals a one-character String | nothing; the `as` observation was never a request |
-| `PROPOSAL-COLLECTABLE-TEXT.md` | v0.3.0 — every String and Char is swept | the value representation, which this deliberately did not change |
+| `PROPOSAL-REFLECTION.md` | v0.3.1 — a class readable at run time, and written to | whether a serializer needs the enum and subrange tables, which is the library's call |
 | `PROPOSAL-DIRECTORY-LISTING.md` | v0.4.0 — `Entries`, [RT-026]'s fifth directory built-in | whether the library's three `external`s come out, which is its own call |
 | `PROPOSAL-LIBRARY-PATH.md` | v0.2.1 for the module path, v0.4.0 for the shims [FUN-017] | whether `--compile` copies a used unit's shims, and a `--where` flag |
 | `PROPOSAL-BYTECODE-IMAGE.md` | v0.5.0 — a compiled program as a file | nothing checks an image against its source's age, and the whole file is in memory twice while it decodes |
@@ -32,5 +33,12 @@ Still live, in the root:
 
 | | |
 | --- | --- |
-| `PROPOSAL-CONCURRENCY.md` | **open.** |
-| `PROPOSAL-REFLECTION.md` | **open in part.** The language's half shipped in v0.3.1; the library has a `reflect` unit in its 0.2.0 and `testing` has not adopted it. |
+| `PROPOSAL-CONCURRENCY.md` | **proposed, not decided.** |
+
+⚠️ **A DOWNSTREAM PROJECT'S ADOPTION IS NOT PART OF THE TEST.**
+`PROPOSAL-REFLECTION.md` sat here for two releases after it was built, because
+the library's `testing` had not taken up the `reflect` unit written on top of
+what it proposed — work the core cannot do and must not decide, every project
+using the language having its own maintainer. Every item that document asked
+the CORE for shipped in v0.3.1. The test is whether what a proposal
+*proposed* has been built, and nothing else.

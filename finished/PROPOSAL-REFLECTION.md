@@ -1,11 +1,41 @@
 # Proposal: a class, readable at run time
 
-**Status:** the LANGUAGE's half is built and shipped in v0.3.1, with v0.3.2 fixing
-three defects the library found in it. The library's half has been **started**:
-`algol24-library` 0.2.0 ships a `reflect` unit — `Describe` and `Compare`, two
-extensions over `Fields`, `TypeOf` and `Member` that work on any value — and
-`testing` has not adopted it, so the asserting half of what this proposed is
-still unwritten and this stays in the root. Written 2026-11-12.
+> **FINISHED — built in v0.3.1, with v0.3.2 fixing three defects the library
+> found in it.** Every item proposed below is in the language and in the
+> specification: `Fields`, `TypeOf`, `Member`, `Invoke`, `New` and `SetMember`
+> [RT-031]–[RT-034], and the class surface `Name`, `Parent`, `Fields`,
+> `Methods`, `Properties` and `Accepts` [RT-032], [RT-035]. Re-verified on
+> 0.5.7, 2026-12-11, by running each one.
+>
+> **The two decisions the body argues for held.** A by-name call does not reach
+> a property — `'Rich' is a property; read it rather than calling it.` — and a
+> by-name call, read and write all reach a **private** member, deliberately,
+> because the runtime never knew. `is` and `as` were not extended, so v0.2.5's
+> emit-time resolution keeps its 11%.
+>
+> ⚠️ **AND THE WRONG-ARITY ASK LANDED, which the body said was "a change to
+> argue rather than slip in".** A method's wrong count reported neither the
+> member nor the counts; it reports the counts now —
+> `Expected 1 arguments but got 0.` — and a selection failure names what was
+> called. `conformance/0049` compares all five reports and was changed with it.
+>
+> **What remains.** Open question 6 — whether a serializer needs the enum and
+> subrange tables — which the body already marked as the library's to decide.
+> `Methods` arrived as a member of a type value rather than as a built-in of its
+> own, which is the better spelling and what the rule carries.
+>
+> ⚠️ **THE LIBRARY'S HALF IS NOT THIS DOCUMENT'S TO FINISH, and holding it in
+> the root for that was the error.** `algol24-library` 0.2.0 ships a `reflect`
+> unit — `Describe` and `Compare` over `Fields`, `TypeOf` and `Member` — and
+> `testing` has still not adopted it, checked 2026-12-11: nothing in the library
+> has a `uses reflect`. That is the library's call and the core must not make
+> it. This document is the CORE's answer to the library's ask, every part of
+> which is built, so it belongs here; `finished/README.md` already says landing
+> here does not mean every question in the body is answered.
+>
+> The body is as it was written; this header is the only thing added.
+
+**Status:** written 2026-11-12.
 
 **From:** `algol24-library`'s own `PROPOSAL-REFLECTION.md`, which asked for a
 read-only field list — and from the author, who has a project in view that
