@@ -1,0 +1,35 @@
+// A fixture for [ERR-010]'s member-passed-over warning, not a conformance case.
+//
+// A unit that declares a top-level subprogram AND a class with a member of
+// that name, whose own method calls it bare.  [MOD-017] sends the call to the
+// subprogram, so the method is unreachable by that spelling and the warning is
+// what says so.  It lives in a UNIT on purpose: the warning used to be
+// decided by Lookup.InScope, which cannot tell a unit's own declaration from a
+// local, so a class inside a module was never warned about.
+
+unit Chime;
+
+function Peal (N : Integer) : Integer;
+begin
+    Exit N + 1;
+end
+
+class Chime;
+public:
+var Rings : Integer := 1;
+begin
+    constructor Init ();
+    begin end
+
+    /// Shadowed at every bare call by the unit's own Peal [MOD-017].
+    function Peal () : Integer;
+    begin
+        Exit Rings;
+    end
+
+    /// Reaches the unit's Peal and not the member above it.
+    function Ring () : Integer;
+    begin
+        Exit Peal ();
+    end
+end

@@ -162,25 +162,48 @@ raised and not quoted there fails the run, so adding one means editing the
 rule, a fixture and nothing else. Nothing in `compiler/*.a24` or `vm/*.a24`
 raises any of them, which is checked by compiling both.
 
-⚠️ **THE SIXTH FOUND A LIVE ONE IN OUR OWN SOURCES ON ITS FIRST RUN, which is
-the argument for it.** It reports a bare call inside a class reaching a visible
-top-level subprogram where the class declares a member of that name [MOD-017] —
-the rule's silent half, which `prism` met twice in two days. Compiling
-`compiler/Main.a24` then raised it seven times: `CEmitter` declared a method
-`AnyNamed` **byte-identical** to the one `ObjFunction` exports, and since
+⚠️ **THE NEWEST ONE IS THE FIFTH IN ORDER AND THE SIXTH TO EXIST, and this
+file called it the sixth in one place and the emitted one the sixth in two
+others.** The order is what `spec/spec.sh` compares, so the ordinal that means
+anything is the position in [ERR-010] — where the member warning is fifth and
+the emitted one is sixth. Say *the member warning* and *the emitted warning*
+rather than a number, which is this file's own rule about counts applied to a
+place it had not reached.
+
+⚠️ **THE MEMBER WARNING FOUND A LIVE ONE IN OUR OWN SOURCES ON ITS FIRST RUN,
+which is the argument for it.** It reports a bare call inside a class reaching a
+visible top-level subprogram where the class declares a member of that name
+[MOD-017] — the rule's silent half, which `prism` met twice in two days.
+Compiling `compiler/Main.a24` then raised it seven times: `CEmitter` declared a
+method `AnyNamed` **byte-identical** to the one `ObjFunction` exports, and since
 `CEmitter` imports `ObjFunction` the import had been answering all seven calls
 and the method was dead code nobody knew about. Deleting the duplicate is what
 keeps this file's claim that nothing in `compiler/*.a24` or `vm/*.a24` raises a
 warning — a claim this gate checks by compiling all four roots.
+
+⚠️ **AND IT WAS DECIDED BY FILE ORDER, which is why those seven fired and a
+whole class of others did not.** The guard asking whether something nearer took
+the call was `Lookup.InScope`, and a module's scope is not a local scope:
+`MapType` writes into the innermost open scope and the `ModuleStmt` arm opens
+one before mapping, so a unit's own top-level subprogram looked exactly like a
+local while that unit's bodies were checked. A class in a unit was therefore
+never warned about — unless the exporting unit had already been loaded by an
+earlier importer, which arrives as an **empty re-import node** that maps
+nothing, leaving the name out of scope and the warning free to fire. That is
+`CEmitter`'s case, and it is why the gap survived the release: the one shape
+anybody looked at was the one that worked. `InLocalScope` walks no further out
+than the floor `BeginUnitScope` sets, and `conformance/modules/Chime.a24` plus
+three tests in `TypeChecker.a24` hold all three shapes — the unit one was seen
+red against the old guard.
 
 ⚠️ **THE FOURTH WARNING STILL DECLINES THE SAME QUESTION, and the reason
 changed.** It used to say visibility was "a per-file question this pass does not
 answer"; the checker has had `VisibleSubprograms` since 0.5.5, so it can. What
 it still cannot do is MEASURE a member against `Overloads`, which holds
 top-level names alone — so it leaves a name the class declares alone, and the
-sixth warning is what speaks about those calls instead.
+member warning is what speaks about those calls instead.
 
-⚠️ **TWO FIXTURES, because the sixth is raised while EMITTING C.** An
+⚠️ **TWO FIXTURES, because the emitted warning is raised while EMITTING C.** An
 interpreted run never reaches the C back end, so `spec/warning.a24` cannot
 provoke it however it is written — `spec/warning-emitted.a24` is **compiled**
 for that one, and `spec.sh` appends its warnings after the first fixture's.
@@ -3321,6 +3344,15 @@ cp /tmp/stage2/*.c /tmp/stage2/*.h bootstrap/
 bootstrap/algc --test compiler/Main.a24
 ```
 
+⚠️ **A CHANGE TO ONE UNIT RENUMBERS THE GENERATED C OF EVERY UNIT EMITTED
+AFTER IT, so a reseed diff is mostly noise and reading it for meaning wastes an
+hour.** The shadow stack's save slots — `rt_N` and `rh_N` — come from one
+program-wide counter, so adding a few statements to `TypeChecker.a24` shifted
+`rh_1559` to `rh_1568` through 6328 lines of `CEmitter.c`, a file that change
+did not touch. `git diff --stat` on a reseed therefore says nothing about
+blast radius. What says it is `fixedpoint.sh`: if the seed is in sync and
+generation 2 is identical, the churn is exactly what the compiler emits.
+
 ⚠️ **Copying a generation into `bootstrap/` does not remove what is no longer
 generated.** Deleting a unit means deleting its `bootstrap/*.c` and `*.h` by
 hand. This bit three times: `System.c` and `Core.c` in Generation 9, and
@@ -3453,7 +3485,7 @@ another unit fell past every arm into `Unsupported` — a gap in the back end
 reported about something the back end implements perfectly well, sending a
 reader to the wrong project. The arm above it already had the right answer for
 a subprogram (`Declared` and not `ShadowNames`), so the fix was to ask it of
-every kind. The emitted program then carries the stub and the sixth `[WARN]`,
+every kind. The emitted program then carries the stub and that `[WARN]`,
 and fails when the line runs, as [DCL-007] says. **Fifth site** of the
 `Classes.Contains` correction 0.5.4 made at four. `prism`'s P-14,
 `conformance/0248`.

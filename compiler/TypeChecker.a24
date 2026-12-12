@@ -22,6 +22,12 @@ var
     /// The scopes now open, innermost last.
     Scopes   : List := [];
 
+    /// The first open scope that holds LOCALS rather than a unit's own.
+    ///
+    /// 0 at a program's top level, where every open scope is a local one, and
+    /// raised by BeginUnitScope for as long as a module is being checked.
+    LocalFloor : Integer := 0;
+
     /// Types declared at the top level, where there is no scope to push.
     Types    : Map  := [:];
 
@@ -106,6 +112,27 @@ begin
         Exit False;
     end
 
+    /// Whether a scope holding LOCALS holds a symbol, ignoring a unit's own.
+    ///
+    /// A module's scope is not a local scope, and InScope cannot tell the
+    /// difference: MapType writes into the innermost open scope, and the
+    /// ModuleStmt arm opens one before mapping, so a unit's top-level
+    /// subprogram is "in scope" while that unit's own bodies are checked.
+    /// This walks no further out than the floor BeginUnitScope set, so a
+    /// local, a parameter and a field still answer and a unit's declaration
+    /// does not.
+    ///
+    /// # Satisfies
+    ///
+    /// [MOD-009]
+    function InLocalScope (Symbol : String) : Boolean;
+    begin
+        for var I := Scopes.Length - 1; I >= LocalFloor; I := I - 1 do
+            if Scopes[I].Contains (Symbol) then Exit True;
+
+        Exit False;
+    end
+
     /// Opens a scope, and the matching scope of Generics and Inferred.
     procedure BeginScope ();
     begin
@@ -113,6 +140,33 @@ begin
 
         if Generics <> Nil then Generics.BeginScope ();
         if Inferred <> Nil then Inferred.BeginScope ();
+    end
+
+    /// Opens a scope holding a UNIT's top-level declarations rather than
+    /// locals, and answers the floor to restore when it closes.
+    ///
+    /// Answered rather than stacked, because modules nest and this is the
+    /// shape the ModuleStmt arm already uses for VisibleSubprograms: saved
+    /// into a local, replaced, restored.
+    function BeginUnitScope () : Integer;
+    var
+        Enclosing : Integer;
+
+    begin
+        BeginScope ();
+
+        Enclosing  := LocalFloor;
+        LocalFloor := Scopes.Length;
+
+        Exit Enclosing;
+    end
+
+    /// Closes a unit's scope, restoring the floor BeginUnitScope answered.
+    procedure EndUnitScope (Floor : Integer);
+    begin
+        LocalFloor := Floor;
+
+        EndScope ();
     end
 
     /// Closes the innermost scope, discarding what it recorded.
@@ -1138,7 +1192,13 @@ begin
                 Exit;
             end
 
-            Lookup.BeginScope();
+            // A UNIT's scope and not a local one.  MapType writes into the
+            // innermost open scope, so everything below lands here -- and a
+            // unit's own top-level subprogram is then "in scope" while its
+            // bodies are checked, which is not what a caller asking about a
+            // local, a parameter or a field means.  InLocalScope walks no
+            // further out than this floor.
+            var EnclosingFloor := Lookup.BeginUnitScope();
 
             for var Name in BuiltinTypes do
                 Lookup.SetType (Name, Str (BuiltinTypes.Get (Name)));
@@ -1169,7 +1229,7 @@ begin
             // module's own scope and goes no further.
             ClaimInferred (TheStmt);
 
-            Lookup.EndScope();
+            Lookup.EndUnitScope (EnclosingFloor);
 
             AdoptInferred (FoldCase (Str (TheStmt.UnitName)));
             Exit;
@@ -1486,6 +1546,15 @@ begin
     /// A LOCAL or a parameter of the name takes the call ahead of both, so
     /// nothing was lost and nothing is said.
     ///
+    /// That question is InLocalScope's and was InScope's, which could not
+    /// answer it inside a module: the ModuleStmt arm opens a scope before
+    /// mapping, so a unit's own top-level subprogram was "in scope" while its
+    /// own bodies were checked and the warning said nothing. It also made the
+    /// answer depend on FILE ORDER -- an exporting unit already loaded by an
+    /// earlier importer arrives as an empty re-import node, which maps
+    /// nothing, so the same class warned or not according to who imported
+    /// what first.
+    ///
     /// # Satisfies
     ///
     /// [ERR-010]
@@ -1501,7 +1570,7 @@ begin
 
         Folded := FoldCase (Str (TheExpr.Callee.Name.Lexeme));
 
-        if Lookup.InScope (Str (TheExpr.Callee.Name.Lexeme)) then Exit;
+        if Lookup.InLocalScope (Str (TheExpr.Callee.Name.Lexeme)) then Exit;
         if not VisibleSubprograms.Contains (Folded) then Exit;
 
         Owner := DeclaresMember (Str (Lookup.CurrentClassName), Folded);
@@ -2000,6 +2069,83 @@ test 'A Lone Subprogram Is One Candidate';
 begin
     AssertEqual (1, Candidates ('procedure Solo (A : Integer); begin end', 'Solo', 1));
     AssertEqual (0, Candidates ('procedure Solo (A : Integer); begin end', 'Solo', 2));
+end
+
+/// How many bare calls the member-passed-over warning fired on, for the tests
+/// below.
+///
+/// Read off Warned rather than from the error stream, which a test cannot
+/// capture: the key is what the warning records before printing, so counting
+/// those asks exactly whether it fired. Unlike Candidates, this source is
+/// MEANT to warn, so these three raise a warning into the test report.
+function MemberWarnings (Source : String) : Integer;
+var
+    Total : Integer;
+
+begin
+    var TheScanner := Scanner (Source);
+    var TheParser  := Parser (TheScanner.ScanTokens());
+    var TheChecker := TypeChecker();
+
+    TheChecker.Resolve (TheParser.Parse());
+
+    Total := 0;
+    for var Key in TheChecker.Warned do
+        if Pos (Str (Key), 'member:') = 0 then Total := Total + 1;
+
+    Exit Total;
+end
+
+// A bare call inside a class reaches a visible top-level subprogram ahead of
+// the class's own member [MOD-017], and the member is then unreachable by that
+// spelling.
+//
+test 'A Member Passed Over Is Warned About';
+begin
+    var Source := 'function Peal (N : Integer) : Integer; begin Exit N; end' + #10 +
+                  'class Chime;'                                            + #10 +
+                  'public:'                                                  + #10 +
+                  'var Rings : Integer := 1;'                                + #10 +
+                  'begin'                                                    + #10 +
+                  '    constructor Init (); begin end'                       + #10 +
+                  '    function Peal () : Integer; begin Exit Rings; end'    + #10 +
+                  '    function Ring () : Integer; begin Exit Peal (); end'  + #10 +
+                  'end';
+
+    AssertEqual (1, MemberWarnings (Source));
+end
+
+// ⚠️ AND IN A UNIT, which is the case this used to miss entirely.  The warning
+// asked Lookup.InScope whether something nearer took the call, and a module's
+// scope holds that unit's own top-level declarations -- so a unit's function
+// looked like a local and the warning said nothing about any class in any
+// unit.  It also made the answer depend on FILE ORDER: an exporting unit
+// already loaded by an earlier importer arrives as an empty re-import node,
+// which maps nothing, so the same class warned or not according to who
+// imported what first.
+//
+test 'A Member Passed Over In A Unit Is Warned About Too';
+begin
+    AssertEqual (1, MemberWarnings ('uses ''conformance/modules/Chime'';'));
+end
+
+// A local of the name takes the call ahead of both, so nothing was lost and
+// nothing is said.  This is what the floor must not break.
+//
+test 'A Local Of The Name Is Not Warned About';
+begin
+    var Source := 'function Peal (N : Integer) : Integer; begin Exit N; end' + #10 +
+                  'class Chime;'                                            + #10 +
+                  'public:'                                                  + #10 +
+                  'var Rings : Integer := 1;'                                + #10 +
+                  'begin'                                                    + #10 +
+                  '    constructor Init (); begin end'                       + #10 +
+                  '    function Peal () : Integer; begin Exit Rings; end'    + #10 +
+                  '    function Ring () : Integer;'                          + #10 +
+                  '    begin var Peal := 9; Exit Peal; end'                  + #10 +
+                  'end';
+
+    AssertEqual (0, MemberWarnings (Source));
 end
 
 // 'List of T' makes a subscript over it reduce to T.
