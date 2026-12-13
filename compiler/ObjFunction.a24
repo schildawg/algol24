@@ -9,6 +9,7 @@ unit ObjFunction;
 uses Environment;
 uses Interpreter;
 uses ObjBuffer;
+uses ObjCoroutine;
 uses ObjClass;
 uses ObjCollection;
 uses ObjFile;
@@ -44,6 +45,7 @@ begin
 
     if Value is ObjFile       then Exit 'TextFile';
     if Value is ObjBuffer     then Exit 'Buffer';
+    if Value is ObjCoroutine  then Exit 'Coroutine';
 
     if Value is Pointer       then Exit 'Pointer';
 

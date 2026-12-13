@@ -1166,8 +1166,8 @@ and that is worth saying plainly: nothing in `compiler/*.a24` or `vm/*.a24`
 calls `Entries` today. The bar it clears is "a library version of this would be
 unreachable from the seed" rather than "the compiler calls it".
 `finished/PROPOSAL-DIRECTORY-LISTING.md` is the record, and
-`PROPOSAL-CONCURRENCY.md` states the bar as a rule and now carries the
-exception.
+`finished/PROPOSAL-CONCURRENCY.md` states the bar as a rule and now carries
+the exception.
 
 ⚠️ **THE LIBRARY HAS HAD AN `Entries` SINCE 0.1.6 AND KEEPS IT.** `file`'s
 `Entries (Path) : List` is built over its own `Directory` class, and the

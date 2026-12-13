@@ -4354,6 +4354,7 @@ begin
         if Key = 'map'      then Exit 'ALG_KIND_MAP';
         if Key = 'textfile' then Exit 'ALG_KIND_TEXTFILE';
         if Key = 'buffer'   then Exit 'ALG_KIND_BUFFER';
+        if Key = 'coroutine' then Exit 'ALG_KIND_COROUTINE';
 
         Exit '';
     end
@@ -4805,6 +4806,15 @@ begin
         if Key = 'clock/0'   then Exit 'alg_clock';
         if Key = 'collect/0' then Exit 'alg_collected';
         if Key = 'halt/1'    then Exit 'alg_halt';
+
+        // An execution of its own, and giving way to whoever resumed it.
+        // `Yield` has an entry per count rather than a variadic one because
+        // this table is keyed on name AND count -- the same reason `Str` has
+        // three.  Its Boolean answer is what lets a waiting verb ask whether
+        // it is on something that can give way without importing anything.
+        if Key = 'coroutine/1' then Exit 'alg_coroutine';
+        if Key = 'yield/0'     then Exit 'alg_yielded';
+        if Key = 'yield/1'     then Exit 'alg_yield';
 
         if EmitTests then
         begin
@@ -5945,6 +5955,31 @@ begin
         Line ('else {');
         Depth := Depth + 1;
 
+        // ⚠️ A CLOSE'S UNWIND IS TAKEN BY NO HANDLER, and that cannot be the
+        // runtime's doing. `alg_handler` answers which arm matched, and a
+        // CATCH-ALL [STM-019] is not one of its names -- it is the `else`
+        // below, downstream of anything the runtime could refuse. So the
+        // question is asked here, ahead of the chain: a cleanup still runs,
+        // because it runs on the path this falls into, and the unwind goes on
+        // to the next region out.
+        //
+        // That is the whole of what makes `Close` run every `finally` between
+        // the `Yield` and the body and match no `except`. Python had to stop
+        // `GeneratorExit` inheriting from `Exception` for the same reason.
+        if Handlers.Length > 0 or CatchAll <> Nil then
+        begin
+            Line ('if (alg_closing(' + Frame + '.raised)) {');
+            Depth := Depth + 1;
+
+            if TheStmt.Ending <> Nil then Line ('reraise_' + Str (Id) + ' = 1;');
+            else Line ('alg_raise(' + Frame + '.raised);');
+
+            Depth := Depth - 1;
+            Line ('}');
+            Line ('else {');
+            Depth := Depth + 1;
+        end
+
         // ⚠️ A 'finally' WITHOUT HANDLERS HAS NO HANDLER TO EMIT, and before it
         // existed this branch could not be reached with none: the parser gave a
         // try with no 'on' arms a 'default' handler over its trailing
@@ -5992,6 +6027,13 @@ begin
             else if TheStmt.Ending <> Nil then Line ('reraise_' + Str (Id) + ' = 1;');
             else Line ('alg_raise(' + Frame + '.raised);');
 
+            Depth := Depth - 1;
+            Line ('}');
+        end
+
+        // Closes the `else` the closing guard opened, where it opened one.
+        if Handlers.Length > 0 or CatchAll <> Nil then
+        begin
             Depth := Depth - 1;
             Line ('}');
         end
@@ -6051,8 +6093,13 @@ begin
         Counter := 'int32_t ';
         if Volatiles then Counter := 'volatile int32_t ';
 
-        Line ('for (' + Counter + Index + ' = 0; ' + Index + ' < alg_iterable_count('
-            + Snapshot + '); ' + Index + '++) {');
+        // ⚠️ `alg_iterable_more` AND NOT A COUNT, because a lazy walk has none
+        // to answer [TYP-018].  The cursor is the snapshot for a collection
+        // and the walked value itself where it walks lazily, so ONE loop
+        // shape serves both -- which is the whole reason the condition moved
+        // rather than the loop forking into two copies of its own body.
+        Line ('for (' + Counter + Index + ' = 0; alg_iterable_more('
+            + Snapshot + ', ' + Index + '); ' + Index + '++) {');
         Depth := Depth + 1;
 
         EmitSafePoint ();

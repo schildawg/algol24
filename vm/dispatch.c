@@ -55,6 +55,7 @@ Value f_dodefinegloballong(Value **cells, Value *args, int32_t count);
 Value f_dodiv(Value **cells, Value *args, int32_t count);
 Value f_dodivide(Value **cells, Value *args, int32_t count);
 Value f_dodup(Value **cells, Value *args, int32_t count);
+Value f_doelement(Value **cells, Value *args, int32_t count);
 Value f_doenum(Value **cells, Value *args, int32_t count);
 Value f_doenummember(Value **cells, Value *args, int32_t count);
 Value f_doequal(Value **cells, Value *args, int32_t count);
@@ -86,6 +87,7 @@ Value f_doloop(Value **cells, Value *args, int32_t count);
 Value f_domap(Value **cells, Value *args, int32_t count);
 Value f_domethod(Value **cells, Value *args, int32_t count);
 Value f_domod(Value **cells, Value *args, int32_t count);
+Value f_domore(Value **cells, Value *args, int32_t count);
 Value f_domultiply(Value **cells, Value *args, int32_t count);
 Value f_donegate(Value **cells, Value *args, int32_t count);
 Value f_donil(Value **cells, Value *args, int32_t count);
@@ -258,6 +260,8 @@ ALG_VM_EXPORTED void alg_vm_dispatch(void) {
             case  77: /* OP_INVOKE_EXT_NAMED */   f_doinvokeextnamed(NULL, NULL, 0); break;
             case  78: /* OP_LESS_EQUAL */         f_dolessequal(NULL, NULL, 0); break;
             case  79: /* OP_GREATER_EQUAL */      f_dogreaterequal(NULL, NULL, 0); break;
+            case  80: /* OP_MORE */               f_domore(NULL, NULL, 0); break;
+            case  81: /* OP_ELEMENT */            f_doelement(NULL, NULL, 0); break;
 
             /* Every byte that is not an instruction, named by the same
                handler the Algol-24 table gives it -- so a bad byte reports

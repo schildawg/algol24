@@ -1,0 +1,54 @@
+// Not an output case: a SCALE case, flat-text's shape applied to STACKS.  An
+// abandoned coroutine is reclaimed -- its mapped stack, its own shadow stack
+// of roots, its held temporaries, its unfinished renders and the locals it was
+// holding -- so the same work done ten times over has to cost the same memory.
+//
+// Each one is SUSPENDED with live locals before it is dropped, which is the
+// state easiest to get wrong: a RUNNING coroutine is reachable from the C
+// stack and a FINISHED one owns nothing, so neither would catch a leak.
+//
+// ⚠️ ITS BODY CAPTURES NOTHING, deliberately.  A nested body that captures a
+// variable grows the arena at this scale WITHOUT any coroutine in the program
+// -- measured, and a separate thing from this -- so capturing here would make
+// the case fail for a reason it is not about.
+
+/// Holds several kinds of value across a Yield and is then abandoned.
+procedure Held ();
+var
+    Text  : String;
+    Items : List;
+    Keys  : Map;
+
+begin
+    Text  := 'suspended with ' + Str (Length ('abcdef'));
+    Items := [1, 2, 3];
+    Keys  := Map ();
+
+    Keys.Put (Text, Items);
+
+    // A render the execution has not finished, which is the piece that is
+    // easiest to lose: text no Value owns, released at a safe point.
+    Yield (Str (Items));
+
+    // Never reached: it is dropped while suspended.
+    WriteLn ('resumed');
+end
+
+begin
+    var Rounds := 2000;
+
+    if ParamCount () > 0 then Rounds := Val (ParamStr (1)) as Integer;
+
+    var Suspended := 0;
+
+    for var N : Integer := 0; N < Rounds; N := N + 1 do
+    begin
+        var C := Coroutine (Held);
+
+        if C.Resume () then Suspended := Suspended + 1;
+
+        if N mod 250 = 0 then Collect ();
+    end
+
+    WriteLn ('rounds ' + Str (Rounds) + ', suspended ' + Str (Suspended));
+end

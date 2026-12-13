@@ -905,8 +905,13 @@ if [ -f "$GRAMMAR" ] && [ -s "$WORK/bi_source" ]; then
 
     # 'Any' is a declaration only and 'Real' a second spelling of Double
     # [TYP-014], so neither is a runtime type and both belong in the type rule.
-    printf '%s\n' Any Array Boolean Buffer Char Double Integer List Map Pointer \
-                  Real Set Stack String TextFile | sort -u > "$WORK/type_source"
+    #
+    # 'Coroutine' is both a built-in NAME and a built-in TYPE, which is why it
+    # appears here as well as among the functions: `Coroutine (Body)` makes one
+    # [RT-037] and `var C : Coroutine` declares one, the way `Buffer` and
+    # `TextFile` are each both.
+    printf '%s\n' Any Array Boolean Buffer Char Coroutine Double Integer List Map \
+                  Pointer Real Set Stack String TextFile | sort -u > "$WORK/type_source"
 
     sort -u "$WORK/gr_fn" "$WORK/gr_type" > "$WORK/gr_names"
 

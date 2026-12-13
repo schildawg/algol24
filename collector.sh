@@ -213,51 +213,66 @@ check () {
 # The small scale is 20,000 rather than 2,000 because the heap has to reach
 # steady state first -- 2,000 rounds peaks BELOW the figure it settles on, so
 # comparing against it would read a leak as the heap merely warming up.
+# ⚠️ TWO SCALE CASES, and the second is the first's shape applied to STACKS.
+# `flat-coroutines.a24` suspends a coroutine with live locals and an unfinished
+# render and then abandons it, so its mapped stack, its own shadow stack of
+# roots, its held temporaries and all of that text have to come back -- none of
+# which output can see. Seen red at 1, 9 and 88 MB across three scales against
+# a runtime whose object size classes stopped below an ObjCoroutine's body;
+# flat at 1.0 MB with it.
 check_flat () {
-    _src=collector/flat-text.a24
-    _dir=$WORK/flat
+    check_scale flat-text        collector/flat-text.a24        20000 200000
+    check_scale flat-coroutines  collector/flat-coroutines.a24   20000 200000
+}
+
+check_scale () {
+    _name=$1
+    _src=$2
+    _small=$3
+    _large=$4
+    _dir=$WORK/$_name
 
     mkdir -p "$_dir"
 
     if ! "$ALGC" --compile --out="$_dir" "$_src" > "$WORK/emit" 2>&1; then
-        echo "  FAIL  flat-text -- did not compile"
+        echo "  FAIL  $_name -- did not compile"
         sed 's/^/           /' "$WORK/emit"
         FAIL=$((FAIL + 1))
         return
     fi
 
     if ! cc -std=c11 -O2 -o "$_dir/prog" "$_dir"/*.c > "$WORK/cc" 2>&1; then
-        echo "  FAIL  flat-text -- the emitted C did not build"
+        echo "  FAIL  $_name -- the emitted C did not build"
         sed 's/^/           /' "$WORK/cc"
         FAIL=$((FAIL + 1))
         return
     fi
 
-    for _scale in 20000 200000; do
-        ALG_MEM_REPORT=1 run_bounded "$WORK/flat-$_scale" "$_dir/prog" "$_scale"
+    for _scale in "$_small" "$_large"; do
+        ALG_MEM_REPORT=1 run_bounded "$_dir/run-$_scale" "$_dir/prog" "$_scale"
 
         if [ $? -ne 0 ]; then
-            echo "  FAIL  flat-text -- $_scale rounds did not run"
-            sed 's/^/           /' "$WORK/flat-$_scale" | head -8
+            echo "  FAIL  $_name -- $_scale rounds did not run"
+            sed 's/^/           /' "$_dir/run-$_scale" | head -8
             FAIL=$((FAIL + 1))
             return
         fi
     done
 
-    _small=$(awk '/\[mem\] text:/ { for (i = 1; i < NF; i++) if ($(i + 1) == "MB" && $(i + 2) == "room") print $i }
-                  /\[mem\] arena:/ { print $3 }' "$WORK/flat-20000" | tr '\n' ' ')
-    _large=$(awk '/\[mem\] text:/ { for (i = 1; i < NF; i++) if ($(i + 1) == "MB" && $(i + 2) == "room") print $i }
-                  /\[mem\] arena:/ { print $3 }' "$WORK/flat-200000" | tr '\n' ' ')
+    _got_small=$(awk '/\[mem\] text:/ { for (i = 1; i < NF; i++) if ($(i + 1) == "MB" && $(i + 2) == "room") print $i }
+                      /\[mem\] arena:/ { print $3 }' "$_dir/run-$_small" | tr '\n' ' ')
+    _got_large=$(awk '/\[mem\] text:/ { for (i = 1; i < NF; i++) if ($(i + 1) == "MB" && $(i + 2) == "room") print $i }
+                      /\[mem\] arena:/ { print $3 }' "$_dir/run-$_large" | tr '\n' ' ')
 
-    if [ -z "$_small" ] || [ "$_small" != "$_large" ]; then
-        echo "  FAIL  flat-text -- ten times the work cost more memory"
-        echo "           20,000 rounds: text room and arena, in MB: $_small"
-        echo "          200,000 rounds: text room and arena, in MB: $_large"
+    if [ -z "$_got_small" ] || [ "$_got_small" != "$_got_large" ]; then
+        echo "  FAIL  $_name -- ten times the work cost more memory"
+        echo "           $_small rounds: text room and arena, in MB: $_got_small"
+        echo "          $_large rounds: text room and arena, in MB: $_got_large"
         FAIL=$((FAIL + 1))
         return
     fi
 
-    echo "  PASS  flat-text -- text room and arena unchanged at ${_large}MB, 10x the work"
+    echo "  PASS  $_name -- text room and arena unchanged at ${_got_large}MB, 10x the work"
     PASS=$((PASS + 1))
 }
 

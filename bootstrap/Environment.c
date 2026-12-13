@@ -110,7 +110,7 @@ static Value m_environment_raiseambiguousimport_2_string_string(Value v_this, Va
         Value loop_2 = alg_iterable(alg_property(v_this, "Imports"));
         (void)loop_2;
         alg_root(&loop_2, 1);
-        for (int32_t at_2 = 0; at_2 < alg_iterable_count(loop_2); at_2++) {
+        for (int32_t at_2 = 0; alg_iterable_more(loop_2, at_2); at_2++) {
             alg_safe_point();
             int32_t rt_92 = alg_root_top;
             Value v_import = alg_iterable_at(loop_2, at_2);
@@ -204,7 +204,7 @@ static Value m_environment_ownerof_2_string_string(Value v_this, Value *args, in
         Value loop_7 = alg_iterable(alg_property(v_this, "Imports"));
         (void)loop_7;
         alg_root(&loop_7, 1);
-        for (int32_t at_7 = 0; at_7 < alg_iterable_count(loop_7); at_7++) {
+        for (int32_t at_7 = 0; alg_iterable_more(loop_7, at_7); at_7++) {
             alg_safe_point();
             int32_t rt_99 = alg_root_top;
             Value v_import = alg_iterable_at(loop_7, at_7);

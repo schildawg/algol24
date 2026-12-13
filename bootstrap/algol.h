@@ -114,6 +114,11 @@ typedef enum {
 
     OBJ_BUFFER,
 
+    /* An execution suspended mid-call: its own stack, its own shadow stack of
+       roots and its own held temporaries, which is what lets a `Yield` several
+       frames below the `Resume` come back to where it stopped. */
+    OBJ_COROUTINE,
+
     /* Not a kind of object: what a RELEASED one is retagged as when poisoning
        is on, so the first use of it faults where the misuse is rather than
        wedging the program three operations later.  See obj_release. */
@@ -266,9 +271,16 @@ Value alg_subscript_get(Value target, Value index);
 Value alg_subscript_set(Value target, Value index, Value value);
 Value alg_in(Value needle, Value haystack);
 
+/* A `for ... in` walks a CURSOR, which is a snapshot for a collection
+   [STM-009] and the value itself where it walks lazily [TYP-018] -- a
+   coroutine, or an instance whose class declares `Next` and `Current`.  One
+   loop shape serves both: `for (at = 0; alg_iterable_more (w, at); at++)`,
+   with `at` ignored by a lazy walk and `alg_iterable_more` advancing it.
+
+   It REPLACED a count, which a lazy source cannot answer. */
 Value   alg_iterable(Value v);
-int32_t alg_iterable_count(Value snapshot);
-Value   alg_iterable_at(Value snapshot, int32_t index);
+bool    alg_iterable_more(Value walk, int32_t at);
+Value   alg_iterable_at(Value walk, int32_t at);
 
 typedef Value (*AlgMethod)(Value self, Value *args, int32_t count);
 
@@ -420,6 +432,54 @@ void    alg_roots(Value **slots, int32_t count);
 int32_t alg_collect(void);
 Value   alg_collected(void);
 
+/* Coroutines: an execution of its own, with its own stack, its own shadow
+   stack of roots and its own held temporaries -- which is what lets a `Yield`
+   several frames BELOW the `Resume` come back to where it stopped.
+
+   `Resume`, `Current`, `Done` and `Close` are members rather than functions
+   and are reached through `alg_invoke` and `alg_property` like a Buffer's, so
+   one dispatch serves the tree walker and compiled code both.
+
+   ⚠️ `alg_closing` IS HOW A BACK END ASKS WHETHER A RAISE IS A CLOSE'S
+   UNWIND, and it must: every handler declines one and every `finally` runs.
+   The runtime cannot enforce that alone, because a CATCH-ALL [STM-019] is the
+   `else` an emitter writes rather than a name `alg_handler` is given -- so
+   each back end asks this at the head of its handler chain and re-raises. */
+Value   alg_coroutine(Value body);
+Value   alg_yield(Value value);
+Value   alg_yielded(void);
+bool    alg_closing(Value raised);
+
+/* ⚠️ A SYMBOL A NO-LIBRARY `external` LOOKS UP MUST SAY SO, and a link flag
+   is not enough.  `-flto` sees the whole program, finds nothing that
+   references the function and internalizes it -- or, on MinGW, keeps the
+   symbol and answers an address that is not the function, so the call lands
+   in the middle of nowhere.  `used` stops the discarding and
+   `visibility("default")` keeps it in the table a by-name lookup searches;
+   `dllexport` is both at once on Windows.  vm/dispatch.c carries the same
+   three lines for its own two names, being generated and standing alone. */
+#if defined(_WIN32)
+#define ALG_EXPORTED __declspec(dllexport)
+#else
+#define ALG_EXPORTED __attribute__((used, visibility("default")))
+#endif
+
+/* Says that this processor's guest frames are not C frames, so a close is
+   ANSWERED by the yield it interrupts rather than raised at it [RT-039].
+   Only the bytecode machine calls it, through a no-library `external`, and it
+   is never unsaid: a process either runs guest bytecode or it does not. */
+ALG_EXPORTED void alg_answer_close(void);
+
+/* The members, declared here because the two dispatches that reach them --
+   `alg_property` for a read and `alg_invoke` for a call -- sit above the
+   coroutine machinery in algol.c. A kind added to one is NOT added to the
+   other: putting these in `alg_invoke` alone made `Resume` and `Close` work
+   while reading `C.Done` answered `Only instances have properties.` */
+bool    alg_coroutine_resume(Value co);
+bool    alg_coroutine_close(Value co);
+Value   alg_coroutine_current(Value co);
+bool    alg_coroutine_done(Value co);
+
 Value   alg_overloads(const char *name);
 void    alg_overload(Value set, AlgFunction fn, int32_t arity, const char **types);
 
@@ -549,7 +609,8 @@ typedef enum {
     ALG_KIND_ARRAY,
     ALG_KIND_MAP,
     ALG_KIND_TEXTFILE,
-    ALG_KIND_BUFFER
+    ALG_KIND_BUFFER,
+    ALG_KIND_COROUTINE
 } AlgKind;
 
 /* The code a value answers to, or ALG_KIND_NONE for nil and for every object
@@ -577,6 +638,7 @@ static inline int alg_kind_of(Value v) {
         case OBJ_MAP:    return ALG_KIND_MAP;
         case OBJ_FILE:   return ALG_KIND_TEXTFILE;
         case OBJ_BUFFER: return ALG_KIND_BUFFER;
+        case OBJ_COROUTINE: return ALG_KIND_COROUTINE;
 
         default:         return ALG_KIND_NONE;
     }

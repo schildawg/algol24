@@ -93,7 +93,7 @@ end
 /// Every type name the machine can test a value against, lowercased.
 var TESTABLE_TYPES := ['any', 'integer', 'double', 'string', 'char', 'boolean',
                        'list', 'map', 'set', 'array', 'stack', 'buffer',
-                       'textfile', 'pointer'];
+                       'textfile', 'pointer', 'coroutine'];
 
 /// Each declared class's parent, keyed by lowercased name.
 ///
@@ -839,7 +839,7 @@ begin
 end
 
 /// Every built-in this back end can call, lowercased.
-var BUILTIN_NAMES := ['array', 'assertequal', 'asserttrue', 'buffer', 'chdir', 'char', 'copy', 'entries', 'fail', 'fields', 'fileexists', 'foreign', 'getdir', 'halt', 'invoke', 'length', 'member', 'list', 'map', 'mkdir', 'new', 'ord', 'paramcount', 'paramstr', 'pos', 'pred', 'rmdir', 'set', 'setmember', 'stack', 'str', 'succ', 'textfile', 'tolower', 'toupper', 'typeof', 'val', 'write', 'writeln', 'clock', 'collect', 'errorln'];
+var BUILTIN_NAMES := ['coroutine', 'yield', 'array', 'assertequal', 'asserttrue', 'buffer', 'chdir', 'char', 'copy', 'entries', 'fail', 'fields', 'fileexists', 'foreign', 'getdir', 'halt', 'invoke', 'length', 'member', 'list', 'map', 'mkdir', 'new', 'ord', 'paramcount', 'paramstr', 'pos', 'pred', 'rmdir', 'set', 'setmember', 'stack', 'str', 'succ', 'textfile', 'tolower', 'toupper', 'typeof', 'val', 'write', 'writeln', 'clock', 'collect', 'errorln'];
 
 /// Whether a name is one of the language's built-ins.
 ///
@@ -3599,7 +3599,41 @@ begin
             end
         end
 
-        if CatchAll <> Nil then EmitHandlerArm (CatchAll, TheStmt.Ending);
+        if CatchAll <> Nil then
+        begin
+            // ⚠️ A CLOSE'S UNWIND IS TAKEN BY NO HANDLER, AND THE CATCH-ALL IS
+            // THE ONLY ARM THAT COULD TAKE ONE [RT-039].  A typed arm asks
+            // OP_IS for a type the program named and the mark a close carries
+            // is none of them, however the type is spelled -- so the question
+            // is asked here and nowhere else.  That is what makes `Close` run
+            // every `finally` between the `Yield` and the body and match no
+            // `except`; Python had to stop `GeneratorExit` inheriting from
+            // `Exception` for the same reason.
+            //
+            // The C back end asks it ahead of its WHOLE chain, which is not a
+            // difference of care: its mark is the host's, a Pointer
+            // [TYP-017], so `on e : Pointer do` would take a close there.
+            // This machine's mark is a class of its own that no type name
+            // reaches.
+            Into.Emit (OP_DUP);
+            Into.EmitIndexed (OP_IS, Into.AddConstant (CLOSE_TYPE));
+
+            var Ordinary := Into.EmitJump (OP_JUMP_IF_FALSE);
+            Into.Emit (OP_POP);
+
+            // Its own copy of the cleanup, because the shared one below is
+            // reached by falling through and this path must RAISE instead.
+            // Same shape as the no-match path, which is what this would BE if
+            // a catch-all left one.
+            if TheStmt.Ending <> Nil then EmitStmt (TheStmt.Ending);
+
+            Into.Emit (OP_RAISE);
+
+            Into.PatchJump (Ordinary);
+            Into.Emit (OP_POP);
+
+            EmitHandlerArm (CatchAll, TheStmt.Ending);
+        end
         else
         begin
             // Nothing matched, so the raise continues outward -- which is what
@@ -3739,17 +3773,23 @@ begin
 
         var Top := Into.Count;
 
-        Into.EmitIndexed (OP_GET_LOCAL, At);
+        // ⚠️ OP_MORE AND OP_ELEMENT RATHER THAN A LENGTH AND A SUBSCRIPT, and
+        // that is what makes the lazy half possible [TYP-018].  A coroutine
+        // has no length to answer and asking for one would have to drain it,
+        // which is the opposite of walking it lazily -- so the question moved
+        // into an instruction that knows which kind of cursor it has.  The
+        // index is read by the materialized kind alone and the two slots stay
+        // exactly as they were.
         Into.EmitIndexed (OP_GET_LOCAL, Over);
-        Into.EmitIndexed (OP_GET_MEMBER, Into.AddConstant ('Length'));
-        Into.Emit (OP_LESS);
+        Into.EmitIndexed (OP_GET_LOCAL, At);
+        Into.Emit (OP_MORE);
 
         var Done := Into.EmitJump (OP_JUMP_IF_FALSE);
         Into.Emit (OP_POP);
 
         Into.EmitIndexed (OP_GET_LOCAL, Over);
         Into.EmitIndexed (OP_GET_LOCAL, At);
-        Into.Emit (OP_SUBSCRIPT_GET);
+        Into.Emit (OP_ELEMENT);
 
         // A NEW cell holding this element, written over the slot -- not
         // OP_SET_BOX into the cell already there, which is what made every

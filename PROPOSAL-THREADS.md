@@ -51,12 +51,12 @@ smaller without the others — in the order they are wanted:
   forecloses it, and left to its own measurement: its first step is an
   experiment, not a build.
 
-⚠️ **`PROPOSAL-CONCURRENCY.md` WAS REJECTED, AND THIS DOES NOT ARGUE FROM IT.**
-It refused coroutines on one ground: *"A feature one processor of three has is
-not a feature of this language"*, suspending being easy on `algvm` and very hard
-in the tree walker and in compiled code. That ground is answered below on its
-merits (§8): **all three processors are C programs built on one runtime,
-`algol.c`**, and a coroutine is a switch of C stacks inside it.
+⚠️ **`finished/PROPOSAL-CONCURRENCY.md` WAS REJECTED, AND THIS DOES NOT ARGUE
+FROM IT.** It refused coroutines on one ground: *"A feature one processor of
+three has is not a feature of this language"*, suspending being easy on
+`algvm` and very hard in the tree walker and in compiled code. That ground is
+answered below on its merits (§8): **all three processors are C programs built
+on one runtime, `algol.c`**, and a coroutine is a switch of C stacks inside it.
 
 ---
 
