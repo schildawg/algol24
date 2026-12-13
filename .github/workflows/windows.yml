@@ -200,6 +200,121 @@ jobs:
           test "$(./vm/algvm --algol-loop hello.a24)" = "hello, 4"
           test "$(./vm/algvm hello.a24)" = "hello, 4"
 
+      # ⚠️ THE STACK SWITCH IS THE ONE THING HERE THAT RUNS NOWHERE ELSE, and
+      # until this step existed a green run meant only that it ASSEMBLED.  No
+      # test block on any platform makes a coroutine, so the arm written for
+      # Microsoft x64 was compiled by CI and executed by nobody -- which is
+      # the shape of the defect this job caught one commit earlier, where
+      # `as_coroutine` sat on the wrong side of the platform gate and every
+      # machine the language is developed on compiled straight past it.
+      #
+      # ⚠️ IT ASKS FOR THE FOUR THINGS A SWITCH CAN GET WRONG SEPARATELY: that
+      # a yield SEVERAL FRAMES DOWN comes back with its intermediate locals
+      # intact, which is what a saved register set is for; that the resumer's
+      # own deep recursion between turns leaves it alone, which is the
+      # per-execution stacks; that `Close` runs a `finally` on the coroutine's
+      # own stack, which walks frames the Thread Environment Block has to
+      # describe [RT-039]; and that a raise leaves the body CARRIED rather
+      # than jumped.  A register set that saves too little usually survives
+      # the first of those and fails the third.
+      #
+      # ⚠️ THE EXPECTED TEXT IS COPIED FROM A RUN, not retyped.  The first
+      # draft of it had `Answer = 177` where every processor answers 184,
+      # which is the fixture rule this repository states throughout and which
+      # a retyped number breaks every time.
+      - name: Coroutines, which only this platform's switch can fail
+        run: |
+          cat > switch.a24 <<'PROGRAM'
+          function Deep (N : Integer) : Integer;
+          begin
+              var Mine := N * 10;
+
+              try
+                  Yield (Mine);
+              finally
+                  WriteLn ('  cleanup at ' + Str (N));
+              end
+
+              Exit Mine + N;
+          end
+
+          function Middle (N : Integer) : Integer;
+          begin
+              var Mine := N + 100;
+
+              Exit Deep (N) + Mine;
+          end
+
+          var Answer := 0;
+
+          procedure Body ();
+          begin
+              Answer := Middle (7);
+          end
+
+          function Busy (N : Integer) : Integer;
+          begin
+              if N = 0 then Exit 0;
+
+              Exit N + Busy (N - 1);
+          end
+
+          var C := Coroutine (Body);
+
+          WriteLn ('gave way: ' + Str (C.Resume ()) + ', Current = ' + Str (C.Current));
+          WriteLn ('the resumer counted: ' + Str (Busy (40)));
+          WriteLn ('again: ' + Str (C.Resume ()));
+          WriteLn ('Answer = ' + Str (Answer));
+
+          var D := Coroutine (Body);
+
+          D.Resume ();
+          WriteLn ('closed: ' + Str (D.Close ()) + ', done: ' + Str (D.Done));
+
+          procedure Blows ();
+          begin
+              Yield ();
+
+              raise 'from inside the coroutine';
+          end
+
+          var E := Coroutine (Blows);
+
+          E.Resume ();
+
+          try
+              E.Resume ();
+          except
+              on e : String do WriteLn ('caught around Resume: ' + e);
+          end
+          PROGRAM
+
+          cat > switch.expected <<'EXPECTED'
+          gave way: true, Current = 70
+          the resumer counted: 820
+            cleanup at 7
+          again: false
+          Answer = 184
+            cleanup at 7
+          closed: true, done: true
+          caught around Resume: from inside the coroutine
+          EXPECTED
+
+          echo "--- the tree walker ---"
+          ./bootstrap/algc switch.a24 > walker.out 2>&1 || echo "exited $?"
+          cat walker.out
+          diff switch.expected walker.out
+
+          echo "--- the machine, C dispatch loop ---"
+          ./vm/algvm switch.a24 > machine.out 2>&1 || echo "exited $?"
+          cat machine.out
+          diff switch.expected machine.out
+
+          echo "--- the machine, Algol-24 dispatch loop ---"
+          ./vm/algvm --algol-loop switch.a24 > loop.out 2>&1 || echo "exited $?"
+          cat loop.out
+          diff switch.expected loop.out
+
       # STAGE 4 -- the library, pinned to the same version the Homebrew formula
       # carries, so the three platforms ship one pairing.
       - name: Check out the library
