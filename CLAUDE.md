@@ -16,11 +16,29 @@ an old thing, when the old-looking surface is the deliberate part and the
 capability behind it is the point. Pascal may be named as the *syntax's*
 lineage, never as the language's identity.
 
-**v0.6.1.** The language is **stable, not closed**: it changes only on measured
+**v0.7.0.** The language is **stable, not closed**: it changes only on measured
 demand from a project using it, and the measurement goes in the proposal. That
 is the whole policy, and it replaces the sentence this file used to carry about
 the language being done — which had to be rewritten at every release that
 disproved it.
+
+v0.7.0 is **an execution of its own**: `Coroutine`, `Yield` and `Close`
+[RT-037]–[RT-039], and a **lazy walk** over one [TYP-018]. The minor version
+moves for the WALK rather than for the coroutines — `for … in` means something
+new where the thing walked offers `Next` and `Current`, where three built-ins
+only add names. A `Yield` may sit **several frames below** the `Resume`, in
+subprograms that know nothing about coroutines, and the resume continues inside
+the one that gave way with every intermediate local intact; that is what a
+generator cannot do. This is **level 1 of three** in `PROPOSAL-THREADS.md`: the
+scheduler is `algol24-library`'s over these primitives, and carriers are
+designed, priced at +15% and not built. `conformance/0255`–`0260` are the
+cases, `collector/flat-coroutines.a24` the scale case.
+
+⚠️ **NOTHING RUNS IN PARALLEL, and that is the whole of why none of it costs a
+program that does not use it.** One execution runs at a time and gives way
+where the program says so. `finished/PROPOSAL-CONCURRENCY.md` is rejected and
+replaced by the proposal above — its refusal of real threads was never
+refuted, only deferred to the level that prices it.
 
 v0.6.1 is **the pass between two that located said nothing**, and nothing in the
 language changed — only what a refused program is told. A **resolution** error

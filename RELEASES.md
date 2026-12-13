@@ -14,6 +14,114 @@ go stale.
 
 ---
 
+## v0.7.0 — an execution of its own
+
+The language gains **coroutines** — `Coroutine`, `Yield`, `Close` — and a
+**lazy walk** over one. The minor version moves for the walk rather than for the
+coroutines: `for … in` means something new where the thing walked offers
+`Next` and `Current`, which is a change to what an existing program could mean,
+where the three built-ins only add names. `PROPOSAL-THREADS.md` is the demand,
+measured out of `prism` learning to load a world behind its title screen a few
+milliseconds a frame, and this is **level 1 of three**. The scheduler is
+`algol24-library`'s, over these primitives; carriers are designed and priced
+and not built.
+
+**An execution of its own, with its own stack.**
+
+```algol24
+/// The even numbers from 0, for as long as they are asked for.
+function Evens () : Coroutine;
+begin
+    procedure Body ();
+    begin
+        var N := 0;
+
+        while true do begin Yield (N); N := N + 2; end
+    end
+
+    Exit Coroutine (Body);
+end
+
+for var E in Evens () do
+begin
+    if E > 10 then break;
+
+    Write (Str (E) + ' ');        // 0 2 4 6 8 10
+end
+```
+
+`C.Resume ()` runs it until its next `Yield` or its end and answers **whether it
+gave way** rather than whether it finished; `C.Current` is what the last `Yield`
+handed over; `C.Done` says whether the body has ended; `C.Close ()` ends a
+suspended one. [RT-037] to [RT-039].
+
+**The stack is the whole of what it is for.** A `Yield` may be written **several
+frames below** the `Resume`, in subprograms that know nothing about coroutines
+and carry no state of their own, and the resume continues inside the one that
+gave way with every local of every frame between them intact. That is what a
+generator cannot do, and why this is not one. It is also what lets a project
+delete a hand-written state machine rather than rename it.
+
+**`Close` runs every `finally` and matches no handler.** It resumes a suspended
+coroutine with its `Yield` **unwinding** instead of answering, so each cleanup
+between that `Yield` and the body runs, innermost first, and no `except` arm
+takes it — not a typed one, not a catch-all. It answers whether it closed one,
+so `false` where the body had already ended, which makes closing twice and
+closing a finished one both safe. A cleanup may still raise, and that raise
+replaces the close as it replaces anything else leaving [STM-025].
+
+**A lazy walk is the sixth structural protocol** [TYP-018], beside `Contains`,
+`ToString`, `Elements`, `Compare` and `Get`/`Put`. A value is walked lazily when
+it is a `Coroutine`, or an instance whose class declares `Next` taking no
+arguments and a `Current` read without parentheses. **`Elements` wins where a
+class declares both**, so [STM-009]'s snapshot keeps its own meaning and nothing
+that walks today walks differently — and a class with only the new pair is
+`Can only iterate a collection or a String.` without it, so this turns an error
+into a walk and changes no working program.
+
+⚠️ **BOTH MEMBERS, AND A REAL CLASS IS WHY THAT IS WRITTEN DOWN.** The walk
+binds `Current`, so a class offering `Next` alone satisfies nothing. Keying on
+`Next` by itself would be a silent wrong answer rather than a refusal:
+`algol24-library`'s `Directory` declares `function Next () : String` and no
+`Current`, so it would have become iterable and handed the loop a String where
+it wants a Boolean — every non-empty name truthy, the walk ending at the empty
+one. They found it by auditing their own thirteen units against the design and
+asked, which is the cheapest place that question could have been answered.
+
+**It is faster.** `for … in` now walks a cursor — the materialized sequence for
+a collection, the walked value itself where it walks lazily — so the loop asks
+`OP_MORE` where it asked `At < Over.Length`. The old condition did a
+folded-name member lookup for `Length` once an iteration: four million passes
+over a List read **4.35–4.60 s before and 3.77–3.97 after**, interleaved.
+
+**A one-line program holds 3.5 MB where it held 36.0.** The machine's call
+stack, value stack and handler stack now grow from a small start to the same
+ceilings, which is what makes an execution of its own affordable — ten thousand
+suspended coroutines hold **339 MB** where they were killed by the operating
+system at about 2 GB. `Fib (27)` reads 0.73–0.76 s either way, and the limits
+and their diagnostics are unchanged.
+
+**What this does not have.** Nothing runs in parallel: one execution runs at a
+time and gives way where a program says so, which is why none of this costs a
+program that does not use it. Real threads are level 3 of the proposal, priced
+at **+15%** on a call-heavy program because every piece of the runtime's
+process-wide state would have to become thread-local — `alg_root_top` among
+them, which generated code reads and writes inline. That objection came from
+`finished/PROPOSAL-CONCURRENCY.md`, which this release rejects and replaces,
+and it was never refuted: it was deferred to a proposal that prices it.
+
+⚠️ **A COROUTINE COLLECTED WHILE SUSPENDED DOES NOT RUN ITS CLEANUPS.** Nothing
+of a program's may run inside a collection — it would raise, allocate or give
+way — so an abandoned execution's stack is simply released. A program that wants
+its cleanups run calls `Close`, which is what `Close` is for.
+
+`conformance/0255`–`0260` are the cases, and `collector/flat-coroutines.a24` is
+the scale case that holds the memory claim: an abandoned coroutine's mapped
+stack, its roots, its held temporaries, its unfinished renders and its locals
+all come back, at two scales ten times apart, which output cannot see.
+
+---
+
 ## v0.6.1 — the pass between two that located said nothing
 
 **Nothing in the language changed**: every program v0.6.0 accepted it accepts,
