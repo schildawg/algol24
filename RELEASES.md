@@ -120,8 +120,10 @@ longer and no harder. What wants settling first is that Windows keeps the
 running stack's bounds in the Thread Environment Block and x64 unwinding
 consults them, so a switch onto a stack the operating system was never told
 about may disturb `setjmp`/`longjmp` — a question for a probe, and the reason
-`CreateFiber` exists. It is absent here only because it could not be written or
-tested from the machines this was built on, both of which are AArch64.
+`CreateFiber` exists. **Adding it needs no Windows machine**: the switch is a
+string in `bootstrap/algol.c`, and the Windows workflow builds both binaries on
+a runner and runs all three suites, which is the loop that caught this
+release's own build break. It is absent because nobody has written it.
 
 So `Coroutine (Body)` there is `Coroutines are not available in this build.` —
 the shape [INI-008] already uses for a build without foreign calls, and

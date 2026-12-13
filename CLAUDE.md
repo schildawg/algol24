@@ -3441,6 +3441,28 @@ and the image's — all pass under one, because no test block makes a coroutine.
 The corpus is a different matter and is **not** run on Windows:
 `conformance/0255`–`0260` need a switch and would fail there.
 
+⚠️ **x86-64 IS TESTABLE HERE, which removes the last excuse for an untested
+architecture arm.** Apple Silicon builds one with `cc -arch x86_64` and Rosetta
+runs it, so the **x86-64 SysV stack switch** is exercised rather than assumed:
+
+```sh
+mkdir -p /tmp/x64 && cp bootstrap/*.c bootstrap/*.h /tmp/x64/
+cc -arch x86_64 -std=c11 -O2 -o /tmp/x64/algc /tmp/x64/*.c
+/tmp/x64/algc --test compiler/Main.a24          # 252, and the probes agree
+```
+
+Worth doing before tagging anything that touches architecture-gated code in
+`algol.c`. The colima container is aarch64 too and this repository has no Linux
+CI, so without this the x86-64 paths wait for the `x86_64_linux` bottle build —
+which runs **after** the tag is pushed, making a failure there a 0.7.1 rather
+than an amended branch.
+
+⚠️ **AND WINDOWS NEEDS NO WINDOWS MACHINE EITHER.** The switch is a string in
+`algol.c`, so writing one wants the ABI and nothing else, and
+`.github/workflows/windows.yml` builds both binaries on a runner and runs all
+three suites. That loop is proven: it is what caught `as_coroutine` on the
+wrong side of the platform gate. Write the arm, push a branch, read the run.
+
 Run, test, and compile (from the repository root, so `uses` resolves):
 
 ```sh

@@ -24,9 +24,8 @@ _Static_assert (ALG_RUNTIME_VERSION == 700,
 #endif
 
 /* Reserving a stack for a coroutine, which wants a mapping it can put a guard
-   page under rather than a malloc'd block.  POSIX only, for the reason above:
-   Windows has VirtualAlloc under windows.h and no coroutine implementation
-   here yet, so asking for this header there would make the build need one. */
+   page under rather than a malloc'd block.  POSIX only: Windows reserves one
+   with VirtualAlloc out of windows.h, which is already included below. */
 #if !defined(_WIN32)
 #include <sys/mman.h>
 #endif
@@ -589,9 +588,21 @@ void alg_hold_grow(void) {
  * it is exactly why `CreateFiber`/`SwitchToFiber` exist -- they keep that
  * bookkeeping -- which makes them one answer rather than the only one.
  *
- * It is left out here for the reason at the top of this note and no other:
- * both machines this was developed on are aarch64, so neither a Windows switch
- * nor a test of one could be written from them.
+ * ⚠️ AND NEITHER WRITING IT NOR TESTING IT WANTS A WINDOWS MACHINE, which is
+ * worth saying because the first draft of this note implied it did.  The
+ * switch is a string in this file, so the writing wants the ABI and nothing
+ * else; the testing is `.github/workflows/windows.yml`, which builds both
+ * binaries on a runner and runs all three suites.  That loop is proven: it is
+ * what caught `as_coroutine` sitting on the wrong side of this `#if`, which
+ * every machine here had compiled straight past.  Write the arm, push a
+ * branch, read the run.
+ *
+ * ⚠️ THE x86-64 ARM BELOW IS RUN HERE, not merely compiled, and the same trick
+ * is why there is no excuse for an untested arm.  Apple Silicon builds it with
+ * `cc -arch x86_64` and Rosetta runs it, so an aarch64 machine exercises the
+ * SysV switch for real: 252 tests and every coroutine case, byte-identical to
+ * native.  The only thing a platform gate can hide is an arm nobody thought
+ * to run.
  *
  * ⚠️ `-DALG_NO_COROUTINES` FORCES THE NO-SWITCH PATH, and it exists because
  * that path shipped UNCOMPILED.  "Refuses at run time rather than failing to
@@ -675,6 +686,76 @@ ALG_SYM(alg_stack_switch) ":         \n"
 "   popq %r12                        \n"
 "   popq %rbx                        \n"
 "   popq %rbp                        \n"
+"   ret                              \n");
+
+#elif defined(__x86_64__) && defined(_WIN32) && !defined(ALG_NO_COROUTINES)
+#  define ALG_COROUTINES 1
+#  define ALG_SYM(n) #n                  /* PE on x86-64 has no underscore */
+
+/* Microsoft x64 keeps MORE than SysV and that is the whole difference: rbx,
+   rbp, rdi, rsi and r12-r15 are callee-saved here, and so are xmm6-xmm15.
+   SysV saves six registers and no vector state; this saves eight and ten.
+   Sixty-four bytes of general registers, a hundred and sixty of vector, then
+   the address `ret` jumps to.
+ *
+ * ⚠️ `movups` RATHER THAN `movaps`, deliberately.  The aligned form faults on
+ * an address that is not a multiple of sixteen, and the alignment a switch
+ * arrives at is exactly the thing this file cannot measure on a platform it
+ * cannot run.  The unaligned form has been the same speed as the aligned one
+ * on every x86-64 part since Nehalem when the address happens to be aligned,
+ * which it will be -- so this trades nothing for removing a whole class of
+ * crash from the one arm nobody here can execute.
+ *
+ * ⚠️ AND THE THREAD ENVIRONMENT BLOCK IS SWAPPED ALONGSIDE IT, which is the
+ * part that makes this more than a register shuffle.  See
+ * `coroutine_bounds_swap`. */
+#  define ALG_SWITCH_FRAME 232
+#  define ALG_SWITCH_RETURN_SLOT 28
+void alg_stack_switch(void **from, void *to);
+__asm__(
+"   .text                            \n"
+"   .globl " ALG_SYM(alg_stack_switch) "\n"
+ALG_SYM(alg_stack_switch) ":         \n"
+"   subq $224, %rsp                  \n"
+"   movups %xmm6,    0(%rsp)         \n"
+"   movups %xmm7,   16(%rsp)         \n"
+"   movups %xmm8,   32(%rsp)         \n"
+"   movups %xmm9,   48(%rsp)         \n"
+"   movups %xmm10,  64(%rsp)         \n"
+"   movups %xmm11,  80(%rsp)         \n"
+"   movups %xmm12,  96(%rsp)         \n"
+"   movups %xmm13, 112(%rsp)         \n"
+"   movups %xmm14, 128(%rsp)         \n"
+"   movups %xmm15, 144(%rsp)         \n"
+"   movq %rbx, 160(%rsp)             \n"
+"   movq %rbp, 168(%rsp)             \n"
+"   movq %rdi, 176(%rsp)             \n"
+"   movq %rsi, 184(%rsp)             \n"
+"   movq %r12, 192(%rsp)             \n"
+"   movq %r13, 200(%rsp)             \n"
+"   movq %r14, 208(%rsp)             \n"
+"   movq %r15, 216(%rsp)             \n"
+"   movq %rsp, (%rcx)                \n"
+"   movq %rdx, %rsp                  \n"
+"   movups   0(%rsp), %xmm6          \n"
+"   movups  16(%rsp), %xmm7          \n"
+"   movups  32(%rsp), %xmm8          \n"
+"   movups  48(%rsp), %xmm9          \n"
+"   movups  64(%rsp), %xmm10         \n"
+"   movups  80(%rsp), %xmm11         \n"
+"   movups  96(%rsp), %xmm12         \n"
+"   movups 112(%rsp), %xmm13         \n"
+"   movups 128(%rsp), %xmm14         \n"
+"   movups 144(%rsp), %xmm15         \n"
+"   movq 160(%rsp), %rbx             \n"
+"   movq 168(%rsp), %rbp             \n"
+"   movq 176(%rsp), %rdi             \n"
+"   movq 184(%rsp), %rsi             \n"
+"   movq 192(%rsp), %r12             \n"
+"   movq 200(%rsp), %r13             \n"
+"   movq 208(%rsp), %r14             \n"
+"   movq 216(%rsp), %r15             \n"
+"   addq $224, %rsp                  \n"
 "   ret                              \n");
 #endif
 
@@ -795,6 +876,13 @@ typedef struct ObjCoroutine {
     size_t  region_bytes;
     void   *sp;           /* where this execution resumes */
     void   *resume_sp;    /* where its RESUMER resumes, filled by Resume */
+
+    /* The bounds the operating system is told the running stack has, exchanged
+       with the thread's on every switch.  Meaningful on Windows alone and held
+       unconditionally, two pointers being cheaper than an `#ifdef` inside a
+       structure.  See `coroutine_bounds_swap`. */
+    void   *stack_high;
+    void   *stack_low;
 
     /* Its own roots, holds, frames, renders and scratch.  Held here while it
        is suspended, exchanged into the globals while it runs.
@@ -7100,7 +7188,105 @@ static ObjCoroutine *starting = NULL;
 
 static void coroutine_trampoline(void);
 
-static bool coroutine_stack_make(ObjCoroutine *co) {
+/* ⚠️ WINDOWS KEEPS THE RUNNING STACK'S BOUNDS IN THE THREAD ENVIRONMENT BLOCK,
+ * and that is the piece a register shuffle alone does not buy.
+ *
+ * x86-64 unwinding there is TABLE-DRIVEN: `longjmp` out of msvcrt unwinds, and
+ * the unwinder validates each frame it walks against the TEB's `StackBase` and
+ * `StackLimit`.  This runtime raises with `setjmp`/`longjmp` and the trampoline
+ * installs a floor frame on the coroutine's own stack, so every raise inside a
+ * coroutine jumps between frames the TEB does not describe unless it is told.
+ * Telling it is what `CreateFiber` does for you, and it is three stores.
+ *
+ * ITS OWN INVERSE, as `alg_execution_swap` is: it reads what the TEB holds,
+ * writes this execution's in, and leaves what it read behind -- so one call
+ * serves a switch away and a switch back.
+ *
+ * `DeallocationStack` is deliberately left alone.  It is what the OS frees and
+ * grows a real thread's stack from, and this mapping is ours to free; writing
+ * it would invite the operating system to manage memory it did not reserve.
+ */
+static void coroutine_bounds_swap(ObjCoroutine *co) {
+#if defined(_WIN32) && defined(ALG_COROUTINES)
+    NT_TIB *tib = (NT_TIB *)NtCurrentTeb();
+
+    void *held_high = tib->StackBase;
+    void *held_low  = tib->StackLimit;
+
+    tib->StackBase  = co->stack_high;
+    tib->StackLimit = co->stack_low;
+
+    co->stack_high  = held_high;
+    co->stack_low   = held_low;
+#else
+    (void)co;
+#endif
+}
+
+/* Reserving the region a coroutine's stack lives in, per operating system.
+ *
+ * Split from the frame the switch pops, which is the same arithmetic
+ * everywhere: an architecture decides what a frame holds and an operating
+ * system decides how memory with a guard page under it is asked for, and
+ * those are different questions.
+ */
+#if defined(_WIN32)
+
+static bool coroutine_region_make(ObjCoroutine *co) {
+    SYSTEM_INFO about;
+
+    GetSystemInfo(&about);
+
+    size_t page  = (size_t)about.dwPageSize;
+    size_t bytes = (size_t)ALG_STACK_ROOM + page;
+
+    /* ⚠️ COMMITTED RATHER THAN MERELY RESERVED, and that is the one place this
+       costs more than the POSIX path.  `mmap` commits a page when a page is
+       touched, so a coroutine that nests shallowly costs the pages it uses --
+       which is what makes ten thousand suspended ones hold 339 MB.  Windows
+       faults on reserved-but-uncommitted memory instead and grows a real
+       thread's stack with armed guard pages, so a stack of our own must either
+       commit its whole reservation or carry that growth scheme itself.
+       Committing is taken here: it is CHARGE rather than residency -- the
+       pages stay untouched and out of the working set -- but the charge is
+       against RAM plus pagefile, so ALG_STACK_ROOM per coroutine bounds how
+       many a Windows program may have, where on POSIX nothing does. Carrying
+       the guard-page scheme is the way to close that, and it is its own piece
+       of work with its own measurement. */
+    char *region = VirtualAlloc(NULL, bytes, MEM_RESERVE | MEM_COMMIT,
+                                PAGE_READWRITE);
+
+    if (region == NULL) return false;
+
+    /* The lowest page, which a stack grows down into last.
+       ⚠️ PAGE_NOACCESS RATHER THAN PAGE_GUARD, which is the trap here: a guard
+       page is ARMED ONCE and then behaves as ordinary memory, so the second
+       overflow would be silent corruption of whatever the mapping sits above
+       -- the failure this page exists to prevent. */
+    DWORD was = 0;
+
+    if (!VirtualProtect(region, page, PAGE_NOACCESS, &was)) {
+        VirtualFree(region, 0, MEM_RELEASE);
+        return false;
+    }
+
+    co->region       = region;
+    co->region_bytes = bytes;
+    co->stack_high   = region + bytes;
+    co->stack_low    = region + page;
+
+    return true;
+}
+
+static void coroutine_region_free(ObjCoroutine *co) {
+    /* Zero and MEM_RELEASE, which is what frees a whole reservation; a size
+       there is what MEM_DECOMMIT takes and this is not that. */
+    if (co->region != NULL) VirtualFree(co->region, 0, MEM_RELEASE);
+}
+
+#else
+
+static bool coroutine_region_make(ObjCoroutine *co) {
     long   page  = sysconf(_SC_PAGESIZE);
     size_t bytes = (size_t)ALG_STACK_ROOM + (size_t)page;
 
@@ -7117,15 +7303,30 @@ static bool coroutine_stack_make(ObjCoroutine *co) {
 
     co->region       = region;
     co->region_bytes = bytes;
+    co->stack_high   = region + bytes;
+    co->stack_low    = region + (size_t)page;
+
+    return true;
+}
+
+static void coroutine_region_free(ObjCoroutine *co) {
+    if (co->region != NULL) munmap(co->region, co->region_bytes);
+}
+
+#endif
+
+static bool coroutine_stack_make(ObjCoroutine *co) {
+    if (!coroutine_region_make(co)) return false;
 
     /* The frame a switch will pop: every callee-saved register zero, and the
        return slot holding the trampoline, so the switch's own `ret` enters it
-       on this stack.  Aligned down to sixteen, which both architectures
-       require of the stack pointer. */
-    char   *top   = region + bytes;
+       on this stack.  Aligned down to sixteen, which every architecture here
+       requires of the stack pointer. */
+    char *top = (char *)co->stack_high;
+
     top = (char *)((uintptr_t)top & ~(uintptr_t)15);
 
-    void  **frame = (void **)(top - ALG_SWITCH_FRAME);
+    void **frame = (void **)(top - ALG_SWITCH_FRAME);
     for (int i = 0; i < ALG_SWITCH_FRAME / (int)sizeof(void *); i++) frame[i] = NULL;
     frame[ALG_SWITCH_RETURN_SLOT] = (void *)coroutine_trampoline;
 
@@ -7134,10 +7335,12 @@ static bool coroutine_stack_make(ObjCoroutine *co) {
 }
 
 static void coroutine_stack_free(ObjCoroutine *co) {
-    if (co->region != NULL) munmap(co->region, co->region_bytes);
+    coroutine_region_free(co);
 
-    co->region = NULL;
-    co->sp     = NULL;
+    co->region     = NULL;
+    co->sp         = NULL;
+    co->stack_high = NULL;
+    co->stack_low  = NULL;
 }
 
 
@@ -7204,11 +7407,16 @@ bool alg_coroutine_resume(Value v) {
     /* The execution's own roots, holds and frames go into the globals BEFORE
        the stack switch, and come back after it, because generated code on
        either stack reads them as plain globals.  The exchange is its own
-       inverse, which is why one call serves both directions. */
+       inverse, which is why one call serves both directions.
+       The stack bounds the operating system was told go the same way, for the
+       reason `coroutine_bounds_swap` gives, and sit here so that the two
+       exchanges cannot drift apart. */
     alg_execution_swap(&co->own);
+    coroutine_bounds_swap(co);
 
     alg_stack_switch(&co->resume_sp, co->sp);
 
+    coroutine_bounds_swap(co);
     alg_execution_swap(&co->own);
 
     running = co->resumer;
