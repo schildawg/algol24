@@ -327,11 +327,19 @@ jobs:
 
       # STAGE 4 -- the library, pinned to the same version the Homebrew formula
       # carries, so the three platforms ship one pairing.
+      #
+      # ⚠️ `spec/spec.sh` HOLDS THIS REF TO BOTH FORMULAE, because the sentence
+      # above was false for one release and nothing said so.  At v0.7.1 the
+      # formulae moved to 0.4.0 and this stayed at 0.3.1, so the Windows zip
+      # shipped without `threads.a24` -- the one unit that release's pairing
+      # exists for -- while macOS and Linux shipped with it.  A grep for the
+      # library's name beside a version number finds the two formulae and not
+      # this, the version being on the line BELOW the repository here.
       - name: Check out the library
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: schildawg/algol24-library
-          ref: v0.3.1
+          ref: v0.4.0
           path: library
 
       - name: Build the library's shims
