@@ -1126,6 +1126,34 @@ else
     fi
 fi
 
+# The LIBRARY pin, which lives in three places and drifted the first time it
+# moved.  Both formulae carry it as a tag in a url; windows.yml carries it as a
+# `ref:` under the checkout that fetches the library, and that workflow's own
+# comment says it is "pinned to the same version the Homebrew formula carries,
+# so the three platforms ship one pairing".  Nothing held it to that, and at
+# v0.7.1 the formulae moved to 0.4.0 while the Windows package was built with
+# 0.3.1 -- so the zip shipped without the unit the pairing exists for.
+#
+# ⚠️ IT ESCAPED A GREP FOR THE LIBRARY'S NAME, which is why this is a check
+# rather than a habit: in YAML the version is on the line BELOW the repository,
+# so searching for `algol24-library` beside a version number finds the two
+# formulae and not the workflow.
+PIN_A=$(sed -n 's|.*algol24-library/archive/refs/tags/v\([0-9.]*\)\.tar\.gz.*|\1|p' packaging/algol24.rb)
+PIN_B=$(sed -n 's|.*algol24-library/archive/refs/tags/v\([0-9.]*\)\.tar\.gz.*|\1|p' packaging/algol24-vm.rb)
+PIN_W=$(awk '/repository: schildawg\/algol24-library/ { found = 1; next }
+             found && /ref:/ { sub(/^[^v]*v/, ""); print; exit }' \
+            .github/workflows/windows.yml)
+
+if [ -z "$PIN_A" ] || [ -z "$PIN_B" ] || [ -z "$PIN_W" ]; then
+    echo "  FAIL: the library pin is missing from a formula or from windows.yml"
+    FAILED=$((FAILED + 1))
+elif [ "$PIN_A" != "$PIN_B" ] || [ "$PIN_A" != "$PIN_W" ]; then
+    echo "  FAIL: the library pin differs -- algol24.rb $PIN_A, algol24-vm.rb $PIN_B, windows.yml $PIN_W"
+    FAILED=$((FAILED + 1))
+else
+    echo "  the library pin is $PIN_A in both formulae and in windows.yml"
+fi
+
 echo
 if [ "$FAILED" -ne 0 ]; then
     echo "FAIL: the specification cites things that do not exist."
