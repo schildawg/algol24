@@ -42,8 +42,22 @@ Still live, in the root:
 
 | | |
 | --- | --- |
-| `PROPOSAL-THREADS.md` | **open.** Level 1 is built; level 2 is proposed and not built; level 3 is designed so that nothing above forecloses it, and priced at +15% |
-| `PLAN-THREADS.md` | **open.** Its three increments are done; `algol24-library`'s own half is not |
+| `PROPOSAL-THREADS.md` | **open.** Levels 1 and 2 are built — the core's coroutines in v0.7.0, the library's virtual threads in `algol24-library 0.4.1`. Level 3, carriers, is designed so that nothing above forecloses it, priced at +15%, and **not built**: its first step is an experiment rather than a build |
+| `PLAN-THREADS.md` | **open.** Every increment of levels 1 and 2 is done, the library's half included. What remains is level 3, which this plan deliberately does not cover |
+
+⚠️ **NEITHER THREADS DOCUMENT MOVES HERE YET, and level 2 being built is not
+what decides it.** `PROPOSAL-THREADS.md` proposed three levels and the third is
+unbuilt, so its subject is not settled; `PLAN-THREADS.md` is the plan those two
+levels were built from and stays beside it. The rule below — that a downstream
+project's adoption is not part of the test — is about whether a consumer *took
+up* what was built, and says nothing about a level the proposal itself still
+describes as future work.
+
+⚠️ **AND BOTH ENTRIES WERE STALE FOR A DAY**, saying level 2 was "proposed and
+not built" after `algol24-library 0.4.1` shipped it and v0.7.3 pinned it —
+while `PLAN-THREADS.md`'s own text already said "levels 1 and 2 are built now".
+A table that indexes live documents can disagree with them, and nothing checks
+it.
 
 ⚠️ **A DOWNSTREAM PROJECT'S ADOPTION IS NOT PART OF THE TEST.**
 `PROPOSAL-REFLECTION.md` sat here for two releases after it was built, because

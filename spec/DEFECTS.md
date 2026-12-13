@@ -34,15 +34,38 @@ each invisible to a different thing, and none of them to a gate here:
 | **DEF-35** a deduced type invisible above its declaration | a *written* type was visible, so only an un-annotated program met it |
 | **DEF-40** boxed locals never reclaimed | output cannot see a leak, and the scale cases had been written to avoid this one |
 | **DEF-41** a class in a body stubbed when compiled | only the C back end, and only for a declaration no case had put in a body |
-| **DEF-42** the machine's C dispatch loop had no safe point | eleven green gates, a consumer's suite, and both of the obvious instruments |
+| **DEF-42** a raw pointer compared after its object was reused | every instrument either hid it or moved it, and marking was complete the whole time |
 
-⚠️ **DEF-42 IS THE ONE TO REMEMBER THE SHAPE OF.** It moved under observation —
-an `fprintf` in the release path changed which test failed — and it resisted
-reduction, because cutting anything out of the program changed the allocation
-schedule and the schedule was the trigger. What found it was neither: it was
-asking which of the machine's two dispatch loops failed. The Algol-24 loop
-passed and the C one did not, and the difference was a safe point the emitter
-gives a loop body and the hand-written C loop had never had.
+⚠️ **DEF-42 IS THE ONE TO REMEMBER THE SHAPE OF, AND v0.7.3 NAMED ITS CAUSE
+WRONG.** `closing_co` is a raw `ObjCoroutine *` compared by IDENTITY, and
+`alg_coroutine_close` saves and restores it around the resume — so a cleanup
+that **raises** during a close jumps past the restore and leaves it naming a
+coroutine that is over. Harmless until the body is handed out again, at which
+point the next coroutine at that address answers `closing_co == co` and its
+first `Yield` reports `A coroutine cannot yield while closing.` about a close
+that finished before it existed. `obj_release` forgets the pointer now, which
+is the rule the text cache already carried one layer down: **any cache keyed on
+an ADDRESS must be dropped when the block is released.**
+
+⚠️ **IT WAS NEVER A MARKING FAULT, and the argument that it was is worth
+reading as a lesson in good reasoning from a false premise.** Collecting at
+every safe point failed while never collecting passed, which says — correctly —
+that the rate is innocent and reachability is at fault; both sessions working on
+it concluded marking. What settled it was a checker that asks, after marking and
+before sweeping, whether any live container still names an unmarked object:
+across sequences, cells and instances it answered **complete** on the failing
+run. Nothing was unmarked. A dangling pointer was being compared, which no
+marking check can see and `ALG_POISON=1` hides perfectly, a withheld body being
+unable to impersonate anything.
+
+⚠️ **AND EVERY OTHER INSTRUMENT MISLED.** It moved under observation — an
+`fprintf` in the release path changed which test failed — and it resisted
+reduction, because cutting anything out changed the allocation schedule. The
+C dispatch loop having no safe point was a REAL defect found along the way and
+fixed in v0.7.3, and fixing it moved the default clear of the failing band,
+which is why v0.7.3 reported this closed and was wrong. A defect whose symptom
+moves when the schedule moves cannot be called fixed by a green run at one
+schedule; the sweep that found it is the sweep that has to confirm it.
 
 Before them, in v0.6.1, came **DEF-38** and **DEF-39**, which arrived together
 because the first was found by adopting a feature and the second by scoping its

@@ -16,13 +16,44 @@ an old thing, when the old-looking surface is the deliberate part and the
 capability behind it is the point. Pascal may be named as the *syntax's*
 lineage, never as the language's identity.
 
-**v0.7.3.** The language is **stable, not closed**: it changes only on measured
+**v0.7.4.** The language is **stable, not closed**: it changes only on measured
 demand from a project using it, and the measurement goes in the proposal. That
 is the whole policy, and it replaces the sentence this file used to carry about
 the language being done — which had to be rewritten at every release that
 disproved it.
 
-v0.7.3 is **the C dispatch loop collects where the machine says it is safe to**,
+v0.7.4 is **a pointer the runtime had stopped owning**, and nothing in the
+language changed. `DEF-42` is fixed and **v0.7.3 named its cause wrong**: that
+release closed it on a green run at one collection schedule, and the library
+swept the schedule and found the fault intact with the default merely clear of
+a failing band.
+
+⚠️ **IT WAS A RAW POINTER COMPARED AFTER ITS OBJECT WAS REUSED, NOT A MISSED
+MARK.** `closing_co` is an `ObjCoroutine *` compared by IDENTITY, and
+`alg_coroutine_close` saves and restores it around the resume -- so a cleanup
+that RAISES during a close jumps past the restore and leaves it naming a
+coroutine that is over. The next coroutine at that address then answers
+`closing_co == co` and its first `Yield` reports `A coroutine cannot yield
+while closing.` about a close that finished before it existed. `obj_release`
+forgets it now -- the rule the text cache already carried: ANY CACHE KEYED ON
+AN ADDRESS MUST BE DROPPED WHEN THE BLOCK IS RELEASED.
+
+⚠️ **MARKING WAS COMPLETE THE WHOLE TIME, and the argument that it was not is
+worth keeping as good reasoning from a false premise.** Collecting at every
+safe point failed while never collecting passed, which says the rate is
+innocent and reachability is at fault; two sessions concluded marking from it.
+What settled it was a checker asking, after marking and before sweeping,
+whether any live container still names an unmarked object -- *complete*, across
+sequences, cells and instances, on the failing run. A dangling pointer is
+invisible to any marking check and `ALG_POISON=1` hides it perfectly, a
+withheld body being unable to impersonate anything.
+
+⚠️ **A DEFECT WHOSE SYMPTOM MOVES WITH THE SCHEDULE CANNOT BE CLOSED BY A
+GREEN RUN AT ONE SCHEDULE.** The sweep that finds it is the sweep that has to
+confirm it. That is the whole of why v0.7.3 was wrong, and it is a rule about
+every timing-sensitive defect rather than about this one.
+
+v0.7.3 was **the C dispatch loop collects where the machine says it is safe to**,
 and nothing in the language changed. `DEF-42` was a collection firing somewhere
 the machine never promised was safe, and the cause was an absence: **the C
 dispatch loop had no safe point at all.**
