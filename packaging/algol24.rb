@@ -24,7 +24,7 @@
 class Algol24 < Formula
   desc "Retro-modern, gradually typed, self-hosting language, with its library"
   homepage "https://github.com/schildawg/algol24"
-  url "https://github.com/schildawg/algol24/archive/refs/tags/v0.7.3.tar.gz"
+  url "https://github.com/schildawg/algol24/archive/refs/tags/v0.7.4.tar.gz"
   sha256 "f3d6a3847dd25ff81ea17d562fa041cfa07972aeacd7ad2083c58d2b0d21fc74"
   license "MIT"
 

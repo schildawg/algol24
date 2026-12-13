@@ -165,6 +165,18 @@ FILENAME ~ /Vm\.a24$/ {
 }
 
 END {
+    # The arms that carry the safe point for the collector.  Named here rather than
+    # spread through the switch, because this list IS the invariant: every
+    # unbounded run of instructions has to pass one of them.
+    #
+    # ⚠️ A NEW BACKWARD BRANCH OR A NEW WAY TO ENTER A FRAME BELONGS HERE, and
+    # leaving it out is a collection that never happens rather than one that
+    # happens wrongly -- a program that runs away without ever collecting.
+    # OP_LONG is in the list because it prefixes the long forms of the rest.
+    split("OP_LOOP OP_RETURN OP_LONG OP_CALL OP_CALL_NAMED OP_INVOKE OP_INVOKE_NAMED OP_INVOKE_EXT OP_INVOKE_EXT_NAMED", TICKLIST, " ")
+
+    for (t in TICKLIST) TICKS[TICKLIST[t]] = 1
+
     if (arms == 0) {
         print "dispatch.sh: BuildHandlers has no opcode arms" > "/dev/stderr"
         exit 1
@@ -250,22 +262,28 @@ END {
     w("")
     w("ALG_VM_EXPORTED void alg_vm_dispatch(void) {")
     w("    while (" mangle("v_", "Live") ".boolean) {")
-    w("        /* ⚠️ THE SAFE POINT THE MACHINE DOCUMENTS, WHICH THIS LOOP HAD NOT.  The")
-    w("           Algol-24 loop is a loop in compiled Algol-24, so the emitter")
-    w("           puts one at the top of its body -- and replacing that body with")
-    w("           this one took it away.  Collections then fired ONLY where a")
-    w("           handler happened to contain a loop of its own, which is to say")
-    w("           never at the top-of-instruction boundary the machine documents")
-    w("           as safe: `Vm.a24` says every live guest value is on `Slots` or")
-    w("           in a module-level variable THERE, and says nothing about the")
-    w("           middle of a handler.  DEF-42 was the consequence -- a guest")
-    w("           List reading empty while a program still held it, reachable")
-    w("           only under the C loop and only when a dead top-level")
-    w("           declaration moved the tick onto the wrong instruction.")
+    w("        /* ⚠️ THE SAFE POINT IS NOT HERE, AND THAT IS MEASURED RATHER THAN")
+    w("           TIDY.  It belongs at the top-of-instruction boundary and this")
+    w("           is the top of every instruction, which is why it was written")
+    w("           here first -- but one test per instruction cost `prism` 6% of")
+    w("           both its build and its frame rate, where `Fib (27)` showed")
+    w("           1.4%: the instructions of prism are mostly the fast inline arms,")
+    w("           so a per-instruction test is a far larger share of them. A")
+    w("           figure quoted without its workload is useless, which this")
+    w("           repository already says of LTO and said again here.")
     w("")
-    w("           It costs one increment and one compare, which is what every")
-    w("           compiled loop body in the language already pays. */")
-    w("        alg_safe_point();")
+    w("           So it sits in the arms that can COME ROUND AGAIN instead, and")
+    w("           no unbounded run of instructions passes none of them: a")
+    w("           backward branch is always OP_LOOP, OP_JUMP only goes forward")
+    w("           (`ReadShort` is unsigned), and recursion has to pass a call")
+    w("           and a return. Same boundary, a fraction of the tests. The")
+    w("           reasoning is that of prism, in vmc/README.md edit 14.")
+    w("")
+    w("           ⚠️ THE SET BELOW IS THE INVARIANT, so anything added to the")
+    w("           machine that can re-reach an instruction without passing one")
+    w("           of these breaks it -- a new backward branch, or a new way to")
+    w("           enter a frame. `OP_LONG` is in it because it prefixes the")
+    w("           long forms of the rest. */")
     w("")
     w("        const unsigned char *code = alg_buffer_bytes(" mangle("v_", "CodeBytes") ");")
     w("")
@@ -322,8 +340,15 @@ END {
         pad   = width + 6 - length(label)
         while (pad-- > 0) label = label " "
 
-        w(sprintf("            case %3d: %s %s(NULL, NULL, 0); break;",
-                  n, label, mangle("f_", ARMFN[n])))
+        # The arms that tick: see the invariant at the head of the loop.  A
+        # backward branch is always OP_LOOP, and recursion passes a call and a
+        # return, so no unbounded run of instructions misses all of these.
+        if (op in TICKS)
+            w(sprintf("            case %3d: %s alg_safe_point(); %s(NULL, NULL, 0); break;",
+                      n, label, mangle("f_", ARMFN[n])))
+        else
+            w(sprintf("            case %3d: %s %s(NULL, NULL, 0); break;",
+                      n, label, mangle("f_", ARMFN[n])))
     }
 
     w("")

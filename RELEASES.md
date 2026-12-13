@@ -14,6 +14,65 @@ go stale.
 
 ---
 
+## v0.7.4 — a pointer the runtime had stopped owning
+
+**`DEF-42` is fixed, and v0.7.3 named its cause wrong.** That release closed it
+on the strength of a green run at one collection schedule; the library swept the
+schedule and found the fault intact, with the default merely sitting clear of a
+failing band.
+
+The cause is not marking. `closing_co` is a raw `ObjCoroutine *` compared by
+**identity**, and `alg_coroutine_close` saves and restores it around the resume
+— so a cleanup that **raises** during a close jumps past the restore and leaves
+it naming a coroutine that is over. Harmless until the body is handed out again:
+the next coroutine at that address then answers `closing_co == co`, and its
+first `Yield` reports `A coroutine cannot yield while closing.` about a close
+that finished before it existed. `obj_release` forgets the pointer now, which is
+the rule the text cache already carried one layer down — **any cache keyed on an
+address must be dropped when the block is released.**
+
+⚠️ **MARKING WAS COMPLETE THE WHOLE TIME.** Collecting at every safe point
+failed while never collecting passed, which says the rate is innocent and
+reachability is at fault — and both sessions working on it concluded marking.
+What settled it was a checker that asks, after marking and before sweeping,
+whether any live container still names an unmarked object: across sequences,
+cells and instances it answered *complete* on the failing run. A dangling
+pointer was being compared, which no marking check can see and which
+`ALG_POISON=1` hides perfectly.
+
+⚠️ **AND A DEFECT WHOSE SYMPTOM MOVES WITH THE SCHEDULE CANNOT BE CLOSED BY A
+GREEN RUN AT ONE SCHEDULE.** The sweep that found it is the sweep that has to
+confirm it. It is confirmed across intervals 0, 1, 50, 300, 1000, 5000, 10000,
+40000 and the default, with repetition, on the shipped library and on a
+perturbed copy.
+
+**Every built-in call stops allocating twenty-two heap cells.** `CallBuiltin`'s
+`Coroutine` arm declared a nested procedure capturing one local, and boxing is
+decided per **frame** and conservatively [FUN-009] — so the whole frame boxed on
+every call of every built-in. `prism` measured 22.8 million cells on a load that
+allocated none before coroutines existed, and about 40% of its load time; the
+nested body lives in a function of its own now. `prism`'s P-24.
+
+⚠️ **ANY NESTED SUBPROGRAM IN A HOT MACHINE FUNCTION DOES THIS**, which is
+larger than the case: the emitter cannot know which locals a nested body reads
+without a free-variable analysis, so it boxes them all. The right trade where
+the frame is cold, and a bad one in the dispatch path.
+
+**The safe point moved off the top of every instruction.** v0.7.3 put it at the
+head of the C dispatch loop, where `Fib (27)` measured 1.4% — and `prism`
+measured **6%** of both its build and its frame rate, because its instructions
+are mostly the fast inline arms. It now sits in the nine arms that can come
+round again: `OP_LOOP`, `OP_RETURN`, `OP_LONG` and the six call forms. No
+unbounded run of instructions misses all nine, `OP_JUMP` only going forward.
+The placement and its reasoning are `prism`'s.
+
+⚠️ **THAT PLACEMENT COULD NOT SHIP UNTIL DEF-42 WAS FIXED, which is worth
+recording as evidence rather than as caution.** With the fault still live, the
+sparser placement moved the shipped default *into* a failing band — green on
+prism's workload and red on the library's, from one change. While a
+reachability fault is open, every change to when collections happen is a
+lottery over which programs break.
+
 ## v0.7.3 — the C dispatch loop collects where the machine says it is safe to
 
 One fix, and it closes the annex again. `DEF-42` was a collection firing

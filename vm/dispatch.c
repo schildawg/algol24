@@ -139,22 +139,28 @@ ALG_VM_EXPORTED int alg_vm_dispatch_present(void) { return 1; }
 
 ALG_VM_EXPORTED void alg_vm_dispatch(void) {
     while (v_live.boolean) {
-        /* ⚠️ THE SAFE POINT THE MACHINE DOCUMENTS, WHICH THIS LOOP HAD NOT.  The
-           Algol-24 loop is a loop in compiled Algol-24, so the emitter
-           puts one at the top of its body -- and replacing that body with
-           this one took it away.  Collections then fired ONLY where a
-           handler happened to contain a loop of its own, which is to say
-           never at the top-of-instruction boundary the machine documents
-           as safe: `Vm.a24` says every live guest value is on `Slots` or
-           in a module-level variable THERE, and says nothing about the
-           middle of a handler.  DEF-42 was the consequence -- a guest
-           List reading empty while a program still held it, reachable
-           only under the C loop and only when a dead top-level
-           declaration moved the tick onto the wrong instruction.
+        /* ⚠️ THE SAFE POINT IS NOT HERE, AND THAT IS MEASURED RATHER THAN
+           TIDY.  It belongs at the top-of-instruction boundary and this
+           is the top of every instruction, which is why it was written
+           here first -- but one test per instruction cost `prism` 6% of
+           both its build and its frame rate, where `Fib (27)` showed
+           1.4%: the instructions of prism are mostly the fast inline arms,
+           so a per-instruction test is a far larger share of them. A
+           figure quoted without its workload is useless, which this
+           repository already says of LTO and said again here.
 
-           It costs one increment and one compare, which is what every
-           compiled loop body in the language already pays. */
-        alg_safe_point();
+           So it sits in the arms that can COME ROUND AGAIN instead, and
+           no unbounded run of instructions passes none of them: a
+           backward branch is always OP_LOOP, OP_JUMP only goes forward
+           (`ReadShort` is unsigned), and recursion has to pass a call
+           and a return. Same boundary, a fraction of the tests. The
+           reasoning is that of prism, in vmc/README.md edit 14.
+
+           ⚠️ THE SET BELOW IS THE INVARIANT, so anything added to the
+           machine that can re-reach an instruction without passing one
+           of these breaks it -- a new backward branch, or a new way to
+           enter a frame. `OP_LONG` is in it because it prefixes the
+           long forms of the rest. */
 
         const unsigned char *code = alg_buffer_bytes(v_codebytes);
 
@@ -229,14 +235,14 @@ ALG_VM_EXPORTED void alg_vm_dispatch(void) {
             case  29: /* OP_PRINT */              f_doprint(NULL, NULL, 0); break;
             case  30: /* OP_JUMP */               f_dojump(NULL, NULL, 0); break;
             case  31: /* OP_JUMP_IF_FALSE */      f_dojumpiffalse(NULL, NULL, 0); break;
-            case  32: /* OP_CALL */               f_docall(NULL, NULL, 0); break;
-            case  33: /* OP_LOOP */               f_doloop(NULL, NULL, 0); break;
+            case  32: /* OP_CALL */               alg_safe_point(); f_docall(NULL, NULL, 0); break;
+            case  33: /* OP_LOOP */               alg_safe_point(); f_doloop(NULL, NULL, 0); break;
             case  34: /* OP_SUBSCRIPT_GET */      f_dosubscriptget(NULL, NULL, 0); break;
             case  35: /* OP_SUBSCRIPT_SET */      f_dosubscriptset(NULL, NULL, 0); break;
             case  36: /* OP_GET_MEMBER */         f_dogetmember(NULL, NULL, 0); break;
             case  37: /* OP_LIST */               f_dolist(NULL, NULL, 0); break;
             case  38: /* OP_MAP */                f_domap(NULL, NULL, 0); break;
-            case  39: /* OP_INVOKE */             f_doinvoke(NULL, NULL, 0); break;
+            case  39: /* OP_INVOKE */             alg_safe_point(); f_doinvoke(NULL, NULL, 0); break;
             case  40: /* OP_CLASS */              f_doclass(NULL, NULL, 0); break;
             case  41: /* OP_METHOD */             f_domethod(NULL, NULL, 0); break;
             case  42: /* OP_FIELD */              f_dofield(NULL, NULL, 0); break;
@@ -265,16 +271,16 @@ ALG_VM_EXPORTED void alg_vm_dispatch(void) {
             case  65: /* OP_DEFINE_GLOBAL_LONG */ f_dodefinegloballong(NULL, NULL, 0); break;
             case  66: /* OP_SET_GLOBAL_LONG */    f_dosetgloballong(NULL, NULL, 0); break;
             case  67: /* OP_EXTEND */             f_doextend(NULL, NULL, 0); break;
-            case  68: /* OP_INVOKE_EXT */         f_doinvokeext(NULL, NULL, 0); break;
-            case  69: /* OP_LONG */               f_dowide(NULL, NULL, 0); break;
-            case  70: /* OP_RETURN */             f_doreturn(NULL, NULL, 0); break;
-            case  71: /* OP_CALL_NAMED */         f_docallnamed(NULL, NULL, 0); break;
-            case  72: /* OP_INVOKE_NAMED */       f_doinvokenamed(NULL, NULL, 0); break;
+            case  68: /* OP_INVOKE_EXT */         alg_safe_point(); f_doinvokeext(NULL, NULL, 0); break;
+            case  69: /* OP_LONG */               alg_safe_point(); f_dowide(NULL, NULL, 0); break;
+            case  70: /* OP_RETURN */             alg_safe_point(); f_doreturn(NULL, NULL, 0); break;
+            case  71: /* OP_CALL_NAMED */         alg_safe_point(); f_docallnamed(NULL, NULL, 0); break;
+            case  72: /* OP_INVOKE_NAMED */       alg_safe_point(); f_doinvokenamed(NULL, NULL, 0); break;
             case  73: /* OP_DECLARE_PROPERTY */   f_dodeclareproperty(NULL, NULL, 0); break;
             case  74: /* OP_SUPER */              f_dosuper(NULL, NULL, 0); break;
             case  75: /* OP_SINGLETON */          f_dosingleton(NULL, NULL, 0); break;
             case  76: /* OP_SUBRANGE */           f_dosubrange(NULL, NULL, 0); break;
-            case  77: /* OP_INVOKE_EXT_NAMED */   f_doinvokeextnamed(NULL, NULL, 0); break;
+            case  77: /* OP_INVOKE_EXT_NAMED */   alg_safe_point(); f_doinvokeextnamed(NULL, NULL, 0); break;
             case  78: /* OP_LESS_EQUAL */         f_dolessequal(NULL, NULL, 0); break;
             case  79: /* OP_GREATER_EQUAL */      f_dogreaterequal(NULL, NULL, 0); break;
             case  80: /* OP_MORE */               f_domore(NULL, NULL, 0); break;

@@ -4365,6 +4365,43 @@ begin
     CallBuiltin (Name, Count);
 end
 
+/// Makes a coroutine over a guest callable, entering it on its own stacks.
+///
+/// A top-level function so that CallBuiltin declares nothing nested, which is
+/// the whole reason it exists. Boxing is decided per FRAME and conservatively
+/// [FUN-009]: a body that declares one nested subprogram boxes every local it
+/// has, however few the nested body reads. With this inlined into
+/// CallBuiltin's `Coroutine` arm, that frame boxed all twenty-two of its
+/// locals -- Name, Count, A to E and every arm's own -- on every call of every
+/// built-in, to capture the one the arm wanted. `prism` measured 22.8 million
+/// cells on a load that allocated none before coroutines existed, and about
+/// 40% of its load time; it is `prism`'s P-24.
+///
+/// ⚠️ IT WAS WORSE BEFORE v0.7.2, which is worth knowing when reading those
+/// figures. A cell came from the arena with no owning object then [DEF-40], so
+/// the twenty-two were LEAKED rather than collected: the same shape cost
+/// memory that never came back.
+///
+/// ⚠️ ANY NESTED SUBPROGRAM IN A HOT MACHINE FUNCTION DOES THIS, which is the
+/// general lesson and larger than the case. The emitter cannot know which
+/// locals a nested body reads without a free-variable analysis, so it boxes
+/// them all -- the right trade where the frame is cold and a bad one in the
+/// dispatch path. Put the nested body in a function of its own.
+function CoroutineOver (Body : Any) : Any;
+begin
+    procedure Enter ();
+    begin
+        // Stacks of its own, installed on the coroutine's own C stack and
+        // before any of its bytecode runs -- the resumer's are still in place
+        // until this line [RT-039].
+        OwnStacks ();
+
+        CallNested (Body, Nil, List ());
+    end
+
+    Exit Coroutine (Enter);
+end
+
 /// Calls a built-in by its FOLDED name and an argument count.
 ///
 /// Separate from DoBuiltin so that a built-in held as a VALUE reaches the same
@@ -4495,19 +4532,12 @@ begin
                 CLOSE_ANSWERED := True;
             end
 
-            var Body := A;
-
-            procedure Enter ();
-            begin
-                // Stacks of its own, installed on the coroutine's own C stack
-                // and before any of its bytecode runs -- the resumer's are
-                // still in place until this line [RT-039].
-                OwnStacks ();
-
-                CallNested (Body, Nil, List ());
-            end
-
-            Push (Coroutine (Enter));
+            // ⚠️ THE NESTED BODY LIVES IN CoroutineOver AND NOT HERE, because
+            // boxing is per FRAME: declaring it inline boxed all twenty-two of
+            // this frame's locals on every call of every built-in, to capture
+            // the one it wanted. `prism`'s P-24, and that note is on the
+            // function.
+            Push (CoroutineOver (A));
             Exit;
         end
         if Name = 'yield'      then begin Gave (A);   Exit; end

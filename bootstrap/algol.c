@@ -3,7 +3,7 @@
 /* The header this body was written against.  See ALG_RUNTIME_VERSION there for
    why a mismatched pair is worth one line of diagnostic rather than twenty of
    symptom. */
-_Static_assert (ALG_RUNTIME_VERSION == 703,
+_Static_assert (ALG_RUNTIME_VERSION == 704,
                 "algol.c and algol.h are from different releases");
 
 #include <float.h>
@@ -963,6 +963,16 @@ typedef struct ObjCoroutine {
 #ifdef ALG_COROUTINES
 static void coroutine_stack_free(ObjCoroutine *co);
 #endif
+
+/* Drops any raw pointer the runtime holds to this object, before its body can
+   be handed out again.  DEF-42; the comment at the call site is the whole of
+   why.
+ *
+ * ⚠️ OUTSIDE THE PLATFORM GATE, because `closing_co` is -- the sweep releases
+ * a coroutine in every build, and `obj_release` calls this from outside the
+ * gate too.  Declared inside it, the no-switch build failed to compile, which
+ * is `as_coroutine`'s own history repeating one function along. */
+static void coroutine_forget(const Obj *obj);
 static bool coroutine_method(Value receiver, const char *name, Value *args,
                              int32_t count, Value *result);
 
@@ -5451,6 +5461,23 @@ static void obj_release(Obj *obj) {
     case OBJ_COROUTINE: {
         ObjCoroutine *co = (ObjCoroutine *)obj;
 
+        /* ⚠️ AND THE RUNTIME MUST FORGET IT BY ADDRESS, which is DEF-42.
+           `closing_co` is a raw `ObjCoroutine *` compared by IDENTITY, and
+           `alg_coroutine_close` saves and restores it around the resume -- so
+           a cleanup that RAISES during a close longjmps past the restore and
+           leaves it naming a coroutine that is over.  That is harmless until
+           the body is handed out again: the next coroutine at that address
+           answers `closing_co == co` and its first `Yield` reports
+           `A coroutine cannot yield while closing.` about a close that
+           finished long before it existed.
+
+           It is the same rule the text cache already carries one layer down --
+           any cache keyed on an ADDRESS must be dropped when the block is
+           released -- and it is why marking looked complete while the fault
+           was real: nothing was unmarked, a dangling pointer was being
+           compared. */
+        coroutine_forget(obj);
+
 #ifdef ALG_COROUTINES
         coroutine_stack_free(co);
 #endif
@@ -7208,6 +7235,10 @@ static ObjCoroutine *running = NULL;
  * as ordinary control flow.  This says only "the next thing THIS execution's
  * Yield does is unwind rather than answer", and is read at exactly one place. */
 static ObjCoroutine *closing_co = NULL;
+
+static void coroutine_forget(const Obj *obj) {
+    if ((const Obj *)closing_co == obj) closing_co = NULL;
+}
 
 /* Whether a close is ANSWERED by the yield it interrupts rather than raised
    at it.
