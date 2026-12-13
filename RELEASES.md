@@ -14,6 +14,48 @@ go stale.
 
 ---
 
+## v0.7.3 — the C dispatch loop collects where the machine says it is safe to
+
+One fix, and it closes the annex again. `DEF-42` was a collection firing
+somewhere the machine never promised was safe, and the cause was an absence:
+**the C dispatch loop had no safe point at all.**
+
+The Algol-24 dispatch loop is a loop in compiled Algol-24, so the emitter puts
+a safe point at the top of its body — and `vm/dispatch.c` replaced that body.
+Collections therefore fired only where a handler happened to contain a loop of
+its own, which is never the top-of-instruction boundary `Vm.a24` documents:
+*every live guest value is on `Slots` or in a module-level variable* is a
+statement about **there**, and says nothing about the middle of a handler. The
+symptom was a guest `List` reading **empty** while a program still held it,
+which stopped a scheduler walking it.
+
+That one absence accounts for every strange thing about it: `--collect 0`
+changed nothing, because the machine's own interval lives in the Algol-24 body
+the C loop replaces; `ALG_COLLECT_EVERY` controlled it, those being the emitted
+safe points inside handlers; and **any** added top-level declaration moved it,
+because a declaration shifts which instruction the tick lands on.
+
+⚠️ **THE TWO LOOPS NOW AGREE, which nothing holds them to.** `vm/conform.sh`
+runs the corpus under the C loop alone, so the only thing that compared them was
+this defect. `vm/dispatch.sh` now fails if the generated loop has no safe point
+— seen red by removing it from the generator — which catches this regression
+and not the wider class.
+
+⚠️ **IT MOVED UNDER OBSERVATION AND RESISTED REDUCTION**, which is why it took
+so long and is worth recording. An `fprintf` in the release path changed which
+test failed; cutting anything out of the program changed the allocation schedule
+and the schedule was the trigger. What found it was neither instrument but a
+question: **which of the two dispatch loops fails?** `--algol-loop` passed and
+the C loop did not, and the difference was one line.
+
+**Measured, because this is the dispatch loop.** `Fib (27)` reads **0.72 s
+against 0.73**, three interleaved pairs — about 1.4%, beside the 2.5% the trace
+test already costs there. One increment and one compare per instruction, which
+is what every compiled loop body in the language pays.
+
+The pairing stays on `algol24-library 0.4.1`, and the `revision` v0.7.2_1
+carried is reset, the version having moved.
+
 ## v0.7.2_1 — the pairing moves to `algol24-library 0.4.1`
 
 A **revision** rather than a release: nothing in the core changed, and bumping

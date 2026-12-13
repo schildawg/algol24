@@ -250,6 +250,23 @@ END {
     w("")
     w("ALG_VM_EXPORTED void alg_vm_dispatch(void) {")
     w("    while (" mangle("v_", "Live") ".boolean) {")
+    w("        /* ⚠️ THE SAFE POINT THE MACHINE DOCUMENTS, WHICH THIS LOOP HAD NOT.  The")
+    w("           Algol-24 loop is a loop in compiled Algol-24, so the emitter")
+    w("           puts one at the top of its body -- and replacing that body with")
+    w("           this one took it away.  Collections then fired ONLY where a")
+    w("           handler happened to contain a loop of its own, which is to say")
+    w("           never at the top-of-instruction boundary the machine documents")
+    w("           as safe: `Vm.a24` says every live guest value is on `Slots` or")
+    w("           in a module-level variable THERE, and says nothing about the")
+    w("           middle of a handler.  DEF-42 was the consequence -- a guest")
+    w("           List reading empty while a program still held it, reachable")
+    w("           only under the C loop and only when a dead top-level")
+    w("           declaration moved the tick onto the wrong instruction.")
+    w("")
+    w("           It costs one increment and one compare, which is what every")
+    w("           compiled loop body in the language already pays. */")
+    w("        alg_safe_point();")
+    w("")
     w("        const unsigned char *code = alg_buffer_bytes(" mangle("v_", "CodeBytes") ");")
     w("")
     w("        if (code == NULL) { " mangle("f_", unknown) "(NULL, NULL, 0); continue; }")
@@ -377,6 +394,22 @@ same_file () {
         }
     ' "$1" "$2"
 }
+
+# ⚠️ THE SAFE POINT IS CHECKED SEPARATELY, because comparing the file against
+# this generator cannot notice the generator itself losing it.  Its absence was
+# DEF-42: the Algol-24 loop gets one from the emitter at the top of its body and
+# this loop replaced that body, so collections fired only where a handler
+# happened to contain a loop of its own -- never at the instruction boundary
+# `Vm.a24` names as the safe one.
+#
+# ⚠️ AND IT DOES NOT HOLD THE TWO LOOPS TO EACH OTHER, which is still held by
+# nothing: `vm/conform.sh` runs the corpus under the C loop alone.  This catches
+# the safe point going missing and no more, which is the regression that
+# happened rather than the whole class.
+if ! grep -q 'alg_safe_point();' "$WORK/dispatch.c"; then
+    echo "FAIL: the generated loop has no safe point, which was DEF-42." >&2
+    exit 1
+fi
 
 if [ "$CHECK" -eq 1 ]; then
     if same_file "$WORK/dispatch.c" "$OUT" >"$WORK/why" 2>&1; then

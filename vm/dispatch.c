@@ -139,6 +139,23 @@ ALG_VM_EXPORTED int alg_vm_dispatch_present(void) { return 1; }
 
 ALG_VM_EXPORTED void alg_vm_dispatch(void) {
     while (v_live.boolean) {
+        /* ⚠️ THE SAFE POINT THE MACHINE DOCUMENTS, WHICH THIS LOOP HAD NOT.  The
+           Algol-24 loop is a loop in compiled Algol-24, so the emitter
+           puts one at the top of its body -- and replacing that body with
+           this one took it away.  Collections then fired ONLY where a
+           handler happened to contain a loop of its own, which is to say
+           never at the top-of-instruction boundary the machine documents
+           as safe: `Vm.a24` says every live guest value is on `Slots` or
+           in a module-level variable THERE, and says nothing about the
+           middle of a handler.  DEF-42 was the consequence -- a guest
+           List reading empty while a program still held it, reachable
+           only under the C loop and only when a dead top-level
+           declaration moved the tick onto the wrong instruction.
+
+           It costs one increment and one compare, which is what every
+           compiled loop body in the language already pays. */
+        alg_safe_point();
+
         const unsigned char *code = alg_buffer_bytes(v_codebytes);
 
         if (code == NULL) { f_dounknown(NULL, NULL, 0); continue; }

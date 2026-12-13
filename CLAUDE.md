@@ -16,13 +16,49 @@ an old thing, when the old-looking surface is the deliberate part and the
 capability behind it is the point. Pascal may be named as the *syntax's*
 lineage, never as the language's identity.
 
-**v0.7.2.** The language is **stable, not closed**: it changes only on measured
+**v0.7.3.** The language is **stable, not closed**: it changes only on measured
 demand from a project using it, and the measurement goes in the proposal. That
 is the whole policy, and it replaces the sentence this file used to carry about
 the language being done — which had to be rewritten at every release that
 disproved it.
 
-v0.7.2 is **the defects annex is empty**, and nothing in the language changed.
+v0.7.3 is **the C dispatch loop collects where the machine says it is safe to**,
+and nothing in the language changed. `DEF-42` was a collection firing somewhere
+the machine never promised was safe, and the cause was an absence: **the C
+dispatch loop had no safe point at all.**
+
+⚠️ **THE EMITTER GIVES A LOOP BODY ONE AND THIS LOOP REPLACED THE BODY.**
+`Vm.a24`'s `RunLoop` is a loop in compiled Algol-24, so `CEmitter` puts
+`alg_safe_point ()` at the top of it; `vm/dispatch.c` is that body rewritten in
+C and never had it. Collections then fired only where a handler happened to
+contain a loop of its own, which is never the top-of-instruction boundary this
+file documents as safe — *every live guest value is on `Slots` or in a
+module-level variable* is a claim about THERE and says nothing about the middle
+of a handler. A guest `List` read EMPTY while a program still held it.
+
+⚠️ **THAT ONE ABSENCE EXPLAINS EVERY ODDITY IT HAD.** `--collect 0` changed
+nothing, the machine's own interval living in the Algol-24 body the C loop
+replaces; `ALG_COLLECT_EVERY` controlled it, those being the emitted safe
+points inside handlers; and ANY added top-level declaration moved it, a
+declaration shifting which instruction the tick lands on.
+
+⚠️ **WHAT FOUND IT WAS NEITHER INSTRUMENT BUT A QUESTION: WHICH LOOP FAILS?**
+It moved under observation — an `fprintf` in the release path changed which test
+failed — and it resisted reduction, because cutting anything out changed the
+schedule and the schedule was the trigger. `--algol-loop` passed and the C loop
+did not, and the difference was one line. **Ask which of the two loops fails
+before instrumenting either**, because the machine is the one program here with
+two implementations of the same thing.
+
+⚠️ **AND NOTHING HOLDS THE TWO LOOPS TO EACH OTHER, still.** `vm/conform.sh`
+runs the corpus under the C loop alone, so this defect was the only thing that
+ever compared them. `vm/dispatch.sh` now fails if the generated loop has no
+safe point, which catches the regression that happened and not the class.
+
+Measured at **1.4%** — Fib (27) 0.72 s against 0.73, three interleaved pairs —
+beside the 2.5% the trace test already costs in that loop.
+
+v0.7.2 was **the defects annex is empty**, and nothing in the language changed.
 Four were open and all four are closed: `Val` read `strtod`'s numbers rather
 than the language's [RT-009]; a type deduced from an initializer was invisible
 above its own declaration, so a correct program was refused [DCL-007],
