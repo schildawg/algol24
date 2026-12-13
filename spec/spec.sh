@@ -517,11 +517,36 @@ CITEDC=$(wc -l < "$WORK/gap_cited" | tr -d ' ')
 
 echo "  Annex C: $CITEDC gap citation(s) across $LIVE live divergence(s)"
 
-STALE=$(comm -23 "$WORK/annex_defects" "$WORK/defect_cases" | tr '\n' ' ')
+# ⚠️ AN ENTRY MAY DECLARE THAT IT HAS NO REPRODUCTION TO CARRY, and the marker
+# sits beside its reason in the entry itself -- `vm/reference.sh`'s own
+# `not-an-opcode` exemption, applied here.  DEF-42 is the first: the only known
+# reproduction is a PERTURBATION of a file in another repository, which this one
+# cannot check in and must not copy, every project using the language having its
+# own maintainer.
+#
+# ⚠️ IT IS NAMED IN THE REPORT RATHER THAN HIDDEN, and a stale one FAILS: an
+# exemption for an entry that does have a reproduction would quietly shrink what
+# this check covers, which is the same trap `vm/reference.sh` records for a name
+# declared unmeasurable that is measured after all.  Both directions were seen
+# red before being trusted.
+{ grep -oE '^<!-- spec\.sh: no-reproduction DEF-[0-9]+[a-z]*' "$DEFECTS" || true; } \
+  | sed 's/.*no-reproduction //' | sort -u > "$WORK/defect_exempt"
+
+WRONGLY=$(comm -12 "$WORK/defect_exempt" "$WORK/defect_cases" | tr '\n' ' ')
+if [ -n "$WRONGLY" ]; then
+    problem "Annex F entr(ies) claim no reproduction and have one: $WRONGLY"
+fi
+
+comm -23 "$WORK/annex_defects" "$WORK/defect_cases" \
+  | comm -23 - "$WORK/defect_exempt" > "$WORK/annex_stale"
+
+STALE=$(tr '\n' ' ' < "$WORK/annex_stale")
 if [ -n "$STALE" ]; then
     problem "Annex F entr(ies) with no reproduction, so a fixed defect still reads as open: $STALE"
 else
+    EXEMPT=$(tr '\n' ' ' < "$WORK/defect_exempt")
     echo "  every Annex F entry has a reproduction ($(wc -l < "$WORK/annex_defects" | tr -d ' ') defects)"
+    [ -n "$EXEMPT" ] && echo "  except, by their own admission: $EXEMPT"
 fi
 
 # ⚠️ Annex H's pins were checked by nothing, and rotted exactly as predicted.

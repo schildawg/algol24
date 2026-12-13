@@ -14,6 +14,41 @@ go stale.
 
 ---
 
+## v0.7.2_1 — the pairing moves to `algol24-library 0.4.1`
+
+A **revision** rather than a release: nothing in the core changed, and bumping
+its version would claim a change this repository did not make. What moved is
+the pinned library, to a fix of theirs — two readings of `clock ()` that
+disagreed about the same instant, so a thread with a millisecond left to sleep
+was reported as a deadlock about once in twenty-five runs. Homebrew keys a
+bottle on version and revision together, which is what makes an installed keg
+take it.
+
+⚠️ **`spec/spec.sh` HOLDS THE LIBRARY PIN IN THREE PLACES NOW** — both formulae
+and the Windows workflow's own `ref:` — so this is a three-file change or the
+gate goes red. That check exists because v0.7.1 published a Windows package
+carrying a different library version from the one the formulae named.
+
+**And `spec/DEFECTS.md` is no longer empty.** `DEF-42` is filed against the
+bytecode machine's own collector: `algvm` is itself a compiled Algol-24 program,
+something live is not marked, and the damage shows only when the body is handed
+back out — a guest `List` that reads empty while a program still holds it. It
+is **pre-existing**, reproducing identically on a machine built from the
+`v0.7.1` tag, so v0.7.2's own collector change did not cause it.
+
+⚠️ **The annex said "there are none" for about an hour and was wrong**, which
+is the hazard of writing a count down at all: the next report arrived while the
+ink was wet. `algol24-library`'s L-11.
+
+⚠️ **DEF-42 carries no reproduction in `defects/`, and says so in the entry.**
+The only known one is a perturbation of the library's own `threads.a24` — that
+file with one unused declaration added — which this repository cannot check in:
+the library has its own maintainer and a copy here would be a fork of a file
+that moves. `spec/spec.sh` accepts a marked absence and **names it in the
+report** rather than hiding it, in the shape `vm/reference.sh` already uses for
+an opcode it cannot describe; an exemption claimed for an entry that does have a
+reproduction fails, and both directions were seen red.
+
 ## v0.7.2 — the defects annex is empty
 
 Every open defect is closed. `spec/DEFECTS.md` held four and holds none, which

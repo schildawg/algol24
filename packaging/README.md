@@ -115,3 +115,27 @@ them is the way to update them. Homebrew withdraws actions: the first pair
 written here referenced `cache-homebrew-bundler-gems` and
 `publish-commit-bottles`, and both were gone by the first release — the second
 of which would only have failed at publish time, after a green pull request.
+
+## Moving the library pin without moving the version
+
+The bundle is a pairing of two releases, and the library's number is its own.
+When only the LIBRARY moves — a fix of theirs that the core's own sources did
+not need — there is nothing to bump in `compiler/Release.a24`, and bumping it
+anyway would claim a change this repository did not make.
+
+`revision` is Homebrew's answer and the one used here. A bottle is keyed on
+version **and** revision, so raising it is what makes an installed keg upgrade
+when the pinned library is the only thing that changed. The release then reads
+`algol24 0.7.2_1`, which still names the pairing exactly — the core's version on
+one side and the revision standing in for the library's move on the other.
+
+⚠️ **RESET IT TO NOTHING WHEN THE VERSION NEXT MOVES.** A stale `revision 1`
+beside a new version is not wrong in Homebrew's eyes — it simply orders after
+the un-revisioned build — but it says a second pairing exists where none does.
+Delete the line in the same commit that bumps the url.
+
+⚠️ **AND `spec/spec.sh` HOLDS THE LIBRARY PIN IN ITS THREE PLACES**: both
+formulae and `.github/workflows/windows.yml`'s `ref:`. The Windows package
+fetches the library separately, and in v0.7.1 it shipped with a different
+version from the two formulae because nothing held them together. A pin move is
+a three-file change or the gate goes red.
