@@ -110,6 +110,35 @@ them, which generated code reads and writes inline. That objection came from
 `finished/PROPOSAL-CONCURRENCY.md`, which this release rejects and replaces,
 and it was never refuted: it was deferred to a proposal that prices it.
 
+⚠️ **AND WINDOWS HAS NO COROUTINES IN THIS RELEASE, because the switch for it
+is UNWRITTEN rather than unwritable.** Giving way means setting one execution's
+stack aside and taking up another's, which is hand-written assembly per calling
+convention: AArch64 and x86-64 **SysV** are here. Microsoft x64 is an ordinary
+convention and a switch for it would be ordinary assembly — it saves more
+(`rdi`, `rsi` and `xmm6`–`xmm15` on top of SysV's six registers), which is
+longer and no harder. What wants settling first is that Windows keeps the
+running stack's bounds in the Thread Environment Block and x64 unwinding
+consults them, so a switch onto a stack the operating system was never told
+about may disturb `setjmp`/`longjmp` — a question for a probe, and the reason
+`CreateFiber` exists. It is absent here only because it could not be written or
+tested from the machines this was built on, both of which are AArch64.
+
+So `Coroutine (Body)` there is `Coroutines are not available in this build.` —
+the shape [INI-008] already uses for a build without foreign calls, and
+**catchable**, so a program may try for one and take another path:
+
+```algol24
+try
+    Worker := Coroutine (Body);
+except
+    on e : String do Worker := Nil;      // do it the other way
+end
+```
+
+Everything else answers the same on every platform: `5 is Coroutine` is false
+rather than an error, `Yield ()` outside a coroutine answers `false`, and only
+the constructor refuses. macOS and Linux on both architectures have the lot.
+
 ⚠️ **A COROUTINE COLLECTED WHILE SUSPENDED DOES NOT RUN ITS CLEANUPS.** Nothing
 of a program's may run inside a collection — it would raise, allocate or give
 way — so an abandoned execution's stack is simply released. A program that wants

@@ -16736,6 +16736,29 @@ the program's may run inside a collection — it would raise, allocate or give w
 — so an abandoned execution's stack is simply released. A program that wants its
 cleanups run calls `Close`, which is what `Close` is for.
 
+**A coroutine is available only in a build that has a stack switch**, which is
+[INI-008]'s arrangement for a foreign call applied to this. Giving way means
+setting one execution's stack aside and taking up another's, and that is
+written per calling convention rather than portably:
+
+| build | `Coroutine (Body)` |
+| --- | --- |
+| with a switch | answers an execution of its own |
+| without | refused at the call: `Coroutines are not available in this build.` |
+
+**Only the constructor is conditional.** `V is Coroutine` is false for anything
+that is not one and answers in every build, as `is Pointer` does [TYP-017];
+`Yield ()` outside a coroutine answers `false` by [RT-038] and needs no switch
+to do it. So a program may ask for one, take the refusal and do its work
+another way — the refusal is an ordinary runtime error and a handler catches it
+[STM-020].
+
+**The corpus runs a build that has one**, which is the opposite of
+[INI-008]'s arrangement and for the same reason: there the default build is the
+one without, and here every platform the corpus runs on has a switch. So
+`conformance/0255`–`0260` describe a build with coroutines and nothing in the
+corpus describes one without.
+
 ##### conformance/0255-a-coroutine-gives-way-from-deep-in-a-call-tree.a24
 
 ```algol24

@@ -572,9 +572,26 @@ void alg_hold_grow(void) {
  * here.  A platform without a switch gets ALG_COROUTINES undefined and refuses
  * at RUN time by name -- the shape [INI-008] already uses for a build without
  * foreign calls -- rather than failing to build or, far worse, running
- * assembly nobody has executed.  Windows wants `CreateFiber`/`SwitchToFiber`
- * rather than this, its callee-saved set being much larger and its stack
- * growth the operating system's business; that is its own piece of work.
+ * assembly nobody has executed.
+ *
+ * ⚠️ WINDOWS IS ABSENT BECAUSE IT IS UNWRITTEN, NOT BECAUSE IT CANNOT BE
+ * WRITTEN, and the difference matters to whoever picks this up.  Microsoft x64
+ * is an ordinary calling convention and a switch for it is ordinary assembly:
+ * it saves rbx, rbp, rdi, rsi and r12-r15, plus xmm6-xmm15, where SysV saves
+ * six registers and no vector state -- longer, and no harder.
+ *
+ * What genuinely wants answering first is the THREAD ENVIRONMENT BLOCK.
+ * Windows keeps the running stack's bounds there (StackBase, StackLimit,
+ * DeallocationStack), and x64 unwinding is table-driven and consults them; a
+ * switch onto a stack the operating system was never told about may therefore
+ * break `setjmp`/`longjmp`, which is how this runtime raises.  That is a
+ * question to settle with a probe, not a reason the thing is impossible, and
+ * it is exactly why `CreateFiber`/`SwitchToFiber` exist -- they keep that
+ * bookkeeping -- which makes them one answer rather than the only one.
+ *
+ * It is left out here for the reason at the top of this note and no other:
+ * both machines this was developed on are aarch64, so neither a Windows switch
+ * nor a test of one could be written from them.
  *
  * ⚠️ `-DALG_NO_COROUTINES` FORCES THE NO-SWITCH PATH, and it exists because
  * that path shipped UNCOMPILED.  "Refuses at run time rather than failing to

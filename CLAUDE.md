@@ -3413,6 +3413,34 @@ Build the compiler from the seed (needs only a C compiler; ~2 s):
 ./vm/build.sh                 # -> vm/algvm, which ALWAYS calls C
 ```
 
+⚠️ **`bootstrap/algol.c` HAS FOUR CONFIGURATIONS AND ALL FOUR MUST COMPILE
+CLEAN, which is two more than were ever checked.** After touching it:
+
+```sh
+for v in "" "-DALG_FFI" "-DALG_NO_COROUTINES" "-DALG_FFI -DALG_NO_COROUTINES"; do
+    cc -std=c11 -O2 -Wall -Wextra $v -c -o /dev/null bootstrap/algol.c
+done
+```
+
+⚠️ **A CONFIGURATION NOBODY COMPILES IS A CONFIGURATION THAT IS BROKEN**, and
+the stack switch is the case that proved it. `ALG_COROUTINES` is derived from
+the PLATFORM — AArch64 and x86-64 SysV have a switch, Windows x64 deliberately
+does not — so the no-switch half of that `#if` is unreachable on every machine
+this repository is developed on, this one and the Linux container both being
+aarch64. `as_coroutine` sat inside the gate while three members outside it
+called it, and the first compiler to say so was **MinGW in CI, after a green
+pull request and a release commit**. `-DALG_NO_COROUTINES` exists to make that
+half buildable in one command; the flag is for checking, and the platform
+decides what actually ships.
+
+⚠️ **AND THE NO-SWITCH BUILD IS WORTH RUNNING, not just compiling.** A
+coroutine program there answers `Coroutines are not available in this build.`
+and exits 70, which is [INI-008]'s own shape for a build without foreign
+calls. The three suites the Windows job runs — the compiler's, the machine's
+and the image's — all pass under one, because no test block makes a coroutine.
+The corpus is a different matter and is **not** run on Windows:
+`conformance/0255`–`0260` need a switch and would fail there.
+
 Run, test, and compile (from the repository root, so `uses` resolves):
 
 ```sh
