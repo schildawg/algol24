@@ -110,23 +110,28 @@ them, which generated code reads and writes inline. That objection came from
 `finished/PROPOSAL-CONCURRENCY.md`, which this release rejects and replaces,
 and it was never refuted: it was deferred to a proposal that prices it.
 
-⚠️ **AND WINDOWS HAS NO COROUTINES IN THIS RELEASE, because the switch for it
-is UNWRITTEN rather than unwritable.** Giving way means setting one execution's
-stack aside and taking up another's, which is hand-written assembly per calling
-convention: AArch64 and x86-64 **SysV** are here. Microsoft x64 is an ordinary
-convention and a switch for it would be ordinary assembly — it saves more
-(`rdi`, `rsi` and `xmm6`–`xmm15` on top of SysV's six registers), which is
-longer and no harder. What wants settling first is that Windows keeps the
-running stack's bounds in the Thread Environment Block and x64 unwinding
-consults them, so a switch onto a stack the operating system was never told
-about may disturb `setjmp`/`longjmp` — a question for a probe, and the reason
-`CreateFiber` exists. **Adding it needs no Windows machine**: the switch is a
-string in `bootstrap/algol.c`, and the Windows workflow builds both binaries on
-a runner and runs all three suites, which is the loop that caught this
-release's own build break. It is absent because nobody has written it.
+⚠️ **EVERY PLATFORM THIS SHIPS ON HAS THEM, Windows included, and that was
+nearly not true.** Giving way means setting one execution's stack aside and
+taking up another's, which is hand-written assembly per calling convention:
+AArch64, x86-64 **SysV**, and **Microsoft x64**, the last of which saves
+`rdi`, `rsi` and `xmm6`–`xmm15` on top of SysV's six registers and exchanges
+the stack bounds Windows keeps in the Thread Environment Block — which x64
+unwinding consults, and `setjmp`/`longjmp` is how this runtime raises.
 
-So `Coroutine (Body)` there is `Coroutines are not available in this build.` —
-the shape [INI-008] already uses for a build without foreign calls, and
+⚠️ **AND THE WINDOWS ARM PASSED CI BEFORE IT WORKED, which is the part worth
+reading.** The job built it and ran nothing that used it, because no test
+block on any platform makes a coroutine — so a green run meant only that the
+assembly ASSEMBLED. A step that resumes one, yields two frames down, closes it
+and raises out of it went in, and **segfaulted on its first run**: the frame
+handed the body `rsp` congruent to 0 modulo 16 where a `call` leaves 8, and
+Microsoft x64 spills vector registers with the aligned form. Eight bytes of
+padding fixed it. The POSIX arms hand over 0 and work — measured — so this
+was a rule that bites on one platform only, and the arm nobody could run
+locally is exactly the one to write to the rule rather than the observation.
+
+A build **without** a switch is still a build the language describes: there,
+`Coroutine (Body)` is `Coroutines are not available in this build.` — the
+shape [INI-008] already uses for a build without foreign calls, and
 **catchable**, so a program may try for one and take another path:
 
 ```algol24
@@ -137,9 +142,19 @@ except
 end
 ```
 
-Everything else answers the same on every platform: `5 is Coroutine` is false
-rather than an error, `Yield ()` outside a coroutine answers `false`, and only
-the constructor refuses. macOS and Linux on both architectures have the lot.
+Everything else answers the same whether a build has one or not:
+`5 is Coroutine` is false rather than an error, `Yield ()` outside a coroutine
+answers `false`, and only the constructor refuses [RT-037].
+
+⚠️ **WINDOWS COMMITS A COROUTINE'S STACK WHERE POSIX LEAVES IT LAZY**, which
+is the one place the platforms differ in cost rather than in behaviour.
+`mmap` commits a page when a page is touched, so ten thousand suspended
+coroutines hold 339 MB; Windows faults on reserved-but-uncommitted memory and
+grows a real thread's stack with armed guard pages, so a stack of our own
+commits its whole reservation. That is charge rather than residency — the
+pages stay out of the working set — but it is charged against RAM plus
+pagefile, so a Windows program is bounded in how many coroutines it may hold
+where a POSIX one is not. Carrying the guard-page scheme is what closes it.
 
 ⚠️ **A COROUTINE COLLECTED WHILE SUSPENDED DOES NOT RUN ITS CLEANUPS.** Nothing
 of a program's may run inside a collection — it would raise, allocate or give

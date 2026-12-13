@@ -3424,14 +3424,26 @@ done
 
 ⚠️ **A CONFIGURATION NOBODY COMPILES IS A CONFIGURATION THAT IS BROKEN**, and
 the stack switch is the case that proved it. `ALG_COROUTINES` is derived from
-the PLATFORM — AArch64 and x86-64 SysV have a switch, Windows x64 deliberately
-does not — so the no-switch half of that `#if` is unreachable on every machine
-this repository is developed on, this one and the Linux container both being
-aarch64. `as_coroutine` sat inside the gate while three members outside it
-called it, and the first compiler to say so was **MinGW in CI, after a green
-pull request and a release commit**. `-DALG_NO_COROUTINES` exists to make that
-half buildable in one command; the flag is for checking, and the platform
-decides what actually ships.
+the PLATFORM, so the no-switch half of that `#if` is unreachable on every
+machine this repository is developed on — this one and the Linux container
+both being aarch64. `as_coroutine` sat inside the gate while three members
+outside it called it, and the first compiler to say so was **MinGW in CI,
+after a green pull request and a release commit**. `-DALG_NO_COROUTINES` exists
+to make that half buildable in one command; the flag is for checking, and the
+platform decides what actually ships.
+
+⚠️ **AND AN ARM THAT NOTHING RUNS PASSES CI, which is the same lesson one turn
+further on.** All three switches — AArch64, x86-64 SysV and Microsoft x64 —
+are written now, and the Windows one went GREEN on the run that first carried
+it, because no test block on any platform makes a coroutine: green meant the
+assembly assembled. The step that resumes one, yields two frames down, closes
+it and raises out of it **segfaulted on its first run**, and the cause was
+entry parity — a frame handing the body `rsp` congruent to 0 modulo 16 where a
+`call` leaves 8, which Microsoft x64 minds because it spills vector registers
+with the aligned form. The POSIX arms hand over 0 and work, measured. So: the
+arm you cannot run is the one to write to the RULE rather than to what the
+other arms get away with, and `windows.yml` must exercise a feature rather
+than link it.
 
 ⚠️ **AND THE NO-SWITCH BUILD IS WORTH RUNNING, not just compiling.** A
 coroutine program there answers `Coroutines are not available in this build.`

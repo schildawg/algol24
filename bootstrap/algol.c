@@ -567,35 +567,27 @@ void alg_hold_grow(void) {
  * four warnings in the output of everyone who builds an emitted program.  It
  * is also about fifty times slower than this.
  *
- * ⚠️ AND ONLY WHAT CAN BE TESTED IS WRITTEN.  AArch64 and x86-64 SysV are
- * here.  A platform without a switch gets ALG_COROUTINES undefined and refuses
- * at RUN time by name -- the shape [INI-008] already uses for a build without
- * foreign calls -- rather than failing to build or, far worse, running
- * assembly nobody has executed.
+ * ⚠️ AND ONLY WHAT CAN BE TESTED IS WRITTEN.  AArch64, x86-64 SysV and
+ * Microsoft x64 are here, and each has been RUN rather than merely compiled.
+ * A platform without a switch gets ALG_COROUTINES undefined and refuses at RUN
+ * time by name -- the shape [INI-008] already uses for a build without foreign
+ * calls -- rather than failing to build or, far worse, running assembly nobody
+ * has executed.
  *
- * ⚠️ WINDOWS IS ABSENT BECAUSE IT IS UNWRITTEN, NOT BECAUSE IT CANNOT BE
- * WRITTEN, and the difference matters to whoever picks this up.  Microsoft x64
- * is an ordinary calling convention and a switch for it is ordinary assembly:
- * it saves rbx, rbp, rdi, rsi and r12-r15, plus xmm6-xmm15, where SysV saves
- * six registers and no vector state -- longer, and no harder.
+ * ⚠️ NEITHER WRITING AN ARM NOR TESTING ONE WANTS THAT PLATFORM IN FRONT OF
+ * YOU, which is how the Windows one came to exist.  The switch is a string in
+ * this file, so writing wants the ABI and nothing else; the testing is
+ * `.github/workflows/windows.yml`, which builds both binaries on a runner and
+ * runs a coroutine on each.  Write the arm, push a branch, read the run.
  *
- * What genuinely wants answering first is the THREAD ENVIRONMENT BLOCK.
- * Windows keeps the running stack's bounds there (StackBase, StackLimit,
- * DeallocationStack), and x64 unwinding is table-driven and consults them; a
- * switch onto a stack the operating system was never told about may therefore
- * break `setjmp`/`longjmp`, which is how this runtime raises.  That is a
- * question to settle with a probe, not a reason the thing is impossible, and
- * it is exactly why `CreateFiber`/`SwitchToFiber` exist -- they keep that
- * bookkeeping -- which makes them one answer rather than the only one.
- *
- * ⚠️ AND NEITHER WRITING IT NOR TESTING IT WANTS A WINDOWS MACHINE, which is
- * worth saying because the first draft of this note implied it did.  The
- * switch is a string in this file, so the writing wants the ABI and nothing
- * else; the testing is `.github/workflows/windows.yml`, which builds both
- * binaries on a runner and runs all three suites.  That loop is proven: it is
- * what caught `as_coroutine` sitting on the wrong side of this `#if`, which
- * every machine here had compiled straight past.  Write the arm, push a
- * branch, read the run.
+ * ⚠️ AND AN ARM THAT NOTHING RUNS PASSES CI, which is the trap that loop has
+ * now sprung twice.  No test block on any platform makes a coroutine, so the
+ * Windows arm went green on the run that first carried it -- green meaning
+ * only that the assembly ASSEMBLED.  The step that resumes one, yields two
+ * frames down, closes it and raises out of it segfaulted immediately
+ * afterwards; see ALG_SWITCH_FRAME below for what it found.  The run before
+ * that had caught `as_coroutine` sitting on the wrong side of this `#if`,
+ * which every machine here compiles straight past.
  *
  * ⚠️ THE x86-64 ARM BELOW IS RUN HERE, not merely compiled, and the same trick
  * is why there is no excuse for an untested arm.  Apple Silicon builds it with
