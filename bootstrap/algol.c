@@ -7195,12 +7195,22 @@ static void coroutine_trampoline(void);
 /* ⚠️ WINDOWS KEEPS THE RUNNING STACK'S BOUNDS IN THE THREAD ENVIRONMENT BLOCK,
  * and that is the piece a register shuffle alone does not buy.
  *
- * x86-64 unwinding there is TABLE-DRIVEN: `longjmp` out of msvcrt unwinds, and
- * the unwinder validates each frame it walks against the TEB's `StackBase` and
- * `StackLimit`.  This runtime raises with `setjmp`/`longjmp` and the trampoline
- * installs a floor frame on the coroutine's own stack, so every raise inside a
- * coroutine jumps between frames the TEB does not describe unless it is told.
- * Telling it is what `CreateFiber` does for you, and it is three stores.
+ * x86-64 unwinding there is TABLE-DRIVEN: a `longjmp` out of msvcrt unwinds,
+ * and the unwinder validates each frame it walks against the TEB's
+ * `StackBase` and `StackLimit`.  This runtime raises with `setjmp`/`longjmp`
+ * and the trampoline installs a floor frame on the coroutine's own stack, so
+ * every raise inside a coroutine jumps between frames the TEB does not
+ * describe unless it is told.  Telling it is what `CreateFiber` does for you,
+ * and it is three stores.
+ *
+ * ⚠️ WRITTEN TO THE DOCUMENTED BEHAVIOUR AND NOT YET SEEN TO BE NECESSARY,
+ * which is the honest state of it.  The Windows step resumes, closes and
+ * raises out of a coroutine and passes WITH this; nobody has run the variant
+ * without it to watch that fail, so whether MinGW's `setjmp` reaches the
+ * validating path -- it has more than one implementation, and the builtin
+ * form does not unwind at all -- is unmeasured.  Three stores on a switch is
+ * not worth a round of CI to remove, but the claim above is the ABI's rather
+ * than this repository's, and a reader should know which.
  *
  * ITS OWN INVERSE, as `alg_execution_swap` is: it reads what the TEB holds,
  * writes this execution's in, and leaves what it read behind -- so one call
