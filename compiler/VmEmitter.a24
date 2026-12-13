@@ -2684,6 +2684,21 @@ begin
                               ClassNameConstant (TheStmt.Superclass.Name));
         end
 
+        // ⚠️ BOXED LIKE ANY OTHER LOCAL, and this was the FOURTH site to
+        // forget it -- after the handler's variable, the `for ... in` variable
+        // and a nested subprogram's own name.  The class stays on the stack
+        // and that slot IS the local, exactly as a `var`'s value does, so in a
+        // frame that boxes, every read of the name is an `OP_GET_BOX`: a raw
+        // VmClass in the slot answered `Undefined property 'Held'`, naming
+        // VmCell's field at a program that has no such name.  Constructing the
+        // class was enough to meet it.  `algol24-library`'s threads unit
+        // declares a Thread subclass inside a test block that also declares
+        // nested subprograms, which is the shape exactly.
+        //
+        // AFTER the parent is attached, because `OP_INHERIT` reads the class
+        // off the stack and a cell is not a class.
+        if Boxing then Into.Emit (OP_CELL);
+
         AddLocal (TheStmt.Name.Lexeme);
 
         Exit;

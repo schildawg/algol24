@@ -3153,10 +3153,30 @@ begin
         Exit Nil;
     end
 
-    /// Runs the handler that caught a value, with the value bound to its name.
+    /// Runs the handler that caught a value, with the value bound to its name
+    /// in a scope of the arm's own.
+    ///
+    /// The scope mirrors the Resolver's and has to exactly. A name inside the
+    /// arm is bound to the number of scopes out it was found, so an extra
+    /// scope here that the Resolver does not open would read every enclosing
+    /// local one scope too near -- and one there that is missing here would
+    /// read them one too far. The Resolver opens exactly one per arm and
+    /// declares the raised value in it, so this opens exactly one and defines
+    /// it there.
+    ///
+    /// Before this the value was defined into the ENCLOSING scope, which
+    /// assigned over a variable of that name and created one where there was
+    /// none -- the name outliving the arm that bound it. The bytecode machine
+    /// and the C back end both scoped it; this was the interpreter alone, and
+    /// it is the processor a program is developed on.
+    ///
+    /// # Satisfies
+    ///
+    /// [STM-017]
     procedure Handle (TheStmt : TryStmt, Value : Any, Original : Any);
     var
-        Handler : ExceptHandler;
+        Handler     : ExceptHandler;
+        PreviousEnv : Environment;
 
     begin
         Handler := FindHandler (TheStmt.Handlers, Value);
@@ -3166,9 +3186,23 @@ begin
 
         if Handler = Nil then raise Original;
 
-        Env.Define (Handler.Name, Value);
+        PreviousEnv := this.Env as Environment;
 
-        Execute (Handler.Body);
+        try
+            var ArmEnv : Environment := Environment();
+            ArmEnv.Enclosing := PreviousEnv;
+
+            // Nil where the bare `except` form wrote no variable.  The scope
+            // is opened either way, because the Resolver opens one either way.
+            if Handler.NameToken <> Nil then ArmEnv.Define (Handler.Name, Value);
+
+            this.Env := ArmEnv;
+
+            Execute (Handler.Body);
+        finally
+            // One copy, on every way out, for ExecuteBlock's own reason.
+            this.Env := PreviousEnv;
+        end
     end
 
     /// Runs a try, and the handler that catches whatever it raised.

@@ -16,11 +16,155 @@ an old thing, when the old-looking surface is the deliberate part and the
 capability behind it is the point. Pascal may be named as the *syntax's*
 lineage, never as the language's identity.
 
-**v0.7.0.** The language is **stable, not closed**: it changes only on measured
+**v0.7.1.** The language is **stable, not closed**: it changes only on measured
 demand from a project using it, and the measurement goes in the proposal. That
 is the whole policy, and it replaces the sentence this file used to carry about
 the language being done — which had to be rewritten at every release that
 disproved it.
+
+v0.7.1 is **a caught name belongs to its arm**, and nothing in the language
+changed — one thing it had never said now has an answer. An `except` arm's
+variable was bound in the ENCLOSING scope by the tree walker, so it assigned
+over a variable of that name, created one where there was none, and outlived
+the arm; the machine and the C back end both scoped it. `conformance/0261` and
+`0262` are the cases, and `algol24-library`'s L-9 is the report.
+
+⚠️ **[STM-017] HAD THE ANSWER IN THE RULES ALREADY, which is why this needed no
+adjudication.** Two handlers for one TYPE are refused and two for one NAME are
+not [STM-023], so `on e : Alpha` beside `on e : Beta` is a legal program — and
+an enclosing binding would make it one name declared three times in one scope,
+which [VAR-007] refuses in every scope. Both rules stand only if each arm
+scopes its own. When two processors disagree and the rule is silent, look for
+the derivation before deciding: the report that brought this one offered it as
+the core's judgment call and it was not one.
+
+⚠️ **THE DAMAGE WAS A TYPE AND NOT A NAME, which is what made it worth a
+release.** `on Count : String` over an `Integer` accumulator left it holding
+`boom1` — the String assigned over the 0, after which `Count + 1` concatenated.
+Nothing raised and nothing warned [VAR-006]. The bare `except` form bound the
+raised value to a variable named **`Any`**, a type's name, for a form that
+writes no variable at all.
+
+⚠️ **AND THE FIX HAD TO MIRROR THE RESOLVER EXACTLY.** A name is bound to how
+many scopes out it was found, so one extra scope in the interpreter that the
+Resolver does not open reads every enclosing local one scope too near. Both
+sides open exactly one per arm — `Resolver.VisitTryStmt` declares the binding
+in it as `VisitForInStmt` does, and `Interpreter.Handle` defines it there — and
+`ExceptHandler` carries the name's TOKEN so the Resolver has something to
+declare, nil for the bare form that writes none.
+
+v0.7.1 also gives **a coroutine as much stack as the main execution**, where it
+had an eighth. A recursive walk ran 738 frames deep in the tree walker and 90
+inside a coroutine, which is a megabyte against the eight the OS gives the main
+thread — so code that worked ran out of stack on being MOVED inside a
+`Coroutine`, which is the move level 1 asks for. `algol24-library`'s H-4.
+
+⚠️ **EACH PLATFORM MATCHES ITS OWN MAIN THREAD, and that is what makes the
+property portable where the figure is not.** macOS and Linux default `ulimit
+-s` to 8 MB and a PE image reserves 1 MB, so `ALG_STACK_ROOM` is per platform
+and [RT-037] promises "as much as the main execution" rather than a number.
+Measured free on POSIX — ten thousand suspended coroutines read 440 MB either
+way, interleaved, an untouched page never being committed — and NOT free on
+Windows, where `coroutine_region_make` commits its whole region, so the figure
+there bounds how many a program may have.
+
+⚠️ **THE DEPTH IS INDEPENDENT OF `ulimit`, which is how H-4's cause was
+established from outside.** The coroutine figure does not move when the process
+stack is cut to an eighth while the main figure is linear in it and meets the
+coroutine's exactly at a megabyte. The library measured that without reading
+`algol.c` at all, which is the form of evidence that survives the constant
+changing.
+
+v0.7.1 also makes **a stack that runs out say so** instead of taking the
+program's output with it. An overflow faults on the guard page, and stdout is
+fully buffered once redirected, so a runaway recursion printed NOTHING a pipe
+could see — not even lines completed long before. The tree walker and compiled
+programs flush, report `Uncaught: The call stack overflowed.` and exit 70, which
+is what the machine already said, so all three fail alike.
+
+⚠️ **IT HID FROM THE ONE PLACE A PERSON WATCHES.** At a terminal stdout is
+line-buffered, so the output survives and nothing looks wrong; every harness
+redirects, so every harness saw a program that appeared never to start. The
+same lesson is already written on `report_uncaught` for the ordinary uncaught
+path — this is the signal path, which that one cannot reach.
+
+⚠️ **THE FLUSH IS GUARDED BY A FLAG, because `fflush` IS NOT ASYNC-SIGNAL-SAFE
+AND A HANG IS WORSE THAN SILENCE.** The deepest frame of a runaway recursion is
+often the `WriteLn` that tips the stack over, and flushing a stream whose lock
+the faulting code holds deadlocks inside the handler. `fault_in_stdio` is set
+around the runtime's own stdout writes, the flush is attempted only where it is
+clear, and the diagnostic goes out by `write` either way.
+
+⚠️ **AND A SANITIZER'S HANDLER MUST NOT BE REPLACED.** `prism` builds this
+runtime under UBSan and ASan, which install their own and report far more than
+a sentence, so `fault_install` returns early under either — installing over
+them would turn a diagnosed fault into `The program faulted.`
+
+v0.7.1 also fixes **an arm reading the RAISING frame's captures** on the
+machine. `Unwind` restored the chunk, the frame, the base and the stack depth
+into the handler and not `Cells`, so an arm or a cleanup reading a captured
+variable answered `Index N out of range 0..-1` — the empty list, wherever the
+raising frame captured nothing. `TryCells` records them with the region now,
+as `TryOf` and `TryBase` already did. `conformance/0263`,
+`algol24-library`'s L-10.
+
+⚠️ **THE FRAME TABLE COULD NOT ANSWER IT, which is the trap in the obvious
+fix.** `FrameCells[FrameDepth]` is written where a frame CALLS, so a raise in
+the same frame as its own `try` — which never called — would read whatever a
+previous frame at that depth left there, turning a correct `Cells` into a wrong
+one. The try record is the right home because it already carries everything
+else needed to resume the handler's frame.
+
+⚠️ **AND IT IS A FOUR-WAY PRODUCT, WITH NO COROUTINE IN IT.** A nested
+subprogram that captures, a `try` inside it, a raise from a DEEPER frame, and
+an arm that reads a capture — `conformance/0209` has the first two and raises
+in the capturing frame, which is exactly the case that passes. So this was
+reachable from ordinary code since long before coroutines existed, and was
+found only because `threads.a24` closes a thread suspended inside `Sleep`,
+several frames below the body. Reduced to twenty-three lines here; the
+library could not get below one of its own units, having no access to this
+source.
+
+⚠️ **THE REPORT CALLED IT A VM-ONLY DEFECT IN A LIBRARY UNIT AND IT IS A VM
+DEFECT FULL STOP.** Worth re-reducing a report against the machine's own
+source before accepting where it says the fault lives — the library's eight
+eliminations were all correct and all missed it, because every one of them
+either raised in the capturing frame or had no capture to read.
+
+⚠️ **A CLASS DECLARED IN A BODY IS A LOCAL, AND IT WAS THE FOURTH SITE TO
+FORGET `OP_CELL`** — after the handler's variable, the `for … in` variable and
+a nested subprogram's own name. The class stays where it was made and that
+slot IS the local, exactly as a `var`'s value does, so in a boxing frame every
+read of the name is an `OP_GET_BOX`: a raw `VmClass` answered
+`Undefined property 'Held'`. The cell goes on AFTER the parent is attached,
+because `OP_INHERIT` reads the class off the stack and a cell is not a class.
+Found by running `algol24-library`'s own threads suite on the machine, which
+declares a `Thread` subclass inside a test block that also declares nested
+subprograms.
+
+⚠️ **RUN A CONSUMER'S SUITE BEFORE CALLING A PAIRING GOOD.** The corpus,
+`vm/conform.sh` and every other gate were green with this defect present; what
+found it was `algvm --test threads.a24` against the library release being
+pinned. Two of its thirty-three failed, and a third failure was the one the
+report had already named. The library's own report said the unit was green on
+two processors and named one VM defect; there were two.
+
+⚠️ **AND `bootstrap/algc` CANNOT RUN THAT SUITE AT ALL WITHOUT `--ffi`.** Four
+of the thirty-three answered
+`Foreign calls are not available in this build` [INI-008] — which is the
+default build, so reading those as failures of the library would be reading
+this repository's own configuration. Build `--ffi` to test anything of theirs,
+and rebuild plainly before `conform.sh`, which the note above about 0174, 0210
+and 0225 already says.
+
+⚠️ **THE C BACK END EMITS A STUB FOR THE SAME DECLARATION, which is `DEF-41`
+and NOT a refusal.** A class declared in a body — boxing or not — compiles to
+`alg_error("Undefined variable 'X'.")` at the construction. That is why
+neither machine fix has a conformance case: *is the interpreter right?* — it
+is, so the case belongs in `conformance/` and the back end failing it is a
+compiler GAP, which `conform.sh` counts as a failure rather than a report. So
+the case cannot be written until the emission exists, and `defects.sh` holds
+the two processors that implement it to each other meanwhile.
 
 v0.7.0 is **an execution of its own**: `Coroutine`, `Yield` and `Close`
 [RT-037]–[RT-039], and a **lazy walk** over one [TYP-018]. The minor version

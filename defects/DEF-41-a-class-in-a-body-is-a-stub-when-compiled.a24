@@ -1,0 +1,46 @@
+/// DEF-41: the C back end emits an `alg_error` stub for a class declared
+/// inside a body, so constructing one aborts at run time where both other
+/// processors construct it.
+///
+/// It is not refused by name, which is what makes it a defect rather than a
+/// documented limit: `CEmitter` is built to answer
+/// '<X> is not supported by the C back end yet.' for what it cannot emit, and
+/// a stub instead is the latent-abort shape `defects.sh`'s own error-stub grep
+/// exists to hunt. The emitted C carries
+/// `alg_error("Undefined variable 'Thing'.")` at the construction, naming a
+/// name the program declared perfectly well.
+///
+/// ⚠️ BOXING IS NOT WHAT DECIDES IT, which is worth knowing before reducing
+/// it further: a body with no nested subprogram in it fails identically, so
+/// this is about a class declared in a body at all rather than about the frame
+/// that holds it. The bytecode machine had a separate fault in the BOXING case
+/// alone -- a class is a local and was not put in a cell -- and that one is
+/// fixed, which is how this came to be measured.
+///
+/// To see it:
+///
+///     bootstrap/algc --compile --out=DIR defects/DEF-41-...a24
+///     cc -std=c11 -O2 -o DIR/prog DIR/*.c
+///     DIR/prog
+///
+/// Interpreted and on the machine it prints the two lines below; compiled it
+/// prints nothing and exits 70.
+procedure Outer ();
+begin
+    class Thing;
+    var N : Any;
+    begin
+        constructor Init (N : Any);
+        begin
+            this.N := N;
+        end
+    end
+
+    var T := Thing (5);
+
+    WriteLn ('field: ' + Str (T.N));
+end
+
+Outer ();
+
+WriteLn ('and the program went on');

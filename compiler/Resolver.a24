@@ -611,9 +611,40 @@ begin
     begin
         Resolve (Stmt.TryBlock);
 
+        // ⚠️ EACH ARM IS A SCOPE OF ITS OWN, and the raised value is a binding
+        // in it -- the same shape a `for ... in` variable has [DCL-008], one
+        // statement along.  Without the scope the interpreter had nowhere to
+        // put the name but the enclosing one, where it OVERWROTE a variable of
+        // that name and created one where there was none: an Integer
+        // accumulator came back holding a String, silently, in a language
+        // where a written type is not a suggestion [VAR-006].
+        //
+        // ⚠️ AND THE SCOPE IS WHAT [STM-023] ALREADY IMPLIES.  Two handlers
+        // for one TYPE are refused and two for one NAME are not, so
+        // `on e : Alpha` beside `on e : Beta` is a legal program -- which an
+        // enclosing-scope binding would make one name declared twice in one
+        // scope, refused by [VAR-007] in every scope.  The arms must each
+        // scope their own for both rules to stand, so this is derived rather
+        // than chosen.
         Keys := Stmt.Handlers.Keys();
         for var Key in Keys do
-            Resolve (Stmt.Handlers.Get (Key).Body);
+        begin
+            var Handler := Stmt.Handlers.Get (Key);
+
+            BeginScope ();
+
+            // Nil where the bare `except` form wrote no variable: it carries
+            // 'Any' as its name, and declaring that would bind a type's name.
+            if Handler.NameToken <> Nil then
+            begin
+                Declare (Handler.NameToken);
+                Define (Handler.NameToken);
+            end
+
+            Resolve (Handler.Body);
+
+            EndScope ();
+        end
 
         if Stmt.Ending <> Nil then
         begin

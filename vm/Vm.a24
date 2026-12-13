@@ -474,6 +474,30 @@ var FrameCells : Array := Array (FRAMES_FIRST);
 /// The frame base each region was opened at.
 var TryBase : Array := Array (TRIES_FIRST);
 
+/// The captured cells each region was opened with.
+///
+/// Recorded for the reason the chunk and the base are: a raise unwinds into
+/// the frame that opened the region, which may not be the frame that raised,
+/// and everything that frame needs in order to go on has to come from here.
+/// `Cells` was the one piece that did not, so an arm reading a captured
+/// variable read the RAISING frame's cells -- the empty list, where that frame
+/// captured nothing -- and `OP_GET_CELL` answered
+/// `Index N out of range 0..-1`, N being the cell the arm reached for.
+///
+/// It takes four things at once, which is why no corpus case met it: a nested
+/// subprogram that captures, a `try` inside it, a raise from a DEEPER frame,
+/// and an arm or a cleanup that reads a capture. `conformance/0209` has the
+/// first two and raises in the capturing frame itself, which is exactly the
+/// case that works. `algol24-library`'s L-10 is the report, where a thread's
+/// cleanup released a lock after `Close` unwound it from inside `Sleep`;
+/// `conformance/0263` is the product with no coroutine in it at all.
+///
+/// The frame table cannot answer this. `FrameCells[FrameDepth]` is written
+/// where a frame CALLS, so a raise in the same frame as its own `try` --
+/// which never called -- would read whatever a previous frame at that depth
+/// left there, turning a correct `Cells` into a wrong one.
+var TryCells : Array := Array (TRIES_FIRST);
+
 /// The value-stack depth each region was opened at.
 ///
 /// Whatever the protected region pushed is discarded on the way out, so the
@@ -564,6 +588,7 @@ begin
     TryOf    := Widened (TryOf,    TriesMade, Room);
     TryFrame := Widened (TryFrame, TriesMade, Room);
     TryBase  := Widened (TryBase,  TriesMade, Room);
+    TryCells := Widened (TryCells, TriesMade, Room);
     TrySP    := Widened (TrySP,    TriesMade, Room);
 
     TriesMade := Room;
@@ -3316,6 +3341,7 @@ begin
     TryFrame[TryDepth] := FrameDepth;
     TryBase[TryDepth]  := Base;
     TrySP[TryDepth]    := SP;
+    TryCells[TryDepth] := Cells;
 
     TryDepth := TryDepth + 1;
 end
@@ -3379,6 +3405,11 @@ begin
     CodeBytes := Running.Code;
     Constants := Running.Constants;
     IP        := TryIP[TryDepth] as Integer;
+
+    // The frame being unwound INTO may capture where the frame that raised did
+    // not, so this is as load-bearing as the chunk above it.  TryCells's own
+    // note is the defect it answers.
+    Cells     := TryCells[TryDepth] as List;
 
     Push (Value);
 
@@ -4096,7 +4127,7 @@ end
 ///
 /// ⚠️ THE STACKS ARE PER-EXECUTION AND SHARING THEM LOST A COROUTINE
 /// ENTIRELY.  The host gives each execution its own C stack, its own shadow
-/// stack of roots and its own held temporaries; these ten arrays are the
+/// stack of roots and its own held temporaries; these arrays are the
 /// machine's equivalent and were one set for the whole process.  A coroutine's
 /// frames sit ABOVE the resumer's, and the depths are saved per execution --
 /// so as long as the resumer did nothing between turns the two never met.  The
@@ -4113,14 +4144,15 @@ end
 /// [STM-026] then rightly declined.  The cleanups ran when the resumer had no
 /// `try` open and silently did not when it had.
 ///
-/// Swapping REFERENCES, so a switch costs one list of thirteen and no copying:
+/// Swapping REFERENCES, so a switch costs one list and no copying:
 /// an Array is a value here, and which array a name holds is the whole of what
 /// an execution owns.
 function Stacks () : List;
 begin
     Exit [Slots, SlotsMade,
           FrameOf, FrameResume, FrameBase, FrameCells, FramesMade,
-          TryIP, TryOf, TryFrame, TryBase, TrySP, TriesMade, TryDepth];
+          TryIP, TryOf, TryFrame, TryBase, TrySP, TryCells, TriesMade,
+          TryDepth];
 end
 
 /// Puts them back.
@@ -4138,8 +4170,9 @@ begin
     TryFrame    := Saved[9] as Array;
     TryBase     := Saved[10] as Array;
     TrySP       := Saved[11] as Array;
-    TriesMade   := Saved[12] as Integer;
-    TryDepth    := Saved[13] as Integer;
+    TryCells    := Saved[12] as Array;
+    TriesMade   := Saved[13] as Integer;
+    TryDepth    := Saved[14] as Integer;
 end
 
 /// Gives this execution stacks of its own, at their starting size.
@@ -4162,6 +4195,7 @@ begin
     TryFrame    := Array (TRIES_FIRST);
     TryBase     := Array (TRIES_FIRST);
     TrySP       := Array (TRIES_FIRST);
+    TryCells    := Array (TRIES_FIRST);
     TriesMade   := TRIES_FIRST;
 
     TryDepth    := 0;
@@ -4173,8 +4207,8 @@ end
 
 /// This machine's registers, as a list to put back later.
 ///
-/// The eleven `NestedRun` saves and the stacks they index into -- keeping them
-/// in one pair of subprograms is what stops a twelfth being added to one side
+/// Every `NestedRun` save and the stacks they index into -- keeping them
+/// in one pair of subprograms is what stops one being added to a single side
 /// and forgotten on the other.
 ///
 /// ⚠️ ONE SAVE-AND-RESTORE, HERE, and that is a request from a consumer rather

@@ -119,10 +119,52 @@ reason — a scale case about stacks would otherwise have failed for this instea
 
     defect  DEF-40-a-boxed-local-is-never-reclaimed.a24
 
-⚠️ **This annex held thirty-six defects and holds three.** Every other one has
-been fixed and its reproduction removed. The latest is **DEF-40**, which no
-harness here can fail on: a leak is invisible to output, and the two that could
-see one are scale cases whose shape had to avoid it. Before it were **DEF-38**
+**DEF-41 — A class declared in a body is an `alg_error` stub when compiled.**
+*(violates [CLS-014], [DCL-007])*
+
+A class is a declaration like any other and a body is a place declarations live
+[DCL-007]. The C back end emits
+`alg_error("Undefined variable 'Thing'.")` at the construction instead of a
+class handle, so a program that both other processors run aborts at run time,
+naming a name it declared perfectly well:
+
+| | |
+| --- | --- |
+| interpreted, and on the machine | `field: 5` |
+| compiled | `Uncaught: Undefined variable 'Thing'.`, exit 70 |
+
+⚠️ **IT IS NOT REFUSED BY NAME, which is what makes it a defect rather than a
+limit.** `CEmitter` answers `'<X> is not supported by the C back end yet.'` for
+what it cannot emit, precisely so a gap is work to do rather than a wrong
+answer — and the table of what it refuses is in `CLAUDE.md` for reading. A
+stub is the latent-abort shape `defects.sh`'s own error-stub grep exists to
+hunt, and it reaches no further than the compiler's own sources, which declare
+no class in a body.
+
+⚠️ **BOXING IS NOT WHAT DECIDES IT.** A body with no nested subprogram in it
+fails identically, so this is about a class in a body at all rather than about
+the frame that holds it. The bytecode machine had a separate fault in the
+**boxing** case alone — a class in a body is a local and was not put in a cell,
+so every read of the name went through a box that was never made — and that one
+is fixed in v0.7.1, which is how this came to be measured. `algol24-library`'s
+L-10 is the report behind both.
+
+⚠️ **NO CONFORMANCE CASE CAN CARRY IT, and that is the whole reason it is
+here.** *Is the interpreter right?* — it is, so by this project's own question
+the case belongs in `conformance/` and the compiled back end failing it is a
+**compiler gap**, which `conform.sh` counts as a failure rather than a report.
+So the case cannot be written until the back end emits one, and until then the
+reproduction stands in its place.
+
+    defect  DEF-41-a-class-in-a-body-is-a-stub-when-compiled.a24
+
+⚠️ **This annex held thirty-six defects and holds four.** Every other one has
+been fixed and its reproduction removed. The latest is **DEF-41**, which is a
+back-end gap wearing a wrong answer's clothes: the thing to fix is that it
+STUBS rather than refusing, and the thing to build is the emission itself.
+Before it was **DEF-40**, which no harness here can fail on: a leak is
+invisible to output, and the two that could see one are scale cases whose shape
+had to avoid it. Before it were **DEF-38**
 and **DEF-39**, which arrived together because the first was found by adopting
 a feature and the second by scoping its fix: a **resolution** error printed no
 excerpt where [ERR-005] asks for one, making resolution the only unlocated

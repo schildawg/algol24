@@ -701,6 +701,189 @@ fi
 echo
 
 
+echo "15. H-4 -- how deep a coroutine may recurse, and what an overflow says"
+# ⚠️ NO CORPUS CASE CAN HOLD EITHER HALF.  How deep a program may recurse is
+# not a conformance question -- nothing in the language promises a figure, and
+# the three processors differ by an order of magnitude -- and the diagnostic
+# cannot be a case either, because a rule promising it would be false on
+# Windows, where a stack overflow arrives as a structured exception rather than
+# a signal.  So both are three-way comparisons, and this is them.
+#
+# The first half is [RT-037]'s promise that an execution of its own gets as
+# much stack as the main one.  A coroutine reserved a megabyte against the
+# eight the operating system gives the main thread, so a walk that ran 738
+# frames deep interpreted managed 90 inside a coroutine: code that worked ran
+# out of stack on being MOVED inside a Coroutine, which is the move level 1
+# asks a program to make.  400 is chosen because it clears every processor's
+# main stack and cleared no processor's coroutine before the fix.
+D=$WORK/h4; mkdir -p "$D"
+cat > "$D/depth.a24" <<'EOF'
+procedure Down (N : Integer);
+begin
+    if N > 0 then Down (N - 1);
+end
+
+procedure Body ();
+begin
+    Down (400);
+    WriteLn ('coroutine reached 400');
+    Yield ();
+end
+
+Down (400);
+WriteLn ('main reached 400');
+
+var C := Coroutine (Body);
+C.Resume ();
+EOF
+_h4_algc=$("$ALGC"  "$D/depth.a24" 2>&1 || true)
+_h4_vm=$("$ALGVM"   "$D/depth.a24" 2>&1 || true)
+_h4_cc=$(compiled "$D" "$D/depth.a24" 2>&1 || true)
+
+if printf '%s' "$_h4_algc" | grep -q 'coroutine reached 400' \
+   && printf '%s' "$_h4_vm" | grep -q 'coroutine reached 400' \
+   && printf '%s' "$_h4_cc" | grep -q 'coroutine reached 400'; then
+    report H-4 "a coroutine's stack is an eighth of the main execution's" fixed ''
+else
+    report H-4 "a coroutine's stack is an eighth of the main execution's" open \
+        "400 frames inside a coroutine: interpreted '$(printf '%s' "$_h4_algc" | tr '\n' '/')', machine '$(printf '%s' "$_h4_vm" | tr '\n' '/')', compiled '$(printf '%s' "$_h4_cc" | tr '\n' '/')'"
+fi
+
+# The second half is the OUTPUT, which is the part a reader loses most by.
+# stdout is fully buffered the moment it is redirected -- as it is here, and in
+# every harness -- so a program that recursed away printed nothing a pipe could
+# see, not even lines completed long before.  At a terminal it looks fine,
+# which is why this hid.  Both halves are asserted: the line survives, and the
+# sentence is the one the machine has always given, so all three agree.
+cat > "$D/away.a24" <<'EOF'
+procedure Down (N : Integer);
+begin
+    Down (N + 1);
+end
+
+WriteLn ('printed before the overflow');
+Down (0);
+EOF
+_h4o_algc=$("$ALGC" "$D/away.a24" 2>&1 || true)
+_h4o_vm=$("$ALGVM"  "$D/away.a24" 2>&1 || true)
+_h4o_cc=$(compiled "$D" "$D/away.a24" 2>&1 || true)
+
+_h4_kept=yes
+for _one in "$_h4o_algc" "$_h4o_vm" "$_h4o_cc"; do
+    printf '%s' "$_one" | grep -q 'printed before the overflow' || _h4_kept=no
+    printf '%s' "$_one" | grep -q 'The call stack overflowed\.' || _h4_kept=no
+done
+
+if [ "$_h4_kept" = yes ]; then
+    report H-4b "a stack overflow takes the program's own output with it" fixed ''
+else
+    report H-4b "a stack overflow takes the program's own output with it" open \
+        "interpreted '$(printf '%s' "$_h4o_algc" | tr '\n' '/')', machine '$(printf '%s' "$_h4o_vm" | tr '\n' '/')', compiled '$(printf '%s' "$_h4o_cc" | tr '\n' '/')'"
+fi
+echo
+
+
+echo "16. L-10 -- an arm, and a class in a body, in a frame that boxes"
+# ⚠️ NO CONFORMANCE CASE CAN HOLD THE SECOND HALF, which is why both are here
+# rather than in the corpus.  The C back end emits an `alg_error` stub for a
+# class declared in a body (DEF-41), so a case covering one would be a compiler
+# GAP -- which conform.sh counts as a failure, rightly.  The two processors
+# that implement it are compared to each other instead.
+#
+# The first half is `Unwind` restoring the chunk, the frame, the base and the
+# stack depth into a handler and NOT the captured cells, so an arm read the
+# RAISING frame's -- the empty list, wherever that frame captured nothing --
+# and OP_GET_CELL answered `Index N out of range 0..-1`.  Four things at once:
+# a nested subprogram that captures, a `try` inside it, a raise from a DEEPER
+# frame, and an arm that reads a capture.  conformance/0263 is the case, and
+# this entry keeps the LIBRARY's shape, which is a cleanup rather than an arm.
+D=$WORK/l10; mkdir -p "$D"
+cat > "$D/arm.a24" <<'EOF'
+procedure Deep ();
+begin
+    raise 'boom';
+end
+
+procedure Outer ();
+begin
+    var Held  := 'captured';
+    var Steps := '';
+
+    procedure Body ();
+    begin
+        try
+            try
+                Deep ();
+            finally
+                Steps := Steps + 'cleanup read ' + Held;
+            end
+        except
+            on e : String do WriteLn (Steps);
+        end
+    end
+
+    Body ();
+end
+
+Outer ();
+EOF
+_l10_algc=$("$ALGC"  "$D/arm.a24" 2>&1 || true)
+_l10_vm=$("$ALGVM"   "$D/arm.a24" 2>&1 || true)
+
+if [ "$_l10_algc" = "$_l10_vm" ] \
+   && printf '%s' "$_l10_vm" | grep -q 'cleanup read captured'; then
+    report L-10 "a cleanup reads the RAISING frame's captures on the machine" fixed ''
+else
+    report L-10 "a cleanup reads the RAISING frame's captures on the machine" open \
+        "interpreted '$(printf '%s' "$_l10_algc" | tr '\n' '/')', machine '$(printf '%s' "$_l10_vm" | tr '\n' '/')'"
+fi
+
+# The second half: a class declared in a body is one of the frame's locals, so
+# a frame that boxes must box it -- the machine did not, and every read of the
+# name went through a box that was never made, answering
+# `Undefined property 'Held'` at a program with no such name.  Compiled is
+# excluded here and only here, by DEF-41.
+cat > "$D/class.a24" <<'EOF'
+procedure Outer ();
+begin
+    var Held := 'captured';
+
+    procedure Nested ();
+    begin
+        WriteLn ('nested sees: ' + Held);
+    end
+
+    class Thing;
+    var N : Any;
+    begin
+        constructor Init (N : Any);
+        begin
+            this.N := N;
+        end
+    end
+
+    Nested ();
+
+    var T := Thing (5);
+
+    WriteLn ('field: ' + Str (T.N));
+end
+
+Outer ();
+EOF
+_l10c_algc=$("$ALGC"  "$D/class.a24" 2>&1 || true)
+_l10c_vm=$("$ALGVM"   "$D/class.a24" 2>&1 || true)
+
+if [ "$_l10c_algc" = "$_l10c_vm" ] \
+   && printf '%s' "$_l10c_vm" | grep -q 'field: 5'; then
+    report L-10b "a class in a boxing frame is not boxed on the machine" fixed ''
+else
+    report L-10b "a class in a boxing frame is not boxed on the machine" open \
+        "interpreted '$(printf '%s' "$_l10c_algc" | tr '\n' '/')', machine '$(printf '%s' "$_l10c_vm" | tr '\n' '/')'"
+fi
+echo
+
+
 echo "----------------------------------------------------------------"
 printf '%s reproducing, %s fixed, of %s checked\n' "$OPEN" "$FIXED" "$((OPEN + FIXED))"
 echo
