@@ -14,6 +14,129 @@ go stale.
 
 ---
 
+## v0.7.1 — a caught name belongs to its arm
+
+Nothing in the language changed and one thing it had never said now has an
+answer: **an `except` arm's variable is scoped to that arm**, in every
+processor. The tree walker bound it in the *enclosing* scope — assigning over a
+variable of that name, or creating one where there was none, and leaving it
+behind once the arm was over. The bytecode machine and the C back end both
+scoped it, so this was the interpreter alone: the processor a program is
+developed on, and the one `./test.sh` uses.
+
+**The damage was a type, not a name.**
+
+```algol24
+var Count := 0;
+
+procedure Hit ();
+begin
+    Count := Count + 1;
+end
+
+try
+    raise 'boom';
+except
+    on Count : String do Hit ();
+end
+WriteLn ('Count = ' + Str (Count));      // was: Count = boom1
+```
+
+An `Integer` accumulator came back holding a String, after which `Count + 1`
+concatenated rather than added. Nothing raised and nothing warned, in a
+language where a written type is not a suggestion [VAR-006]. The bare `except`
+form was worse in its way, binding the raised value to a variable named
+**`Any`** — a type's name, for a form that writes no variable at all.
+
+**[STM-017] had the answer in the rules already**, which is why this needed no
+decision between two defensible readings. Two handlers for one **type** are
+refused and two for one **name** are not [STM-023], so `on e : Alpha` beside
+`on e : Beta` is a legal program — and a name bound in the enclosing scope
+would make that program one name declared three times in one scope, which
+[VAR-007] refuses in every scope. Both rules stand only if each arm scopes its
+own. The rule says so outright now, as [DCL-008] already does of a `for`
+variable one statement along. `conformance/0261` and `0262` are the cases.
+
+Reported by `algol24-library` as L-9, and found the way these things are: a
+probe named its coroutine `E` and caught with `on e`, which [SRC-011] makes one
+name.
+
+**A coroutine gets as much stack as the main execution**, where it used to get
+an eighth of it. A recursive walk that ran 738 frames deep in the tree walker
+managed 90 inside a coroutine — the same code, run in the place [RT-037] exists
+to let it run — and the ratio was simply the megabyte a coroutine reserved
+against the eight the operating system gives the main thread. So a call tree
+that worked ran out of stack on being moved inside a `Coroutine`, which is the
+move level 1 asks a program to make. Each platform now matches its own main
+thread, which is what makes the *property* portable where the figure is not,
+and [RT-037] states the property rather than a number. Measured free: ten
+thousand suspended coroutines hold the same resident memory at either figure,
+an untouched page never being committed. `algol24-library`'s H-4.
+
+**A stack that does run out now says so, instead of taking the program's output
+with it.** An overflow faults on the guard page, and stdout is fully buffered
+the moment it is redirected — so a program that recursed away printed
+**nothing** that a pipe could see, not even lines it had completed long before.
+At a terminal it looked fine, stdout being line-buffered there, so it hid from
+the one place a person watches and showed itself in every harness. The tree
+walker and compiled programs now flush what they wrote, report
+`Uncaught: The call stack overflowed.` and exit 70 — the sentence and the exit
+status the bytecode machine already gave, so a runaway recursion fails the same
+way whichever processor runs it. POSIX only: Windows raises a structured
+exception rather than delivering a signal, and closing that is its own piece of
+work.
+
+⚠️ **A sanitizer's handler is left alone.** A runtime built under
+AddressSanitizer or ThreadSanitizer installs nothing, because those report far
+more than a sentence and `prism` builds this runtime under them.
+
+**And an `except` arm reads the captures of its own frame on the bytecode
+machine**, where it read the raising frame's. A raise unwinds into the frame
+that opened the `try`, which need not be the frame that raised — the machine
+restored the chunk, the frame, the base and the stack depth into the handler
+and not the captured cells, so an arm or a cleanup reading a captured variable
+answered `Index N out of range 0..-1`: the raising frame's cells, which are the
+empty list wherever that frame captured nothing.
+
+It takes four things at once, which is why no case had met it — a nested
+subprogram that captures, a `try` inside it, a raise from a **deeper** frame,
+and an arm that reads a capture. `conformance/0209` has the first two and
+raises in the capturing frame itself. The cells are recorded with the region
+now, as the chunk and the base already were. `conformance/0263` is the case.
+
+⚠️ **It is not about coroutines and has been there far longer than they
+have**, though that is how it was found: `algol24-library`'s L-10, a thread
+whose cleanup released a lock after `Close` unwound it from inside `Sleep`,
+several frames below the body — which is what made the two frames differ. It
+reproduces in twenty-three lines with no coroutine in the program.
+
+**And a class declared in a body is boxed like any other local** on the
+machine, which was the **fourth** site to forget it — after the handler's
+variable, the `for … in` variable and a nested subprogram's own name. The class
+stays where it was made and that slot *is* the local, exactly as a `var`'s
+value does, so in a frame that declares a nested subprogram every read of the
+name goes through a box. A raw class in the slot answered
+`Undefined property 'Held'`, naming an internal field at a program with no such
+name, and constructing the class was enough to meet it. `algol24-library`'s
+threads unit declares a `Thread` subclass inside a test block that also
+declares nested subprograms, which is that shape exactly.
+
+⚠️ **The C back end emits a STUB for the same declaration, and that is now
+`DEF-41`.** A class declared in a body — boxing or not — compiles to
+`alg_error("Undefined variable 'Thing'.")` at the construction, so a program
+both other processors run aborts at run time naming a name it declared. It is
+not refused by name, which is what makes it a defect rather than a documented
+limit, and it is **why no conformance case carries either fix**: by this
+project's own question the interpreter is right, so the case belongs in
+`conformance/` and the back end failing it is a compiler gap rather than a
+report. `defects.sh` holds the machine's two halves against the interpreter
+until the emission exists.
+
+**The library pairing moves to `algol24-library 0.4.0`**, which is the release
+carrying `threads.a24` — the scheduler over v0.7.0's primitives, and level 2 of
+`PROPOSAL-THREADS.md`. Its surface is the proposal's section 3 and it took
+nothing from the core that is not already here.
+
 ## v0.7.0 — an execution of its own
 
 The language gains **coroutines** — `Coroutine`, `Yield`, `Close` — and a

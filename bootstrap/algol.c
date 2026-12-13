@@ -3,7 +3,7 @@
 /* The header this body was written against.  See ALG_RUNTIME_VERSION there for
    why a mismatched pair is worth one line of diagnostic rather than twenty of
    symptom. */
-_Static_assert (ALG_RUNTIME_VERSION == 700,
+_Static_assert (ALG_RUNTIME_VERSION == 701,
                 "algol.c and algol.h are from different releases");
 
 #include <float.h>
@@ -28,6 +28,17 @@ _Static_assert (ALG_RUNTIME_VERSION == 700,
    with VirtualAlloc out of windows.h, which is already included below. */
 #if !defined(_WIN32)
 #include <sys/mman.h>
+#endif
+
+/* Reporting a stack overflow instead of dying on the guard page without a
+   word.  `signal.h` is ISO C and comes in everywhere, for `sig_atomic_t`;
+   `sigaction`, `sigaltstack` and the resource limit are POSIX, and so is the
+   whole handler -- Windows delivers a stack overflow as a structured exception
+   rather than as a signal, so one installed here would never run there. */
+#include <signal.h>
+
+#if !defined(_WIN32)
+#include <sys/resource.h>
 #endif
 
 #if defined(__APPLE__)
@@ -856,8 +867,46 @@ typedef struct {
  * hundred-thousand-frame recursion inside a coroutine dies at the guard rather
  * than writing into whatever the mapping sits above; on arm64 that arrives as
  * SIGBUS rather than SIGSEGV. Without it an overflow is silent corruption of
- * another execution's state, which is the worst failure in this file. */
+ * another execution's state, which is the worst failure in this file.
+ *
+ * ⚠️ IT MATCHES THE PROCESS STACK ON POSIX, so moving a recursion inside a
+ * coroutine does not change how deep it may go.  At a megabyte it did: a
+ * recursive walk measured 738 frames on the main stack and 90 inside a
+ * coroutine, interpreted, and the 8x was this figure against the 8 MB the
+ * operating system gives the main thread.  Reported by `algol24-library` as
+ * H-4, whose own sweep is the proof that the two are independent -- the
+ * coroutine figure does not move when `ulimit -s` is cut to an eighth, while
+ * the main figure is linear in it and meets 90 exactly at a megabyte.  So the
+ * tree walker spends about 11 KB of C stack per guest frame wherever it runs,
+ * and a coroutine was not a worse place to recurse but a smaller one.  Eight
+ * megabytes is the default `ulimit -s` on macOS and on Linux alike, which is
+ * what makes one constant serve both.
+ *
+ * ⚠️ SO THE RULE IS "WHAT THE MAIN THREAD GETS" AND THE NUMBERS DIFFER BECAUSE
+ * THE PLATFORMS DO.  macOS and Linux both default `ulimit -s` to 8 MB; a PE
+ * image reserves 1 MB for its main thread unless the link says otherwise.
+ * Matching each platform's own figure is what makes the PROPERTY portable
+ * while the constant is not -- a recursion moved inside a coroutine keeps its
+ * depth on all three platforms, which is the thing a program can rely on.
+ *
+ * ⚠️ AND MATCHING IT ALSO COSTS WINDOWS NOTHING IT WAS NOT ALREADY PAYING.
+ * `coroutine_region_make` commits its whole region there rather than reserving
+ * it -- its own comment is why -- so this figure per coroutine bounds how many
+ * a Windows program may have, where on POSIX nothing does.  Eight megabytes
+ * there would cut that bound eightfold; a megabyte on POSIX would cost depth
+ * for a reservation that is free.  Measured free at scale: ten thousand
+ * suspended coroutines read 440 MB resident at either figure, interleaved,
+ * because an untouched page is never committed.
+ *
+ * The asymmetry no corpus case can see, and that is deliberate: how deep a
+ * program may recurse is not a conformance question and nothing in the
+ * language promises a figure -- only that an execution of its own gets as much
+ * as the main one [RT-037]. */
+#if defined(_WIN32)
 #define ALG_STACK_ROOM (1024 * 1024)
+#else
+#define ALG_STACK_ROOM (8 * 1024 * 1024)
+#endif
 
 typedef enum {
     CO_FRESH,       /* made, and its body has not been entered */
@@ -4042,10 +4091,20 @@ static void libm_anchor(void) {
 }
 #endif
 
+/* Installing the stack-overflow handler, defined with the coroutine stacks it
+   has to recognise the guard page of. */
+static void fault_install(void);
+
 void alg_set_arguments(int argc, char **argv) {
 #ifdef ALG_FFI
     libm_anchor();
 #endif
+
+    /* ⚠️ FIRST, AND BEFORE ANY GUEST CODE RUNS, because it records where this
+       frame sits as the main execution's stack base -- every generated `main`
+       calls this before anything else, which is what makes that address the
+       right one to measure from. */
+    fault_install();
 
 #if defined(_WIN32)
     argv = wide_arguments(argc, argv);
@@ -7686,6 +7745,167 @@ Value alg_yielded(void)      { return gave_way(alg_nil()); }
 Value alg_coroutine_current(Value v) { return as_coroutine(v, "Current")->current; }
 bool  alg_coroutine_done(Value v)    { return as_coroutine(v, "Done")->state == CO_DONE; }
 
+/* Saying that a stack overflowed, rather than dying on the guard page without
+ * a word and taking the program's own output with it.
+ *
+ * ⚠️ THE OUTPUT IS THE POINT, and `report_uncaught` above already carries this
+ * lesson for the other way out: stdout is fully buffered the moment it is
+ * redirected, so a program that dies on a signal has never printed anything
+ * that a pipe can see.  A four-hundred-frame recursion inside a coroutine
+ * printed NOTHING -- not even a `WriteLn` that had completed before the
+ * coroutine was made -- which is how `algol24-library` reported it, and it is
+ * worse than a missing diagnostic: it makes every signal death look like a
+ * program that never started.  At a terminal nothing looks wrong, stdout being
+ * line-buffered there, so this hides from exactly the place a person watches
+ * and shows itself in every harness.
+ *
+ * ⚠️ AND THE DIAGNOSTIC MAKES THE THREE PROCESSORS AGREE, which is the better
+ * half.  The machine reports `The call stack overflowed.` at FRAME_ROOM and
+ * exits 70; `FRAME_ROOM`'s own note says the other two SEGFAULT at their limit
+ * with no diagnostic and calls the diagnostic the machine's advantage.  They
+ * say the same sentence now and exit the same way, so a program that recurses
+ * away fails identically whichever processor runs it.
+ *
+ * It is POSIX only.  Windows raises EXCEPTION_STACK_OVERFLOW as a structured
+ * exception rather than delivering a signal, so a handler installed here would
+ * never run; closing that wants a vectored exception handler and is its own
+ * piece of work, the same answer `coroutine_region_make` gives there. */
+/* Whether the runtime is inside its own stdio call right now.
+ *
+ * ⚠️ WITHOUT IT THE FLUSH COULD HANG, WHICH IS WORSE THAN THE SILENCE IT
+ * FIXES.  `fflush` is not async-signal-safe: the deepest frame of a runaway
+ * recursion is quite often the `WriteLn` that finally tips the stack over, and
+ * flushing a stream whose lock the faulting code already holds deadlocks
+ * inside the handler.  A hang reads as a harness that never finishes, which is
+ * why `collector.sh` bounds every run.  So the flush is attempted only where
+ * the fault cannot have come from inside stdio, and skipped otherwise -- the
+ * diagnostic is still written, by `write` alone, which is safe. */
+static volatile sig_atomic_t fault_in_stdio = 0;
+
+#if !defined(_WIN32)
+
+/* Roughly where the main execution's stack starts, and how far it may grow:
+   the address of a local in `alg_set_arguments` and RLIMIT_STACK as it stood
+   then. Approximate on purpose -- it is asked only whether a faulting address
+   lies in that neighbourhood, never for an exact bound. */
+static char  *fault_stack_base  = NULL;
+static size_t fault_stack_bytes = 0;
+
+/* The handler's own stack, because the overflowed one cannot carry it.  This
+   is the whole reason for SA_ONSTACK: without an alternate stack a stack
+   overflow re-faults the instant the handler is entered, and the process dies
+   exactly as it did before. */
+static char fault_stack[64 * 1024];
+
+/* Writing without stdio, which is the only way to write from here. */
+static void fault_say(const char *text) {
+    size_t length = 0;
+
+    while (text[length] != '\0') length++;
+
+    /* Nothing useful to do if it fails: the process is already leaving. */
+    ssize_t written = write(2, text, length);
+
+    (void)written;
+}
+
+static bool fault_within(const void *addr, const char *low, size_t bytes) {
+    const char *at = (const char *)addr;
+
+    return at >= low && at < low + bytes;
+}
+
+static void fault_report(int sig, siginfo_t *info, void *context) {
+    (void)sig;
+    (void)context;
+
+    const void *at         = (info == NULL) ? NULL : info->si_addr;
+    bool        overflowed = false;
+
+#ifdef ALG_COROUTINES
+    /* A coroutine's guard page, which this file placed and therefore knows
+       exactly: the page below `stack_low`. */
+    if (running != NULL && running->region != NULL)
+        overflowed = fault_within(at, (const char *)running->region,
+                                  (size_t)((char *)running->stack_low
+                                           - (char *)running->region));
+#endif
+
+    /* The main execution's, where the bound is the resource limit rather than
+       a mapping of ours.  A megabyte of slack below it, since the limit is
+       rounded to pages and a frame may stride past the first missing one. */
+    if (!overflowed && fault_stack_base != NULL)
+        overflowed = fault_within(at,
+                                  fault_stack_base - fault_stack_bytes
+                                      - (1024 * 1024),
+                                  fault_stack_bytes + (1024 * 1024));
+
+    if (!fault_in_stdio) fflush(stdout);
+
+    if (overflowed) fault_say("Uncaught: The call stack overflowed.\n");
+    else            fault_say("Uncaught: The program faulted.\n");
+
+    /* `_exit` rather than `exit`: the handler may not run an atexit chain, and
+       `alg_shutdown` closing files is the one thing on it. 70 is what an
+       uncaught raise answers, and what the machine answers for this. */
+    _exit(70);
+}
+
+static void fault_install(void) {
+    char here = 0;
+
+    fault_stack_base = &here;
+
+    struct rlimit room;
+
+    if (getrlimit(RLIMIT_STACK, &room) == 0 && room.rlim_cur != RLIM_INFINITY)
+        fault_stack_bytes = (size_t)room.rlim_cur;
+    else
+        fault_stack_bytes = 8 * 1024 * 1024;
+
+    /* ⚠️ A SANITIZER'S HANDLER IS BETTER THAN THIS ONE AND MUST NOT BE
+       REPLACED.  `prism` builds this runtime under UndefinedBehaviorSanitizer
+       and AddressSanitizer, which install their own and report far more than a
+       sentence; installing over them would turn a diagnosed fault into
+       `The program faulted.` and hide the report that found [EXP-023]'s
+       `memcpy(NULL, p, 0)`. */
+#if defined(__SANITIZE_ADDRESS__)
+    return;
+#elif defined(__has_feature)
+#  if __has_feature(address_sanitizer) || __has_feature(thread_sanitizer)
+    return;
+#  endif
+#endif
+
+    stack_t alternate;
+
+    alternate.ss_sp    = fault_stack;
+    alternate.ss_size  = sizeof fault_stack;
+    alternate.ss_flags = 0;
+
+    if (sigaltstack(&alternate, NULL) != 0) return;
+
+    struct sigaction action;
+
+    memset(&action, 0, sizeof action);
+
+    action.sa_sigaction = fault_report;
+    action.sa_flags     = SA_ONSTACK | SA_SIGINFO;
+
+    sigemptyset(&action.sa_mask);
+
+    /* Both, because which one a guard page answers with is the platform's
+       choice: arm64 reports SIGBUS where x86-64 reports SIGSEGV. */
+    sigaction(SIGSEGV, &action, NULL);
+    sigaction(SIGBUS,  &action, NULL);
+}
+
+#else
+
+static void fault_install(void) { }
+
+#endif
+
 /* A coroutine's members, reached the same way a Buffer's or a TextFile's are.
  *
  * ⚠️ ONE DISPATCH SERVES THE TREE WALKER AND COMPILED CODE BOTH, which is why
@@ -8762,14 +8982,21 @@ void alg_write(Value v) {
     int32_t     length;
     const char *text = as_text_len(v, &length);
 
+    /* Rendered BEFORE the flag goes up: `as_text` may run a guest `ToString`
+       [CLS-009], which can print and recurse, and that is ordinary output
+       rather than time spent inside stdio. */
+    fault_in_stdio = 1;
     fwrite(text, 1, (size_t)length, stdout);
+    fault_in_stdio = 0;
 }
 
 void alg_writeln(Value v) {
     alg_write(v);
     if (in_tests) return;
 
+    fault_in_stdio = 1;
     fputc('\n', stdout);
+    fault_in_stdio = 0;
 }
 
 void alg_stderr_line(Value v) {

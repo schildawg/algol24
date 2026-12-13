@@ -8125,10 +8125,107 @@ caught: Division by zero.
 
 **[STM-017]**  A handler is written `on e : T do S` and matches on the runtime
 type name of the raised value. A handler for a base class catches a derived
-value.
+value. **The name belongs to its arm**: it is a fresh variable of that arm's
+own, it shadows anything of that name outside, and it is not visible once the
+arm has run — exactly as a variable declared in a `for` header belongs to the
+loop [DCL-008].
+
+**This follows from [STM-023] rather than being a choice.** Two handlers for
+one **type** are refused and two for one **name** are not, so `on e : Alpha`
+beside `on e : Beta` on one `try` is a legal program. A name bound in the
+enclosing scope instead would make that program one name declared three times
+in one scope, which [VAR-007] refuses in every scope. Both rules stand only if
+each arm scopes its own, so the question the rule used to leave open had an
+answer in the rules already.
+
+The bare `except` form binds nothing, having written no variable.
+
+⚠️ **The tree walker bound it in the ENCLOSING scope until v0.7.1**, where the
+bytecode machine and the C back end both scoped it — so the one processor a
+program is developed on was the one that leaked. The arm **assigned** rather
+than declared, which is how it slipped past [VAR-007] at all: a variable of
+that name was overwritten and one that did not exist was created, with the
+value and its **type** both replaced. An `Integer` accumulator came back
+holding `boom1` — `0` replaced by a String, after which `Count + 1`
+concatenated — in a language where a written type is not a suggestion
+[VAR-006]. Reported by `algol24-library` as L-9, found by naming a coroutine
+`E` and catching with `on e`, which [SRC-011] makes one name.
 
     unit         Parse Try With A Typed Handler
     conformance  0058-exceptions.a24
+
+##### conformance/0261-a-handler-variable-belongs-to-its-arm.a24
+
+```algol24
+// [STM-017]: the raised value binds in a scope of the ARM's own, so a variable
+// of that name outside it is neither written nor created.  The arm's own read
+// still answers, which is what makes the scope a scope rather than an omission.
+class Alpha; begin end
+class Beta;  begin end
+
+var E     : String  := 'untouched';
+var Count : Integer := 0;
+
+procedure Hit ();
+begin
+    Count := Count + 1;
+end
+
+try
+    raise 'boom';
+except
+    on E : String do WriteLn ('arm reads:   ' + E);
+end
+WriteLn ('E after:     ' + E);
+
+// The shape that did damage: an Integer accumulator whose name an arm took.
+try
+    raise 'boom';
+except
+    on Count : String do Hit ();
+end
+WriteLn ('Count after: ' + Str (Count));
+
+// Three arms, one NAME.  [STM-023] refuses two handlers for one TYPE and says
+// nothing about the name, so this is a legal program -- and an enclosing-scope
+// binding would make it one name declared three times in one scope.
+try
+    raise Beta ();
+except
+    on e : Alpha  do WriteLn ('alpha');
+    on e : Beta   do WriteLn ('beta');
+    on e : String do WriteLn ('string');
+end
+```
+
+```console
+$ algc conformance/0261-a-handler-variable-belongs-to-its-arm.a24
+arm reads:   boom
+E after:     untouched
+Count after: 1
+beta
+```
+
+##### conformance/0262-a-handler-variable-is-gone-after-its-arm.a24
+
+```algol24
+// [STM-017]: and the name is gone once the arm is over, which is the other
+// half of belonging to it -- [DCL-008] says the same of a `for` variable.
+try
+    raise 'boom';
+except
+    on Leaked : String do WriteLn ('arm: ' + Leaked);
+end
+
+WriteLn (Leaked);
+```
+
+```console
+$ algc conformance/0262-a-handler-variable-is-gone-after-its-arm.a24
+arm: boom
+Uncaught: Undefined variable 'Leaked'.
+exit: 70
+```
 
 **[STM-018]**  The **most derived** matching handler runs, however the
 handlers are ordered. Writing the base first does not shadow the derived one.
@@ -9182,6 +9279,83 @@ caught Expected 1 arguments but got 2.
 N is 7
 tag/reason
 Tag is tag
+```
+
+**And an arm reads the captures of its OWN frame, however far below it the
+raise came from.** A raise unwinds into the frame that opened the `try`, which
+need not be the frame that raised — so everything the arm needs in order to run
+has to be restored from the region rather than left as the raising frame had
+it. That is one step past the case above, and it takes four things at once: a
+nested subprogram that captures, a `try` inside it, a raise from a **deeper**
+frame, and an arm or a cleanup that reads a capture. `0209` has the first two
+and raises in the capturing frame itself, which is why it passed throughout.
+
+⚠️ **The bytecode machine answered `Index N out of range 0..-1.` until
+v0.7.1** — it restored the chunk, the frame, the base and the stack depth into
+the handler and not the captured cells, so an arm read the **raising** frame's
+cells, which were the empty list wherever that frame captured nothing.
+`algol24-library`'s L-10, met by a thread whose cleanup released a lock after
+`Close` unwound it from inside `Sleep` — several frames below the body, which
+is what made the two frames differ. Reachable with no coroutine in the
+program, and so since long before coroutines existed.
+
+    conformance  0263-an-arm-reads-its-own-frames-captures.a24
+
+##### conformance/0263-an-arm-reads-its-own-frames-captures.a24
+
+```algol24
+// [FUN-009]: a raise unwinds into the frame that opened the `try`, which may
+// not be the frame that raised -- and where the two differ, the arm still
+// reads the captures of its OWN frame.  Four things at once are needed: a
+// nested subprogram that captures, a `try` inside it, a raise from a DEEPER
+// frame, and an arm or a cleanup that reads a capture.  conformance/0209 has
+// the first two and raises in the capturing frame, which is the easy case.
+procedure Deep ();
+begin
+    raise 'from a frame that captured nothing';
+end
+
+procedure Outer ();
+begin
+    var Held  := 'captured';
+    var Steps := '';
+
+    procedure Arm ();
+    begin
+        try
+            Deep ();
+        except
+            on e : String do WriteLn ('arm reads:     ' + Held);
+        end
+    end
+
+    procedure Cleanup ();
+    begin
+        try
+            try
+                Deep ();
+            finally
+                Steps := Steps + 'cleanup read ' + Held + '; ';
+            end
+        except
+            on e : String do WriteLn ('cleanup ran:   ' + Steps);
+        end
+    end
+
+    Arm ();
+    Cleanup ();
+
+    WriteLn ('outer after:   ' + Held + ' / ' + Steps);
+end
+
+Outer ();
+```
+
+```console
+$ algc conformance/0263-an-arm-reads-its-own-frames-captures.a24
+arm reads:     captured
+cleanup ran:   cleanup read captured; 
+outer after:   captured / cleanup read captured; 
 ```
 
 **A `for … in` loop variable is one of that frame's locals too**, and it is
@@ -16723,6 +16897,20 @@ end
 `Resume` on a coroutine that is already running is
 `A coroutine cannot resume itself.`, and `Close` on one is
 `A coroutine cannot close itself.`
+
+**And it is as large as the main execution's**, so a recursion keeps its depth
+when it moves inside a coroutine. That is the portable statement and the only
+one: the language promises **no particular depth** anywhere, a processor being
+free to run out where it runs out, and the figure differs between processors by
+an order of magnitude. What it promises is that moving a call tree into an
+execution of its own is not what makes it run out — which matters because
+[RT-037] is level 1, and putting a body inside a `Coroutine` is the move it
+asks a program to make.
+
+⚠️ **A coroutine's stack was an eighth of the main one until v0.7.1.** A walk
+that ran 738 frames deep in the tree walker managed 90 inside a coroutine, so
+code that worked ran out of stack on being moved — silently, since an overflow
+faults rather than raising. Reported by `algol24-library` as H-4.
 
 **A raise out of the body is carried to the resumer, not jumped.** An uncaught
 raise inside a coroutine arrives at its own floor, is recorded, and is raised

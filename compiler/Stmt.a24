@@ -205,15 +205,27 @@ var
     /// The name the raised value binds to inside the handler.
     Name : String;
 
+    /// That name as it was written, or nil where the program wrote none.
+    ///
+    /// The Resolver declares the name in a scope of the arm's own [STM-017],
+    /// which wants the token rather than the text: a scope is opened and a
+    /// binding declared in it exactly as a `for ... in` variable's is
+    /// [DCL-008]. It is nil for the bare `except` form, which binds no name a
+    /// program could write -- that one carries 'Any' as its Name, so declaring
+    /// it would put a variable called after a type where the program asked for
+    /// nothing at all.
+    NameToken : Token;
+
     /// The statement to run when this handler is selected.
     Body : Stmt;
 
 begin
     /// Makes an except handler.
-    constructor Init (Name : String, Body : Stmt);
+    constructor Init (Name : String, NameToken : Token, Body : Stmt);
     begin
-        this.Name := Name;
-        this.Body := Body;
+        this.Name      := Name;
+        this.NameToken := NameToken;
+        this.Body      := Body;
     end
 end
 

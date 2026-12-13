@@ -20,7 +20,7 @@ Value k_ifstmt;
 static const char *t_ifstmt_init_3_expr_stmt_stmt[] = { "Condition : Expr", "ThenBranch : Stmt", "ElseBranch : Stmt" };
 static const char *t_ifstmt_accept_1[] = { "Visitor : Any" };
 Value k_excepthandler;
-static const char *t_excepthandler_init_2_string_stmt[] = { "Name : String", "Body : Stmt" };
+static const char *t_excepthandler_init_3_string_token_stmt[] = { "Name : String", "NameToken : Token", "Body : Stmt" };
 Value k_objectstmt;
 static const char *t_objectstmt_init_4_token_variableexpr_list_list[] = { "Name : Token", "Superclass : VariableExpr", "Methods : List", "Fields : List" };
 static const char *t_objectstmt_accept_1[] = { "Visitor : Any" };
@@ -330,12 +330,13 @@ static Value i_excepthandler(Value v_this, Value *args, int32_t count) {
     int32_t rt_base = alg_root_top;
     alg_root(&v_this, 1);
     alg_set_property(v_this, "Name", alg_nil());
+    alg_set_property(v_this, "NameToken", alg_nil());
     alg_set_property(v_this, "Body", alg_nil());
     alg_root_top = rt_base;
     return alg_nil();
 }
 
-static Value m_excepthandler_init_2_string_stmt(Value v_this, Value *args, int32_t count) {
+static Value m_excepthandler_init_3_string_token_stmt(Value v_this, Value *args, int32_t count) {
     (void)v_this; (void)args; (void)count;
     int32_t rt_base = alg_root_top;
     alg_root(&v_this, 1);
@@ -343,11 +344,16 @@ static Value m_excepthandler_init_2_string_stmt(Value v_this, Value *args, int32
     Value v_name = alg_widen(args[0], "String");
     (void)v_name;
     alg_root(&v_name, 1);
-    Value v_body = alg_widen(args[1], "Stmt");
+    Value v_nametoken = alg_widen(args[1], "Token");
+    (void)v_nametoken;
+    alg_root(&v_nametoken, 1);
+    Value v_body = alg_widen(args[2], "Stmt");
     (void)v_body;
     alg_root(&v_body, 1);
     int32_t rh_55 = alg_hold_top;
     (void)(alg_hold(alg_set_property(v_this, "Name", v_name)));
+    alg_hold_top = rh_55;
+    (void)(alg_hold(alg_set_property(v_this, "NameToken", v_nametoken)));
     alg_hold_top = rh_55;
     (void)(alg_hold(alg_set_property(v_this, "Body", v_body)));
     alg_hold_top = rh_55;
@@ -1264,9 +1270,10 @@ void init_Stmt(void) {
     alg_class_method(k_ifstmt, "Init", m_ifstmt_init_3_expr_stmt_stmt, 3, t_ifstmt_init_3_expr_stmt_stmt);
     alg_class_method(k_ifstmt, "Accept", m_ifstmt_accept_1, 1, t_ifstmt_accept_1);
     alg_class_field(k_excepthandler, "Name", "String");
+    alg_class_field(k_excepthandler, "NameToken", "Token");
     alg_class_field(k_excepthandler, "Body", "Stmt");
     alg_class_initializer(k_excepthandler, i_excepthandler);
-    alg_class_method(k_excepthandler, "Init", m_excepthandler_init_2_string_stmt, 2, t_excepthandler_init_2_string_stmt);
+    alg_class_method(k_excepthandler, "Init", m_excepthandler_init_3_string_token_stmt, 3, t_excepthandler_init_3_string_token_stmt);
     alg_class_super(k_objectstmt, k_stmt);
     alg_class_field(k_objectstmt, "Name", "Token");
     alg_class_field(k_objectstmt, "Superclass", "VariableExpr");

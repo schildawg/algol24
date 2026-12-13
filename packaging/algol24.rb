@@ -43,14 +43,14 @@ class Algol24 < Formula
   end
 
   # ⚠️ PINNED to the same release algol24-vm.rb pins, and to a VERSION rather
-  # than a branch: the bundle is a pairing of two releases, and `algol24 0.5.7`
-  # carrying `algol24-library 0.3.1` says which.  The library's number is its
-  # own and does not track this one -- it is a separate repository with its own
-  # release events and its own defect record, where algc and algvm are two
-  # binaries from one tree and so share a version.
+  # than a branch: the bundle is a pairing of two releases, and the pair of
+  # numbers here says which.  The library's number is its own and does not
+  # track this one -- it is a separate repository with its own release events
+  # and its own defect record, where algc and algvm are two binaries from one
+  # tree and so share a version.
   resource "library" do
-    url "https://github.com/schildawg/algol24-library/archive/refs/tags/v0.3.1.tar.gz"
-    sha256 "1f3c9c523222418ed1cc29e78647d8557f28fa804c0d536b059ae91d835d9727"
+    url "https://github.com/schildawg/algol24-library/archive/refs/tags/v0.4.0.tar.gz"
+    sha256 "bf9c4a5e3b6b52de8f667a406c2edac946c67ce86012855392d9c075d2f7b60f"
   end
 
   def install

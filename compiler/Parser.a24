@@ -1511,7 +1511,7 @@ begin
                 raise Error (TheType, 'Duplicate handler for ''' + Key + '''.');
             end
 
-            Handlers.Put (Key, ExceptHandler (Str (Variable.Lexeme), Statement ()));
+            Handlers.Put (Key, ExceptHandler (Str (Variable.Lexeme), Variable, Statement ()));
         end
 
         Trailing := Peek ();
@@ -1526,7 +1526,9 @@ begin
                 raise Error (Trailing,
                     'A handler for any exception is already given by an untyped ''on''.');
 
-            Handlers.Put ('default', ExceptHandler ('Any', BlockStmt (ExceptStmts)));
+            // Nil for the token: this form writes no variable, so there is no
+            // name to declare and nothing to bind [STM-017].
+            Handlers.Put ('default', ExceptHandler ('Any', Nil, BlockStmt (ExceptStmts)));
         end
 
         // After the handlers, where C and Java put it [STM-017 is one statement

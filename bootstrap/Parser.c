@@ -2419,7 +2419,7 @@ static Value m_parser_raisestatement_0(Value v_this, Value *args, int32_t count)
 
 static Value m_parser_trystatement_0(Value v_this, Value *args, int32_t count) {
     (void)v_this; (void)args; (void)count;
-    Value q_0, q_1, q_2, q_3, q_4, q_5, q_6, q_7, q_8, q_9, q_10, q_11, q_12, q_13;
+    Value q_0, q_1, q_2, q_3, q_4, q_5, q_6, q_7, q_8, q_9, q_10, q_11, q_12, q_13, q_14;
     int32_t rt_base = alg_root_top;
     alg_root(&v_this, 1);
     alg_root(args, count);
@@ -2538,7 +2538,7 @@ static Value m_parser_trystatement_0(Value v_this, Value *args, int32_t count) {
                     }
                 }
                 alg_hold_top = rh_496;
-                (void)(alg_hold((q_6 = alg_hold(v_handlers), q_7 = alg_hold(v_key), alg_invoke(q_6, "Put", (Value[]){q_7, alg_hold((q_5 = alg_hold(alg_str(alg_hold(alg_property(v_variable, "Lexeme")))), alg_new(k_excepthandler, (Value[]){q_5, alg_hold(alg_invoke(v_this, "Statement", NULL, 0))}, 2)))}, 2))));
+                (void)(alg_hold((q_7 = alg_hold(v_handlers), q_8 = alg_hold(v_key), alg_invoke(q_7, "Put", (Value[]){q_8, alg_hold((q_5 = alg_hold(alg_str(alg_hold(alg_property(v_variable, "Lexeme")))), q_6 = alg_hold(v_variable), alg_new(k_excepthandler, (Value[]){q_5, q_6, alg_hold(alg_invoke(v_this, "Statement", NULL, 0))}, 3)))}, 2))));
                 alg_hold_top = rh_496;
             }
         }
@@ -2552,7 +2552,7 @@ static Value m_parser_trystatement_0(Value v_this, Value *args, int32_t count) {
         int32_t rh_498 = alg_hold_top;
         while ((alg_hold_top = rh_498, alg_truthy(alg_hold((or_48 = alg_hold((or_47 = alg_hold(alg_not(alg_hold(alg_invoke(v_this, "Check", (Value[]){e_tokentype_tokenVend}, 1)))), !alg_truthy(or_47) ? or_47 : alg_hold(alg_not(alg_hold(alg_invoke(v_this, "Check", (Value[]){e_tokentype_tokenVfinally}, 1)))))), !alg_truthy(or_48) ? or_48 : alg_hold(alg_not(alg_hold(alg_invoke(v_this, "IsAtEnd", NULL, 0))))))))) {
             alg_safe_point();
-            (void)(alg_hold((q_8 = alg_hold(v_exceptstmts), alg_invoke(q_8, "Add", (Value[]){alg_hold(alg_invoke(v_this, "Statement", NULL, 0))}, 1))));
+            (void)(alg_hold((q_9 = alg_hold(v_exceptstmts), alg_invoke(q_9, "Add", (Value[]){alg_hold(alg_invoke(v_this, "Statement", NULL, 0))}, 1))));
         }
     }
     alg_hold_top = rh_491;
@@ -2563,7 +2563,7 @@ static Value m_parser_trystatement_0(Value v_this, Value *args, int32_t count) {
                 alg_raise(alg_hold(alg_invoke(v_this, "Error", (Value[]){v_trailing, alg_literal("A handler for any exception is already given by an untyped 'on'.")}, 2)));
             }
             alg_hold_top = rh_499;
-            (void)(alg_hold((q_9 = alg_hold(v_handlers), alg_invoke(q_9, "Put", (Value[]){alg_literal("default"), alg_hold(alg_new(k_excepthandler, (Value[]){alg_literal("Any"), alg_hold(alg_new(k_blockstmt, (Value[]){v_exceptstmts}, 1))}, 2))}, 2))));
+            (void)(alg_hold((q_10 = alg_hold(v_handlers), alg_invoke(q_10, "Put", (Value[]){alg_literal("default"), alg_hold(alg_new(k_excepthandler, (Value[]){alg_literal("Any"), alg_nil(), alg_hold(alg_new(k_blockstmt, (Value[]){v_exceptstmts}, 1))}, 3))}, 2))));
             alg_hold_top = rh_499;
         }
     }
@@ -2577,13 +2577,13 @@ static Value m_parser_trystatement_0(Value v_this, Value *args, int32_t count) {
                 int32_t rh_501 = alg_hold_top;
                 while ((alg_hold_top = rh_501, alg_truthy(alg_hold((or_51 = alg_hold(alg_not(alg_hold(alg_invoke(v_this, "Check", (Value[]){e_tokentype_tokenVend}, 1)))), !alg_truthy(or_51) ? or_51 : alg_hold(alg_not(alg_hold(alg_invoke(v_this, "IsAtEnd", NULL, 0))))))))) {
                     alg_safe_point();
-                    (void)(alg_hold((q_10 = alg_hold(v_ending), alg_invoke(q_10, "Add", (Value[]){alg_hold(alg_invoke(v_this, "Statement", NULL, 0))}, 1))));
+                    (void)(alg_hold((q_11 = alg_hold(v_ending), alg_invoke(q_11, "Add", (Value[]){alg_hold(alg_invoke(v_this, "Statement", NULL, 0))}, 1))));
                 }
             }
             alg_hold_top = rh_500;
             (void)(alg_hold(alg_invoke(v_this, "Consume", (Value[]){e_tokentype_tokenVend, alg_literal("Expect 'end' after finally block.")}, 2)));
             alg_hold_top = rh_500;
-            Value ret_128 = alg_hold((q_11 = alg_hold(alg_new(k_blockstmt, (Value[]){v_statements}, 1)), q_12 = alg_hold(v_handlers), alg_new(k_trystmt, (Value[]){q_11, q_12, alg_hold(alg_new(k_blockstmt, (Value[]){v_ending}, 1))}, 3)));
+            Value ret_128 = alg_hold((q_12 = alg_hold(alg_new(k_blockstmt, (Value[]){v_statements}, 1)), q_13 = alg_hold(v_handlers), alg_new(k_trystmt, (Value[]){q_12, q_13, alg_hold(alg_new(k_blockstmt, (Value[]){v_ending}, 1))}, 3)));
             alg_root_top = rt_base;
             return ret_128;
             alg_hold_top = rh_500;
@@ -2592,7 +2592,7 @@ static Value m_parser_trystatement_0(Value v_this, Value *args, int32_t count) {
     alg_hold_top = rh_491;
     (void)(alg_hold(alg_invoke(v_this, "Consume", (Value[]){e_tokentype_tokenVend, alg_literal("Expect 'end' after except block.")}, 2)));
     alg_hold_top = rh_491;
-    Value ret_129 = alg_hold((q_13 = alg_hold(alg_new(k_blockstmt, (Value[]){v_statements}, 1)), alg_new(k_trystmt, (Value[]){q_13, v_handlers}, 2)));
+    Value ret_129 = alg_hold((q_14 = alg_hold(alg_new(k_blockstmt, (Value[]){v_statements}, 1)), alg_new(k_trystmt, (Value[]){q_14, v_handlers}, 2)));
     alg_root_top = rt_base;
     return ret_129;
     alg_hold_top = rh_491;
