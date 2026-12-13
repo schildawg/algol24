@@ -76,6 +76,7 @@ jobs:
             mingw-w64-x86_64-SDL2
             mingw-w64-x86_64-pkgconf
             mingw-w64-x86_64-gdb
+            diffutils
             zip
 
       # STAGE 1 -- the compiler, from the checked-in seed and a C compiler and
@@ -299,6 +300,15 @@ jobs:
           closed: true, done: true
           caught around Resume: from inside the coroutine
           EXPECTED
+
+          # ⚠️ UNDER gdb FIRST, because this arm cannot be run anywhere else
+          # and a bare exit status says only THAT it failed.  The switch has
+          # no unwind information of its own, so a backtrace through it may be
+          # short -- `rip` and `rsp` are then what identify whether control
+          # was inside the switch, inside the trampoline, or past both.
+          echo "--- where it dies, if it does ---"
+          gdb -batch -ex run -ex bt -ex "info registers rip rsp" \
+              --args ./bootstrap/algc switch.a24 2>&1 | tail -30 || true
 
           echo "--- the tree walker ---"
           ./bootstrap/algc switch.a24 > walker.out 2>&1 || echo "exited $?"

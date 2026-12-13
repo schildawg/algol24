@@ -709,7 +709,19 @@ ALG_SYM(alg_stack_switch) ":         \n"
  * ⚠️ AND THE THREAD ENVIRONMENT BLOCK IS SWAPPED ALONGSIDE IT, which is the
  * part that makes this more than a register shuffle.  See
  * `coroutine_bounds_swap`. */
-#  define ALG_SWITCH_FRAME 232
+/* ⚠️ 240 RATHER THAN THE 232 THE SAVES OCCUPY, so that the trampoline is
+ * entered with rsp congruent to 8 modulo 16 -- which is what a `call` leaves
+ * and therefore what the compiler's prologue assumes.  The saves are 224 bytes
+ * and the return address sits above them at offset 224; a frame of 232 would
+ * put that slot at `top - 8` and hand the trampoline `top`, congruent to 0,
+ * and Microsoft x64 spills vector registers with the ALIGNED form.  Eight
+ * bytes of padding at the top of the frame buys the right parity.
+ *
+ * The POSIX arms above hand over 0 and work, measured: an over-aligned local
+ * in the trampoline lands aligned on both.  This one is written to the rule
+ * rather than to that observation, because it is the arm that cannot be run
+ * here. */
+#  define ALG_SWITCH_FRAME 240
 #  define ALG_SWITCH_RETURN_SLOT 28
 void alg_stack_switch(void **from, void *to);
 __asm__(
@@ -7534,9 +7546,11 @@ Value alg_coroutine(Value body) {
     co->blew      = false;
     co->state     = CO_FRESH;
     co->resumer   = NULL;
-    co->region    = NULL;
-    co->sp        = NULL;
-    co->resume_sp = NULL;
+    co->region     = NULL;
+    co->sp         = NULL;
+    co->resume_sp  = NULL;
+    co->stack_high = NULL;
+    co->stack_low  = NULL;
 
     /* A fresh execution owns nothing yet: its roots and holds grow on first
        use exactly as the main execution's did, and its scratch is the block
