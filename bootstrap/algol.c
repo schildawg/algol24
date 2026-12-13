@@ -575,8 +575,17 @@ void alg_hold_grow(void) {
  * assembly nobody has executed.  Windows wants `CreateFiber`/`SwitchToFiber`
  * rather than this, its callee-saved set being much larger and its stack
  * growth the operating system's business; that is its own piece of work.
+ *
+ * ⚠️ `-DALG_NO_COROUTINES` FORCES THE NO-SWITCH PATH, and it exists because
+ * that path shipped UNCOMPILED.  "Refuses at run time rather than failing to
+ * build" is only true if somebody builds it, and every machine this repository
+ * is developed on has a switch -- so `as_coroutine` sat inside this gate while
+ * three members outside it called it, and the first compiler to say so was
+ * MinGW in CI, after a green pull request. The flag makes the other half of
+ * this `#if` buildable in one command on any machine, which is what
+ * `./bootstrap/build.sh` and the compile checks in CLAUDE.md now use.
  */
-#if defined(__aarch64__) || defined(__arm64__)
+#if (defined(__aarch64__) || defined(__arm64__)) && !defined(ALG_NO_COROUTINES)
 #  define ALG_COROUTINES 1
 #  if defined(__APPLE__)
 #    define ALG_SYM(n) "_" #n
@@ -618,7 +627,7 @@ ALG_SYM(alg_stack_switch) ":         \n"
 "   ldp x19, x20, [sp], #160         \n"
 "   ret                              \n");
 
-#elif defined(__x86_64__) && !defined(_WIN32)
+#elif defined(__x86_64__) && !defined(_WIN32) && !defined(ALG_NO_COROUTINES)
 #  define ALG_COROUTINES 1
 #  if defined(__APPLE__)
 #    define ALG_SYM(n) "_" #n
@@ -6974,8 +6983,16 @@ void alg_execution_swap(AlgExecution *with) {
  *
  * ⚠️ A PLAIN GLOBAL IS RIGHT HERE for the reason the switched state is: one
  * execution runs at a time.  It becomes per-carrier when carriers do, which is
- * the same change and the same bill. */
+ * the same change and the same bill.
+ *
+ * ⚠️ AND IT IS THE ONE OF THESE THREE INSIDE THE PLATFORM GATE, because only
+ * the switch reads it: `closing_co` and `close_answered` below are set or read
+ * by code outside, so they stay out.  A build without a switch has nothing on
+ * any stack but the main execution, and leaving this out there is the
+ * difference between a clean build and `-Wunused-variable`. */
+#ifdef ALG_COROUTINES
 static ObjCoroutine *running = NULL;
+#endif
 
 /* WHICH execution a `Close` is now asking to unwind, or NULL.
  *
@@ -7030,6 +7047,29 @@ static Value close_sentinel(void);
 
 static int32_t coroutine_gave(Value value);
 
+/* ⚠️ ABOVE THE PLATFORM GATE, because the three members below it are NOT
+   gated and a build without a switch has to compile.  It is a type check and
+   a diagnostic -- nothing platform-specific -- and having it inside meant
+   `alg_coroutine_close`, `_current` and `_done` called a function that did
+   not exist there: four errors from MinGW, on the one platform this
+   repository cannot build locally. */
+/* The receiver of every coroutine member, checked.
+ *
+ * A program reaches these through `Resume`, `Current`, `Done` and `Close` on a
+ * value it was handed, so a value of some other kind has to be named rather
+ * than reinterpreted -- the same shape `as_buffer` uses, and for the same
+ * reason: a cast here would read a coroutine's fields out of a List.
+ */
+static ObjCoroutine *as_coroutine(Value v, const char *what) {
+    if (!is_obj(v, OBJ_COROUTINE)) {
+        char message[96];
+        snprintf(message, sizeof message, "Only a Coroutine has '%s'.", what);
+        alg_error(message);
+    }
+
+    return (ObjCoroutine *)v.obj;
+}
+
 #ifdef ALG_COROUTINES
 
 /* The coroutine a switch is about to enter for the first time.
@@ -7083,22 +7123,6 @@ static void coroutine_stack_free(ObjCoroutine *co) {
     co->sp     = NULL;
 }
 
-/* The receiver of every coroutine member, checked.
- *
- * A program reaches these through `Resume`, `Current`, `Done` and `Close` on a
- * value it was handed, so a value of some other kind has to be named rather
- * than reinterpreted -- the same shape `as_buffer` uses, and for the same
- * reason: a cast here would read a coroutine's fields out of a List.
- */
-static ObjCoroutine *as_coroutine(Value v, const char *what) {
-    if (!is_obj(v, OBJ_COROUTINE)) {
-        char message[96];
-        snprintf(message, sizeof message, "Only a Coroutine has '%s'.", what);
-        alg_error(message);
-    }
-
-    return (ObjCoroutine *)v.obj;
-}
 
 /* Where a coroutine's body begins, on its own stack.
  *
