@@ -4,12 +4,12 @@
 
 #include "algol.h"
 
-Value f_definesubrange(Value **cells, Value *args, int32_t count);
-Value f_subrangeindex(Value **cells, Value *args, int32_t count);
-Value f_issubrange(Value **cells, Value *args, int32_t count);
-Value f_underlyingtype(Value **cells, Value *args, int32_t count);
-Value f_canonicaltype(Value **cells, Value *args, int32_t count);
-Value f_foldcase(Value **cells, Value *args, int32_t count);
+Value f_definesubrange(Value *cells, Value *args, int32_t count);
+Value f_subrangeindex(Value *cells, Value *args, int32_t count);
+Value f_issubrange(Value *cells, Value *args, int32_t count);
+Value f_underlyingtype(Value *cells, Value *args, int32_t count);
+Value f_canonicaltype(Value *cells, Value *args, int32_t count);
+Value f_foldcase(Value *cells, Value *args, int32_t count);
 extern Value v_subrangeVnames;
 extern bool d_subrangeVnames;
 extern Value v_subrangeVlows;

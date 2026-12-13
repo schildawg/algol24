@@ -3,7 +3,7 @@
 /* The header this body was written against.  See ALG_RUNTIME_VERSION there for
    why a mismatched pair is worth one line of diagnostic rather than twenty of
    symptom. */
-_Static_assert (ALG_RUNTIME_VERSION == 701,
+_Static_assert (ALG_RUNTIME_VERSION == 702,
                 "algol.c and algol.h are from different releases");
 
 #include <float.h>
@@ -4997,18 +4997,19 @@ typedef struct {
 
     const char *name;
     AlgFunction fn;
-    Value     **cells;
+    Value      *cells;
     int32_t     cell_count;
     int32_t     arity;
 
     const char **types;
 } ObjClosure;
 
-Value *alg_cell(Value initial) {
-    Value *cell = arena_alloc(sizeof(Value));
-    *cell = initial;
+Value alg_cell(Value initial) {
+    ObjCell *cell = obj_alloc(sizeof(ObjCell), OBJ_CELL);
 
-    return cell;
+    cell->held = initial;
+
+    return object((Obj *)cell);
 }
 
 /* The interned built-in values, one per name ever read as a value.  Thirty-four
@@ -5045,7 +5046,7 @@ void alg_arity_counts(int32_t got, const char *expected) {
     alg_error(message);
 }
 
-Value alg_closure(const char *name, AlgFunction fn, Value **cells, int32_t cell_count, int32_t arity,
+Value alg_closure(const char *name, AlgFunction fn, Value *cells, int32_t cell_count, int32_t arity,
                   const char **types) {
     ObjClosure *closure = obj_alloc(sizeof(ObjClosure), OBJ_CLOSURE);
 
@@ -5059,8 +5060,18 @@ Value alg_closure(const char *name, AlgFunction fn, Value **cells, int32_t cell_
         closure->cells = NULL;
     }
     else {
-        closure->cells = arena_alloc((size_t)cell_count * sizeof(Value *));
-        memcpy(closure->cells, cells, (size_t)cell_count * sizeof(Value *));
+        /* ⚠️ MALLOC'D AND FREED BY `obj_release`, because the array was the
+           other half of DEF-40: one per closure, from an arena that never
+           frees, held for the life of the process.  It is not a spare-list
+           block: those are banded by capacity and a capture COUNT is whatever
+           the program captured, so `seq_class` would decline most of them and
+           recycle nothing.  A Buffer's bytes are owned exactly this way and
+           for exactly this reason. */
+        closure->cells = malloc((size_t)cell_count * sizeof(Value));
+
+        if (closure->cells == NULL) alg_error("Out of memory making a closure.");
+
+        memcpy(closure->cells, cells, (size_t)cell_count * sizeof(Value));
     }
     return object((Obj *)closure);
 }
@@ -5129,10 +5140,14 @@ static void mark_obj(Obj *obj) {
     }
     case OBJ_CLOSURE: {
         ObjClosure *closure = (ObjClosure *)obj;
+
+        /* Each entry IS the cell now, so marking it reaches the cell object and
+           the OBJ_CELL case below reaches what the cell holds. */
         for (int32_t i = 0; i < closure->cell_count; i++)
-            if (closure->cells[i] != NULL) mark_value(*closure->cells[i]);
+            mark_value(closure->cells[i]);
         break;
     }
+    case OBJ_CELL: mark_value(((ObjCell *)obj)->held); break;
     case OBJ_BOUND:         mark_value(((ObjBound *)obj)->receiver);        break;
     case OBJ_BUILTIN_BOUND: mark_value(((ObjBuiltinBound *)obj)->receiver); break;
     case OBJ_EXTENSION:
@@ -5266,6 +5281,7 @@ static size_t obj_size_of(const Obj *obj) {
     case OBJ_ENUM_TYPE:     return sizeof(ObjEnumType);
     case OBJ_ENUM:          return sizeof(ObjEnum);
     case OBJ_CLOSURE:       return sizeof(ObjClosure);
+    case OBJ_CELL:          return sizeof(ObjCell);
     case OBJ_BOUND:         return sizeof(ObjBound);
     case OBJ_BUILTIN_BOUND: return sizeof(ObjBuiltinBound);
     case OBJ_EXTENSION:     return sizeof(ObjExtension);
@@ -5327,6 +5343,7 @@ static const char *released_kind(const Obj *obj) {
     case OBJ_ENUM_TYPE:     return "an enumeration";
     case OBJ_ENUM:          return "an enumeration member";
     case OBJ_CLOSURE:       return "a closure";
+    case OBJ_CELL:          return "a boxed local";
     case OBJ_BOUND:         return "a bound method";
     case OBJ_BUILTIN_BOUND: return "a bound built-in";
     case OBJ_EXTENSION:     return "a bound extension";
@@ -5382,6 +5399,22 @@ static void obj_release(Obj *obj) {
     case OBJ_ENUM_TYPE: {
         ObjEnumType *type = (ObjEnumType *)obj;
         if (type->members != NULL) seq_recycle(type->members, type->capacity);
+        break;
+    }
+
+    /* ⚠️ A CLOSURE'S CELL ARRAY IS MALLOC'D, for the reason a Buffer's bytes
+       are: a capture COUNT is whatever the program captured, so the spare
+       lists -- banded by capacity -- would decline most of them.  Freeing it
+       here is the other half of DEF-40; the cells it names are ordinary
+       objects and the sweep reaches each on its own. */
+    case OBJ_CLOSURE: {
+        ObjClosure *closure = (ObjClosure *)obj;
+
+        if (closure->cells != NULL) {
+            free(closure->cells);
+            closure->cells      = NULL;
+            closure->cell_count = 0;
+        }
         break;
     }
 
@@ -8374,15 +8407,142 @@ Value alg_char(Value code) {
     return alg_char_value(point);
 }
 
+/* Val's own acceptance test, which is the language's and not `strtod`'s.
+ *
+ * ⚠️ `Val` IS THE SCANNER'S NUMBER PARSER, so whatever this accepts is part of
+ * what a literal means -- but only for the forms the scanner actually sends
+ * here, and that is narrower than it looks.  `Scanner.ScanNumber` reads a radix
+ * literal with `ScanRadix`, reads a plain integer with `ToInteger`, and reaches
+ * `Val` ONLY where a point or an exponent made the literal a Double.  Its
+ * `ScanDigits` also drops `_` as it goes.  So the scanner sends well-formed
+ * decimal text and nothing else, which is what makes tightening this safe.
+ *
+ * ⚠️ AND IT CANNOT BE CHECKED AGAINST A LITERAL, which is the trap [RT-009]
+ * sets: comparing `Val ('0x1F')` with the literal `0x1F` is circular wherever
+ * the two share a path.  The cases compare against written DECIMAL instead.
+ *
+ * ⚠️ A LEADING '-' IS STILL ACCEPTED AND '+' IS NOT, which is asymmetric on
+ * purpose rather than by oversight.  No literal rule spells either sign -- a
+ * negative number is unary minus over a literal -- but [RT-009]'s own table of
+ * what to repair lists `'+7'` and leaves `'-7'` alone, and a program reading
+ * `'-40'` out of a file is the ordinary use of this built-in.  Refusing the
+ * minus would break working programs to buy nothing.
+ *
+ * Answers the cleaned text with `_` removed, or NULL where the text is not a
+ * number.  `kind` comes back 'x', 'b', 'i' or 'd'. */
+/* Its own, rather than <ctype.h>'s: this file includes no ctype.h, and a
+   classifier that answers by locale has no business deciding what a literal
+   is.  Case is ignored because [SRC-011] ignores it everywhere else, so '0xff'
+   and '0xFF' are one number. */
+static bool val_hex_digit(char c) {
+    return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
+}
+
+static char *val_accepted(const char *text, char *kind) {
+    const char *at   = text;
+    char       *out  = malloc(strlen(text) + 1);
+    size_t      used = 0;
+
+    if (out == NULL) return NULL;
+
+    *kind = 'i';
+
+    if (*at == '-') out[used++] = *at++;
+
+    /* A radix literal [LEX-016]: at least one digit, separators between them. */
+    if (at[0] == '0' && (at[1] == 'x' || at[1] == 'X' || at[1] == 'b' || at[1] == 'B')) {
+        bool hex = (at[1] == 'x' || at[1] == 'X');
+
+        *kind = hex ? 'x' : 'b';
+        at += 2;
+
+        size_t digits = 0;
+
+        while (*at != '\0') {
+            bool ok = hex ? val_hex_digit(*at)
+                          : (*at == '0' || *at == '1');
+
+            if (ok) { out[used++] = *at++; digits++; continue; }
+
+            /* A separator is only ever BETWEEN digits [LEX-015]. */
+            if (*at == '_' && digits > 0) {
+                bool next = hex ? val_hex_digit(at[1])
+                                : (at[1] == '0' || at[1] == '1');
+
+                if (next) { at++; continue; }
+            }
+
+            free(out);
+            return NULL;
+        }
+
+        if (digits == 0) { free(out); return NULL; }
+
+        out[used] = '\0';
+        return out;
+    }
+
+    /* A decimal run, which must begin with a digit: '.5' and '+7' are spelled
+       by no rule [LEX-020], and neither is leading space. */
+    size_t whole = 0;
+
+    while (*at != '\0') {
+        if (*at >= '0' && *at <= '9') { out[used++] = *at++; whole++; continue; }
+
+        if (*at == '_' && whole > 0 && at[1] >= '0' && at[1] <= '9') { at++; continue; }
+
+        break;
+    }
+
+    if (whole == 0) { free(out); return NULL; }
+
+    /* A point must have a digit on BOTH sides [LEX-020], so '5.' is refused. */
+    if (*at == '.') {
+        if (!(at[1] >= '0' && at[1] <= '9')) { free(out); return NULL; }
+
+        *kind = 'd';
+        out[used++] = *at++;
+
+        while (*at != '\0') {
+            if (*at >= '0' && *at <= '9') { out[used++] = *at++; continue; }
+
+            if (*at == '_' && at[1] >= '0' && at[1] <= '9') { at++; continue; }
+
+            break;
+        }
+    }
+
+    /* An exponent [LEX-022].  No literal spells one without a point either, and
+       [RT-009] says so outright: '1e5' is a Double because only an integer
+       literal yields an Integer. */
+    if (*at == 'e' || *at == 'E') {
+        size_t power = 0;
+
+        *kind = 'd';
+        out[used++] = *at++;
+
+        if (*at == '+' || *at == '-') out[used++] = *at++;
+
+        while (*at >= '0' && *at <= '9') { out[used++] = *at++; power++; }
+
+        if (power == 0) { free(out); return NULL; }
+    }
+
+    if (*at != '\0') { free(out); return NULL; }
+
+    out[used] = '\0';
+    return out;
+}
+
 Value alg_val(Value v) {
     if (v.type == VAL_NIL) return alg_double(-1.0);
 
     const char *text = as_text(v);
 
-    char  *rest;
-    double parsed = strtod(text, &rest);
+    char  kind  = 'i';
+    char *clean = val_accepted(text, &kind);
 
-    if (rest == text || *rest != '\0') {
+    if (clean == NULL) {
         Builder b = { NULL, 0, 0 };
         builder_append(&b, "Val failed: '");
         builder_append(&b, text);
@@ -8390,25 +8550,46 @@ Value alg_val(Value v) {
 
         alg_error(b.text);
     }
-    Value as_double = alg_double(parsed);
 
-    const char *digits = text;
-    int32_t     sign   = 1;
+    /* A Double goes to `strtod`, which is the whole reason this is not a
+       rewrite: a correctly-rounded decimal-to-binary conversion is a hard
+       numerical problem, and an Algol-24 version of it read 1.0E300 back as
+       1.0000000000000002E300.  What changed is the ACCEPTANCE in front of it. */
+    if (kind == 'd') {
+        double parsed = strtod(clean, NULL);
 
-    if (*digits == '-') {
-        sign = -1;
-        digits++;
+        free(clean);
+        return alg_double(parsed);
     }
 
-    if (*digits == '\0') return as_double;
+    /* An Integer is UNBOUNDED [LEX-018], so it is built by the runtime's own
+       arithmetic rather than by strtoll -- which is also what makes a hex
+       literal past sixty-four bits answer the number rather than a saturation. */
+    const char *digits = clean;
+    int32_t     sign   = 1;
+    int32_t     radix  = 10;
+
+    if (*digits == '-') { sign = -1; digits++; }
+    if (kind == 'x')    { radix = 16; }
+    if (kind == 'b')    { radix = 2;  }
 
     Value result = alg_int(0);
-    for (const char *at = digits; *at != '\0'; at++) {
-        if (*at < '0' || *at > '9') return as_double;
 
-        result = alg_add(alg_multiply(result, alg_int(10)), alg_int(*at - '0'));
+    for (const char *each = digits; *each != '\0'; each++) {
+        int32_t digit;
+
+        if (*each >= '0' && *each <= '9')      digit = *each - '0';
+        else if (*each >= 'a' && *each <= 'f') digit = *each - 'a' + 10;
+        else                                   digit = *each - 'A' + 10;
+
+        result = alg_add(alg_multiply(result, alg_int(radix)), alg_int(digit));
     }
-    return alg_multiply(alg_int(sign), result);
+
+    free(clean);
+
+    if (sign < 0) return alg_multiply(alg_int(-1), result);
+
+    return result;
 }
 
 Value alg_ord(Value v) {

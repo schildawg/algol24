@@ -4,7 +4,7 @@
 #include "ObjFunction.h"
 #include "ObjInstance.h"
 
-Value f_nomatch(Value **cells, Value *args, int32_t count);
+Value f_nomatch(Value *cells, Value *args, int32_t count);
 static Value or_0;
 static Value or_1;
 static Value or_2;
@@ -30,7 +30,7 @@ static const char *t_objclass_fieldsinto_1_map[] = { "Into : Map" };
 static const char *t_objclass_absorbs_1_list[] = { "Arguments : List" };
 static const char *t_objclass_call_2[] = { "TheInterpreter : Any", "Arguments : Any" };
 
-Value f_nomatch(Value **cells, Value *args, int32_t count) {
+Value f_nomatch(Value *cells, Value *args, int32_t count) {
     (void)cells; (void)args; (void)count;
     Value q_0, q_1, q_2;
     alg_arity(count, 4);

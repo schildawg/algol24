@@ -2,11 +2,11 @@
 #include "TestReport.h"
 #include "Console.h"
 
-Value f_testopening(Value **cells, Value *args, int32_t count);
-Value f_testbanner(Value **cells, Value *args, int32_t count);
-Value f_testline(Value **cells, Value *args, int32_t count);
-Value f_testfailure(Value **cells, Value *args, int32_t count);
-Value f_testtotals(Value **cells, Value *args, int32_t count);
+Value f_testopening(Value *cells, Value *args, int32_t count);
+Value f_testbanner(Value *cells, Value *args, int32_t count);
+Value f_testline(Value *cells, Value *args, int32_t count);
+Value f_testfailure(Value *cells, Value *args, int32_t count);
+Value f_testtotals(Value *cells, Value *args, int32_t count);
 Value v_leaderVwidth;
 bool d_leaderVwidth;
 Value fn_testopening;
@@ -20,7 +20,7 @@ static const char *t_f_testfailure[] = { "RootFile : String", "Said : String" };
 Value fn_testtotals;
 static const char *t_f_testtotals[] = { "Passed : Integer", "Failed : Integer" };
 
-Value f_testopening(Value **cells, Value *args, int32_t count) {
+Value f_testopening(Value *cells, Value *args, int32_t count) {
     (void)cells; (void)args; (void)count;
     Value q_0;
     alg_arity(count, 1);
@@ -39,7 +39,7 @@ Value f_testopening(Value **cells, Value *args, int32_t count) {
     return ret_1;
 }
 
-Value f_testbanner(Value **cells, Value *args, int32_t count) {
+Value f_testbanner(Value *cells, Value *args, int32_t count) {
     (void)cells; (void)args; (void)count;
     Value q_0, q_1, q_2;
     alg_arity(count, 1);
@@ -58,7 +58,7 @@ Value f_testbanner(Value **cells, Value *args, int32_t count) {
     return ret_3;
 }
 
-Value f_testline(Value **cells, Value *args, int32_t count) {
+Value f_testline(Value *cells, Value *args, int32_t count) {
     (void)cells; (void)args; (void)count;
     Value q_0, q_1, q_2, q_3, q_4, q_5;
     alg_arity(count, 2);
@@ -120,7 +120,7 @@ Value f_testline(Value **cells, Value *args, int32_t count) {
     return ret_5;
 }
 
-Value f_testfailure(Value **cells, Value *args, int32_t count) {
+Value f_testfailure(Value *cells, Value *args, int32_t count) {
     (void)cells; (void)args; (void)count;
     Value q_0;
     alg_arity(count, 2);
@@ -142,7 +142,7 @@ Value f_testfailure(Value **cells, Value *args, int32_t count) {
     return ret_7;
 }
 
-Value f_testtotals(Value **cells, Value *args, int32_t count) {
+Value f_testtotals(Value *cells, Value *args, int32_t count) {
     (void)cells; (void)args; (void)count;
     Value q_0, q_1, q_2, q_3, q_4;
     alg_arity(count, 2);

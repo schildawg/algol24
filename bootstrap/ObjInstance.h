@@ -4,7 +4,7 @@
 
 #include "algol.h"
 
-Value f_setinstanceshown(Value **cells, Value *args, int32_t count);
+Value f_setinstanceshown(Value *cells, Value *args, int32_t count);
 extern Value v_instanceVshown;
 extern bool d_instanceVshown;
 extern Value fn_setinstanceshown;

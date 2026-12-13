@@ -24,7 +24,7 @@
    three to each other instead, so bumping the release bumps this too or the
    gate goes red -- which is the whole point, since a version in two places
    with nothing comparing them is what Release.a24 was created to end. */
-#define ALG_RUNTIME_VERSION 701
+#define ALG_RUNTIME_VERSION 702
 
 /* glibc hides POSIX behind a feature test, and -std=c11 asks for it to: the
    flag defines __STRICT_ANSI__, which suppresses the _DEFAULT_SOURCE glibc
@@ -95,6 +95,20 @@ typedef enum {
     OBJ_ENUM_TYPE,
     OBJ_ENUM,
     OBJ_CLOSURE,
+
+    /* A boxed local: one Value, shared by the frame that declared it and by
+       every closure made in that frame [FUN-009, FUN-010].
+
+       ⚠️ IT IS AN OBJECT SO THAT THE COLLECTOR CAN SEE IT.  A cell used to be
+       a bare `arena_alloc(sizeof(Value))` with no owning object, so a frame
+       that declares a nested subprogram -- which boxes EVERY local,
+       conservatively -- leaked one block per local per CALL for the life of
+       the process. DEF-40. As an ordinary object it needs no machinery of its
+       own: the shadow stack already roots the frame's locals, so `mark_value`
+       reaches a cell the way it reaches any other value, and `obj_release`
+       hands its body back by size class. That is the bytecode machine's own
+       answer, where a cell is a `VmCell` in its heap. */
+    OBJ_CELL,
 
     OBJ_BOUND,
 
@@ -370,7 +384,13 @@ Value alg_invoke_or_named(Value receiver, const char *name, Value *args, int32_t
    same thing reading a method off an instance answers [FUN-011]. */
 Value alg_property_or(Value receiver, const char *name, Value extension);
 
-typedef Value (*AlgFunction)(Value **cells, Value *args, int32_t count);
+/* ⚠️ `cells` IS AN ARRAY OF CELLS AND WAS AN ARRAY OF POINTERS TO VALUES.  A
+   cell is an object now, so a captured one travels as an ordinary Value and
+   `alg_cell_get` reads it -- which is what made a boxed local collectable
+   (DEF-40).  This signature is the contract `vm/dispatch.c` calls Algol-24
+   handlers through, so `vm/dispatch.sh` regenerates against it; anything else
+   holding a copy of this convention has to move with it. */
+typedef Value (*AlgFunction)(Value *cells, Value *args, int32_t count);
 
 /* A BUILT-IN HELD AS A VALUE [FUN-011].  A built-in's name without parentheses
    is a value like any subprogram's, and reading one answers a callable that
@@ -389,6 +409,43 @@ typedef Value (*AlgFunction)(Value **cells, Value *args, int32_t count);
    a single native per name in the environment every file encloses. */
 Value alg_builtin(const char *name, AlgFunction fn, int32_t arity, const char **types);
 
+/* A boxed local, whose layout is public here for the reason `Obj`'s is: the
+   two accessors below are on the hot path of every boxing frame, and a call
+   per cell read would be paid by code that only wanted an indirection.
+
+   ⚠️ THE FRAME AND ITS CLOSURES SHARE THE OBJECT, which is the whole of what
+   boxing is for [FUN-009, FUN-010]: capture is by reference, a captured
+   variable outlives the call, and each call gets a fresh set.  All three fall
+   out of the cell being a heap object that both the declaring frame's local
+   and the closure's `cells` array name.
+
+   ⚠️ AND A CELL IS NEVER NIL-CHECKED HERE.  A cell is made by the declaration
+   that boxes it, before anything can read it, so a `Value` holding one always
+   holds an OBJ_CELL -- which is why these do not test the tag.  A cell read
+   through the WRONG slot is an emitter bug and shows up as a wrong answer
+   rather than a crash, exactly as reading the wrong local would. */
+typedef struct {
+    Obj   obj;
+    Value held;
+} ObjCell;
+
+static inline Value alg_cell_get(Value cell) {
+    return ((ObjCell *)cell.obj)->held;
+}
+
+static inline void alg_cell_set(Value cell, Value held) {
+    ((ObjCell *)cell.obj)->held = held;
+}
+
+/* The same write as an EXPRESSION, because assignment is one [EXP-017].
+   `(*cell) = v` was both a store and a value; a setter that answers void is
+   only the store, and `X := Y := 1` would stop compiling. */
+static inline Value alg_cell_put(Value cell, Value held) {
+    ((ObjCell *)cell.obj)->held = held;
+
+    return held;
+}
+
 /* An arity of -1 in alg_closure means ANY count, the callee checking for
    itself -- the interpreter's own convention for a variadic built-in.  Only a
    held built-in uses it. */
@@ -403,8 +460,8 @@ Value alg_builtin(const char *name, AlgFunction fn, int32_t arity, const char **
    since what is wrong is the COUNT and nothing about the types. */
 void  alg_arity_counts(int32_t got, const char *expected);
 
-Value  *alg_cell(Value initial);
-Value   alg_closure(const char *name, AlgFunction fn, Value **cells, int32_t cell_count, int32_t arity,
+Value   alg_cell(Value initial);
+Value   alg_closure(const char *name, AlgFunction fn, Value *cells, int32_t cell_count, int32_t arity,
                     const char **types);
 Value   alg_call(Value callee, Value *args, int32_t count);
 

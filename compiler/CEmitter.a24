@@ -1007,7 +1007,7 @@ begin
         if NestedIn = '' and Exported (Str (TheStmt.Name.Lexeme)) then Lead := 'Value ';
 
         Exit Lead + FunctionSymbol (TheStmt)
-           + '(Value **cells, Value *args, int32_t count)';
+           + '(Value *cells, Value *args, int32_t count)';
     end
 
     /// Whether a top-level statement runs during a test run.
@@ -1243,24 +1243,30 @@ begin
             var Mine := Set();
             var MineObjects := Set();
 
-            for var TheStmt in TheUnit.Statements do
-                if TheStmt is ObjectStmt then MineObjects.Add (Str (TheStmt.Name.Lexeme));
+            // Bodies included, which is DEF-41: a class declared inside one had
+            // its handle emitted and its construction refused, because this
+            // survey saw only the top level.
+            var ClassNames  := List();
+            var ObjectNames := List();
+
+            CollectDeclaredTypes (TheUnit.Statements, ClassNames, ObjectNames);
+
+            for var Named in ObjectNames do MineObjects.Add (Str (Named));
 
             ObjectsIn.Put (Str (TheUnit.Name), MineObjects);
 
-            for var TheStmt in TheUnit.Statements do
-                if TheStmt is ClassStmt then
-                begin
-                    var Spelt := Str (TheStmt.Name.Lexeme);
-                    var Key   := FoldCase (Spelt);
+            for var Named in ClassNames do
+            begin
+                var Spelt := Str (Named);
+                var Key   := FoldCase (Spelt);
 
-                    Mine.Add (Spelt);
+                Mine.Add (Spelt);
 
-                    if ClassCounts.Contains (Key) then
-                        ClassCounts.Put (Key, (ClassCounts.Get (Key) as Integer) + 1);
-                    else
-                        ClassCounts.Put (Key, 1);
-                end
+                if ClassCounts.Contains (Key) then
+                    ClassCounts.Put (Key, (ClassCounts.Get (Key) as Integer) + 1);
+                else
+                    ClassCounts.Put (Key, 1);
+            end
 
             ClassesIn.Put (Str (TheUnit.Name), Mine);
         end
@@ -1767,7 +1773,7 @@ begin
     begin
         for var TestSymbol in TestSymbols do
             Declarations.Append ('Value ' + Str (TestSymbol)
-                          + '(Value **cells, Value *args, int32_t count);' + #10);
+                          + '(Value *cells, Value *args, int32_t count);' + #10);
 
         MainBody.Append ('    alg_test_begin(' + Str (Tests.Length) + ', '
                   + QuoteC (SourceFile) + ');' + #10);
@@ -1980,10 +1986,10 @@ begin
         FrameRoots := EnclosingFrameRoots;
 
         Declarations.Append ('Value ' + Symbol
-                     + '(Value **cells, Value *args, int32_t count);' + #10);
+                     + '(Value *cells, Value *args, int32_t count);' + #10);
 
         Functions.Append ('Value ' + Symbol
-                   + '(Value **cells, Value *args, int32_t count) {' + #10);
+                   + '(Value *cells, Value *args, int32_t count) {' + #10);
         Functions.Append ('    (void)cells; (void)args; (void)count;' + #10);
         Functions.Append ('    int32_t ' + Base + ' = alg_root_top;' + #10);
         Functions.Append (OrderDeclaration);
@@ -2110,6 +2116,94 @@ begin
         end
     end
 
+    /// Collects every class and singleton a file declares, bodies included.
+    ///
+    /// The survey that fills ClassesIn and ObjectsIn walked a unit's TOP-LEVEL
+    /// statements only, so a class declared inside a body was in neither table
+    /// -- and the construction then fell past every arm into the
+    /// `alg_error("Undefined variable 'X'.")` stub, for a class whose handle
+    /// this back end had emitted perfectly well two lines away. DEF-41, and the
+    /// sixth site of the Classes-versus-VisibleClasses correction.
+    ///
+    /// Names are collected into LISTS rather than sets, because ClassCounts
+    /// counts DECLARATIONS: two classes of one name must read as two, which is
+    /// what makes ResolvedClass decline to resolve the handle. A set would
+    /// collapse them into one and resolve a name that is ambiguous.
+    ///
+    /// It descends into subprogram and method bodies as well as the block
+    /// kinds, which is where this differs from CollectBindings: that one asks
+    /// what THIS frame binds and stops at a nested body on purpose, where this
+    /// asks what the file declares anywhere.
+    procedure CollectDeclaredTypes (Statements : List, ClassNames : List,
+                                    ObjectNames : List);
+    begin
+        for var TheStmt in Statements do
+        begin
+            if TheStmt is ClassStmt then
+            begin
+                ClassNames.Add (Str (TheStmt.Name.Lexeme));
+
+                // A subprogram's Body is a LIST of statements, not one
+                // statement, so it is passed straight through where the block
+                // kinds below are wrapped. Wrapping it instead puts a List
+                // where a Stmt is expected and every kind test answers false,
+                // which finds nothing and looks exactly like a walk that ran.
+                for var Method in TheStmt.Methods do
+                    if Method.Body <> Nil then
+                        CollectDeclaredTypes (Method.Body, ClassNames, ObjectNames);
+            end
+
+            if TheStmt is ObjectStmt then
+            begin
+                ObjectNames.Add (Str (TheStmt.Name.Lexeme));
+
+                for var Member in TheStmt.Methods do
+                    if Member.Body <> Nil then
+                        CollectDeclaredTypes (Member.Body, ClassNames, ObjectNames);
+            end
+
+            // An external has no body, so the guard is a nil test rather than
+            // the Symbol test CollectBindings uses -- there is nothing to walk
+            // either way.
+            if TheStmt is FunctionStmt and TheStmt.Body <> Nil then
+                CollectDeclaredTypes (TheStmt.Body, ClassNames, ObjectNames);
+
+            if TheStmt is BlockStmt then
+                CollectDeclaredTypes (TheStmt.Statements, ClassNames, ObjectNames);
+
+            if TheStmt is WhileStmt then
+                CollectDeclaredTypes ([TheStmt.Body], ClassNames, ObjectNames);
+
+            if TheStmt is ForInStmt then
+                CollectDeclaredTypes ([TheStmt.Body], ClassNames, ObjectNames);
+
+            // A LabelStmt WRAPS what it labels, which this back end's other
+            // pair of walkers was once a kind short of.
+            if TheStmt is LabelStmt then
+                CollectDeclaredTypes ([TheStmt.Inner], ClassNames, ObjectNames);
+
+            if TheStmt is IfStmt then
+            begin
+                CollectDeclaredTypes ([TheStmt.ThenBranch], ClassNames, ObjectNames);
+
+                if TheStmt.ElseBranch <> Nil then
+                    CollectDeclaredTypes ([TheStmt.ElseBranch], ClassNames, ObjectNames);
+            end
+
+            if TheStmt is TryStmt then
+            begin
+                CollectDeclaredTypes ([TheStmt.TryBlock], ClassNames, ObjectNames);
+
+                var Handlers := TheStmt.Handlers.Values();
+                for var Handler in Handlers do
+                    CollectDeclaredTypes ([Handler.Body], ClassNames, ObjectNames);
+
+                if TheStmt.Ending <> Nil then
+                    CollectDeclaredTypes ([TheStmt.Ending], ClassNames, ObjectNames);
+            end
+        end
+    end
+
     /// Whether a statement opens a scope that may hold declarations of its own.
     ///
     /// The kinds CollectBindings and DeclaresNested walk INTO, which is what
@@ -2169,8 +2263,8 @@ begin
         Exit 'v_this';
     end
 
-    /// Gets the C expression for a cell's address, which is what a closure
-    /// carries.
+    /// Gets the C expression for the CELL a closure carries, which is the cell
+    /// object itself -- a Value since DEF-40, where it was a pointer to one.
     function CellPointer (Name : String) : String;
     begin
         if Captured.Contains (Name) then Exit 'cells[' + Str (Captured.Get (Name)) + ']';
@@ -2207,13 +2301,39 @@ begin
     /// in this frame.  `prism`'s P-20.
     function Read (Name : String) : String;
     begin
-        if Boxed.Contains (Name)  then Exit '(*' + Cell (Name) + ')';
+        if Boxed.Contains (Name)  then Exit 'alg_cell_get(' + Cell (Name) + ')';
         if Locals.Contains (Name) then Exit Guarded (Name, VariableName (Name));
 
         if Captured.Contains (Name) then
-            Exit '(*cells[' + Str (Captured.Get (Name)) + '])';
+            Exit 'alg_cell_get(cells[' + Str (Captured.Get (Name)) + '])';
 
         Exit Guarded (Name, VariableName (Name));
+    end
+
+    /// Gets the C expression that ASSIGNS to a name and answers what it wrote.
+    ///
+    /// A cell is an object [DEF-40], so a boxed name is written through
+    /// `alg_cell_put` rather than by assigning through a pointer. It has to
+    /// answer the value as well as store it, because assignment is an
+    /// expression here [EXP-017] and `X := Y := 1` depends on it -- which is
+    /// the whole reason there is a `put` beside the `set`.
+    ///
+    /// Reads go through Read and writes through here, and the ORDER of the
+    /// tests must match: own box, own local, then capture. `prism`'s P-20 was
+    /// that order being wrong in one of them, where a nested subprogram's own
+    /// parameter read and WROTE the enclosing frame's cell.
+    function Assigned (Name : String, Value : String) : String;
+    begin
+        if Boxed.Contains (Name) then
+            Exit 'alg_cell_put(' + Cell (Name) + ', ' + Value + ')';
+
+        if Locals.Contains (Name) then
+            Exit '(' + Guarded (Name, VariableName (Name)) + ' = ' + Value + ')';
+
+        if Captured.Contains (Name) then
+            Exit 'alg_cell_put(cells[' + Str (Captured.Get (Name)) + '], ' + Value + ')';
+
+        Exit '(' + Guarded (Name, VariableName (Name)) + ' = ' + Value + ')';
     end
 
     /// Builds a closure over the named cells.
@@ -2234,7 +2354,7 @@ begin
                 Joined := Joined + CellPointer (Str (Cells[I]));
             end
 
-            Array := '(Value*[]){' + Joined + '}, ' + Str (Cells.Length);
+            Array := '(Value[]){' + Joined + '}, ' + Str (Cells.Length);
         end
 
         Exit 'alg_closure(' + QuoteC (Str (TheStmt.Name.Lexeme)) + ', '
@@ -2628,12 +2748,17 @@ begin
         Qualifier := '';
         if Volatiles then Qualifier := 'volatile ';
 
-        Line ('Value *' + Qualifier + Cell (Name) + ' = alg_cell(' + Initial + ');');
+        Line ('Value ' + Qualifier + Cell (Name) + ' = alg_cell(' + Initial + ');');
         Line ('(void)' + Cell (Name) + ';');
 
-        // The CELL, not its address: a boxed local lives on the heap and the
-        // cell pointer is already the Value's address.
-        Root (Cell (Name), '1');
+        // ITS ADDRESS, as for any other local, and it used to be the cell
+        // itself: a cell was a bare `Value *` into the arena, so the pointer
+        // already WAS the Value's address and registering it rooted what the
+        // cell held.  A cell is an object now [DEF-40], so this local holds the
+        // cell and the shadow stack roots it the way it roots everything else
+        // -- which is what reaches the cell AND, through its mark, the value
+        // inside it.
+        Root ('&' + Cell (Name), '1');
 
         Cells.Add (Name);
     end
@@ -3267,7 +3392,7 @@ begin
             RequireCell (Str (TheStmt.Name.Lexeme));
 
             Locals.Add (Str (TheStmt.Name.Lexeme));
-            Line ('*' + Cell (Str (TheStmt.Name.Lexeme)) + ' = ' + Value + ';');
+            Line ('alg_cell_set(' + Cell (Str (TheStmt.Name.Lexeme)) + ', ' + Value + ');');
         end
         else
         begin
@@ -3549,7 +3674,7 @@ begin
         var Table := TypeTable (Symbol, ParameterTable (TheStmt));
 
         Functions.Append ('Value ' + Symbol
-                   + '(Value **cells, Value *args, int32_t count) {' + #10);
+                   + '(Value *cells, Value *args, int32_t count) {' + #10);
         Functions.Append ('    (void)cells; (void)count;' + #10);
         Functions.Append ('    return alg_foreign(' + QuoteC (Str (TheStmt.Symbol)) + ', '
                    + QuoteC (Str (TheStmt.Library)) + ', ' + Table + ', '
@@ -3733,10 +3858,14 @@ begin
         Root ('args', 'count');
 
         // A capture is reached through `cells` rather than through a local, so
-        // it is registered here and not by DeclareCell.
+        // it is registered here and not by DeclareCell.  Its ADDRESS since
+        // DEF-40: an entry is the cell object itself now, where it was a
+        // pointer to the Value a cell held -- so rooting the entry by value
+        // passed a Value where a slot was wanted, and rooting its address is
+        // what keeps the cell alive while this frame can still reach it.
         if Nested then
             for var I := 0; I < Inherited.Length; I := I + 1 do
-                Root ('cells[' + Str (I) + ']', '1');
+                Root ('&cells[' + Str (I) + ']', '1');
 
         for var I := 0; I < TheStmt.Params.Length; I := I + 1 do
         begin
@@ -3745,13 +3874,23 @@ begin
 
             if Boxed.Contains (ParamName) then
             begin
-                var Qualifier := 'Value *';
-                if Volatiles then Qualifier := 'Value *volatile ';
+                var Qualifier := 'Value ';
+                if Volatiles then Qualifier := 'Value volatile ';
 
                 Line (Qualifier + Cell (ParamName) + ' = alg_cell('
                     + BoundArgument (ReportedName (TheStmt), TheStmt.ParamTypes, I)
                     + ');');
                 Line ('(void)' + Cell (ParamName) + ';');
+
+                // ⚠️ ROOTED HERE, WHERE IT NEVER HAD TO BE BEFORE.  A cell was
+                // a bare block and what it held was reachable through the
+                // ARGUMENT ARRAY, which a frame registers as one entry -- so
+                // this site could declare a boxed parameter and register
+                // nothing.  A cell is an object now [DEF-40] and the argument
+                // array does not name it, so without this the sweep takes the
+                // cell of every boxed PARAMETER while the frame is still
+                // running.
+                Root ('&' + Cell (ParamName), '1');
 
                 Cells.Add (ParamName);
             end
@@ -3822,7 +3961,7 @@ begin
             // emitted and this store share one cell -- that sharing is the
             // whole of what makes a recursive or mutual call resolve.
             if Boxed.Contains (Name) then
-                Line (Read (Name) + ' = ' + ClosureOf (TheStmt, CapturedCells) + ';');
+                Line ('(void)' + Assigned (Name, ClosureOf (TheStmt, CapturedCells)) + ';');
             else
             begin
                 Locals.Add (Name);
@@ -4264,7 +4403,7 @@ begin
                                    TheExpr.Actual);
 
         if Captured.Contains (Name) or Boxed.Contains (Name) then
-            Exit '(' + Read (Name) + ' = ' + Written + ')';
+            Exit Assigned (Name, Written);
 
         // The same order a read takes [CLS-019]: a visible global is written,
         // not a field of the receiver.  A write that disagreed with the read
@@ -4670,7 +4809,7 @@ begin
         Folded := FoldCase (Name);
 
         Functions.Append ('static Value ' + Symbol
-                        + '(Value **cells, Value *args, int32_t count) {' + #10);
+                        + '(Value *cells, Value *args, int32_t count) {' + #10);
         Functions.Append ('    (void)cells;' + #10);
 
         if Folded = 'write' or Folded = 'writeln' or Folded = 'errorln' then
@@ -6279,7 +6418,7 @@ begin
                 RequireCell (Name);
 
                 Locals.Add (Name);
-                Line ('*' + Cell (Name) + ' = ' + Shared + ';');
+                Line ('alg_cell_set(' + Cell (Name) + ', ' + Shared + ');');
             end
             else
             begin

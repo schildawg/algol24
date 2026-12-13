@@ -4,8 +4,8 @@
 
 #include "algol.h"
 
-Value f_tointeger(Value **cells, Value *args, int32_t count);
-Value f_toradix(Value **cells, Value *args, int32_t count);
+Value f_tointeger(Value *cells, Value *args, int32_t count);
+Value f_toradix(Value *cells, Value *args, int32_t count);
 extern Value v_digits;
 extern bool d_digits;
 extern Value v_hexdigits;

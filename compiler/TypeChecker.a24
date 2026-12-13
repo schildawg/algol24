@@ -723,6 +723,10 @@ begin
 
         VisibleSubprograms := SubprogramsVisibleIn (Statements);
 
+        // A deduced type is visible above its own declaration too [DCL-007].
+        for var Declaring in Statements do
+            MapInferred (Declaring);
+
         for var TheStatement in Statements do
             Check (TheStatement);
     end
@@ -848,6 +852,47 @@ begin
         if Lookup.InScope (Name)                    then Exit False;
 
         Exit True;
+    end
+
+    /// Records the type a top-level declaration's INITIALIZER reduces to,
+    /// before any body is checked.
+    ///
+    /// [DCL-007] resolves a free name in a body when the body RUNS rather than
+    /// where it is written, so a subprogram may read a module-level `var` or
+    /// `const` declared below it. A WRITTEN type was already visible there,
+    /// because MapType walks every declaration first; a DEDUCED one was not,
+    /// being recorded where the declaration is checked -- so a body above it
+    /// reduced the name to no type at all and [VAR-006] then refused a
+    /// perfectly correct assignment as `found an untyped expression`. DEF-35,
+    /// and the fourth blind spot of the family [VAR-006]'s own note lists.
+    ///
+    /// It is a pass of its own and runs AFTER MapType rather than inside it,
+    /// because an initializer may name a class: `var X := Thing ();` where
+    /// `Thing` is declared below works at run time, classes being hoisted, so
+    /// the class's type has to be recorded before this reduces anything.
+    ///
+    /// A declaration whose initializer names a later VAR is not helped and
+    /// needs no help: a module-level initializer runs where it is written, so
+    /// `const A := B;` above `const B := 7;` is `Undefined variable 'B'` at
+    /// run time whatever the checker thinks of it.
+    ///
+    /// It records what `Check` records and nothing more, which is what makes it
+    /// safe: a VarStmt with an initializer and no written type, exactly as the
+    /// arm there does. A VarGroupStmt records no inferred type in either place,
+    /// so this leaves one alone rather than quietly adding a type that the
+    /// single-name case would then not match.
+    ///
+    /// Reducing an initializer twice raises its warnings once. `Warned` keys on
+    /// line and name, so one reduced here and again at its declaration carries
+    /// any [WARN] a single time -- which is the property that lets this be a
+    /// second reduction rather than a move.
+    procedure MapInferred (TheStmt : Any);
+    begin
+        if ClassNameOf (TheStmt) <> 'VarStmt' then Exit;
+
+        if TheStmt.Initializer <> Nil and TheStmt.TypeName = '' then
+            Lookup.Inferred.SetType (Str (TheStmt.Name.Lexeme),
+                                     Reduce (TheStmt.Initializer));
     end
 
     /// Records what a declaration declares, before any body is checked.
@@ -1154,6 +1199,12 @@ begin
             // and never what imported IT [MOD-009].
             var EnclosingVisible := VisibleSubprograms;
             VisibleSubprograms := SubprogramsVisibleIn (TheStmt.Statements);
+
+            // In the scope this arm opened, so a unit's deduced types are
+            // visible above their declarations WITHIN the unit and are still
+            // carried out by ClaimInferred below rather than leaking here.
+            for var Declaring in TheStmt.Statements do
+                MapInferred (Declaring);
 
             for var EachStatement in TheStmt.Statements do
                 Check (EachStatement);

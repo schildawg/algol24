@@ -4,8 +4,8 @@
 #include "Token.h"
 #include "TokenType.h"
 
-Value f_tointeger(Value **cells, Value *args, int32_t count);
-Value f_toradix(Value **cells, Value *args, int32_t count);
+Value f_tointeger(Value *cells, Value *args, int32_t count);
+Value f_toradix(Value *cells, Value *args, int32_t count);
 Value v_digits;
 bool d_digits;
 Value v_hexdigits;
@@ -58,7 +58,7 @@ static const char *t_scanner_ismark_1_char[] = { "C : Char" };
 static const char *t_scanner_isalphanumeric_1_char[] = { "C : Char" };
 static const char *t_scanner_isdigit_1_char[] = { "C : Char" };
 
-Value f_tointeger(Value **cells, Value *args, int32_t count) {
+Value f_tointeger(Value *cells, Value *args, int32_t count) {
     (void)cells; (void)args; (void)count;
     Value q_0, q_1, q_2;
     alg_arity(count, 1);
@@ -99,7 +99,7 @@ Value f_tointeger(Value **cells, Value *args, int32_t count) {
     return ret_1;
 }
 
-Value f_toradix(Value **cells, Value *args, int32_t count) {
+Value f_toradix(Value *cells, Value *args, int32_t count) {
     (void)cells; (void)args; (void)count;
     Value q_0, q_1, q_2, q_3;
     alg_arity(count, 2);

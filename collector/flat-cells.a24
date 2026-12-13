@@ -1,0 +1,99 @@
+// Not an output case: a SCALE case, flat-text's shape applied to BOXES.  A
+// frame that declares a nested subprogram boxes EVERY local, conservatively
+// [FUN-009], so each CALL to one makes a cell per local and each closure an
+// array of them -- and those came from the arena with no owning object, which
+// the collector can neither see nor release.  One block per local per call,
+// for the life of the process.  DEF-40, and the same work done ten times over
+// has to cost the same memory.
+//
+// ⚠️ THE SCALES ARE 200,000 AND 2,000,000 BECAUSE STEADY STATE ARRIVES LATE.
+// 20,000 rounds peaks at 3 MB and 200,000 at 12, which reads as a leak and is
+// the arena warming to its high-water mark -- flat-text's own note records the
+// same trap one scale down.  From 200,000 to 2,000,000, a tenfold increase,
+// the figure does not move.
+//
+// ⚠️ IT WAS SEEN RED AGAINST v0.7.1: 55 MB at the small scale and 426 at the
+// large, against a flat 35 with the fix.  The fix is a cell being an ordinary
+// object, so the shadow stack roots it the way it roots every other local and
+// the sweep hands its body back by size class.
+//
+// ⚠️ THREE SHAPES, because they leak differently.  A nested body that captures
+// NOTHING still boxes its parent's locals, which is what makes the leak
+// proportional to calls rather than to captures; a body that reads one gets a
+// cell array as well; and a closure that OUTLIVES its frame is the case where
+// the cells must genuinely survive the return, so it is here to show the fix
+// reclaims rather than frees early.
+//
+// ⚠️ AND `flat-coroutines.a24` HAD TO AVOID THIS, which is now worth reading
+// the other way round: its own note says its body captures nothing
+// deliberately, because a capturing body grew the arena at that scale with no
+// coroutine in the program at all.  That was this defect, and this case is the
+// one that holds it.
+
+// Boxes two locals for a nested body that reads neither.
+procedure Untouched ();
+begin
+    var First  := 1;
+    var Second := 2;
+
+    procedure Idle ();
+    begin
+    end
+
+    Idle ();
+end
+
+// Boxes a local the nested body does read, so a closure carries a cell.
+function Reading (N : Integer) : Integer;
+var
+    Held : Integer;
+
+begin
+    Held := N;
+
+    function Sees () : Integer;
+    begin
+        Exit Held;
+    end
+
+    Exit Sees ();
+end
+
+// Hands back a closure over its own cell, which has to outlive the call.
+function Escaping (N : Integer) : Any;
+var
+    Count : Integer;
+
+begin
+    Count := N;
+
+    function Bump () : Integer;
+    begin
+        Count := Count + 1;
+
+        Exit Count;
+    end
+
+    Exit Bump;
+end
+
+var Rounds := 200000;
+
+if ParamCount () > 0 then Rounds := Val (ParamStr (1)) as Integer;
+
+var Total := 0;
+
+for var N : Integer := 0; N < Rounds; N := N + 1 do
+begin
+    Untouched ();
+
+    Total := Total + Reading (N);
+
+    // Made, called once and dropped, so every cell it carried is garbage by
+    // the next iteration.
+    var Made := Escaping (N);
+
+    Total := Total + (Made () as Integer);
+end
+
+WriteLn ('rounds ', Rounds, ', total ', Total);

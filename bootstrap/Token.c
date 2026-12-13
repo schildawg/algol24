@@ -2,12 +2,12 @@
 #include "Token.h"
 #include "TokenType.h"
 
-Value f_definesubrange(Value **cells, Value *args, int32_t count);
-Value f_subrangeindex(Value **cells, Value *args, int32_t count);
-Value f_issubrange(Value **cells, Value *args, int32_t count);
-Value f_underlyingtype(Value **cells, Value *args, int32_t count);
-Value f_canonicaltype(Value **cells, Value *args, int32_t count);
-Value f_foldcase(Value **cells, Value *args, int32_t count);
+Value f_definesubrange(Value *cells, Value *args, int32_t count);
+Value f_subrangeindex(Value *cells, Value *args, int32_t count);
+Value f_issubrange(Value *cells, Value *args, int32_t count);
+Value f_underlyingtype(Value *cells, Value *args, int32_t count);
+Value f_canonicaltype(Value *cells, Value *args, int32_t count);
+Value f_foldcase(Value *cells, Value *args, int32_t count);
 Value v_subrangeVnames;
 bool d_subrangeVnames;
 Value v_subrangeVlows;
@@ -31,7 +31,7 @@ static const char *t_f_foldcase[] = { "Name : Any" };
 Value k_token;
 static const char *t_token_init_4_tokentype_string_integer[] = { "TypeOfToken : TokenType", "Lexeme : String", "Literal : Any", "LineNumber : Integer" };
 
-Value f_definesubrange(Value **cells, Value *args, int32_t count) {
+Value f_definesubrange(Value *cells, Value *args, int32_t count) {
     (void)cells; (void)args; (void)count;
     Value q_0, q_1;
     alg_arity(count, 3);
@@ -78,7 +78,7 @@ Value f_definesubrange(Value **cells, Value *args, int32_t count) {
     return ret_1;
 }
 
-Value f_subrangeindex(Value **cells, Value *args, int32_t count) {
+Value f_subrangeindex(Value *cells, Value *args, int32_t count) {
     (void)cells; (void)args; (void)count;
     Value q_0;
     alg_arity(count, 1);
@@ -97,7 +97,7 @@ Value f_subrangeindex(Value **cells, Value *args, int32_t count) {
     return ret_3;
 }
 
-Value f_issubrange(Value **cells, Value *args, int32_t count) {
+Value f_issubrange(Value *cells, Value *args, int32_t count) {
     (void)cells; (void)args; (void)count;
     alg_arity(count, 1);
     int32_t rt_base = alg_root_top;
@@ -115,7 +115,7 @@ Value f_issubrange(Value **cells, Value *args, int32_t count) {
     return ret_5;
 }
 
-Value f_underlyingtype(Value **cells, Value *args, int32_t count) {
+Value f_underlyingtype(Value *cells, Value *args, int32_t count) {
     (void)cells; (void)args; (void)count;
     alg_arity(count, 1);
     int32_t rt_base = alg_root_top;
@@ -145,7 +145,7 @@ Value f_underlyingtype(Value **cells, Value *args, int32_t count) {
     return ret_9;
 }
 
-Value f_canonicaltype(Value **cells, Value *args, int32_t count) {
+Value f_canonicaltype(Value *cells, Value *args, int32_t count) {
     (void)cells; (void)args; (void)count;
     alg_arity(count, 1);
     int32_t rt_base = alg_root_top;
@@ -173,7 +173,7 @@ Value f_canonicaltype(Value **cells, Value *args, int32_t count) {
     return ret_12;
 }
 
-Value f_foldcase(Value **cells, Value *args, int32_t count) {
+Value f_foldcase(Value *cells, Value *args, int32_t count) {
     (void)cells; (void)args; (void)count;
     alg_arity(count, 1);
     int32_t rt_base = alg_root_top;

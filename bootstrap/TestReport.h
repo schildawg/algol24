@@ -4,11 +4,11 @@
 
 #include "algol.h"
 
-Value f_testopening(Value **cells, Value *args, int32_t count);
-Value f_testbanner(Value **cells, Value *args, int32_t count);
-Value f_testline(Value **cells, Value *args, int32_t count);
-Value f_testfailure(Value **cells, Value *args, int32_t count);
-Value f_testtotals(Value **cells, Value *args, int32_t count);
+Value f_testopening(Value *cells, Value *args, int32_t count);
+Value f_testbanner(Value *cells, Value *args, int32_t count);
+Value f_testline(Value *cells, Value *args, int32_t count);
+Value f_testfailure(Value *cells, Value *args, int32_t count);
+Value f_testtotals(Value *cells, Value *args, int32_t count);
 extern Value v_leaderVwidth;
 extern bool d_leaderVwidth;
 extern Value fn_testopening;

@@ -11,12 +11,12 @@
 #include "Stmt.h"
 #include "Token.h"
 
-Value f_typenameof(Value **cells, Value *args, int32_t count);
-Value f_nameofclass(Value **cells, Value *args, int32_t count);
-Value f_samesignature(Value **cells, Value *args, int32_t count);
-Value f_anynamed(Value **cells, Value *args, int32_t count);
-Value f_widens(Value **cells, Value *args, int32_t count);
-Value f_inheritsfrom(Value **cells, Value *args, int32_t count);
+Value f_typenameof(Value *cells, Value *args, int32_t count);
+Value f_nameofclass(Value *cells, Value *args, int32_t count);
+Value f_samesignature(Value *cells, Value *args, int32_t count);
+Value f_anynamed(Value *cells, Value *args, int32_t count);
+Value f_widens(Value *cells, Value *args, int32_t count);
+Value f_inheritsfrom(Value *cells, Value *args, int32_t count);
 Value fn_typenameof;
 static const char *t_f_typenameof[] = { "Value : Any" };
 Value fn_nameofclass;
@@ -70,7 +70,7 @@ static const char *t_objfunction_arrange_2_list_list[] = { "Arguments : List", "
 static const char *t_objfunction_selects_2_list_integer[] = { "Arguments : List", "Pass : Integer" };
 static const char *t_objfunction_call_2[] = { "TheInterpreter : Any", "Arguments : Any" };
 
-Value f_typenameof(Value **cells, Value *args, int32_t count) {
+Value f_typenameof(Value *cells, Value *args, int32_t count) {
     (void)cells; (void)args; (void)count;
     alg_arity(count, 1);
     int32_t rt_base = alg_root_top;
@@ -166,7 +166,7 @@ Value f_typenameof(Value **cells, Value *args, int32_t count) {
     return ret_14;
 }
 
-Value f_nameofclass(Value **cells, Value *args, int32_t count) {
+Value f_nameofclass(Value *cells, Value *args, int32_t count) {
     (void)cells; (void)args; (void)count;
     alg_arity(count, 1);
     int32_t rt_base = alg_root_top;
@@ -643,7 +643,7 @@ static Value m_objextension_tostring_0(Value v_this, Value *args, int32_t count)
     return ret_52;
 }
 
-Value f_samesignature(Value **cells, Value *args, int32_t count) {
+Value f_samesignature(Value *cells, Value *args, int32_t count) {
     (void)cells; (void)args; (void)count;
     Value q_0, q_1, q_2, q_3, q_4;
     alg_arity(count, 2);
@@ -693,7 +693,7 @@ Value f_samesignature(Value **cells, Value *args, int32_t count) {
     return ret_56;
 }
 
-Value f_anynamed(Value **cells, Value *args, int32_t count) {
+Value f_anynamed(Value *cells, Value *args, int32_t count) {
     (void)cells; (void)args; (void)count;
     alg_arity(count, 1);
     int32_t rt_base = alg_root_top;
@@ -732,7 +732,7 @@ Value f_anynamed(Value **cells, Value *args, int32_t count) {
     return ret_60;
 }
 
-Value f_widens(Value **cells, Value *args, int32_t count) {
+Value f_widens(Value *cells, Value *args, int32_t count) {
     (void)cells; (void)args; (void)count;
     alg_arity(count, 2);
     int32_t rt_base = alg_root_top;
@@ -765,7 +765,7 @@ Value f_widens(Value **cells, Value *args, int32_t count) {
     return ret_64;
 }
 
-Value f_inheritsfrom(Value **cells, Value *args, int32_t count) {
+Value f_inheritsfrom(Value *cells, Value *args, int32_t count) {
     (void)cells; (void)args; (void)count;
     Value q_0;
     alg_arity(count, 2);

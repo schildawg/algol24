@@ -4,14 +4,14 @@
 
 #include "algol.h"
 
-Value f_setprogramarguments(Value **cells, Value *args, int32_t count);
-Value f_suppressoutput(Value **cells, Value *args, int32_t count);
-Value f_rendered(Value **cells, Value *args, int32_t count);
-Value f_hostsequence(Value **cells, Value *args, int32_t count);
-Value f_stringify(Value **cells, Value *args, int32_t count);
-Value f_parsednumber(Value **cells, Value *args, int32_t count);
-Value f_labelat(Value **cells, Value *args, int32_t count);
-Value f_names(Value **cells, Value *args, int32_t count);
+Value f_setprogramarguments(Value *cells, Value *args, int32_t count);
+Value f_suppressoutput(Value *cells, Value *args, int32_t count);
+Value f_rendered(Value *cells, Value *args, int32_t count);
+Value f_hostsequence(Value *cells, Value *args, int32_t count);
+Value f_stringify(Value *cells, Value *args, int32_t count);
+Value f_parsednumber(Value *cells, Value *args, int32_t count);
+Value f_labelat(Value *cells, Value *args, int32_t count);
+Value f_names(Value *cells, Value *args, int32_t count);
 extern Value v_programarguments;
 extern bool d_programarguments;
 extern Value fn_setprogramarguments;

@@ -2161,6 +2161,73 @@ unit keeps `private` [MOD-007] and recorded so that a re-import hands over what
 the first import did; adopting it into the importing file's own scope is what
 keeps it non-transitive [MOD-009]. `conformance/0246`.
 
+⚠️ **AND IT MUST BE VISIBLE ABOVE ITS OWN DECLARATION, which is the fourth of
+the family and was open until v0.7.2.** [DCL-007] resolves a free name in a
+body when the body **runs** rather than where it is written, so a subprogram
+may read a module-level `var` or `const` declared below it. A written type was
+already visible there, the pass that records those walking every declaration
+first; a deduced one was recorded where its declaration is *checked*, so a body
+above it reduced the name to no type at all and this rule then refused the
+assignment as *found an untyped expression*. It reached this compiler's own
+sources: `ObjFunction.a24` declares `EXACT` below the `Select` that reads it,
+so writing the natural `for var Pass : Integer := EXACT;` made `algc` refuse
+the file it was built from, and the absence of a type was the only reason it
+compiled.
+
+The fix is a pass of its own, after the one that records written types and
+before any body is checked — **after**, because an initializer may name a class
+and a class is hoisted, so `var X := Thing ();` above `class Thing` has to find
+the class's type already recorded. A declaration whose initializer names a
+later **var** is not helped and needs no help: a module-level initializer runs
+where it is written, so `const A := B;` above `const B := 7;` is
+`Undefined variable 'B'` at run time whatever the checker makes of it.
+`conformance/0266`.
+
+##### conformance/0266-a-deduced-type-above-its-declaration.a24
+
+```algol24
+// [DCL-007]: a free name in a body is resolved when the body RUNS, so Report
+// may read a constant declared below it -- and [VAR-006] needs that name's
+// type to be known there.  A WRITTEN type always was; a DEDUCED one was not,
+// so this program was refused as 'found an untyped expression'.
+procedure Report ();
+var
+    Bound : Integer;
+
+begin
+    Bound := LIMIT;
+
+    WriteLn ('bound ' + Str (Bound));
+end
+
+// Deduced, not written, and below the body that reads it.
+const LIMIT := 7;
+
+// A class is hoisted, so a declaration may be deduced from one below it too.
+var Made := Thing ();
+
+class Thing;
+var
+    N : Integer;
+
+begin
+    constructor Init ();
+    begin
+        this.N := 3;
+    end
+end
+
+Report ();
+
+WriteLn ('made ' + Str (Made.N));
+```
+
+```console
+$ algc conformance/0266-a-deduced-type-above-its-declaration.a24
+bound 7
+made 3
+```
+
 ##### conformance/0246-a-deduced-type-crosses-a-uses.a24
 
 ```algol24
@@ -2399,7 +2466,6 @@ $ algc refusals/0048-assignment-escapes-the-type.a24
 Uncaught: Expected String, found an untyped expression.
 exit: 70
 ```
-    defect       DEF-35-inference-stops-at-a-later-declaration.a24
 
 **[VAR-007]**  A name may not be declared twice in one scope. The second is
 refused with `'X' is already defined.`
@@ -9358,6 +9424,76 @@ cleanup ran:   cleanup read captured;
 outer after:   captured / cleanup read captured; 
 ```
 
+**A CLASS declared in a body is one of that frame's locals as well**, and so is
+a singleton: the class stays where it was made and that slot *is* the local,
+exactly as a `var`'s value does. So in a frame that declares a nested
+subprogram, every read of the class's name goes through a box — and
+constructing the class is enough to ask whether it was put in one.
+
+⚠️ **THREE PROCESSORS, TWO DEFECTS, AND NEITHER WAS REPORTED AS THIS.** The
+bytecode machine did not box it, so a raw class in the slot answered
+`Undefined property 'Held'` — an internal field named at a program that has no
+such name. The C back end did not emit the construction at all: its survey of
+which classes a file declares walked a unit's **top-level** statements, so a
+class in a body had its handle emitted and its construction refused as
+`Undefined variable 'Thing'`, which was DEF-41 and the sixth site of that
+correction. Both are fixed in v0.7.2, and `algol24-library`'s L-10 is what
+brought them to light — a `Thread` subclass declared inside a test block that
+also declares nested subprograms.
+
+    conformance  0264-a-class-in-a-body-is-a-local.a24
+
+##### conformance/0264-a-class-in-a-body-is-a-local.a24
+
+```algol24
+// [FUN-009]: a frame that declares a nested subprogram boxes EVERY local, and
+// a class declared in a body is one of them -- the class stays where it was
+// made and that slot is the local, exactly as a `var`'s value does.  So every
+// read of the name goes through the box, and constructing the class is enough
+// to ask whether it was put in one.
+procedure Outer ();
+begin
+    var Held := 'captured';
+
+    procedure Nested ();
+    begin
+        WriteLn ('nested sees:   ' + Held);
+    end
+
+    class Thing;
+    var N : Any;
+    begin
+        constructor Init (N : Any);
+        begin
+            this.N := N;
+        end
+    end
+
+    class Child (Thing);
+    begin
+    end
+
+    Nested ();
+
+    var T := Thing (5);
+    var C := Child (6);
+
+    WriteLn ('own field:     ' + Str (T.N));
+    WriteLn ('through a parent: ' + Str (C.N));
+    WriteLn ('and the capture:  ' + Held);
+end
+
+Outer ();
+```
+
+```console
+$ algc conformance/0264-a-class-in-a-body-is-a-local.a24
+nested sees:   captured
+own field:     5
+through a parent: 6
+and the capture:  captured
+```
+
 **A `for … in` loop variable is one of that frame's locals too**, and it is
 worth its own case for the reason the handler's variable above was: the loop's
 own machinery reads it without going through the name, so only the loop
@@ -15051,26 +15187,33 @@ characters the literal rules do [LEX-015], [LEX-020]. Failure is `Val failed:
 Text that is neither — `'1e5'`, which no literal rule spells [LEX-022] — is
 a Double, since only an integer literal yields an Integer.
 
-**NOT YET IMPLEMENTED**, and `spec/DEFECTS.md` records it. `Val` delegates
-to C's `strtod`, whose
-idea of a number is not this language's, so five forms disagree with the rule
-above: `'0x1F'` answers a Double where a hex literal is an Integer [LEX-016],
-`'1_000'` is refused where a separator is permitted, and `' 42'`, `'.5'`, `'5.'`
-and `'+7'` are all accepted where no literal spells them.
+A **radix** literal and a **separator** are read as well [LEX-015], [LEX-016],
+so `'0x1F'` is the Integer 31 and `'1_000'` is 1000. A leading `-` is accepted
+though no literal spells a sign, because reading `'-40'` out of a file is the
+ordinary use of this built-in; a leading `+` is not.
 
-**AND `Val` IS THE SCANNER'S OWN NUMBER PARSER**, which is why the fix is not
-where it looks. `Scanner.a24` reads every numeric literal with
-`AddToken (TOKEN_NUMBER, Val (Digits))`, so whatever `Val` does *is* what a
-literal means — the rule and the scanner cannot drift apart, because they are
-one function. It also makes "compare `Val ('0x1F')` with the literal `0x1F`" a
-**circular** test, which is the trap this rule sets for anyone fixing it.
+⚠️ **It read `strtod`'s idea of a number until v0.7.2**, which is a different
+language's: `'0x1F'` answered a Double, `'1_000'` was refused, and `' 42'`,
+`'.5'`, `'5.'` and `'+7'` were all accepted where no literal spells them.
 
-**Rewriting it in Algol-24 was tried and withdrawn.** The literal forms came
-out right, but the exponent did not: repeated multiplication and even
-exponentiation by squaring drift, so `1.0E300` read back as
-`1.0000000000000002E300`. A correctly-rounded decimal-to-binary conversion is a
-hard numerical problem that `strtod` already solves, and getting the *acceptance*
-right is not worth losing the *precision*.
+**`Val` IS THE SCANNER'S OWN NUMBER PARSER, and that bounds what may be
+changed here.** `Scanner.a24`'s `ScanNumber` reads a radix literal with
+`ScanRadix` and a plain integer with `ToInteger`, and reaches `Val` **only**
+where a point or an exponent has already made the literal a Double — and its
+`ScanDigits` drops `_` as it goes. So the scanner sends well-formed decimal
+text and nothing else, which is what makes the acceptance above safe to
+tighten: no literal form depends on the parts that were narrowed.
+
+⚠️ **AND IT CANNOT BE CHECKED AGAINST A LITERAL.** Comparing `Val ('0x1F')`
+with the literal `0x1F` is circular wherever the two share a path, so the case
+below compares against written decimal instead.
+
+**Only the ACCEPTANCE moved, and the arithmetic did not.** An Algol-24 rewrite
+was tried and withdrawn: the literal forms came out right and the exponent did
+not, because repeated multiplication and even exponentiation by squaring drift,
+so `1.0E300` read back as `1.0000000000000002E300`. A correctly-rounded
+decimal-to-binary conversion is a hard numerical problem that `strtod` already
+solves. A Double still goes to it; what changed is the test in front of it.
 
 **`Val` therefore has no static type**, and a checker cannot give it one: the
 answer depends on the *content* of the text, not on its type. A typed
@@ -15097,7 +15240,56 @@ true
 1.5
 true
 ```
-    defect       DEF-34-val-follows-strtod.a24
+
+##### conformance/0265-val-reads-the-languages-numbers.a24
+
+```algol24
+// [RT-009]: Val reads the characters the LITERAL rules read, and answers an
+// Integer where the text has no point.  It used to read whatever C's `strtod`
+// reads, which is a different language: five forms disagreed.
+procedure Show (Text : String);
+begin
+    try
+        var V := Val (Text);
+
+        WriteLn (Text + ' -> ' + Str (V) + ', Integer ' + Str (V is Integer));
+    except
+        on e : String do WriteLn (Text + ' -> ' + e);
+    end
+end
+
+// Radix and separators are Integers [LEX-015], [LEX-016].
+Show ('0x1F');
+Show ('0b1011');
+Show ('1_000');
+Show ('42');
+
+// A point or an exponent makes it a Double, and only an integer literal
+// yields an Integer -- so '1e5' is a Double though no literal spells it.
+Show ('3.5');
+Show ('1e5');
+
+// Spelled by no rule [LEX-020]: a bare point either side, a leading '+', and
+// leading space.
+Show (' 42');
+Show ('.5');
+Show ('5.');
+Show ('+7');
+```
+
+```console
+$ algc conformance/0265-val-reads-the-languages-numbers.a24
+0x1F -> 31, Integer true
+0b1011 -> 11, Integer true
+1_000 -> 1000, Integer true
+42 -> 42, Integer true
+3.5 -> 3.5, Integer false
+1e5 -> 100000.0, Integer false
+ 42 -> Val failed: ' 42' is not a number.
+.5 -> Val failed: '.5' is not a number.
+5. -> Val failed: '5.' is not a number.
++7 -> Val failed: '+7' is not a number.
+```
 
 **[RT-010]**  ***Removed.*** `Max(A, B)` was a built-in
 answering the greater of two numbers. It is not in the language and is not in a
