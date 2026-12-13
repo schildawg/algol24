@@ -235,13 +235,13 @@
         "builtin-type": {
             "comment": "Every runtime type [TYP-001], plus the two names that are not runtime types: 'Any' is a declaration only, and 'Real' is a second spelling of Double [TYP-014]. Seven of these name a type and CONSTRUCT one, so they carry the type scope in both positions.",
             "name": "support.type.algol24",
-            "match": "(?i:\\b(Integer|Double|Real|String|Char|Boolean|Any|List|Map|Set|Stack|Array|Buffer|TextFile|Pointer)\\b)"
+            "match": "(?i:\\b(Integer|Double|Real|String|Char|Boolean|Any|List|Map|Set|Stack|Array|Buffer|TextFile|Pointer|Coroutine)\\b)"
         },
 
         "builtin-function": {
             "comment": "The System module: in scope everywhere and imported by nobody [RT-001]. This is Annex B less the seven names that are also types and are colored as such above -- Array, Buffer, Char, List, Map, Set, Stack and TextFile. 'clock' is the one built-in whose canonical spelling is lower-case, which is why it is written that way here; the match folds case like every name in the language [SRC-011].",
             "name": "support.function.builtin.algol24",
-            "match": "(?i:\\b(AssertEqual|AssertTrue|ChDir|clock|Collect|Copy|Entries|ErrorLn|Fail|Fields|FileExists|Foreign|GetDir|Halt|Invoke|Length|Member|MkDir|New|Ord|ParamCount|ParamStr|Pos|Pred|RmDir|SetMember|Str|Succ|ToLower|ToUpper|TypeOf|Val|Write|WriteLn)\\b)"
+            "match": "(?i:\\b(AssertEqual|AssertTrue|ChDir|clock|Collect|Copy|Coroutine|Entries|ErrorLn|Fail|Fields|FileExists|Foreign|GetDir|Halt|Invoke|Length|Member|MkDir|New|Ord|ParamCount|ParamStr|Pos|Pred|RmDir|SetMember|Str|Succ|ToLower|ToUpper|TypeOf|Val|Write|WriteLn|Yield)\\b)"
         },
 
         "annotation": {

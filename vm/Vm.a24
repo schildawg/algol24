@@ -32,7 +32,7 @@ var HOST_METHODS := ['pop', 'peek', 'keys', 'values', 'tolist', 'tostring',
                      'push', 'remove', 'removeat', 'fill', 'resize', 'assign',
                      'rename', 'write', 'writeln', 'put', 'set', 'insert',
                      'putint', 'putword', 'putdouble', 'gettext', 'load',
-                     'save', 'putsingle', 'getsingle'];
+                     'save', 'putsingle', 'getsingle', 'resume', 'close'];
 
 /// Whether a host receiver has a member of a name, which depends on its KIND.
 ///
@@ -83,6 +83,13 @@ begin
           or Named = 'putsingle' or Named = 'getsingle'
           or Named = 'gettext'   or Named = 'load'      or Named = 'save'
           or Named = 'resize'    or Named = 'free';
+
+    // A coroutine's two callable members.  `Current` and `Done` are
+    // PROPERTIES and are answered by the property path rather than here, which
+    // is the split this function exists to keep: reading `C.Resume` as a value
+    // must answer it and reading `C.Nonsense` must not.
+    if Self is Coroutine then
+        Exit Named = 'resume' or Named = 'close';
 
     if Self is TextFile then
         Exit Named = 'assign' or Named = 'reset'  or Named = 'rewrite'
@@ -166,6 +173,20 @@ const BYTE_VALUES := 256;
 /// diagnostic is this machine's advantage and worth keeping.
 const FRAME_ROOM := 4096;
 
+/// How many frames an execution starts with, growing to FRAME_ROOM.
+///
+/// ⚠️ THE CEILING IS STILL 4096 AND THIS IS NOT A SECOND LIMIT.  The note
+/// above records 4096 costing about 34 MB resident for a one-line program and
+/// says outright that the cost falls on every script whether it recurses or
+/// not; the rooms grow now, so it falls on the ones that do.  Sixteen was the
+/// wrong number as a LIMIT -- that is the clox 64 mistake -- and is the right
+/// one as a start, because a program that needs the seventeenth frame has it
+/// one doubling later.
+const FRAMES_FIRST := 16;
+
+/// How many are allocated right now.  SlotsMade's note is the whole of why.
+var FramesMade : Integer := FRAMES_FIRST;
+
 /// How deep the value stack is: enough for every frame to fill its slots.
 ///
 /// Derived from FRAME_ROOM rather than chosen, which is how clox sizes it and
@@ -197,7 +218,31 @@ const STACK_ROOM := FRAME_ROOM * 256;
 /// collection would be an Algol-24 object in the host's arena, which never
 /// frees, so those want the Buffer heap finished/PROPOSAL-GC.md describes rather than
 /// this stack.  The boundary is the thing to hold on to as opcodes are added.
-var Slots := Array (STACK_ROOM);
+/// How many slots an execution starts with.
+///
+/// Small, because a coroutine that gives way at once uses a handful and there
+/// may be very many of them.  A program that recurses grows past this in the
+/// first few calls and never notices.
+const SLOTS_FIRST := 256;
+
+var Slots := Array (SLOTS_FIRST);
+
+/// How many slots are allocated right now, which is not the ceiling.
+///
+/// ⚠️ THE ROOMS GROW, AND THE CEILINGS ARE WHAT THEY GROW TO.  Allocating
+/// every ceiling up front made a one-line program hold about 34 MB -- the cost
+/// FRAME_ROOM's own note laments, falling on every script whether it recurses
+/// or not -- and it made an execution of its own unaffordable: these ten
+/// arrays are per-execution [RT-039], so ten thousand suspended coroutines
+/// would each have wanted the lot.  Doubling from a small start pays the
+/// deepest program a copy per doubling, twelve of them in all, against a
+/// reservation every shallow one pays once.
+///
+/// Growing is safe for the C dispatch loop because it reads
+/// `alg_array_slots (Slots)` per instruction and holds it across none -- which
+/// the fast arm has always done, for the different reason that a frame may
+/// swap the chunk.
+var SlotsMade : Integer := SLOTS_FIRST;
 
 /// How many values are on the stack.
 ///
@@ -405,30 +450,36 @@ var TryDepth : Integer := 0;
 /// something that opens another before the first closes.
 const TRY_ROOM := FRAME_ROOM * 2;
 
+/// How many regions an execution starts with, growing to TRY_ROOM.
+const TRIES_FIRST := 32;
+
+/// How many are allocated right now.  SlotsMade's note is the whole of why.
+var TriesMade : Integer := TRIES_FIRST;
+
 /// Where each protected region's handlers begin, indexed by depth.
-var TryIP : Array := Array (TRY_ROOM);
+var TryIP : Array := Array (TRIES_FIRST);
 
 /// The chunk each region's handlers live in.
-var TryOf : Array := Array (TRY_ROOM);
+var TryOf : Array := Array (TRIES_FIRST);
 
 /// The call depth each region was opened at.
 ///
 /// Recorded so a raise from several frames down can discard them: unwinding is
 /// what makes a handler several calls above the raise still run.
-var TryFrame : Array := Array (TRY_ROOM);
+var TryFrame : Array := Array (TRIES_FIRST);
 
 /// The cells each frame captured, indexed by depth.
-var FrameCells : Array := Array (FRAME_ROOM);
+var FrameCells : Array := Array (FRAMES_FIRST);
 
 /// The frame base each region was opened at.
-var TryBase : Array := Array (TRY_ROOM);
+var TryBase : Array := Array (TRIES_FIRST);
 
 /// The value-stack depth each region was opened at.
 ///
 /// Whatever the protected region pushed is discarded on the way out, so the
 /// handler starts from the stack the `try` started from -- which is what keeps
 /// a raise out of a half-evaluated expression from leaving rubbish behind.
-var TrySP : Array := Array (TRY_ROOM);
+var TrySP : Array := Array (TRIES_FIRST);
 
 /// How deep the call stack is.  Zero means the outermost chunk is running.
 var FrameDepth : Integer := 0;
@@ -445,16 +496,78 @@ var FrameDepth : Integer := 0;
 var StopDepth : Integer := 0;
 
 /// The callable each frame is running, indexed by depth.
-var FrameOf : Array := Array (FRAME_ROOM);
+var FrameOf : Array := Array (FRAMES_FIRST);
 
 /// Where each frame resumes when the one above it returns.
-var FrameResume : Array := Array (FRAME_ROOM);
+var FrameResume : Array := Array (FRAMES_FIRST);
 
 /// The stack index each frame's locals start at, indexed by depth.
 ///
 /// Slot 0 of a frame is Slots[Base], so OP_GET_LOCAL adds this -- which is the
 /// whole of what a frame costs the hot path: one addition.
-var FrameBase : Array := Array (FRAME_ROOM);
+var FrameBase : Array := Array (FRAMES_FIRST);
+
+/// Copies an Array's first Held entries into a new one of Room entries.
+///
+/// One helper for all nine, because growing them is nine identical copies and
+/// an array left behind would be the next raise reading a frame that no longer
+/// exists -- the shape DoReturn's own note describes.
+function Widened (From : Array, Held : Integer, Room : Integer) : Array;
+var
+    Bigger : Array;
+
+begin
+    Bigger := Array (Room);
+
+    for var I : Integer := 0; I < Held; I := I + 1 do Bigger[I] := From[I];
+
+    Exit Bigger;
+end
+
+/// Doubles the call stack, or refuses at the ceiling.
+///
+/// # Raises
+///
+/// 'The call stack overflowed.' at FRAME_ROOM.
+procedure WidenFrames ();
+begin
+    if FramesMade >= FRAME_ROOM then
+        begin OUT_OF_ROOM := True; raise 'The call stack overflowed.'; end
+
+    var Room := FramesMade * 2;
+
+    if Room > FRAME_ROOM then Room := FRAME_ROOM;
+
+    FrameOf     := Widened (FrameOf,     FramesMade, Room);
+    FrameResume := Widened (FrameResume, FramesMade, Room);
+    FrameBase   := Widened (FrameBase,   FramesMade, Room);
+    FrameCells  := Widened (FrameCells,  FramesMade, Room);
+
+    FramesMade := Room;
+end
+
+/// Doubles the handler stack, or refuses at the ceiling.
+///
+/// # Raises
+///
+/// 'Too many nested try blocks.' at TRY_ROOM.
+procedure WidenTries ();
+begin
+    if TriesMade >= TRY_ROOM then
+        begin OUT_OF_ROOM := True; raise 'Too many nested try blocks.'; end
+
+    var Room := TriesMade * 2;
+
+    if Room > TRY_ROOM then Room := TRY_ROOM;
+
+    TryIP    := Widened (TryIP,    TriesMade, Room);
+    TryOf    := Widened (TryOf,    TriesMade, Room);
+    TryFrame := Widened (TryFrame, TriesMade, Room);
+    TryBase  := Widened (TryBase,  TriesMade, Room);
+    TrySP    := Widened (TrySP,    TriesMade, Room);
+
+    TriesMade := Room;
+end
 
 /// The cells the running frame captured, or an empty List.
 ///
@@ -528,6 +641,30 @@ var Live : Boolean := False;
 /// What OP_RETURN left behind, which is what RunChunk answers.
 var Answer : Any := Nil;
 
+/// Doubles the value stack, or refuses at the ceiling.
+///
+/// ⚠️ THE REFUSAL MUST NOT BE CATCHABLE BY THE PROGRAM, which is what
+/// OUT_OF_ROOM says: [STM-020] makes a runtime error catchable and that is
+/// right for the program's own faults, where this machine's capacity is not
+/// one of them.  An ordinary `on e : String` swallowed it and answered a
+/// plausible wrong number.
+///
+/// # Raises
+///
+/// 'The value stack overflowed.' at STACK_ROOM.
+procedure WidenSlots ();
+begin
+    if SlotsMade >= STACK_ROOM then
+        begin OUT_OF_ROOM := True; raise 'The value stack overflowed.'; end
+
+    var Room := SlotsMade * 2;
+
+    if Room > STACK_ROOM then Room := STACK_ROOM;
+
+    Slots     := Widened (Slots, SlotsMade, Room);
+    SlotsMade := Room;
+end
+
 /// Pushes a value.
 ///
 /// # Raises
@@ -535,7 +672,7 @@ var Answer : Any := Nil;
 /// 'The value stack overflowed.' past STACK_ROOM.
 procedure Push (V : Any);
 begin
-    if SP >= STACK_ROOM then begin OUT_OF_ROOM := True; raise 'The value stack overflowed.'; end
+    if SP >= SlotsMade then WidenSlots ();
 
     Slots[SP] := V;
     SP := SP + 1;
@@ -632,6 +769,7 @@ var C_DISPATCH := False;
 /// measurable.
 procedure CDispatch (); external 'alg_vm_dispatch';
 
+
 /// Whether this build linked a C dispatch loop at all.
 ///
 /// Answers by RAISING where it did not, because an unresolvable no-library
@@ -654,6 +792,40 @@ begin
     end
 end
 
+/// Says that this processor's guest frames are not C frames, so a close is
+/// answered rather than raised [RT-039].
+///
+/// A no-library `external` like the dispatch loop's, and for the same reason:
+/// it is a question about this binary rather than about the program.
+procedure AnswerClose (); external 'alg_answer_close';
+
+/// Whether the runtime has been told, so it is told once.
+///
+/// ⚠️ THE MACHINE SAYS IT RATHER THAN THE DRIVER, which is the difference
+/// between this and C_DISPATCH.  A driver that forgets `UseCDispatch` gets a
+/// slower loop; a driver that forgot this would get a `Close` that runs no
+/// cleanup and reports success -- a silent wrong answer.  So it is said where
+/// it first becomes true, at the first coroutine a program makes.
+var CLOSE_ANSWERED := False;
+
+/// The value a close's unwind carries through the guest's own cleanups.
+///
+/// An instance of a class this unit declares, so it is exactly one value and
+/// nothing a program can make or name: a typed `except` arm asks OP_IS for a
+/// type the program wrote and this is none of them, which is what leaves the
+/// CATCH-ALL as the only arm needing a question of its own [RT-039].
+///
+/// ⚠️ IT IS NOT THE HOST'S MARK, and taking that one instead would be a
+/// handler away from wrong.  The host's is a Pointer [TYP-017], so a guest
+/// writing `on e : Pointer do` would take a close -- which is why the C back
+/// end has to ask ahead of its whole chain where the machine asks at one arm.
+class VmClose;
+begin
+end
+
+/// The one mark, made once.
+var CLOSE_MARK : Any := VmClose ();
+
 /// The file the escaping error's instruction came from, for the driver to
 /// report [ERR-003].
 ///
@@ -665,6 +837,13 @@ var SITE_FILE := '';
 
 /// The line of that instruction, or 0 where the chunk recorded none.
 var SITE_LINE := 0;
+
+/// Whether a site has been recorded for the raise now travelling.
+///
+/// Paired with PENDING_SET and cleared with it: a raise declined at several
+/// floors is one raise, and the FIRST decline is the one standing where it
+/// happened.
+var SITE_SET := False;
 
 /// Sets how many instructions pass between collections, or 0 for none.
 ///
@@ -1530,6 +1709,7 @@ begin
     if V is Stack    then Exit 'Stack';
     if V is Buffer   then Exit 'Buffer';
     if V is TextFile then Exit 'TextFile';
+    if V is Coroutine then Exit 'Coroutine';
 
     Exit 'Any';
 end
@@ -1617,6 +1797,18 @@ begin
     if Named = 'buffer'   then Exit V is Buffer;
     if Named = 'textfile' then Exit V is TextFile;
 
+    // An execution of its own.  Named here for the reason every other kind is:
+    // a type missing from this chain cannot be REFUSED, only mis-answered, and
+    // NameOfType answering 'Any' for it would make every coroutine satisfy
+    // nothing and fail selection silently.
+    if Named = 'coroutine' then Exit V is Coroutine;
+
+    // A close's unwind, asked by the one arm that would otherwise take one
+    // [RT-039].  The name holds spaces, so this arm answers the emitter and
+    // nothing a program can write -- which is why it sits with the type names
+    // rather than anywhere a reader would look for a type.
+    if Named = CLOSE_TYPE then Exit V is VmClose;
+
     // Pointer is only ever a value in a build with foreign calls [TYP-017],
     // but the TEST is answerable in every build -- the host says false for
     // anything that is not one, which is exactly what a program asking needs.
@@ -1642,6 +1834,7 @@ begin
     if V is Stack    then Exit 'Stack';
     if V is Buffer   then Exit 'Buffer';
     if V is TextFile then Exit 'TextFile';
+    if V is Coroutine then Exit 'Coroutine';
 
     if V is Integer then Exit 'Integer';
     if V is Double  then Exit 'Double';
@@ -1924,7 +2117,7 @@ begin
     if Count <> Callee.Arity then
         raise NoMatchFor (OwnerName, Named, Candidates, Callee.Arity, Count);
 
-    if FrameDepth >= FRAME_ROOM then begin OUT_OF_ROOM := True; raise 'The call stack overflowed.'; end
+    if FrameDepth >= FramesMade then WidenFrames ();
 
     // Where to come back to, and what to come back as.
     FrameOf[FrameDepth]     := Running;
@@ -2487,6 +2680,11 @@ begin
     if Named = 'isempty' then Exit Self.IsEmpty;
     if Named = 'address' then Exit Self.Address;
 
+    // A coroutine's two, which are properties rather than members: read
+    // without parentheses, as Eof and IsEmpty are.
+    if Named = 'current' then Exit Self.Current;
+    if Named = 'done'    then Exit Self.Done;
+
     raise 'Undefined property ' + QUOTE + Str (Written) + QUOTE + '.';
 end
 
@@ -2626,7 +2824,8 @@ begin
 
     // The runtime's five properties, then the host's methods.
     if Named = 'length' or Named = 'text' or Named = 'eof'
-                        or Named = 'isempty' or Named = 'address' then Exit True;
+                        or Named = 'isempty' or Named = 'address'
+                        or Named = 'current' or Named = 'done' then Exit True;
 
     for var Known in HOST_METHODS do
         if Known = Named then Exit True;
@@ -2755,7 +2954,7 @@ end
 /// argument over all the rest.
 procedure Prepend (Callable : Any, Self : Any, Count : Integer);
 begin
-    if SP >= STACK_ROOM then begin OUT_OF_ROOM := True; raise 'The value stack overflowed.'; end
+    if SP >= SlotsMade then WidenSlots ();
 
     var Bottom := SP - Count - 1;
 
@@ -2934,6 +3133,13 @@ begin
     begin
         if Name = 'pop'       then begin Push (Self.Pop ());      Exit; end
         if Name = 'peek'      then begin Push (Self.Peek ());     Exit; end
+
+        // A coroutine's two callable members.  Both are the HOST's, as every
+        // member here is: the stack switch is below this machine on the C
+        // stack, which is also what lets a Yield inside a ToString or a Sort
+        // comparer come back to where it stopped.
+        if Name = 'resume'    then begin Push (Resumed (Self));    Exit; end
+        if Name = 'close'     then begin Push (Closed (Self));     Exit; end
         if Name = 'keys'      then begin Push (Self.Keys ());     Exit; end
         if Name = 'values'    then begin Push (Self.Values ());   Exit; end
         if Name = 'tolist'    then begin Push (Self.ToList ());   Exit; end
@@ -3103,7 +3309,7 @@ var
 begin
     Distance := ReadShort ();
 
-    if TryDepth >= TRY_ROOM then begin OUT_OF_ROOM := True; raise 'Too many nested try blocks.'; end
+    if TryDepth >= TriesMade then WidenTries ();
 
     TryIP[TryDepth]    := IP + Distance;
     TryOf[TryDepth]    := Running;
@@ -3179,29 +3385,49 @@ begin
     Exit True;
 end
 
-/// Pops a value and raises it.
+/// Raises a value: to a handler in reach, or out of the machine where none is.
+///
+/// One funnel, because a raise now has two sources -- a program's own
+/// `OP_RAISE` and a `Close` the runtime answered at a yield -- and what
+/// happens where nothing is protecting the value differs between them.  Two
+/// copies of that decision would be two chances to answer it differently.
 ///
 /// # Raises
 ///
 /// The value, as a host exception, when nothing is protecting it -- which is
 /// how an uncaught raise reaches the driver.
-procedure DoRaise ();
-var
-    Value : Any;
-
+procedure RaiseValue (Value : Any);
 begin
-    Value := Pop ();
+    if Unwind (Value) then Exit;
 
-    if not Unwind (Value) then
+    // ⚠️ A CLOSE'S UNWIND IS OVER RATHER THAN UNCAUGHT, and it RETURNS where
+    // a program's raise escapes.  Every `finally` between the `Yield` and the
+    // body has run and no handler took one [RT-039], so the body is finished
+    // -- and `Close` answers whether it closed a coroutine and never raises
+    // at whoever called it.  Stopping the loop is what a return at the floor
+    // does, and `NestedRun` puts the machine back for it as it does for that:
+    // the frames above the floor and any region they left open both go there.
+    if Value is VmClose then
     begin
-        // The String is what a host exception can carry; the value travels
-        // beside it so that a handler further out still selects on what was
-        // raised rather than on how it renders.
-        PENDING_VALUE := Value;
-        PENDING_SET   := True;
+        Answer := Nil;
+        Live   := False;
 
-        raise Str (Value);
+        Exit;
     end
+
+    // The String is what a host exception can carry; the value travels
+    // beside it so that a handler further out still selects on what was
+    // raised rather than on how it renders.
+    PENDING_VALUE := Value;
+    PENDING_SET   := True;
+
+    raise Str (Value);
+end
+
+/// Pops a value and raises it.
+procedure DoRaise ();
+begin
+    RaiseValue (Pop ());
 end
 
 /// Replaces a collection with a List of what `for ... in` would visit.
@@ -3235,9 +3461,92 @@ begin
     while Over is VmInstance and DeclaresShape (Over.Klass, 'elements', 0) do
         Over := CallNested (Over, 'Elements', List ());
 
+    // A lazy walk IS its own cursor, so there is nothing to materialize and
+    // nothing to hold but the value [TYP-018].  Asked AFTER the Elements
+    // chain, which is what makes Elements win where a class declares both --
+    // so [STM-009]'s snapshot keeps its own meaning.
+    if WalksLazily (Over) then
+    begin
+        Push (Over);
+        Exit;
+    end
+
     for var Element in Over do Made.Add (Element);
 
     Push (Made);
+end
+
+/// Whether a value is walked LAZILY rather than materialized [TYP-018].
+///
+/// Both members, and a real class is why that is the rule rather than an
+/// assumption: the walk binds `Current`, so a class offering `Next` alone
+/// satisfies nothing.  The library's `Directory` declares `Next` answering a
+/// String and no `Current`, so keying on `Next` by itself would hand the loop
+/// a String where it wants a Boolean -- a wrong answer rather than a refusal,
+/// every non-empty name being truthy.
+///
+/// A FIELD or a PROPERTY and not a method of the name, because `Current` is
+/// read without parentheses and a method read that way answers the method
+/// itself [FUN-011].
+function WalksLazily (Over : Any) : Boolean;
+begin
+    if Over is Coroutine then Exit True;
+
+    if not (Over is VmInstance) then Exit False;
+
+    if not DeclaresShape (Over.Klass, 'next', 0) then Exit False;
+
+    if (Over.Fields as Map).Contains ('current') then Exit True;
+
+    Exit Over.Klass.HasPropertyFolded ('current');
+end
+
+/// Replaces a cursor and an index with whether the walk has another element.
+///
+/// A materialized sequence is asked for its length and a lazy walk is
+/// ADVANCED, which is the whole of the difference: a coroutine has no length
+/// to answer, and asking for one would have to drain it.
+procedure DoMore ();
+var
+    At   : Any;
+    Over : Any;
+
+begin
+    At   := Pop ();
+    Over := Pop ();
+
+    if Over is Coroutine then
+    begin
+        Push (Resumed (Over));
+        Exit;
+    end
+
+    if Over is VmInstance then
+    begin
+        Push (Truthy (CallNested (Over, 'Next', List ())));
+        Exit;
+    end
+
+    Push ((At as Integer) < (Over.Length as Integer));
+end
+
+/// Replaces a cursor and an index with the element the walk is standing on.
+///
+/// `Over[At]` for a materialized sequence, and a member read of `Current` for
+/// a lazy walk -- read without parentheses, as the protocol asks.
+procedure DoElement ();
+var
+    At   : Any;
+    Over : Any;
+
+begin
+    At   := Pop ();
+    Over := Pop ();
+
+    if Over is Coroutine     then begin Push (Over.Current);          Exit; end
+    if Over is VmInstance    then begin Push (MemberOf (Over, 'Current')); Exit; end
+
+    Push (Over[At]);
 end
 
 /// Replaces the value on top with a cell holding it.
@@ -3783,6 +4092,237 @@ end
 /// 'No built-in N takes C arguments.' for a pairing with no arm, which is a
 /// gap in the machine rather than an error in a program.  Everything else is
 /// whatever the host raises, unchanged.
+/// This execution's STACKS, as a list to put back later.
+///
+/// ⚠️ THE STACKS ARE PER-EXECUTION AND SHARING THEM LOST A COROUTINE
+/// ENTIRELY.  The host gives each execution its own C stack, its own shadow
+/// stack of roots and its own held temporaries; these ten arrays are the
+/// machine's equivalent and were one set for the whole process.  A coroutine's
+/// frames sit ABOVE the resumer's, and the depths are saved per execution --
+/// so as long as the resumer did nothing between turns the two never met.  The
+/// moment it called anything, its own frames were written over the suspended
+/// coroutine's at the same indices: a `Yield` four frames down came back to a
+/// frame belonging to the resumer, and `Resume` answered false as though the
+/// body had finished.  A scheduler does work between turns by definition, so
+/// `threads.a24` could not have been written on this.
+///
+/// ⚠️ AND THE HANDLER STACK IS ONE OF THEM, which `Close` found first.  The
+/// coroutine's open `try` sat at depth 0 and the resumer's at depth 1, so a
+/// raise inside the coroutine took the INNERMOST record by index -- the
+/// resumer's -- whose frame depth is below the coroutine's floor, which
+/// [STM-026] then rightly declined.  The cleanups ran when the resumer had no
+/// `try` open and silently did not when it had.
+///
+/// Swapping REFERENCES, so a switch costs one list of thirteen and no copying:
+/// an Array is a value here, and which array a name holds is the whole of what
+/// an execution owns.
+function Stacks () : List;
+begin
+    Exit [Slots, SlotsMade,
+          FrameOf, FrameResume, FrameBase, FrameCells, FramesMade,
+          TryIP, TryOf, TryFrame, TryBase, TrySP, TriesMade, TryDepth];
+end
+
+/// Puts them back.
+procedure Standing (Saved : List);
+begin
+    Slots       := Saved[0] as Array;
+    SlotsMade   := Saved[1] as Integer;
+    FrameOf     := Saved[2] as Array;
+    FrameResume := Saved[3] as Array;
+    FrameBase   := Saved[4] as Array;
+    FrameCells  := Saved[5] as Array;
+    FramesMade  := Saved[6] as Integer;
+    TryIP       := Saved[7] as Array;
+    TryOf       := Saved[8] as Array;
+    TryFrame    := Saved[9] as Array;
+    TryBase     := Saved[10] as Array;
+    TrySP       := Saved[11] as Array;
+    TriesMade   := Saved[12] as Integer;
+    TryDepth    := Saved[13] as Integer;
+end
+
+/// Gives this execution stacks of its own, at their starting size.
+///
+/// Called where an execution BEGINS rather than where it is made, so a
+/// coroutine nothing ever resumes costs one object and no stacks.
+procedure OwnStacks ();
+begin
+    Slots       := Array (SLOTS_FIRST);
+    SlotsMade   := SLOTS_FIRST;
+
+    FrameOf     := Array (FRAMES_FIRST);
+    FrameResume := Array (FRAMES_FIRST);
+    FrameBase   := Array (FRAMES_FIRST);
+    FrameCells  := Array (FRAMES_FIRST);
+    FramesMade  := FRAMES_FIRST;
+
+    TryIP       := Array (TRIES_FIRST);
+    TryOf       := Array (TRIES_FIRST);
+    TryFrame    := Array (TRIES_FIRST);
+    TryBase     := Array (TRIES_FIRST);
+    TrySP       := Array (TRIES_FIRST);
+    TriesMade   := TRIES_FIRST;
+
+    TryDepth    := 0;
+    SP          := 0;
+    FrameDepth  := 0;
+    StopDepth   := 0;
+    Base        := 0;
+end
+
+/// This machine's registers, as a list to put back later.
+///
+/// The eleven `NestedRun` saves and the stacks they index into -- keeping them
+/// in one pair of subprograms is what stops a twelfth being added to one side
+/// and forgotten on the other.
+///
+/// ⚠️ ONE SAVE-AND-RESTORE, HERE, and that is a request from a consumer rather
+/// than a tidiness: `prism` carries a hand-edited machine and merges it three
+/// ways per release, so a register set spread through the dispatch loop is a
+/// painful merge where this costs them nothing.
+function Registers () : List;
+begin
+    Exit [Running, CodeBytes, Constants, IP, SP, Base, Cells,
+          FrameDepth, StopDepth, Answer, Live, Stacks ()];
+end
+
+/// Puts them back.
+procedure Restore (Saved : List);
+begin
+    Running    := Saved[0] as Chunk;
+    CodeBytes  := Saved[1] as Buffer;
+    Constants  := Saved[2] as List;
+    IP         := Saved[3] as Integer;
+    SP         := Saved[4] as Integer;
+    Base       := Saved[5] as Integer;
+    Cells      := Saved[6] as List;
+    FrameDepth := Saved[7] as Integer;
+    StopDepth  := Saved[8] as Integer;
+    Answer     := Saved[9];
+    Live       := Saved[10] as Boolean;
+
+    Standing (Saved[11] as List);
+end
+
+/// Gives way to whoever resumed this execution, keeping this one's registers.
+///
+/// Pushes what the yield answered, or begins the guest's own unwind where the
+/// resume was a `Close` -- which is why it pushes rather than answering: an
+/// unwind has already decided what the stack holds.
+///
+/// ⚠️ THE SWITCHED STATE THE RUNTIME EXCHANGES IS NOT THIS MACHINE'S.  The
+/// host swaps what IT owns per execution -- the shadow stack of roots, the
+/// held temporaries, the `try` frames, the renders and the render scratch --
+/// and knows nothing of `IP`, `SP`, `Base`, `Running` or the frame arrays,
+/// which are module-level variables of this unit.  So a `Yield` that did not
+/// do this left the RESUMER's dispatch loop running with the coroutine's
+/// registers: the first turn printed and the program then stopped, silently,
+/// which is the worst way for this to fail.
+///
+/// The locals holding them live on the COROUTINE's own C stack, which is what
+/// makes this work: they survive the switch away because the stack they sit on
+/// is the one being set aside.
+///
+/// ⚠️ A CLOSE ARRIVES AS AN ANSWER AND NOT AS A RAISE, and it has to
+/// [RT-039].  The runtime raises one at the yield for the two processors whose
+/// guest frames ARE C frames, where a `longjmp` runs every `finally` between
+/// the `Yield` and the body; this machine's frames are its own arrays and its
+/// cleanups are bytecode, so the same `longjmp` leaves the dispatch loop and
+/// runs none of them -- `Close` reported success having run nothing.
+/// `AnswerClose` is what asks for the answer instead, and a raise of the
+/// machine's own mark runs them: `RaiseValue` unwinds exactly as a
+/// program's own raise does, so the `finally` machinery needs nothing new.
+procedure Gave (Value : Any);
+var
+    Saved : List;
+
+begin
+    Saved := Registers ();
+
+    var Answered : Any;
+
+    // ⚠️ THE RESTORE IS A `finally` IN ALL THREE OF THESE, which is
+    // `NestedRun`'s own lesson [STM-025] one mechanism along.  A raise leaving
+    // the other execution skips a restore written on the normal path, and the
+    // handler that catches it then runs on the OTHER execution's registers:
+    // the cleanup's own raise was reported as uncaught where both other
+    // processors hand it to the `try` around `Close`.
+    try
+        Answered := Yield (Value);
+    finally
+        Restore (Saved);
+    end
+
+    // Anything but a Boolean is the mark, `Yield` answering whether it gave
+    // way [RT-037].  Asked that way rather than by a second external, because
+    // there are two answers and one of them is not a Boolean.
+    if Answered is Boolean then
+    begin
+        Push (Answered);
+
+        Exit;
+    end
+
+    RaiseValue (CLOSE_MARK);
+end
+
+/// Closes a coroutine, keeping THIS execution's registers.
+///
+/// A close resumes it to unwind, so it runs VM code exactly as a resume does
+/// and needs the same care -- without this the machine printed `close: true`
+/// twice and `close: false` once for a single call, which is what a dispatch
+/// loop reading another execution's registers looks like.
+/// The restore is a `finally` for `Gave`'s reason: a cleanup the close runs
+/// may raise, and that raise REPLACES the close [STM-025] -- so it leaves
+/// through here and must find this execution's registers when it does.
+function Closed (Self : Any) : Any;
+var
+    Saved : List;
+    Was   : Any;
+
+begin
+    Saved := Registers ();
+
+    try
+        Was := Self.Close ();
+    finally
+        Restore (Saved);
+    end
+
+    Exit Was;
+end
+
+/// Resumes a coroutine, keeping THIS execution's registers.
+///
+/// ⚠️ BOTH SIDES OF THE SWITCH MUST SAVE, and having only one was a silent
+/// stop.  The coroutine runs VM code, so it overwrites `IP`, `SP`, `Base` and
+/// the rest; `NestedRun` does save them, but it saves into its own locals --
+/// which sit on the COROUTINE's stack and are unreachable once that stack is
+/// set aside by a yield.  So the resumer keeps its own copy here, on its own
+/// stack.  With only `Gave` in place the first turn printed and the program
+/// then ended quietly with status 0, having run neither the rest of the loop
+/// nor the line after it.
+/// The restore is a `finally` for `Gave`'s reason: a raise the body did not
+/// catch is carried out of the switch and raised again here, so it leaves
+/// through this subprogram and must find this execution's registers.
+function Resumed (Self : Any) : Any;
+var
+    Saved : List;
+    More  : Any;
+
+begin
+    Saved := Registers ();
+
+    try
+        More := Self.Resume ();
+    finally
+        Restore (Saved);
+    end
+
+    Exit More;
+end
+
 procedure DoBuiltin ();
 begin
     var Name  := ToLower (Str (Constants[ReadIndex ()]));
@@ -3860,6 +4400,11 @@ begin
     begin
         if Name = 'clock'      then begin Push (clock ());      Exit; end
 
+        // Giving way with nothing to hand over, which answers whether there
+        // WAS a resumer -- the host's own, so the machine cannot hold a
+        // different opinion about it than the other two processors.
+        if Name = 'yield'      then begin Gave (Nil); Exit; end
+
         // The machine ACCEPTS the request where the interpreter declines it
         // [RT-029].  It can: every live guest value is on Slots or in a
         // module-level variable, both of which the collector sees, and a
@@ -3880,6 +4425,58 @@ begin
     if Count = 1 then
     begin
         if Name = 'length'     then begin Push (Length (A));     Exit; end
+
+        // An execution of its own, and giving way with a value to hand over.
+        // Both are the HOST's, as every built-in here is: a coroutine's stack
+        // switch is below this machine on the C stack, which is also why a
+        // Yield inside a ToString or a Sort comparer works at all.
+        // ⚠️ THE HOST CANNOT CALL THE MACHINE'S OWN CALLABLE, so the body it
+        // is given is a BRIDGE rather than the program's closure.  A guest
+        // subprogram here is a VmClosure, and the host's coroutine enters its
+        // body with the host's own `alg_call`, which knows host closures and
+        // nothing else -- handing it one answered
+        // `Can only call functions and classes.` from inside the trampoline,
+        // on the coroutine's stack, where no line of the program appears.
+        //
+        // `Enter` is a nested subprogram, which IS a host closure once this
+        // unit is compiled, and it captures `Body` by a cell of its own per
+        // call [FUN-010] -- so `A` being reused by the next built-in cannot
+        // reach it.
+        //
+        // ⚠️ AND `CallNested` IS WHY THE REGISTERS NEED NOTHING NEW.  This
+        // machine's IP, SP, Base, Running and frame arrays are module-level,
+        // and NestedRun already saves and restores every one of them around a
+        // re-entry -- so a coroutine running VM code gets its own set from the
+        // mechanism that was already there, in ONE save-and-restore rather
+        // than spread through the dispatch loop.  That is the shape `prism`
+        // asked for, and it was already here.
+        if Name = 'coroutine'  then
+        begin
+            // Said here because here is where it first becomes true, and once
+            // because there is nothing to unsay [RT-039].
+            if not CLOSE_ANSWERED then
+            begin
+                AnswerClose ();
+
+                CLOSE_ANSWERED := True;
+            end
+
+            var Body := A;
+
+            procedure Enter ();
+            begin
+                // Stacks of its own, installed on the coroutine's own C stack
+                // and before any of its bytecode runs -- the resumer's are
+                // still in place until this line [RT-039].
+                OwnStacks ();
+
+                CallNested (Body, Nil, List ());
+            end
+
+            Push (Coroutine (Enter));
+            Exit;
+        end
+        if Name = 'yield'      then begin Gave (A);   Exit; end
 
         // A class read at run time [RT-031].  The machine's own classes, not
         // the host's: a guest instance is a VmInstance, so asking the host
@@ -4190,8 +4787,9 @@ end
 /// built-in added without its arity here is silently wrong -- which is why
 /// `spec/spec.sh` now holds this table and the exemption below against the
 /// names the interpreter registers.
-// spec.sh: variadic = str pos set write writeln buffer errorln
+// spec.sh: variadic = str pos set write writeln buffer errorln yield
 var BUILTIN_ARITY := ['clock' : 0, 'collect' : 0, 'length' : 1, 'copy' : 3,
+                      'coroutine' : 1,
                       'toupper' : 1, 'tolower' : 1, 'array' : 1, 'list' : 0,
                       'map' : 0, 'stack' : 0, 'halt' : 1, 'ord' : 1,
                       'succ' : 1, 'pred' : 1, 'foreign' : 5, 'val' : 1,
@@ -4546,6 +5144,8 @@ begin
     Table[OP_ENUM]          := DoEnum;
     Table[OP_ENUM_MEMBER]   := DoEnumMember;
     Table[OP_ITER]          := DoIter;
+    Table[OP_MORE]          := DoMore;
+    Table[OP_ELEMENT]       := DoElement;
     Table[OP_CELL]          := DoCell;
     Table[OP_GET_BOX]       := DoGetBox;
     Table[OP_SET_BOX]       := DoSetBox;
@@ -4630,6 +5230,7 @@ begin
     OUT_OF_ROOM := False;
     PENDING_VALUE := Nil;
     PENDING_SET := False;
+    SITE_SET    := False;
     Cells      := List ();
     Answer     := Nil;
     Live       := True;
@@ -4662,6 +5263,7 @@ begin
     OUT_OF_ROOM := False;
     PENDING_VALUE := Nil;
     PENDING_SET := False;
+    SITE_SET    := False;
     Cells      := List ();
     Answer     := Nil;
     Live       := True;
@@ -4754,6 +5356,7 @@ begin
                 begin
                     PENDING_VALUE := Nil;
                     PENDING_SET   := False;
+                    SITE_SET      := False;
                 end
                 else
                 begin
@@ -4772,10 +5375,26 @@ begin
                     // and the chunk's own name answers for the first of them
                     // alone.  It is the fallback for a chunk whose table says
                     // nothing, which is where the name still belongs.
-                    SITE_FILE := Running.FileAt (IP - 1);
-                    SITE_LINE := Running.LineAt (IP - 1);
+                    // ⚠️ THE FIRST DECLINE OWNS THE SITE, and overwriting it
+                    // named a line that did not raise.  A raise may be
+                    // declined at several floors in turn -- a nested run's,
+                    // and a coroutine's, where it is carried across the stack
+                    // switch and raised again by `Resume` -- and each one
+                    // declining would record wherever THAT loop's IP stood.
+                    // An uncaught raise from a coroutine's cleanup was
+                    // reported at the `Close` that provoked it, where both
+                    // other processors name the `raise` itself.  Cleared
+                    // wherever PENDING is, which is the same question: is a
+                    // raise still travelling.
+                    if not SITE_SET then
+                    begin
+                        SITE_FILE := Running.FileAt (IP - 1);
+                        SITE_LINE := Running.LineAt (IP - 1);
 
-                    if SITE_FILE = '' then SITE_FILE := Str (Running.SourceFile);
+                        if SITE_FILE = '' then SITE_FILE := Str (Running.SourceFile);
+
+                        SITE_SET := True;
+                    end
 
                     raise e;
                 end
@@ -5323,6 +5942,17 @@ begin
 
     // A COLLECTION beneath it, where the Integer filler would raise.
     AssertStackEffectOn (OP_ITER, None, 0, ACollection, 1);
+
+    // A CURSOR and an INDEX, which is what the walk pair read -- a
+    // materialized sequence beneath and a position above.  Measured on the
+    // snapshot half, the lazy half wanting a coroutine or an instance that a
+    // prime of two-byte pushes cannot make.  TWO elements for the subscript
+    // pair's own reason: the index pushed is the Integer filler, and a
+    // one-element list has no index 1.
+    var ACursor := [OP_CONSTANT, SEED_LIST, OP_CONSTANT, SEED_ONE];
+
+    AssertStackEffectOn (OP_MORE,    None, 0, ACursor, 2);
+    AssertStackEffectOn (OP_ELEMENT, None, 0, ACursor, 2);
 
     // A member read, which is the same handler OP_GET_FIELD has -- measured
     // through both names because the reference says they are one operation.

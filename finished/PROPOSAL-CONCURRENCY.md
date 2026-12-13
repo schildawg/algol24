@@ -1,5 +1,47 @@
 # Proposal: Algol-24 is single-threaded, and concurrency is a library concern
 
+> **FINISHED — REJECTED, and `PROPOSAL-THREADS.md` is what replaced it.** The
+> document is as it was written; this header is the only thing added.
+>
+> ⚠️ **ITS CENTRAL CLAIM WAS WRONG, AND THE WAY IT WAS WRONG IS THE REASON TO
+> KEEP IT.** It argued that execution is single-threaded, that concurrency is a
+> library concern, and that coroutines are *"a feature one processor of three
+> has"* — easy on `algvm`, very hard in a recursive tree walker and in compiled
+> code on the C stack. That ground was answered on its merits: **all three
+> processors are C programs built on one runtime**, so a coroutine is a switch
+> of C stacks inside `algol.c` and every processor gets it from the same place.
+> `Coroutine`, `Yield` and `Close` are [RT-037] to [RT-039].
+>
+> ⚠️ **HALF OF IT SURVIVED, WHICH IS WHY THIS IS A REPLACEMENT AND NOT A
+> REVERSAL.** *The scheduler is the library's* is exactly how the threads work
+> is divided: the core gives one execution the ability to give way, and
+> `algol24-library`'s `threads.a24` builds `Thread`, `CriticalSection`, `Gate`
+> and the loop that drives them. What this document got wrong was not where the
+> scheduler belongs but what the primitive under it costs.
+>
+> ⚠️ **ITS REFUSAL OF THREADS AND LOCKS STILL STANDS, with its measurement
+> intact.** The runtime's process-wide mutable state would all have to become
+> thread-local, `alg_root_top` included — which generated code reads and writes
+> inline precisely because a call per block boundary was too expensive — and the
+> shadow stack alone measured **+5.8%**. That is `PROPOSAL-THREADS.md`'s level 3
+> and carries the same figure, so the objection was never refuted: it was
+> deferred to a proposal that prices it.
+>
+> ⚠️ **THE RULE IT ASKED FOR WAS NEVER WRITTEN, and is the one live thing
+> here.** It wanted a rule saying what the execution model IS, on the argument
+> that *"the specification currently reserves nothing, so the silence reads as
+> an oversight"*. That argument is now stronger rather than weaker: the
+> specification says what a coroutine does and still says nothing about
+> carriers, so a reader cannot tell from the rules whether two executions may
+> run at once. Whoever takes level 3 needs that sentence first.
+>
+> ⚠️ **AND THE RE-ENTRY CONVENTION IS STILL THE ONE THING A LIBRARY CANNOT
+> DO** — a child process re-entering *this* program at a named subprogram,
+> which `fork` gives free on a Unix and Windows does not have. Coroutines do
+> not answer it, being one process. It is untouched, and the deferral stands on
+> its own number: a child that re-executes the program recompiles it, and the
+> Inn takes 27.6 s to start.
+
 **Status:** proposed, not decided. Written 2026-11-09, out of a question asked
 after v0.2.5: the language has no concurrency story at all, and the
 specification reserves nothing for one.

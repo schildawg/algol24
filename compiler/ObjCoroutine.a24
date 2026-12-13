@@ -1,0 +1,181 @@
+/// An execution of its own, as the interpreter sees one.
+///
+/// Wraps the host's coroutine exactly as ObjBuffer wraps the host's Buffer and
+/// for the same reason: every member delegates, so the rules easy to get subtly
+/// wrong -- that Resume answers whether it gave way rather than whether it ran,
+/// that Close runs the cleanups and takes no handler, that closing a finished
+/// one is not an error -- come from the one implementation rather than from a
+/// second copy that would have to be kept in step.
+///
+/// A wrapper is needed here and nowhere else, which is worth knowing before
+/// looking for a bug in the other two processors. The interpreter's values are
+/// its own objects, so a member read tests a list of kinds it knows and a host
+/// coroutine is none of them -- `Only instances have properties.` is what comes
+/// back without this. Compiled code and the machine both reach the host's own
+/// member dispatch, so both answered these members the day the runtime had
+/// them.
+unit ObjCoroutine;
+
+uses Token;
+
+/// A bound coroutine method: a receiver, a name, and an arity.
+///
+/// One class rather than one per method, as BufferMethod is: the interpreter's
+/// calling convention wants something with Arity and Call, and this is less
+/// code than two near-identical classes.
+class CoroutineMethod;
+var
+    /// The coroutine the method is bound to.
+    Receiver : ObjCoroutine;
+
+    /// The member name, as a TOKEN rather than the folded string.
+    ///
+    /// Dispatch wants the fold and a diagnostic wants the spelling the program
+    /// wrote [SRC-011]; keeping the token keeps both without a second table.
+    Name     : Token;
+
+    /// How many arguments the member takes.
+    TheArity : Integer;
+
+begin
+    /// Makes a method bound to a coroutine.
+    constructor Init (Receiver : ObjCoroutine, Name : Token, TheArity : Integer);
+    begin
+        this.Receiver := Receiver;
+        this.Name := Name;
+        this.TheArity := TheArity;
+    end
+
+    /// How many arguments the member takes.
+    function Arity () : Integer;
+    begin
+        Exit TheArity;
+    end
+
+    /// Invokes the member on its receiver.
+    function Call (TheInterpreter, Arguments) : Any;
+    begin
+        Exit Receiver.Invoke (FoldCase (Str (Name.Lexeme)), Arguments);
+    end
+
+    /// Prints the member as a bound method is printed [TYP-012].
+    ///
+    /// It is the same kind of thing: a member read without being called. This
+    /// inherited ObjInstance's rendering and printed 'CoroutineMethod
+    /// instance', naming a class that exists only inside algc.
+    function ToString () : String;
+    begin
+        Exit '<fn ' + Str (Name.Lexeme) + '>';
+    end
+end
+
+/// A coroutine as a program sees it, delegating to the host's.
+class ObjCoroutine;
+var
+    /// The host coroutine this stands for.
+    Handle : Any;
+
+    /// The interpreter whose registers a switch must not take with it.
+    ///
+    /// Held for Resume and Close rather than only for the body's entry: both
+    /// run the other execution's statements, so both would otherwise leave
+    /// its scope installed [RT-039].
+    Walker : Any;
+
+begin
+    /// Makes a coroutine over a callable, without entering it.
+    ///
+    /// The host cannot call an interpreter-side callable, which is the whole
+    /// reason this takes the interpreter as well as the body. A guest
+    /// subprogram is an ObjFunction -- this unit's own kind of object -- and
+    /// the host's coroutine enters its body with the host's `alg_call`, which
+    /// knows closures and nothing else: handing it one answered
+    /// `Can only call functions and classes.` from inside the trampoline, on
+    /// the coroutine's own stack, where no line of the program appears.
+    ///
+    /// `Enter` is the bridge. A nested subprogram IS a host closure once this
+    /// unit is compiled, and it captures the body and the interpreter by
+    /// reference and outlives this constructor [FUN-009], [FUN-010] -- so the
+    /// host enters `Enter`, and `Enter` re-enters the evaluator. That is what
+    /// makes the tree walker's coroutine the HOST's, running the evaluator on
+    /// the new stack, exactly as its `Length` is host `Length`.
+    constructor Init (Body : Any, TheInterpreter : Any);
+    begin
+        /// Enters the body on the coroutine's own stack.
+        ///
+        /// A host closure, which is what the host's coroutine can call, and it
+        /// re-enters the evaluator rather than doing anything itself.
+        procedure Enter ();
+        begin
+            Body.Call (TheInterpreter, List());
+        end
+
+        this.Walker := TheInterpreter;
+        this.Handle := Coroutine (Enter);
+    end
+
+    /// Gets a property.
+    ///
+    /// Current and Done answer directly -- both are properties, read without
+    /// parentheses -- and Resume and Close hand back something callable.
+    ///
+    /// # Raises
+    ///
+    /// 'Undefined property ''X''.' for a name a coroutine does not answer.
+    function Get (TheName : Token) : Any;
+    var
+        Member : String;
+
+    begin
+        Member := FoldCase (TheName.Lexeme);
+
+
+        if Member = 'current' then Exit Handle.Current;
+        if Member = 'done'    then Exit Handle.Done;
+
+        if Member = 'resume' then Exit CoroutineMethod (this, TheName, 0);
+        if Member = 'close'  then Exit CoroutineMethod (this, TheName, 0);
+
+        raise 'Undefined property ''' + Str (TheName.Lexeme) + '''.';
+    end
+
+    /// Calls a method on the host coroutine.
+    ///
+    /// Both delegate, so the stack switch, the cleanups a Close runs and the
+    /// raise a Resume carries out of the body all come from the host rather
+    /// than from a second copy of the rules.
+    ///
+    /// # Raises
+    ///
+    /// 'Undefined method ''X''.' for a name a coroutine does not answer, and
+    /// whatever the host raises for a use the rules forbid -- resuming one that
+    /// is already running among them.
+    function Invoke (Member : String, Arguments : List) : Any;
+    begin
+        if Member = 'resume' or Member = 'close' then
+            Exit Walker.Across (Handle, Member);
+
+        raise 'Undefined method ''' + Member + '''.';
+    end
+
+    /// Whether a name is one this answers [EXP-022].
+    ///
+    /// Asked before an extension is chosen, so an extension cannot take a call
+    /// a member would answer.
+    function Responds (Member : String) : Boolean;
+    begin
+        Exit Member = 'current' or Member = 'done'
+          or Member = 'resume'  or Member = 'close';
+    end
+
+    /// How a coroutine reads when written [CLS-009].
+    ///
+    /// Its state rather than its identity, because that is the thing a program
+    /// printing one wants to see -- and a coroutine has no contents to show.
+    function ToString () : String;
+    begin
+        if Handle.Done then Exit '<coroutine done>';
+
+        Exit '<coroutine>';
+    end
+end

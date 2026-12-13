@@ -109,7 +109,13 @@ var TYPE_SPELLINGS := ['integer'  : 'Integer',  'double' : 'Double',
                        'map'      : 'Map',      'array'  : 'Array',
                        'stack'    : 'Stack',    'buffer' : 'Buffer',
                        'textfile' : 'TextFile', 'pointer': 'Pointer',
-                       'real'     : 'Double'];
+                       'real'     : 'Double',
+                       // An execution of its own.  A written type as much as
+                       // Buffer or TextFile is: a program may declare
+                       // `var C : Coroutine` and ask `V is Coroutine`, and a
+                       // name missing here is 'Unknown type' from the checker
+                       // rather than anything a program could work around.
+                       'coroutine': 'Coroutine'];
 
 /// Gets the name a written type is compared under.
 ///

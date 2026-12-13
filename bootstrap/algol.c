@@ -3,7 +3,7 @@
 /* The header this body was written against.  See ALG_RUNTIME_VERSION there for
    why a mismatched pair is worth one line of diagnostic rather than twenty of
    symptom. */
-_Static_assert (ALG_RUNTIME_VERSION == 601,
+_Static_assert (ALG_RUNTIME_VERSION == 700,
                 "algol.c and algol.h are from different releases");
 
 #include <float.h>
@@ -21,6 +21,13 @@ _Static_assert (ALG_RUNTIME_VERSION == 601,
    the build need one. */
 #if !defined(_WIN32)
 #include <dirent.h>
+#endif
+
+/* Reserving a stack for a coroutine, which wants a mapping it can put a guard
+   page under rather than a malloc'd block.  POSIX only: Windows reserves one
+   with VirtualAlloc out of windows.h, which is already included below. */
+#if !defined(_WIN32)
+#include <sys/mman.h>
 #endif
 
 #if defined(__APPLE__)
@@ -544,6 +551,371 @@ void alg_hold_grow(void) {
     alg_holds     = grown;
     alg_hold_room = room;
 }
+/* ---- The stack switch -------------------------------------------------- */
+
+/* Saves the callee-saved registers and the stack pointer of the running stack
+ * into *from, loads them from `to`, and returns into whatever that stack was
+ * last doing.
+ *
+ * ONE function for both directions, as `alg_execution_swap` is: a switch away
+ * and a switch back are the same operation from opposite sides.
+ *
+ * ⚠️ IT IS HAND-WRITTEN BECAUSE `swapcontext` IS NOT AVAILABLE TO US, which
+ * was measured rather than assumed.  It works on this platform and macOS marks
+ * it "No longer supported", emitting a deprecation warning per call -- and
+ * `--compile` copies this file into every program's build, so that would be
+ * four warnings in the output of everyone who builds an emitted program.  It
+ * is also about fifty times slower than this.
+ *
+ * ⚠️ AND ONLY WHAT CAN BE TESTED IS WRITTEN.  AArch64, x86-64 SysV and
+ * Microsoft x64 are here, and each has been RUN rather than merely compiled.
+ * A platform without a switch gets ALG_COROUTINES undefined and refuses at RUN
+ * time by name -- the shape [INI-008] already uses for a build without foreign
+ * calls -- rather than failing to build or, far worse, running assembly nobody
+ * has executed.
+ *
+ * ⚠️ NEITHER WRITING AN ARM NOR TESTING ONE WANTS THAT PLATFORM IN FRONT OF
+ * YOU, which is how the Windows one came to exist.  The switch is a string in
+ * this file, so writing wants the ABI and nothing else; the testing is
+ * `.github/workflows/windows.yml`, which builds both binaries on a runner and
+ * runs a coroutine on each.  Write the arm, push a branch, read the run.
+ *
+ * ⚠️ AND AN ARM THAT NOTHING RUNS PASSES CI, which is the trap that loop has
+ * now sprung twice.  No test block on any platform makes a coroutine, so the
+ * Windows arm went green on the run that first carried it -- green meaning
+ * only that the assembly ASSEMBLED.  The step that resumes one, yields two
+ * frames down, closes it and raises out of it segfaulted immediately
+ * afterwards; see ALG_SWITCH_FRAME below for what it found.  The run before
+ * that had caught `as_coroutine` sitting on the wrong side of this `#if`,
+ * which every machine here compiles straight past.
+ *
+ * ⚠️ THE x86-64 ARM BELOW IS RUN HERE, not merely compiled, and the same trick
+ * is why there is no excuse for an untested arm.  Apple Silicon builds it with
+ * `cc -arch x86_64` and Rosetta runs it, so an aarch64 machine exercises the
+ * SysV switch for real: 252 tests and every coroutine case, byte-identical to
+ * native.  The only thing a platform gate can hide is an arm nobody thought
+ * to run.
+ *
+ * ⚠️ `-DALG_NO_COROUTINES` FORCES THE NO-SWITCH PATH, and it exists because
+ * that path shipped UNCOMPILED.  "Refuses at run time rather than failing to
+ * build" is only true if somebody builds it, and every machine this repository
+ * is developed on has a switch -- so `as_coroutine` sat inside this gate while
+ * three members outside it called it, and the first compiler to say so was
+ * MinGW in CI, after a green pull request. The flag makes the other half of
+ * this `#if` buildable in one command on any machine, which is what
+ * `./bootstrap/build.sh` and the compile checks in CLAUDE.md now use.
+ */
+#if (defined(__aarch64__) || defined(__arm64__)) && !defined(ALG_NO_COROUTINES)
+#  define ALG_COROUTINES 1
+#  if defined(__APPLE__)
+#    define ALG_SYM(n) "_" #n
+#  else
+#    define ALG_SYM(n) #n
+#  endif
+/* x19-x28, x29 (fp), x30 (lr), d8-d15: twelve general and eight floating,
+   160 bytes, which is already a multiple of sixteen as sp must be. */
+#  define ALG_SWITCH_FRAME 160
+#  define ALG_SWITCH_RETURN_SLOT 11          /* x30 sits at offset 88 */
+void alg_stack_switch(void **from, void *to);
+__asm__(
+"   .text                            \n"
+"   .align 4                         \n"
+"   .globl " ALG_SYM(alg_stack_switch) "\n"
+ALG_SYM(alg_stack_switch) ":         \n"
+"   stp x19, x20, [sp, #-160]!       \n"
+"   stp x21, x22, [sp, #16]          \n"
+"   stp x23, x24, [sp, #32]          \n"
+"   stp x25, x26, [sp, #48]          \n"
+"   stp x27, x28, [sp, #64]          \n"
+"   stp x29, x30, [sp, #80]          \n"
+"   stp d8,  d9,  [sp, #96]          \n"
+"   stp d10, d11, [sp, #112]         \n"
+"   stp d12, d13, [sp, #128]         \n"
+"   stp d14, d15, [sp, #144]         \n"
+"   mov x2, sp                       \n"
+"   str x2, [x0]                     \n"
+"   mov sp, x1                       \n"
+"   ldp d14, d15, [sp, #144]         \n"
+"   ldp d12, d13, [sp, #128]         \n"
+"   ldp d10, d11, [sp, #112]         \n"
+"   ldp d8,  d9,  [sp, #96]          \n"
+"   ldp x29, x30, [sp, #80]          \n"
+"   ldp x27, x28, [sp, #64]          \n"
+"   ldp x25, x26, [sp, #48]          \n"
+"   ldp x23, x24, [sp, #32]          \n"
+"   ldp x21, x22, [sp, #16]          \n"
+"   ldp x19, x20, [sp], #160         \n"
+"   ret                              \n");
+
+#elif defined(__x86_64__) && !defined(_WIN32) && !defined(ALG_NO_COROUTINES)
+#  define ALG_COROUTINES 1
+#  if defined(__APPLE__)
+#    define ALG_SYM(n) "_" #n
+#  else
+#    define ALG_SYM(n) #n
+#  endif
+/* rbp, rbx, r12-r15, then the address `ret` jumps to: seven slots.  A frame
+   placed on a sixteen-byte boundary leaves the entry function's rsp congruent
+   to 8 modulo 16, which is what a `call` would have left. */
+#  define ALG_SWITCH_FRAME 56
+#  define ALG_SWITCH_RETURN_SLOT 6
+void alg_stack_switch(void **from, void *to);
+__asm__(
+"   .text                            \n"
+"   .globl " ALG_SYM(alg_stack_switch) "\n"
+ALG_SYM(alg_stack_switch) ":         \n"
+"   pushq %rbp                       \n"
+"   pushq %rbx                       \n"
+"   pushq %r12                       \n"
+"   pushq %r13                       \n"
+"   pushq %r14                       \n"
+"   pushq %r15                       \n"
+"   movq %rsp, (%rdi)                \n"
+"   movq %rsi, %rsp                  \n"
+"   popq %r15                        \n"
+"   popq %r14                        \n"
+"   popq %r13                        \n"
+"   popq %r12                        \n"
+"   popq %rbx                        \n"
+"   popq %rbp                        \n"
+"   ret                              \n");
+
+#elif defined(__x86_64__) && defined(_WIN32) && !defined(ALG_NO_COROUTINES)
+#  define ALG_COROUTINES 1
+#  define ALG_SYM(n) #n                  /* PE on x86-64 has no underscore */
+
+/* Microsoft x64 keeps MORE than SysV and that is the whole difference: rbx,
+   rbp, rdi, rsi and r12-r15 are callee-saved here, and so are xmm6-xmm15.
+   SysV saves six registers and no vector state; this saves eight and ten.
+   Sixty-four bytes of general registers, a hundred and sixty of vector, then
+   the address `ret` jumps to.
+ *
+ * ⚠️ `movups` RATHER THAN `movaps`, deliberately.  The aligned form faults on
+ * an address that is not a multiple of sixteen, and the alignment a switch
+ * arrives at is exactly the thing this file cannot measure on a platform it
+ * cannot run.  The unaligned form has been the same speed as the aligned one
+ * on every x86-64 part since Nehalem when the address happens to be aligned,
+ * which it will be -- so this trades nothing for removing a whole class of
+ * crash from the one arm nobody here can execute.
+ *
+ * ⚠️ AND THE THREAD ENVIRONMENT BLOCK IS SWAPPED ALONGSIDE IT, which is the
+ * part that makes this more than a register shuffle.  See
+ * `coroutine_bounds_swap`. */
+/* ⚠️ 240 RATHER THAN THE 232 THE SAVES OCCUPY, so that the trampoline is
+ * entered with rsp congruent to 8 modulo 16 -- which is what a `call` leaves
+ * and therefore what the compiler's prologue assumes.  The saves are 224 bytes
+ * and the return address sits above them at offset 224; a frame of 232 would
+ * put that slot at `top - 8` and hand the trampoline `top`, congruent to 0,
+ * and Microsoft x64 spills vector registers with the ALIGNED form.  Eight
+ * bytes of padding at the top of the frame buys the right parity.
+ *
+ * The POSIX arms above hand over 0 and work, measured: an over-aligned local
+ * in the trampoline lands aligned on both.  This one is written to the rule
+ * rather than to that observation, because it is the arm that cannot be run
+ * here. */
+#  define ALG_SWITCH_FRAME 240
+#  define ALG_SWITCH_RETURN_SLOT 28
+void alg_stack_switch(void **from, void *to);
+__asm__(
+"   .text                            \n"
+"   .globl " ALG_SYM(alg_stack_switch) "\n"
+ALG_SYM(alg_stack_switch) ":         \n"
+"   subq $224, %rsp                  \n"
+"   movups %xmm6,    0(%rsp)         \n"
+"   movups %xmm7,   16(%rsp)         \n"
+"   movups %xmm8,   32(%rsp)         \n"
+"   movups %xmm9,   48(%rsp)         \n"
+"   movups %xmm10,  64(%rsp)         \n"
+"   movups %xmm11,  80(%rsp)         \n"
+"   movups %xmm12,  96(%rsp)         \n"
+"   movups %xmm13, 112(%rsp)         \n"
+"   movups %xmm14, 128(%rsp)         \n"
+"   movups %xmm15, 144(%rsp)         \n"
+"   movq %rbx, 160(%rsp)             \n"
+"   movq %rbp, 168(%rsp)             \n"
+"   movq %rdi, 176(%rsp)             \n"
+"   movq %rsi, 184(%rsp)             \n"
+"   movq %r12, 192(%rsp)             \n"
+"   movq %r13, 200(%rsp)             \n"
+"   movq %r14, 208(%rsp)             \n"
+"   movq %r15, 216(%rsp)             \n"
+"   movq %rsp, (%rcx)                \n"
+"   movq %rdx, %rsp                  \n"
+"   movups   0(%rsp), %xmm6          \n"
+"   movups  16(%rsp), %xmm7          \n"
+"   movups  32(%rsp), %xmm8          \n"
+"   movups  48(%rsp), %xmm9          \n"
+"   movups  64(%rsp), %xmm10         \n"
+"   movups  80(%rsp), %xmm11         \n"
+"   movups  96(%rsp), %xmm12         \n"
+"   movups 112(%rsp), %xmm13         \n"
+"   movups 128(%rsp), %xmm14         \n"
+"   movups 144(%rsp), %xmm15         \n"
+"   movq 160(%rsp), %rbx             \n"
+"   movq 168(%rsp), %rbp             \n"
+"   movq 176(%rsp), %rdi             \n"
+"   movq 184(%rsp), %rsi             \n"
+"   movq 192(%rsp), %r12             \n"
+"   movq 200(%rsp), %r13             \n"
+"   movq 208(%rsp), %r14             \n"
+"   movq 216(%rsp), %r15             \n"
+"   addq $224, %rsp                  \n"
+"   ret                              \n");
+#endif
+
+/* ---- What an execution owns ----------------------------------------- */
+
+#define TEXT_SCRATCH 4
+#define TEXT_SCRATCH_ROOM 64
+
+/* What an execution OWNS rather than shares, gathered so that a switch
+   exchanges all of it with one call.
+
+   Every member stays a PLAIN GLOBAL, read and written exactly as before; this
+   holds a copy rather than becoming the storage.  That is forced rather than
+   chosen: `algol.h` says the shadow stack's depth is "read and written DIRECTLY
+   by generated code -- `int32_t r = alg_root_top;` to save, `alg_root_top = r;`
+   to restore -- because a block boundary is far more common than a declaration
+   and a call per brace is a cost the generated code should not carry", and
+   `alg_root` and `alg_hold` are `static inline` beside it for the same reason.
+   Turning these into `exec->root_top` would put an indirection on the hottest
+   line the emitter writes.  `prism` asked for this shape to keep its own
+   patched fast paths mergeable, and it is the only shape the contract allows.
+
+   ⚠️ AND IT MEANS ONE EXECUTION AT A TIME PAYS NO THREAD-LOCAL COST AT ALL.
+   The proposal's deciding figure -- +15% on a call-heavy compiled `Fib (27)`
+   -- was measured with this record made thread-local.  A struct exchanged at
+   the switch is not thread-local: the globals stay globals, and the cost is a
+   dozen word stores against a switch already measured in tens of nanoseconds.
+   The +15% belongs to CARRIERS, where executions run at the same time on
+   different cores and a plain global stops being sound.
+
+   The six groups are what the audit of every mutable module-level piece of
+   this file found to be per-execution.  The arena, the object registry, the
+   free lists, the four content-keyed caches and the intern tables are shared,
+   and safely so while one execution runs at a time. */
+typedef struct {
+    /* The shadow stack of roots, where generated code registers its locals. */
+    AlgRoots   *root_stack;
+    int32_t     root_top;
+    int32_t     root_room;
+
+    /* Temporaries held for the length of a statement. */
+    Value      *holds;
+    int32_t     hold_top;
+    int32_t     hold_room;
+
+    /* The chain of `try` frames this execution has open. */
+    AlgFrame   *frames;
+
+    /* Renders owned by nobody, released at the next safe point.  ⚠️ These are
+       per-execution for a reason the proposal got wrong: the release is sound
+       because "a render is produced and consumed inside one expression", which
+       a coroutine suspended mid-expression breaks -- it would hold one across
+       another execution's safe point, and `release_renders` calls
+       `text_release` on it.  That is a use-after-free in heap text, silent
+       without ALG_POISON=1. */
+    char      **renders;
+    size_t      render_count;
+    size_t      render_room;
+
+    /* The block `concat` last wrote, which lets repeated `+` extend in place.
+       Sharing it is not a wrong ANSWER -- a Value carries its own length, so
+       extending never changes what an existing one reads -- but two executions
+       each building a string would ping-pong the slot so neither ever matched,
+       and every `+` would allocate afresh: the quadratic cliff the doubling
+       exists to prevent. */
+    const char *text_tail_text;
+    int32_t     text_tail_len;
+
+    /* The four buffers a number renders into, by pointer; see next_scratch.
+       ⚠️ SWITCHED FOR ITS COST RATHER THAN FOR A DEFECT, and that is the
+       reason on purpose.  Its invariant is that no caller keeps a scratch
+       pointer, and that is still true: every renderer copies or writes what it
+       rendered before anything else runs, and the one place rendering runs
+       GUEST code -- `as_text` on an instance with `ToString` -- calls out
+       first and renders after.  It was probed: with this pair left out of the
+       exchange, a coroutine suspended inside a `ToString` while the resumer
+       renders four numbers and collects answers IDENTICALLY, where leaving
+       `renders` out answers an empty render and leaving the concat tail out
+       costs a thousand megabytes.  So this is 256 bytes inside the object
+       against having to re-derive that call-graph argument every time a
+       renderer is added, which is the trade taken. */
+    char      (*text_scratch)[TEXT_SCRATCH_ROOM];
+    int         text_scratch_at;
+} AlgExecution;
+
+/* How much stack an execution of its own gets, and what guards it.
+ *
+ * RESERVED rather than allocated: the mapping is private and anonymous, so the
+ * operating system commits a page only where one is touched.  A coroutine that
+ * nests shallowly costs the pages it uses, not this figure -- which is what
+ * lets ten thousand of them exist at once.
+ *
+ * ⚠️ The guard page is UNDER the stack and is seen to fault.  A deliberate
+ * hundred-thousand-frame recursion inside a coroutine dies at the guard rather
+ * than writing into whatever the mapping sits above; on arm64 that arrives as
+ * SIGBUS rather than SIGSEGV. Without it an overflow is silent corruption of
+ * another execution's state, which is the worst failure in this file. */
+#define ALG_STACK_ROOM (1024 * 1024)
+
+typedef enum {
+    CO_FRESH,       /* made, and its body has not been entered */
+    CO_SUSPENDED,   /* gave way, and can be resumed where it stopped */
+    CO_RUNNING,     /* on the stack now */
+    CO_DONE         /* its body returned, or it was closed */
+} CoState;
+
+typedef struct ObjCoroutine {
+    Obj     obj;
+
+    Value   body;         /* what to run: any callable [FUN-011] */
+    Value   current;      /* what the last `Yield` handed over */
+    Value   raised;       /* a raise that escaped the body, carried out */
+    bool    blew;         /* whether `raised` holds one */
+
+    CoState state;
+
+    void   *region;       /* the whole mapping, guard page included */
+    size_t  region_bytes;
+    void   *sp;           /* where this execution resumes */
+    void   *resume_sp;    /* where its RESUMER resumes, filled by Resume */
+
+    /* The bounds the operating system is told the running stack has, exchanged
+       with the thread's on every switch.  Meaningful on Windows alone and held
+       unconditionally, two pointers being cheaper than an `#ifdef` inside a
+       structure.  See `coroutine_bounds_swap`. */
+    void   *stack_high;
+    void   *stack_low;
+
+    /* Its own roots, holds, frames, renders and scratch.  Held here while it
+       is suspended, exchanged into the globals while it runs.
+       ⚠️ WHILE THIS COROUTINE RUNS, `own` HOLDS ITS RESUMER'S STATE, the
+       exchange having put this one's into the globals.  That is what makes
+       marking it unconditionally correct: suspended, these are its own roots;
+       running, they are the roots of whoever is waiting for it -- and both are
+       live, and neither is reachable by any other path. */
+    AlgExecution own;
+
+    /* The four buffers this execution renders numbers into, inside the object
+       so that making a coroutine is one allocation and a switch is one word
+       rather than 256 bytes copied each way. */
+    char scratch[TEXT_SCRATCH][TEXT_SCRATCH_ROOM];
+
+    struct ObjCoroutine *resumer;   /* who to give way to; NULL is the main
+                                       execution */
+} ObjCoroutine;
+
+
+/* Forward, because the collector releases a coroutine's stack and sits above
+   the coroutine machinery in this file -- the sweep has to run before anything
+   that allocates, and a coroutine's entry points call `alg_call`, which is
+   most of the rest of the runtime. */
+#ifdef ALG_COROUTINES
+static void coroutine_stack_free(ObjCoroutine *co);
+#endif
+static bool coroutine_method(Value receiver, const char *name, Value *args,
+                             int32_t count, Value *result);
 
 static Obj   **obj_registry = NULL;
 static size_t  obj_count    = 0;
@@ -1905,7 +2277,15 @@ Value alg_in(Value needle, Value haystack) {
     return alg_nil();
 }
 
+/* Whether a value is walked LAZILY rather than snapshotted [TYP-018].
+   Forward, because it asks about a class and the layout is declared below. */
+static bool walks_lazily(Value v);
+
 Value alg_iterable(Value v) {
+    /* A lazy source IS its own cursor, which is what lets one loop shape serve
+       both: there is no snapshot to take and nothing to hold but the value. */
+    if (walks_lazily(v)) return v;
+
     if (is_obj(v, OBJ_MAP)) return alg_keys(v);
 
     if (is_obj(v, OBJ_ENUM_TYPE)) {
@@ -1944,12 +2324,31 @@ Value alg_iterable(Value v) {
     return alg_nil();
 }
 
-int32_t alg_iterable_count(Value snapshot) {
-    return ((ObjSeq *)snapshot.obj)->count;
+/* Whether the walk has another element, ADVANCING a lazy one to it.
+ *
+ * ⚠️ IT REPLACED A COUNT, because a lazy source has none to answer.  The
+ * emitted loop asks this once an iteration where it asked
+ * `at < alg_iterable_count (S)`, so the shape and the cost are what they were
+ * and a snapshot is still indexed.  Which kind it is is one tag compare: a
+ * snapshot is always a List, and a value that walks lazily is a coroutine or
+ * an instance.
+ */
+bool alg_iterable_more(Value walk, int32_t at) {
+    if (is_sequence(walk)) return at < ((ObjSeq *)walk.obj)->count;
+
+    if (is_obj(walk, OBJ_COROUTINE)) return alg_coroutine_resume(walk);
+
+    return alg_truthy(alg_invoke(walk, "Next", NULL, 0));
 }
 
-Value alg_iterable_at(Value snapshot, int32_t index) {
-    return ((ObjSeq *)snapshot.obj)->items[index];
+Value alg_iterable_at(Value walk, int32_t at) {
+    if (is_sequence(walk)) return ((ObjSeq *)walk.obj)->items[at];
+
+    if (is_obj(walk, OBJ_COROUTINE)) return alg_coroutine_current(walk);
+
+    /* Read without parentheses, which is what the protocol asks for: a field
+       or a property, never a method of the name [TYP-018]. */
+    return alg_property(walk, "Current");
 }
 
 typedef struct {
@@ -2430,6 +2829,40 @@ static bool has_method(Value v, const char *name, int32_t arity) {
                 return true;
 
     return false;
+}
+
+/* Whether a value is walked LAZILY rather than snapshotted [TYP-018].
+ *
+ * ⚠️ BOTH MEMBERS, AND A REAL CLASS IS WHY THAT IS THE RULE RATHER THAN AN
+ * ASSUMPTION.  The walk is `while B.Next () do begin X := B.Current; S end`,
+ * so a class offering `Next` alone satisfies nothing -- there is no element to
+ * bind.  Keying on `Next` by itself would be a SILENT WRONG ANSWER: the
+ * library's `Directory` declares `function Next () : String` and no `Current`,
+ * so it would become iterable and hand the loop a String where it wants a
+ * Boolean, every non-empty name being truthy and the walk ending only at the
+ * empty one.
+ *
+ * ⚠️ AND `Elements` WINS WHERE A CLASS DECLARES BOTH, so [STM-009]'s snapshot
+ * keeps its own meaning and nothing that walks today walks differently.  A
+ * class with only this protocol is `Can only iterate a collection or a
+ * String.` as it stands, so this turns an error into a walk and changes no
+ * working program.
+ */
+static bool walks_lazily(Value v) {
+    if (is_obj(v, OBJ_COROUTINE)) return true;
+
+    if (!is_obj(v, OBJ_INSTANCE)) return false;
+
+    if (has_method(v, "Elements", 0)) return false;
+    if (!has_method(v, "Next", 0))    return false;
+
+    /* ⚠️ A FIELD OR A PROPERTY, and NOT a method of the name.  `Current` is
+       read without parentheses, and a method read that way answers the method
+       itself [FUN-011] -- so a walk keyed on one would bind a subprogram as
+       each element rather than refusing. */
+    ObjClass *klass = ((ObjInstance *)v.obj)->klass;
+
+    return field_slot(klass, "Current") >= 0 || names_a_property(klass, "Current");
 }
 
 static bool is_a(Value v, const char *name) {
@@ -3676,6 +4109,19 @@ Value alg_property(Value receiver, const char *name) {
         return builtin_member(receiver, name);
     }
 
+    /* ⚠️ `Current` AND `Done` ARE PROPERTIES AND SO COME THROUGH HERE, not
+       through `alg_invoke`, which is a separate chain -- a member read without
+       parentheses and a member CALL are two dispatches, and a kind added to
+       one is not added to the other.  Putting the members in only `alg_invoke`
+       made `Resume` and `Close` work while reading `C.Done` answered
+       `Only instances have properties.` */
+    if (is_obj(receiver, OBJ_COROUTINE)) {
+        if (alg_stricmp(name, "Current") == 0) return alg_coroutine_current(receiver);
+        if (alg_stricmp(name, "Done")    == 0) return alg_bool(alg_coroutine_done(receiver));
+
+        undefined("property", name);
+    }
+
     if (is_obj(receiver, OBJ_BUFFER)) {
         if (alg_stricmp(name, "Text") == 0) return buffer_text(as_buffer(receiver, "Text"));
 
@@ -4209,6 +4655,16 @@ bool alg_responds(Value receiver, const char *name) {
             || alg_stricmp(name, "Parent") == 0
             || alg_stricmp(name, "Accepts") == 0;
 
+    /* A COROUTINE'S FOUR, for the reason a class's surface is listed above: a
+       member wins over an extension of the name [EXP-022], and `member_of`
+       below knows nothing about one.  Without this an extension called
+       `Resume` or `Done` would capture the call. */
+    if (is_obj(receiver, OBJ_COROUTINE))
+        return alg_stricmp(name, "Resume")  == 0
+            || alg_stricmp(name, "Close")   == 0
+            || alg_stricmp(name, "Current") == 0
+            || alg_stricmp(name, "Done")    == 0;
+
     /* A String has the one property and no methods at all. */
     if (receiver.type == VAL_STRING) return alg_stricmp(name, "Length") == 0;
 
@@ -4408,6 +4864,7 @@ Value alg_invoke(Value receiver, const char *name, Value *args, int32_t count) {
     if (number_method(receiver, name, args, count, &result)) return result;
     if (file_method(receiver, name, args, count, &result)) return result;
     if (buffer_method(receiver, name, args, count, &result)) return result;
+    if (coroutine_method(receiver, name, args, count, &result)) return result;
     if (collection_method(receiver, name, args, count, &result)) return result;
 
     check_live(receiver, "a property read");
@@ -4624,6 +5081,63 @@ static void mark_obj(Obj *obj) {
         mark_value(((ObjExtension *)obj)->target);
         break;
 
+    /* ⚠️ A SUSPENDED EXECUTION'S ROOTS ARE ITS OWN, AND NOTHING ELSE CAN SEE
+       THEM.  The shadow stack the collector normally walks is the RUNNING
+       execution's; a coroutine waiting mid-call holds its locals on a stack of
+       its own and its registrations in its own arrays, so without this a
+       collection releases everything a suspended coroutine is holding.
+       `own` is correct whichever state it is in -- see the comment on the
+       field -- and the held temporaries matter for the same reason the roots
+       do: a coroutine suspended inside an expression has intermediates there
+       and nowhere else. */
+    case OBJ_COROUTINE: {
+        ObjCoroutine *co = (ObjCoroutine *)obj;
+
+        mark_value(co->body);
+        mark_value(co->current);
+        mark_value(co->raised);
+
+        for (int32_t i = 0; i < co->own.root_top; i++) {
+            AlgRoots entry = co->own.root_stack[i];
+
+            for (int32_t at = 0; at < entry.count; at++)
+                mark_value(((Value *)entry.slots)[at]);
+        }
+
+        for (int32_t i = 0; i < co->own.hold_top; i++) mark_value(co->own.holds[i]);
+
+        /* And the values its open `try` frames are carrying, which a raise in
+           flight across a yield would otherwise lose. */
+        for (AlgFrame *at = co->own.frames; at != NULL; at = at->previous)
+            mark_value(at->raised);
+
+        /* ⚠️ AND ITS UNFINISHED RENDERS, which EXCHANGING them was not enough
+           to protect.  A render is text no Value owns, so nothing marks it and
+           `text_sweep` frees every block it does not reach: the one execution
+           whose renders are safe is the running one, whose `renders_forget`
+           releases them a line before the sweep.  A suspended execution's
+           were simply swept.  `Str` of a collection whose element's
+           `ToString` gives way holds a PARTIAL render across the resumer's
+           safe point, and the resumer collecting there took it -- exit 139 on
+           the machine, and under ALG_POISON=1 the render came back with its
+           first byte poisoned: `rendered: ?<one>, <two>]`. */
+        for (size_t i = 0; i < co->own.render_count; i++)
+            text_mark(co->own.renders[i]);
+
+        /* ⚠️ AND ITS CONCAT TAIL IS DROPPED RATHER THAN MARKED, which is what
+           `text_sweep` does with the running execution's.  The tail is an
+           optimization -- the block repeated `+` may extend in place -- and
+           after a sweep the block may be on a free list, so extending it would
+           write into released text.  Dropping it costs one allocation on this
+           execution's next `+`; marking it would keep a block alive for a
+           Value that may be gone. Done in the MARK phase because the sweep
+           runs immediately after it and has no list of executions to walk. */
+        co->own.text_tail_text = NULL;
+        co->own.text_tail_len  = 0;
+
+        break;
+    }
+
     /* No Values inside: an enum member is three scalars, an overload set's
        entries are function pointers and arities, a BigInt is digits, a file is
        a handle, and a Buffer's bytes are malloc'd and explicitly managed. */
@@ -4659,8 +5173,21 @@ static void mark_value(Value v) {
 
    Object BODIES get their own classes, by eight-byte step. They are small and
    few in size, so a flat table indexed by size/8 is enough and needs no
-   search. */
-#define OBJ_CLASSES 24
+   search.
+
+   ⚠️ A BODY PAST THE LAST CLASS IS NEVER HANDED BACK OUT, and one kind grew
+   past it in silence.  `obj_class_of` answers -1 above the cap and
+   `obj_release` then drops the body on the floor: it keeps its arena bytes for
+   the life of the process.  24 classes is 192 bytes, which every object here
+   fitted until `ObjCoroutine` arrived carrying its four render buffers inline
+   -- about 450 bytes, so every coroutine a program made cost one body
+   permanently.  Making and abandoning ten thousand of them read 6.0 MB of
+   arena against 1.0 for a thousand, where a scale case asks for the same
+   figure at both; it reads 1.0 either way now.  Raising the cap is purely
+   additive, a band being size/8 and nothing else: 40 more pointers of static
+   table, and the assertion below is what stops the next large body falling
+   out quietly. */
+#define OBJ_CLASSES 64
 
 static Obj *obj_spares[OBJ_CLASSES];
 
@@ -4687,6 +5214,7 @@ static size_t obj_size_of(const Obj *obj) {
     case OBJ_BIGINT:        return sizeof(ObjBigInt);
     case OBJ_FILE:          return sizeof(ObjFile);
     case OBJ_BUFFER:        return sizeof(ObjBuffer);
+    case OBJ_COROUTINE:     return sizeof(ObjCoroutine);
 
     /* No size, so `obj_class_of` answers -1 and a poisoned body is never put
        on a free list -- which is the point of poisoning, stated once here
@@ -4696,6 +5224,15 @@ static size_t obj_size_of(const Obj *obj) {
 
     return 0;
 }
+
+/* ⚠️ EVERY OBJECT BODY MUST BAND, or the sweep silently stops reclaiming that
+   kind.  `ObjCoroutine` is the largest by a long way -- the others all fit in
+   192 bytes -- so holding it is holding the rule.  A kind added above the cap
+   fails to COMPILE here rather than leaking one body per object for the life
+   of the process, which is how this one was found: by a scale case, several
+   releases after it was introduced. */
+_Static_assert(sizeof(ObjCoroutine) <= OBJ_CLASSES * 8,
+               "an object body past the last size class is never reused");
 
 /* Hands an object's owned block back and then the object itself.
 
@@ -4738,6 +5275,7 @@ static const char *released_kind(const Obj *obj) {
     case OBJ_BIGINT:        return "a big integer";
     case OBJ_FILE:          return "a file";
     case OBJ_BUFFER:        return "a Buffer";
+    case OBJ_COROUTINE:     return "a Coroutine";
     default:                return "an object";
     }
 }
@@ -4806,6 +5344,32 @@ static void obj_release(Obj *obj) {
         buffer->capacity = 0;
         buffer->length   = 0;
         buffer->freed    = true;
+        break;
+    }
+
+    /* ⚠️ A COROUTINE COLLECTED WHILE SUSPENDED DOES NOT RUN ITS `finally`
+       BLOCKS, and that is the design rather than an omission.  Nothing of the
+       program's may run inside a collection -- it would raise, allocate or
+       give way, none of which a sweep can survive -- so an abandoned
+       execution's stack is simply unmapped.  A program that wants its cleanups
+       run closes it, which is what `Close` is for.
+       The mapping is the whole cost of a coroutine and comes back here; the
+       arrays beside it are its own roots, holds and renders, which no other
+       execution can reach once this object is gone. */
+    case OBJ_COROUTINE: {
+        ObjCoroutine *co = (ObjCoroutine *)obj;
+
+#ifdef ALG_COROUTINES
+        coroutine_stack_free(co);
+#endif
+        if (co->own.root_stack != NULL) free(co->own.root_stack);
+        if (co->own.holds      != NULL) free(co->own.holds);
+        if (co->own.renders    != NULL) free(co->own.renders);
+
+        co->own.root_stack = NULL;
+        co->own.holds      = NULL;
+        co->own.renders    = NULL;
+        co->state          = CO_DONE;
         break;
     }
     default:
@@ -5309,6 +5873,7 @@ static const char *type_name(Value v) {
         case OBJ_MAP:      return "Map";
         case OBJ_FILE:     return "TextFile";
         case OBJ_BUFFER:   return "Buffer";
+        case OBJ_COROUTINE: return "Coroutine";
 
         default: break;
     }
@@ -6451,11 +7016,22 @@ static const char *collection_text(Value v) {
 
    ⚠️ SO A CALLER MUST NOT KEEP ONE.  `alg_str` copies before answering a
    Value, because the Value outlives the next four renders. */
-#define TEXT_SCRATCH 4
-#define TEXT_SCRATCH_ROOM 64
 
-static char text_scratch[TEXT_SCRATCH][TEXT_SCRATCH_ROOM];
-static int  text_scratch_at = 0;
+/* The four buffers a number renders into, held through a POINTER so that an
+   execution can be given its own set by exchanging one word.
+
+   Holding the array directly would make `alg_execution_swap` copy
+   TEXT_SCRATCH * TEXT_SCRATCH_ROOM bytes each way -- 256 in, 256 out -- on a
+   switch measured in tens of nanoseconds, which would roughly double it. The
+   indirection is paid only where a number is rendered, which is not a path
+   anything hot reads: `as_text` on an Integer, once per render.
+
+   The main execution's set is a static of its own, so a program that never
+   makes a coroutine allocates nothing extra and the pointer is settled before
+   `main` runs. */
+static char   text_scratch_main[TEXT_SCRATCH][TEXT_SCRATCH_ROOM];
+static char (*text_scratch)[TEXT_SCRATCH_ROOM] = text_scratch_main;
+static int    text_scratch_at = 0;
 
 static char *next_scratch(void) {
     char *buffer = text_scratch[text_scratch_at];
@@ -6463,6 +7039,683 @@ static char *next_scratch(void) {
     text_scratch_at = (text_scratch_at + 1) % TEXT_SCRATCH;
 
     return buffer;
+}
+
+/* ---- Per-execution state ------------------------------------------------ */
+
+
+/* Exchanges the running execution's state with the one held in `with`.
+ *
+ * One function for both directions, because a switch away and a switch back
+ * are the same operation from opposite sides -- which is what makes it
+ * impossible for the two halves to disagree about what is swapped.  A member
+ * added to the struct and forgotten here is the failure this shape prevents.
+ */
+void alg_execution_swap(AlgExecution *with) {
+    AlgExecution held = *with;
+
+    with->root_stack      = alg_root_stack;
+    with->root_top        = alg_root_top;
+    with->root_room       = alg_root_room;
+    with->holds           = alg_holds;
+    with->hold_top        = alg_hold_top;
+    with->hold_room       = alg_hold_room;
+    with->frames          = frames;
+    with->renders         = renders;
+    with->render_count    = render_count;
+    with->render_room     = render_room;
+    with->text_tail_text  = text_tail_text;
+    with->text_tail_len   = text_tail_len;
+    with->text_scratch    = text_scratch;
+    with->text_scratch_at = text_scratch_at;
+
+    alg_root_stack  = held.root_stack;
+    alg_root_top    = held.root_top;
+    alg_root_room   = held.root_room;
+    alg_holds       = held.holds;
+    alg_hold_top    = held.hold_top;
+    alg_hold_room   = held.hold_room;
+    frames          = held.frames;
+    renders         = held.renders;
+    render_count    = held.render_count;
+    render_room     = held.render_room;
+    text_tail_text  = held.text_tail_text;
+    text_tail_len   = held.text_tail_len;
+    text_scratch    = held.text_scratch;
+    text_scratch_at = held.text_scratch_at;
+}
+
+/* ---- Coroutines -------------------------------------------------------- */
+
+
+/* The coroutine on the stack now, or NULL for the main execution.
+ *
+ * ⚠️ A PLAIN GLOBAL IS RIGHT HERE for the reason the switched state is: one
+ * execution runs at a time.  It becomes per-carrier when carriers do, which is
+ * the same change and the same bill.
+ *
+ * ⚠️ AND IT IS THE ONE OF THESE THREE INSIDE THE PLATFORM GATE, because only
+ * the switch reads it: `closing_co` and `close_answered` below are set or read
+ * by code outside, so they stay out.  A build without a switch has nothing on
+ * any stack but the main execution, and leaving this out there is the
+ * difference between a clean build and `-Wunused-variable`. */
+#ifdef ALG_COROUTINES
+static ObjCoroutine *running = NULL;
+#endif
+
+/* WHICH execution a `Close` is now asking to unwind, or NULL.
+ *
+ * ⚠️ WHICH ONE AND NOT WHETHER, because a cleanup may resume a DIFFERENT
+ * coroutine.  A bool said "a close is in progress" and the yield path read it
+ * as "this yield is the close arriving", so closing A while A's cleanup drives
+ * B would have had B's perfectly ordinary yield unwinding too.
+ *
+ * ⚠️ AND THIS IS NOT WHAT A HANDLER ASKS.  A handler asks about the VALUE in
+ * flight -- `alg_closing(frame.raised)` -- because a mode made every handler
+ * decline for the duration of a close, including the ones the tree walker uses
+ * as ordinary control flow.  This says only "the next thing THIS execution's
+ * Yield does is unwind rather than answer", and is read at exactly one place. */
+static ObjCoroutine *closing_co = NULL;
+
+/* Whether a close is ANSWERED by the yield it interrupts rather than raised
+   at it.
+ *
+ * ⚠️ A RAISE IS A C UNWIND, which is the right unwind for two of the three
+ * processors and the wrong one for the third.  The tree walker evaluates
+ * recursively and compiled code IS C, so a guest's `finally` is a C frame
+ * between the `Yield` and the body and a `longjmp` runs every one of them.
+ * The bytecode machine's guest frames are its own arrays and its `finally`
+ * blocks are bytecode, so the same `longjmp` leaves the dispatch loop
+ * entirely and skips all of them -- `Close` reported success having run
+ * nothing.  So the runtime says what happened and each back end unwinds the
+ * stack it actually has.
+ *
+ * It is a property of the PROCESS and not of a raise, which is what makes a
+ * plain flag right where a close needs to name an execution: either the
+ * machine is the processor running guest code here or it is not, and
+ * nothing else in its binary yields.  `alg_answer_close` is how it says so,
+ * and it is the same shape `UseCDispatch` already has one layer up. */
+static bool close_answered = false;
+
+ALG_EXPORTED void alg_answer_close(void) {
+    close_answered = true;
+}
+
+/* The value a close's unwind carries.  Forward, because the yield path raises
+   it and sits above the definition. */
+static Value close_sentinel(void);
+
+/* What a yield's switch came back to: nothing gave way because there was no
+   resumer, an ordinary resume, or a close asking this execution to unwind.
+   Three answers rather than a Boolean and a flag, so the one function that
+   switches stacks says everything it knows and nothing reads `closing_co`
+   afterwards. */
+#define CO_GAVE_ALONE   0
+#define CO_GAVE_RESUMED 1
+#define CO_GAVE_CLOSING 2
+
+static int32_t coroutine_gave(Value value);
+
+/* ⚠️ ABOVE THE PLATFORM GATE, because the three members below it are NOT
+   gated and a build without a switch has to compile.  It is a type check and
+   a diagnostic -- nothing platform-specific -- and having it inside meant
+   `alg_coroutine_close`, `_current` and `_done` called a function that did
+   not exist there: four errors from MinGW, on the one platform this
+   repository cannot build locally. */
+/* The receiver of every coroutine member, checked.
+ *
+ * A program reaches these through `Resume`, `Current`, `Done` and `Close` on a
+ * value it was handed, so a value of some other kind has to be named rather
+ * than reinterpreted -- the same shape `as_buffer` uses, and for the same
+ * reason: a cast here would read a coroutine's fields out of a List.
+ */
+static ObjCoroutine *as_coroutine(Value v, const char *what) {
+    if (!is_obj(v, OBJ_COROUTINE)) {
+        char message[96];
+        snprintf(message, sizeof message, "Only a Coroutine has '%s'.", what);
+        alg_error(message);
+    }
+
+    return (ObjCoroutine *)v.obj;
+}
+
+#ifdef ALG_COROUTINES
+
+/* The coroutine a switch is about to enter for the first time.
+ *
+ * A fresh stack's frame carries a return address and nothing else -- there is
+ * no register the trampoline could portably read an argument out of, the frame
+ * being written by C and popped by assembly.  So the one being started is left
+ * here and taken by the trampoline on its own stack.  Safe for the same reason
+ * `running` is, and set immediately before the switch that consumes it. */
+static ObjCoroutine *starting = NULL;
+
+static void coroutine_trampoline(void);
+
+/* ⚠️ WINDOWS KEEPS THE RUNNING STACK'S BOUNDS IN THE THREAD ENVIRONMENT BLOCK,
+ * and that is the piece a register shuffle alone does not buy.
+ *
+ * x86-64 unwinding there is TABLE-DRIVEN: a `longjmp` out of msvcrt unwinds,
+ * and the unwinder validates each frame it walks against the TEB's
+ * `StackBase` and `StackLimit`.  This runtime raises with `setjmp`/`longjmp`
+ * and the trampoline installs a floor frame on the coroutine's own stack, so
+ * every raise inside a coroutine jumps between frames the TEB does not
+ * describe unless it is told.  Telling it is what `CreateFiber` does for you,
+ * and it is three stores.
+ *
+ * ⚠️ WRITTEN TO THE DOCUMENTED BEHAVIOUR AND NOT YET SEEN TO BE NECESSARY,
+ * which is the honest state of it.  The Windows step resumes, closes and
+ * raises out of a coroutine and passes WITH this; nobody has run the variant
+ * without it to watch that fail, so whether MinGW's `setjmp` reaches the
+ * validating path -- it has more than one implementation, and the builtin
+ * form does not unwind at all -- is unmeasured.  Three stores on a switch is
+ * not worth a round of CI to remove, but the claim above is the ABI's rather
+ * than this repository's, and a reader should know which.
+ *
+ * ITS OWN INVERSE, as `alg_execution_swap` is: it reads what the TEB holds,
+ * writes this execution's in, and leaves what it read behind -- so one call
+ * serves a switch away and a switch back.
+ *
+ * `DeallocationStack` is deliberately left alone.  It is what the OS frees and
+ * grows a real thread's stack from, and this mapping is ours to free; writing
+ * it would invite the operating system to manage memory it did not reserve.
+ */
+static void coroutine_bounds_swap(ObjCoroutine *co) {
+#if defined(_WIN32) && defined(ALG_COROUTINES)
+    NT_TIB *tib = (NT_TIB *)NtCurrentTeb();
+
+    void *held_high = tib->StackBase;
+    void *held_low  = tib->StackLimit;
+
+    tib->StackBase  = co->stack_high;
+    tib->StackLimit = co->stack_low;
+
+    co->stack_high  = held_high;
+    co->stack_low   = held_low;
+#else
+    (void)co;
+#endif
+}
+
+/* Reserving the region a coroutine's stack lives in, per operating system.
+ *
+ * Split from the frame the switch pops, which is the same arithmetic
+ * everywhere: an architecture decides what a frame holds and an operating
+ * system decides how memory with a guard page under it is asked for, and
+ * those are different questions.
+ */
+#if defined(_WIN32)
+
+static bool coroutine_region_make(ObjCoroutine *co) {
+    SYSTEM_INFO about;
+
+    GetSystemInfo(&about);
+
+    size_t page  = (size_t)about.dwPageSize;
+    size_t bytes = (size_t)ALG_STACK_ROOM + page;
+
+    /* ⚠️ COMMITTED RATHER THAN MERELY RESERVED, and that is the one place this
+       costs more than the POSIX path.  `mmap` commits a page when a page is
+       touched, so a coroutine that nests shallowly costs the pages it uses --
+       which is what makes ten thousand suspended ones hold 339 MB.  Windows
+       faults on reserved-but-uncommitted memory instead and grows a real
+       thread's stack with armed guard pages, so a stack of our own must either
+       commit its whole reservation or carry that growth scheme itself.
+       Committing is taken here: it is CHARGE rather than residency -- the
+       pages stay untouched and out of the working set -- but the charge is
+       against RAM plus pagefile, so ALG_STACK_ROOM per coroutine bounds how
+       many a Windows program may have, where on POSIX nothing does. Carrying
+       the guard-page scheme is the way to close that, and it is its own piece
+       of work with its own measurement. */
+    char *region = VirtualAlloc(NULL, bytes, MEM_RESERVE | MEM_COMMIT,
+                                PAGE_READWRITE);
+
+    if (region == NULL) return false;
+
+    /* The lowest page, which a stack grows down into last.
+       ⚠️ PAGE_NOACCESS RATHER THAN PAGE_GUARD, which is the trap here: a guard
+       page is ARMED ONCE and then behaves as ordinary memory, so the second
+       overflow would be silent corruption of whatever the mapping sits above
+       -- the failure this page exists to prevent. */
+    DWORD was = 0;
+
+    if (!VirtualProtect(region, page, PAGE_NOACCESS, &was)) {
+        VirtualFree(region, 0, MEM_RELEASE);
+        return false;
+    }
+
+    co->region       = region;
+    co->region_bytes = bytes;
+    co->stack_high   = region + bytes;
+    co->stack_low    = region + page;
+
+    return true;
+}
+
+static void coroutine_region_free(ObjCoroutine *co) {
+    /* Zero and MEM_RELEASE, which is what frees a whole reservation; a size
+       there is what MEM_DECOMMIT takes and this is not that. */
+    if (co->region != NULL) VirtualFree(co->region, 0, MEM_RELEASE);
+}
+
+#else
+
+static bool coroutine_region_make(ObjCoroutine *co) {
+    long   page  = sysconf(_SC_PAGESIZE);
+    size_t bytes = (size_t)ALG_STACK_ROOM + (size_t)page;
+
+    char *region = mmap(NULL, bytes, PROT_READ | PROT_WRITE,
+                        MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+
+    if (region == MAP_FAILED) return false;
+
+    /* The lowest page, which a stack grows down into last. */
+    if (mprotect(region, (size_t)page, PROT_NONE) != 0) {
+        munmap(region, bytes);
+        return false;
+    }
+
+    co->region       = region;
+    co->region_bytes = bytes;
+    co->stack_high   = region + bytes;
+    co->stack_low    = region + (size_t)page;
+
+    return true;
+}
+
+static void coroutine_region_free(ObjCoroutine *co) {
+    if (co->region != NULL) munmap(co->region, co->region_bytes);
+}
+
+#endif
+
+static bool coroutine_stack_make(ObjCoroutine *co) {
+    if (!coroutine_region_make(co)) return false;
+
+    /* The frame a switch will pop: every callee-saved register zero, and the
+       return slot holding the trampoline, so the switch's own `ret` enters it
+       on this stack.  Aligned down to sixteen, which every architecture here
+       requires of the stack pointer. */
+    char *top = (char *)co->stack_high;
+
+    top = (char *)((uintptr_t)top & ~(uintptr_t)15);
+
+    void **frame = (void **)(top - ALG_SWITCH_FRAME);
+    for (int i = 0; i < ALG_SWITCH_FRAME / (int)sizeof(void *); i++) frame[i] = NULL;
+    frame[ALG_SWITCH_RETURN_SLOT] = (void *)coroutine_trampoline;
+
+    co->sp = frame;
+    return true;
+}
+
+static void coroutine_stack_free(ObjCoroutine *co) {
+    coroutine_region_free(co);
+
+    co->region     = NULL;
+    co->sp         = NULL;
+    co->stack_high = NULL;
+    co->stack_low  = NULL;
+}
+
+
+/* Where a coroutine's body begins, on its own stack.
+ *
+ * It never returns: falling off the end of the body is a switch back that is
+ * never switched to again, so the loop after it exists only to make a resume
+ * of a finished coroutine impossible to get wrong -- the state says DONE and
+ * `alg_coroutine_resume` declines before any switch, but a bug there lands
+ * here rather than running off the end of a stack.
+ */
+static void coroutine_trampoline(void) {
+    ObjCoroutine *co = starting;
+
+    starting = NULL;
+
+    /* ⚠️ A RAISE CROSSES THE SWITCH BY BEING CARRIED, NEVER JUMPED.  A
+       `longjmp` from this stack into the resumer's is undefined -- the frame
+       it would land in belongs to another stack -- so an uncaught raise is
+       caught HERE, recorded on the object, and raised again by Resume on the
+       resumer's own stack.  The frame this installs is the floor of this
+       execution's chain, which is also what makes `frames` per-execution
+       meaningful: a raise inside a coroutine cannot see its resumer's
+       handlers, because they are not on this chain. */
+    AlgFrame floor;
+
+    alg_push_frame(&floor);
+
+    if (ALG_SETJMP(floor.jump) == 0) {
+        alg_call(co->body, NULL, 0);
+
+        alg_pop_frame();
+    }
+    else if (!alg_closing(floor.raised)) {
+        co->raised = floor.raised;
+        co->blew   = true;
+    }
+    /* A close's unwind is SWALLOWED here, which is what keeps `Close` from
+       raising at whoever called it: the cleanups have run, the execution is
+       over, and the sentinel has nowhere else to be. */
+
+    co->state   = CO_DONE;
+    co->current = alg_nil();
+
+    for (;;) alg_stack_switch(&co->sp, co->resume_sp);
+}
+
+/* Runs a coroutine until its next `Yield` or its end.  Answers whether it
+ * gave way rather than finished, which is `Resume`'s own Boolean [the
+ * proposal's §1].
+ */
+bool alg_coroutine_resume(Value v) {
+    ObjCoroutine *co = as_coroutine(v, "Resume");
+
+    if (co->state == CO_DONE)    return false;
+    if (co->state == CO_RUNNING) alg_error("A coroutine cannot resume itself.");
+
+    if (co->state == CO_FRESH) starting = co;
+
+    co->resumer = running;
+    running     = co;
+    co->state   = CO_RUNNING;
+
+    /* The execution's own roots, holds and frames go into the globals BEFORE
+       the stack switch, and come back after it, because generated code on
+       either stack reads them as plain globals.  The exchange is its own
+       inverse, which is why one call serves both directions.
+       The stack bounds the operating system was told go the same way, for the
+       reason `coroutine_bounds_swap` gives, and sit here so that the two
+       exchanges cannot drift apart. */
+    alg_execution_swap(&co->own);
+    coroutine_bounds_swap(co);
+
+    alg_stack_switch(&co->resume_sp, co->sp);
+
+    coroutine_bounds_swap(co);
+    alg_execution_swap(&co->own);
+
+    running = co->resumer;
+
+    /* Carried, not jumped: now that the machine is the resumer's again, the
+       raise continues on this stack as though it had happened here. */
+    if (co->blew) {
+        co->blew = false;
+
+        alg_raise(co->raised);
+    }
+
+    return co->state != CO_DONE;
+}
+
+/* Gives way to whoever resumed this execution, and answers whether there WAS
+ * one.
+ *
+ * ⚠️ THE ANSWER IS WHAT MAKES A WAITING VERB POSSIBLE WITHOUT AN IMPORT.  The
+ * question is not *is there a scheduler* but *am I, at this call site, on
+ * something that can give way* -- and those differ in the case that matters:
+ * a library's `Delay` is called from inside a thread AND from the main program
+ * in one run, and must give way in the first and sleep in the second.  A
+ * global predicate answers one thing for both.
+ */
+static int32_t coroutine_gave(Value value) {
+    ObjCoroutine *co = running;
+
+    if (co == NULL) return CO_GAVE_ALONE;
+
+    /* ⚠️ A CLEANUP THE CLOSE IS RUNNING MAY NOT GIVE WAY, and answering left a
+       half-closed execution.  There is nothing to give way TO: the close is
+       already on its way out, so a `Yield` in a cleanup switched back to
+       whoever called `Close`, which then reported success over a coroutine
+       suspended part way through its own cleanups with `Done` false.  Both
+       processors agreed about that, which is why no comparison caught it. */
+    if (closing_co == co) alg_error("A coroutine cannot yield while closing.");
+
+    co->current = value;
+    co->state   = CO_SUSPENDED;
+
+    alg_stack_switch(&co->sp, co->resume_sp);
+
+    /* Resumed.  Whoever resumed us has already put the globals back to this
+       execution's own, so there is nothing to restore here. */
+    co->state = CO_RUNNING;
+
+    /* ⚠️ A CLOSE ARRIVES HERE, AS THE ANSWER TO THE YIELD IT INTERRUPTED.
+       Unwinding from the point the execution actually stopped is the whole
+       reason `Close` resumes rather than discarding the stack: a cleanup can
+       only run on the stack that opened it.
+
+       Said and not done: how it unwinds is the back end's, which is what
+       `close_answered` decides one level up. */
+    return closing_co == co ? CO_GAVE_CLOSING : CO_GAVE_RESUMED;
+}
+
+#else  /* no stack switch for this platform */
+
+bool alg_coroutine_resume(Value v) {
+    (void)v;
+    alg_error("Coroutines are not available in this build.");
+}
+
+static int32_t coroutine_gave(Value value) {
+    (void)value;
+    return CO_GAVE_ALONE;
+}
+
+#endif /* ALG_COROUTINES */
+
+/* The two shapes a program writes, and the one place a close becomes either a
+ * raise or an answer.
+ *
+ * Separate entry points per count rather than one variadic, because the
+ * built-in tables are keyed on name AND count -- the same reason `Str` has
+ * three.  A bare `Yield ()` hands over nil, which is what makes it an
+ * iteration carrying nothing to a `for ... in` that is walking this
+ * coroutine, and a scheduler turn to a scheduler.
+ *
+ * ⚠️ THE MARK IS WHAT A PROCESSOR THAT ANSWERS GETS BACK, and it is the same
+ * value `alg_closing` recognises -- so the one that raises and the one that
+ * answers are carrying the same thing and a handler asks one question either
+ * way.  A program never sees it: a raise replaces the yield's answer where
+ * the back end raises, and the machine turns it into a raise of its own
+ * before the next instruction runs.
+ */
+static Value gave_way(Value value) {
+    int32_t how = coroutine_gave(value);
+
+    if (how == CO_GAVE_CLOSING) {
+        if (!close_answered) alg_raise(close_sentinel());
+
+        return close_sentinel();
+    }
+
+    return alg_bool(how == CO_GAVE_RESUMED);
+}
+
+/* Makes a coroutine over a callable, without entering it.
+ *
+ * Nothing runs until the first `Resume`, which is what lets a program make one
+ * and hand it somewhere else before anything happens.
+ */
+Value alg_coroutine(Value body) {
+#ifndef ALG_COROUTINES
+    (void)body;
+    alg_error("Coroutines are not available in this build.");
+#else
+    ObjCoroutine *co = obj_alloc(sizeof(ObjCoroutine), OBJ_COROUTINE);
+
+    co->body      = body;
+    co->current   = alg_nil();
+    co->raised    = alg_nil();
+    co->blew      = false;
+    co->state     = CO_FRESH;
+    co->resumer   = NULL;
+    co->region     = NULL;
+    co->sp         = NULL;
+    co->resume_sp  = NULL;
+    co->stack_high = NULL;
+    co->stack_low  = NULL;
+
+    /* A fresh execution owns nothing yet: its roots and holds grow on first
+       use exactly as the main execution's did, and its scratch is the block
+       inside this object -- which is why `text_scratch` is a pointer and why
+       a switch costs a word rather than 256 bytes. */
+    co->own.root_stack      = NULL;
+    co->own.root_top        = 0;
+    co->own.root_room       = 0;
+    co->own.holds           = NULL;
+    co->own.hold_top        = 0;
+    co->own.hold_room       = 0;
+    co->own.frames          = NULL;
+    co->own.renders         = NULL;
+    co->own.render_count    = 0;
+    co->own.render_room     = 0;
+    co->own.text_tail_text  = NULL;
+    co->own.text_tail_len   = 0;
+    co->own.text_scratch    = co->scratch;
+    co->own.text_scratch_at = 0;
+
+    if (!coroutine_stack_make(co)) alg_error("A coroutine's stack could not be reserved.");
+
+    Value v;
+    v.type   = VAL_OBJ;
+    v.length = 0;
+    v.obj    = (Obj *)co;
+
+    return v;
+#endif
+}
+
+/* Whether the raise now travelling is a `Close`'s unwind rather than a value
+ * the program raised.
+ *
+ * ⚠️ EVERY HANDLER MUST DECLINE ONE AND EVERY `finally` MUST RUN, which is a
+ * new kind of control flow: [STM-020] makes a runtime error catchable and
+ * [STM-017]/[STM-018] describe handler selection with no notion of something
+ * unselectable.  Python had to stop `GeneratorExit` inheriting from
+ * `Exception` for the same reason.
+ *
+ * ⚠️ AND THE RUNTIME CANNOT ENFORCE IT ALONE, which is why this is a question
+ * rather than a mechanism.  `alg_handler` answers which arm matched, and a
+ * CATCH-ALL is not one of its names -- [STM-019]'s arm is the `else` the
+ * emitter writes, downstream of anything this could refuse.  So each back end
+ * asks this at the head of its handler chain and re-raises; the cleanup then
+ * runs on the path it already runs on.
+ */
+/* The value a close's unwind carries, which is how a handler knows to decline
+ * one.
+ *
+ * ⚠️ IT IS THE VALUE AND NOT A MODE, and a mode was wrong in a way worth
+ * recording.  `alg_closing()` first answered "is a close in progress", which
+ * made EVERY handler decline for the duration -- including the ones the tree
+ * walker uses as ordinary control flow.  `IsCallable` asks whether a value has
+ * an arity by reading it and catching the failure; `NameOfClass` asks for a
+ * class name the same way.  With a mode, those caught nothing and re-raised,
+ * so a coroutine's own cleanup unwound part way through: the cleanup began,
+ * its first call tried to ask whether the callee was callable, and that
+ * question became the unwind continuing.  The output was a close that reported
+ * success and ran nothing.
+ *
+ * Asking about the VALUE makes it per-raise: a question the cleanup asks
+ * carries its own raise, which is not this one, so it is caught as it always
+ * was.  A program cannot forge this -- a Pointer is only ever a value in a
+ * build with foreign calls [TYP-017], and this one's address belongs to the
+ * runtime -- and it never escapes, being swallowed at the floor frame the
+ * trampoline installed. */
+static int close_signal;
+
+static Value close_sentinel(void) {
+    Value v;
+
+    v.type    = VAL_POINTER;
+    v.length  = 0;
+    v.pointer = &close_signal;
+
+    return v;
+}
+
+bool alg_closing(Value raised) {
+    return raised.type == VAL_POINTER && raised.pointer == &close_signal;
+}
+
+/* Ends a suspended coroutine, running its cleanups.
+ *
+ * Answers whether it was closed here -- false where it had already finished,
+ * which makes `Close` safe to call twice and safe to call on a coroutine that
+ * ran to its end.
+ */
+bool alg_coroutine_close(Value v) {
+    ObjCoroutine *co = as_coroutine(v, "Close");
+
+    if (co->state == CO_DONE)    return false;
+    if (co->state == CO_RUNNING) alg_error("A coroutine cannot close itself.");
+
+    /* Never entered, so there is nothing on its stack to unwind and no
+       cleanup it could have opened.  Freeing the mapping is the whole of it. */
+    if (co->state == CO_FRESH) {
+        co->state = CO_DONE;
+#ifdef ALG_COROUTINES
+        coroutine_stack_free(co);
+#endif
+        return true;
+    }
+
+    /* Suspended: resume it NAMED as the one closing, so its own `Yield`
+       unwinds instead of answering while another execution's still answers.
+       The mark travels its frame chain -- every handler declining, every
+       cleanup running -- and is swallowed at the floor frame the trampoline
+       installed, which is what keeps a close from surfacing to whoever called
+       it.
+
+       Saved and restored rather than merely cleared, because a cleanup this
+       close runs may itself close a THIRD coroutine, and the inner one
+       finishing must not tell this one it is no longer closing. */
+    ObjCoroutine *was = closing_co;
+
+    closing_co = (ObjCoroutine *)v.obj;
+
+    alg_coroutine_resume(v);
+
+    closing_co = was;
+
+    return true;
+}
+
+Value alg_yield(Value value) { return gave_way(value); }
+Value alg_yielded(void)      { return gave_way(alg_nil()); }
+
+/* The two a program reads off a coroutine [the proposal's §1]. */
+Value alg_coroutine_current(Value v) { return as_coroutine(v, "Current")->current; }
+bool  alg_coroutine_done(Value v)    { return as_coroutine(v, "Done")->state == CO_DONE; }
+
+/* A coroutine's members, reached the same way a Buffer's or a TextFile's are.
+ *
+ * ⚠️ ONE DISPATCH SERVES THE TREE WALKER AND COMPILED CODE BOTH, which is why
+ * this lives here rather than in either.  The interpreter is itself a compiled
+ * Algol-24 program, so a `C.Resume ()` it evaluates arrives as an ordinary
+ * `alg_invoke` on a host object -- exactly as a compiled program's does.  A
+ * member added here is a member both processors have, and neither can hold a
+ * different opinion about it.  That is the guarantee [RT-001] already rests on
+ * for the built-ins: interpreted `Length` IS host `Length`.
+ */
+static bool coroutine_method(Value receiver, const char *name, Value *args,
+                             int32_t count, Value *result) {
+    if (!is_obj(receiver, OBJ_COROUTINE)) return false;
+
+    if (alg_stricmp(name, "Resume") == 0) {
+        if (count != 0) alg_arity(count, 0);
+
+        *result = alg_bool(alg_coroutine_resume(receiver));
+        return true;
+    }
+
+    if (alg_stricmp(name, "Close") == 0) {
+        if (count != 0) alg_arity(count, 0);
+
+        *result = alg_bool(alg_coroutine_close(receiver));
+        return true;
+    }
+
+    (void)args;
+    return false;
 }
 
 static const char *as_text(Value v) {

@@ -150,7 +150,7 @@ Entries are grouped by what an instruction is for, which is how
 `OP_BIT_XOR`  `OP_BUILTIN`  `OP_CALL`  `OP_CALL_NAMED`  
 `OP_CAST`  `OP_CELL`  `OP_CLASS`  `OP_CLOSURE`  
 `OP_CONSTANT`  `OP_DECLARE_PROPERTY`  `OP_DEFINE_GLOBAL`  `OP_DEFINE_GLOBAL_LONG`  
-`OP_DIV`  `OP_DIVIDE`  `OP_DUP`  `OP_ENUM`  
+`OP_DIV`  `OP_DIVIDE`  `OP_DUP`  `OP_ELEMENT`  `OP_ENUM`  
 `OP_ENUM_MEMBER`  `OP_EQUAL`  `OP_EXTEND`  `OP_FALSE`  
 `OP_FIELD`  `OP_GET_BOX`  `OP_GET_CELL`  `OP_GET_FIELD`  
 `OP_GET_GLOBAL`  `OP_GET_GLOBAL_LONG`  `OP_GET_LOCAL`  `OP_GET_MEMBER`  
@@ -159,8 +159,9 @@ Entries are grouped by what an instruction is for, which is how
 `OP_INVOKE`  `OP_ITER`  `OP_JUMP`  `OP_JUMP_IF_FALSE`  
 `OP_LESS`  `OP_LESS_EQUAL`  
 `OP_LIST`  `OP_LONG`  `OP_LOOP`  `OP_MAP`  
-`OP_METHOD`  `OP_MOD`  `OP_MULTIPLY`  `OP_NEGATE`  
-`OP_NIL`  `OP_NOT`  `OP_OVERLOADS`  `OP_POP`  
+`OP_METHOD`  `OP_MOD`  `OP_MORE`  `OP_MULTIPLY`  
+`OP_NEGATE`  `OP_NIL`  `OP_NOT`  `OP_OVERLOADS`  
+`OP_POP`  
 `OP_PRINT`  `OP_RAISE`  `OP_RETURN`  `OP_SET_BOX`  
 `OP_SET_CELL`  `OP_SET_FIELD`  `OP_SET_GLOBAL`  `OP_SET_GLOBAL_LONG`  
 `OP_SET_LOCAL`  `OP_SHIFT_LEFT`  `OP_SHIFT_RIGHT`  `OP_SINGLETON`  
@@ -2608,8 +2609,8 @@ for var N in [1, 2] do WriteLn (N);
 13  OP_ITER
 14  OP_CONSTANT 5
 16  OP_NIL
-17  OP_GET_LOCAL 1
-19  OP_GET_LOCAL 0
+17  OP_GET_LOCAL 0
+19  OP_GET_LOCAL 1
 ```
 
 **Satisfies** — [STM-009], [TYP-011], [COL-001].
@@ -2617,6 +2618,85 @@ for var N in [1, 2] do WriteLn (N);
 **Raises** — `Can only iterate a collection or a String.`
 
 **See also** — `OP_IN`, `OP_SUBSCRIPT_GET`, `OP_LIST`.
+
+## OP_MORE — Has The Walk Another Element
+
+```
+Encoding    [ 80 ]                            1 byte
+```
+
+**Stack** — pops 2, pushes 1, needs 2.
+
+**Operation** — Replaces a cursor and an index with whether the walk has
+another element, ADVANCING a lazy one to it. The cursor is beneath, the index
+above.
+
+A cursor is what `OP_ITER` answered: the materialized List for a collection,
+and the walked value ITSELF where it walks lazily [TYP-018] -- a coroutine, or
+an instance whose class declares `Next` and `Current`. So one loop shape serves
+both, and the index is read by the first kind alone.
+
+⚠️ It replaced `At < Over.Length`, which is what makes the lazy half possible
+at all. A coroutine has no length to answer, and asking for one would have to
+drain it -- the opposite of walking it lazily.
+
+**Example**
+
+```algol24
+for var N in [1, 2] do WriteLn (N);
+```
+
+```
+17  OP_GET_LOCAL 0
+19  OP_GET_LOCAL 1
+21  OP_MORE
+22  OP_JUMP_IF_FALSE 25
+25  OP_POP
+```
+
+**Satisfies** — [STM-007], [STM-009], [TYP-018].
+
+**Raises** — whatever a lazy walk's own `Next` raises.
+
+**See also** — `OP_ELEMENT`, `OP_ITER`, `OP_LESS`.
+
+## OP_ELEMENT — The Element A Walk Stands On
+
+```
+Encoding    [ 81 ]                            1 byte
+```
+
+**Stack** — pops 2, pushes 1, needs 2.
+
+**Operation** — Replaces a cursor and an index with the element the walk is
+standing on: `Over[At]` for a materialized sequence, and a member read of
+`Current` for a lazy walk -- without parentheses, as the protocol asks
+[TYP-018].
+
+Separate from `OP_MORE` because the loop binds the element after testing for
+one, and a single instruction answering both could not say *there is none*
+without a value no element may take -- nil being one a program may yield.
+
+**Example**
+
+```algol24
+for var N in [1, 2] do WriteLn (N);
+```
+
+```
+26  OP_GET_LOCAL 0
+28  OP_GET_LOCAL 1
+30  OP_ELEMENT
+31  OP_SET_LOCAL 2
+33  OP_POP
+```
+
+**Satisfies** — [STM-007], [STM-008], [TYP-018].
+
+**Raises** — `Index N out of range 0..M.` for a sequence cursor past its end,
+which the loop's own `OP_MORE` prevents.
+
+**See also** — `OP_MORE`, `OP_ITER`, `OP_SUBSCRIPT_GET`.
 
 ## OP_GET_MEMBER — Read A Member
 

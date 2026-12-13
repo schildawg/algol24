@@ -141,6 +141,7 @@ begin
     Names := Set();
 
     for var Name in ['Array', 'AssertEqual', 'AssertTrue', 'Buffer', 'ChDir',
+                     'Coroutine', 'Yield',
                      'Char', 'clock', 'Collect', 'Copy', 'Entries', 'ErrorLn',
                      'Fail',
                      'Fields', 'FileExists', 'Foreign', 'GetDir', 'Halt',
@@ -387,7 +388,7 @@ begin
 
         for var Name in ['Any', 'Boolean', 'Integer', 'Double', 'String', 'Char',
                          'List', 'Set', 'Stack', 'Array', 'Map',
-                         'TextFile', 'Buffer', 'Pointer',
+                         'TextFile', 'Buffer', 'Pointer', 'Coroutine',
                          'Byte', 'Word', 'Short'] do
             Lookup.DeclaredTypes.Add (FoldCase (Name));
     end

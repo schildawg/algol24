@@ -78,19 +78,62 @@ declaration rather than about constants.
 
     defect  DEF-35-inference-stops-at-a-later-declaration.a24
 
-⚠️ **This annex held thirty-five defects and holds two.** Every other one has
-been fixed and its reproduction removed. The latest were **DEF-38 and DEF-39**,
-which arrived together because the first was found by adopting a feature and the
-second by scoping its fix: a **resolution** error printed no excerpt where
-[ERR-005] asks for one, making resolution the only unlocated kind in a toolchain
-that locates a parse error above it and a runtime error below; and a duplicate
-name in a **local** scope answered words of its own instead of [VAR-007]'s, so
-one fault read two ways and the half that named neither the identifier nor
-either declaration was the one inside a body. `refusals/0204` is the scope
-[VAR-007] had never been measured in, eleven recorded fixtures gained the
-excerpt they should always have carried, and the four empty cases that had
-hidden the first — `0016`, `0017`, `0022` and `0027`, each a one-byte program
-expecting `exit: 0` — carry real programs.
+**DEF-40 — A boxed local, and a closure's array of them, are never reclaimed.**
+*(violates no rule; [RT-029] is what it disappoints)*
+
+`alg_cell` answers `arena_alloc (sizeof (Value))` and `alg_closure` takes its
+`cells` array the same way. Neither block has an owning object, so the collector
+cannot see it, cannot mark it and cannot release it — and a frame that declares
+a nested subprogram **boxes every local, conservatively** [FUN-009]. So each
+CALL to such a frame leaks one block per local plus one array, for the life of
+the process. [RT-029] says `Collect` changes how much memory a correct program
+uses; here it cannot.
+
+| | arena |
+| --- | --- |
+| 10,000 calls to a frame declaring an empty nested subprogram | 1.0 MB |
+| 100,000 of the same | 7.0 MB |
+
+⚠️ **THE BODY NEED NOT CAPTURE ANYTHING AND NEED NOT BE CALLED.** Boxing is
+decided by `DeclaresNested` and applies to the whole frame, so a nested
+subprogram that reads nothing still boxes both of its parent's parameters. That
+is what makes the leak proportional to CALLS rather than to captures, and why
+reducing it needs only the declaration.
+
+⚠️ **IT IS THE SAME FAMILY AS THE TWO THE COLLECTOR SECTION ALREADY NAMES** —
+an instance's `slots`, sized at exactly its field count, and a Map's `index`, an
+`int32_t` array — each a block the spare lists decline. The difference is that
+those are sized awkwardly where these have no owner at all, so size classes
+cannot be the fix: a cell would need an object header, or the frame would need
+to own its boxes and release them with the frame.
+
+⚠️ **COMPILED CODE ONLY.** The tree walker's closures capture an `Environment`,
+which is an ordinary object the collector walks, and the machine's are `VmCell`
+objects in its own heap. Only the C back end allocates a bare block.
+
+⚠️ **OUTPUT CANNOT SEE IT**, which is why the reproduction carries a procedure
+rather than an expectation: the program is correct and prints the same thing
+either way, and the arena figure at two scales is the whole of the evidence.
+`collector/flat-coroutines.a24` had to be written to capture NOTHING for this
+reason — a scale case about stacks would otherwise have failed for this instead.
+
+    defect  DEF-40-a-boxed-local-is-never-reclaimed.a24
+
+⚠️ **This annex held thirty-six defects and holds three.** Every other one has
+been fixed and its reproduction removed. The latest is **DEF-40**, which no
+harness here can fail on: a leak is invisible to output, and the two that could
+see one are scale cases whose shape had to avoid it. Before it were **DEF-38**
+and **DEF-39**, which arrived together because the first was found by adopting
+a feature and the second by scoping its fix: a **resolution** error printed no
+excerpt where [ERR-005] asks for one, making resolution the only unlocated
+kind in a toolchain that locates a parse error above it and a runtime error
+below; and a duplicate name in a **local** scope answered words of its own
+instead of [VAR-007]'s, so one fault read two ways and the half that named
+neither the identifier nor either declaration was the one inside a body.
+`refusals/0204` is the scope [VAR-007] had never been measured in, eleven
+recorded fixtures gained the excerpt they should always have carried, and the
+four empty cases that had hidden the first — `0016`, `0017`, `0022` and
+`0027`, each a one-byte program expecting `exit: 0` — carry real programs.
 
 Before them was DEF-37, `Foreign`
 handed a guest List where the runtime reads a host sequence: the count it took

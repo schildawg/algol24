@@ -557,7 +557,30 @@ const OP_LESS_EQUAL := 78;
 /// upper.  The other half of what the negation got wrong.
 const OP_GREATER_EQUAL := 79;
 
-const OP_COUNT := 80;
+/// Replaces a cursor and an index with whether the walk has another element,
+/// ADVANCING a lazy one to it.
+///
+/// Two operands on the stack and none in the bytecode: the cursor beneath, the
+/// index above.  A cursor is the materialized List OP_ITER made for a
+/// collection and the walked value itself where it walks lazily [TYP-018], so
+/// one loop shape serves both and the index is read by the first kind alone.
+///
+/// ⚠️ IT REPLACED A LENGTH COMPARISON, which is what makes the lazy half
+/// possible at all.  The desugaring asked `At < Over.Length`, and a coroutine
+/// has no length to answer: asking for one would have to drain it, which is
+/// the opposite of walking it lazily.
+const OP_MORE := 80;
+
+/// Replaces a cursor and an index with the element the walk is standing on.
+///
+/// `Over[At]` for a materialized sequence and `Current` for a lazy walk, read
+/// without parentheses as the protocol asks [TYP-018].  Separate from OP_MORE
+/// because the loop binds the element after testing for one, and a single
+/// opcode answering both could not say "there is none" without a value no
+/// element may take -- nil being one a program may yield.
+const OP_ELEMENT := 81;
+
+const OP_COUNT := 82;
 
 /// The method name a constructor's BODY is registered under, holding a space.
 ///
@@ -574,6 +597,19 @@ const OP_COUNT := 80;
 /// this entry, so a parent declaring no constructor would otherwise answer
 /// `Undefined property 'ctor body'.`
 const CTOR_BODY := 'ctor body';
+
+/// The type name an OP_IS asks a close's unwind by, holding spaces.
+///
+/// Part of the same contract and unwritable for the same reason [SRC-010]: the
+/// emitter puts it in one place, the catch-all arm of a handler chain, and the
+/// machine answers it in one place, beside the type names a program can write.
+///
+/// It exists because a close is taken by no handler [RT-039] and a CATCH-ALL
+/// takes anything -- so the arm that would otherwise swallow it asks this
+/// first, runs its cleanup and lets the unwind go on.  A TYPED arm needs no
+/// such question: it asks OP_IS for a type a program named, and the mark a
+/// close carries is none of them however the type is spelled.
+const CLOSE_TYPE := ' closing ';
 
 /// The member name to report a fault against, which is the one a program could
 /// have written.
@@ -657,6 +693,8 @@ begin
     if Op = OP_ENUM          then Exit 'OP_ENUM';
     if Op = OP_ENUM_MEMBER   then Exit 'OP_ENUM_MEMBER';
     if Op = OP_ITER          then Exit 'OP_ITER';
+    if Op = OP_MORE          then Exit 'OP_MORE';
+    if Op = OP_ELEMENT       then Exit 'OP_ELEMENT';
     if Op = OP_CELL          then Exit 'OP_CELL';
     if Op = OP_GET_BOX       then Exit 'OP_GET_BOX';
     if Op = OP_SET_BOX       then Exit 'OP_SET_BOX';
@@ -843,6 +881,8 @@ begin
     if Op = OP_GET_FIELD            then Exit '1 1 1';
     if Op = OP_WIDEN                then Exit '1 1 1';
     if Op = OP_ITER                 then Exit '1 1 1';
+    if Op = OP_MORE                 then Exit '2 1 2';
+    if Op = OP_ELEMENT              then Exit '2 1 2';
     if Op = OP_CELL                 then Exit '1 1 1';
     if Op = OP_EXTEND               then Exit '1 1 1';
     if Op = OP_SINGLETON            then Exit '1 1 1';

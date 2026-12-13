@@ -10,6 +10,7 @@ uses TestReport;
 uses Environment;
 uses Expr;
 uses ObjBuffer;
+uses ObjCoroutine;
 uses ObjClass;
 uses ObjCollection;
 uses ObjEnum;
@@ -487,6 +488,31 @@ begin
                        end
 
             'Copy' : Exit Copy (Str (Arguments[0]), Arguments[1], Arguments[2]);
+            // An execution of its own, over any callable [FUN-011].  Nothing
+            // runs until the first Resume, which is what lets a program make
+            // one and hand it somewhere before anything happens.
+            'Coroutine' : Exit ObjCoroutine (Arguments[0], TheInterpreter);
+
+            // ⚠️ IT ANSWERS WHETHER IT GAVE WAY, and the answer is the whole
+            // reason it is a function.  The question is not *is there a
+            // scheduler* but *am I, at this call site, on something that can
+            // give way* -- and those differ in the case that decides it: a
+            // library's `Delay` is called from inside a thread AND from the
+            // main program in one run of one program, and must give way in
+            // the first and sleep in the second.  A global predicate answers
+            // one thing for both.
+            'Yield' : begin
+                        if Arguments.Length > 1 then
+                            raise 'Expected 0 or 1 arguments but got '
+                                + Str (Arguments.Length) + '.';
+
+                        // Through the interpreter, which keeps this
+                        // execution's registers across the switch -- `Env`
+                        // among them, and it is a field rather than anything
+                        // the C stack holds.
+                        Exit TheInterpreter.Gives (Arguments);
+                      end
+
             'Pos' : begin
                         if Arguments.Length < 2 or Arguments.Length > 3 then
                             raise 'Expected 2 or 3 arguments but got '
@@ -832,6 +858,13 @@ begin
         Builtins.Define ('Map', Native ('Map', 0));
         Builtins.Define ('Set', Native ('Set', -1));
         Builtins.Define ('Stack', Native ('Stack', 0));
+
+        Builtins.Define ('Coroutine', Native ('Coroutine', 1));
+        // Variadic for the reason Pos and Str are: one native answering two
+        // counts, `Yield ()` and `Yield (V)`, rather than an overload
+        // [FUN-013] -- so no call to it selects among anything and none
+        // raises the [WARN] an overloaded name would [ERR-010].
+        Builtins.Define ('Yield', Native ('Yield', -1));
 
         Builtins.Define ('Halt', Native ('Halt', 1));
         Builtins.Define ('Ord', Native ('Ord', 1));
@@ -2030,7 +2063,7 @@ begin
 
         if not (Obj is ObjEnumType or Obj is ObjEnum
              or Obj is ObjCollection or Obj is ObjFile
-             or Obj is ObjBuffer) then Exit False;
+             or Obj is ObjBuffer or Obj is ObjCoroutine) then Exit False;
 
         try
             Obj.Get (Name);
@@ -2104,7 +2137,8 @@ begin
 
         if not (Obj is ObjInstance or Obj is ObjEnumType or Obj is ObjEnum
              or Obj is ObjCollection or Obj is ObjFile
-             or Obj is ObjBuffer or Obj is ObjClass) then
+             or Obj is ObjBuffer or Obj is ObjClass
+             or Obj is ObjCoroutine) then
         begin
             raise 'Only instances have properties.';
         end
@@ -2752,6 +2786,85 @@ begin
         end
     end
 
+    /// This execution's registers, as a list to put back after a switch.
+    ///
+    /// The scope is per-execution, and sharing it put a declaration in the
+    /// wrong place.  `Env` is a field, so a coroutine's body leaves its own
+    /// scope installed when it gives way -- and every block, body and handler
+    /// that moves `Env` puts it back in a `finally`, which a yield does not
+    /// reach, since the switch is not a way OUT of the block.  So after the
+    /// first `Resume` the program's own top-level `var` was defined into the
+    /// coroutine's body scope: it read back correctly, and then a SECOND
+    /// coroutine's first turn installed a scope that had never seen it and the
+    /// name was `Undefined variable`.  The machine had the same defect in its
+    /// own currency and the compiled back end has none, its registers being C
+    /// frames the runtime's own switch already exchanges.
+    ///
+    /// The two flags travel with it because they are set while one expression
+    /// is being evaluated and read a step later, and nothing says a `Yield`
+    /// cannot happen in between.
+    function Switching () : List;
+    begin
+        Exit [Env, MemberIsCallee, BareIsCallee];
+    end
+
+    /// Puts them back.
+    procedure Switched (Saved : List);
+    begin
+        Env            := Saved[0] as Environment;
+        MemberIsCallee := Saved[1] as Boolean;
+        BareIsCallee   := Saved[2] as Boolean;
+    end
+
+    /// Gives way to whoever resumed this execution, keeping its registers.
+    ///
+    /// # Satisfies
+    /// [RT-038]
+    function Gives (Arguments : List) : Any;
+    var
+        Got : Any;
+
+    begin
+        var Saved := Switching ();
+
+        // A `finally`, because a `Close` unwinds through here: the raise it
+        // carries must find this execution's registers on its way out
+        // [RT-039], and so must one a cleanup raises in its place [STM-025].
+        try
+            if Arguments.Length = 0 then Got := Yield ();
+            else Got := Yield (Arguments[0]);
+        finally
+            Switched (Saved);
+        end
+
+        Exit Got;
+    end
+
+    /// Resumes or closes a coroutine, keeping THIS execution's registers.
+    ///
+    /// Both go through one subprogram because both run the other execution's
+    /// statements -- a close resumes it to unwind -- so both overwrite `Env`
+    /// and neither may leave it overwritten.
+    ///
+    /// # Satisfies
+    /// [RT-037], [RT-039]
+    function Across (Handle : Any, Named : String) : Any;
+    var
+        Got : Any;
+
+    begin
+        var Saved := Switching ();
+
+        try
+            if Named = 'close' then Got := Handle.Close ();
+            else Got := Handle.Resume ();
+        finally
+            Switched (Saved);
+        end
+
+        Exit Got;
+    end
+
     /// Gets the elements a value offers to a 'for ... in'.
     ///
     /// A collection and a String answer directly; a class answers through its own
@@ -2802,32 +2915,111 @@ begin
         raise 'Can only iterate a collection or a String.';
     end
 
+    /// Whether a value is walked LAZILY rather than snapshotted [TYP-018].
+    ///
+    /// Both members, and a real class is why that is the rule rather than an
+    /// assumption: the walk binds `Current`, so a class offering `Next` alone
+    /// satisfies nothing. The library's `Directory` declares `Next` answering
+    /// a String and no `Current`, so keying on `Next` by itself would hand the
+    /// loop a String where it wants a Boolean -- a wrong answer rather than a
+    /// refusal, every non-empty name being truthy.
+    ///
+    /// Elements wins where a class declares both, so [STM-009]'s snapshot
+    /// keeps its own meaning and nothing that walks today walks differently.
+    function WalksLazily (Target : Any) : Boolean;
+    begin
+        if Target is ObjCoroutine then Exit True;
+
+        if not (Target is ObjInstance) then Exit False;
+
+        if Target.Klass.MethodOfArity ('elements', 0) <> Nil then Exit False;
+        if Target.Klass.MethodOfArity ('next', 0)     =  Nil then Exit False;
+
+        // A FIELD or a PROPERTY, and not a method of the name: `Current` is
+        // read without parentheses, and a method read that way answers the
+        // method itself [FUN-011] -- so a walk keyed on one would bind a
+        // subprogram as each element rather than refusing.
+        if Target.Fields.Contains ('current') then Exit True;
+
+        var Found := Target.Klass.FindMethod ('current');
+
+        Exit Found <> Nil and Found.Declaration.IsProperty;
+    end
+
+    /// Advances a lazy walk, answering whether it has another element.
+    function Advanced (Target : Any) : Boolean;
+    begin
+        if Target is ObjCoroutine then
+            Exit IsTruthy (Target.Invoke ('resume', List()));
+
+        Exit IsTruthy (Target.Klass.MethodOfArity ('next', 0)
+                             .Bind (Target).Call (this, List()));
+    end
+
+    /// What a lazy walk is standing on.
+    ///
+    /// Read as a member rather than called, which is what the protocol asks
+    /// for: a field or a property, never a method of the name.
+    /// A PROPERTY is CALLED where a field is read, which is what a member read
+    /// means and what `Get` alone does not do: a property is a method of arity
+    /// zero marked as one, so `Get` answers it BOUND and the walk bound a
+    /// subprogram as every element -- `<fn Current>` three times where the
+    /// machine answered the numbers. The same shape VisitGetExpr already has,
+    /// and for its reason.
+    function CurrentOf (Target : Any) : Any;
+    begin
+        var Named := Token (TOKEN_IDENTIFIER, 'Current', Nil, 0);
+
+        if Target is ObjInstance then
+        begin
+            var Member := Target.Klass.MethodOfArity ('current', 0);
+
+            if Member <> Nil and Member.Declaration.IsProperty
+                             and not Target.Fields.Contains ('current') then
+                Exit Member.Bind (Target).Call (this, List());
+        end
+
+        Exit Target.Get (Named);
+    end
+
     /// Runs 'for X in C do', with the loop variable in a scope of its own.
+    ///
+    /// One pass, two walks. A collection is snapshotted [STM-009] and a
+    /// coroutine or a Next/Current class is asked for each element as the loop
+    /// reaches it [TYP-018] -- so the two loops share `Pass`, which is where
+    /// the scope, the binding and `continue` live. Writing the body twice
+    /// would be two places for a label to be handled differently.
     ///
     /// # Satisfies
     ///
-    /// [STM-007], [STM-008], [STM-009]
+    /// [STM-007], [STM-008], [STM-009], [TYP-011], [TYP-018]
     procedure VisitForInStmt (TheStmt : ForInStmt);
-    var
-        Elements : List;
-
     begin
-        Elements := ElementsOf (TheStmt.Name, Evaluate (TheStmt.Iterable));
+        var Over := Evaluate (TheStmt.Iterable);
+
+        /// Runs the body once over one element, in a scope of its own.
+        ///
+        /// Shared by both walks, which is what keeps one answer about the
+        /// scope, the binding and which labelled `continue` belongs here.
+        procedure Pass (Element : Any);
+        begin
+            var Scope := Environment();
+            Scope.Enclosing := Env;
+            Scope.Define (TheStmt.Name.Lexeme, Element);
+
+            try
+                ExecuteBlock ([TheStmt.Body], Scope);
+            except
+                on c : Continued do
+                    if not Names (c.Label, TheStmt.Label) then raise c;
+            end
+        end
 
         try
-            for var Element in Elements do
-            begin
-                var Scope := Environment();
-                Scope.Enclosing := Env;
-                Scope.Define (TheStmt.Name.Lexeme, Element);
-
-                try
-                    ExecuteBlock ([TheStmt.Body], Scope);
-                except
-                    on c : Continued do
-                        if not Names (c.Label, TheStmt.Label) then raise c;
-                end
-            end
+            if WalksLazily (Over) then
+                while Advanced (Over) do Pass (CurrentOf (Over));
+            else
+                for var Element in ElementsOf (TheStmt.Name, Over) do Pass (Element);
         except
             on e : Broke do
                 if not Names (e.Label, TheStmt.Label) then raise e;
@@ -3024,26 +3216,44 @@ begin
         // beside Return, Broke, Continued and Jumped belongs in this list.
         Blew := False;
 
+        // ⚠️ THE GUEST'S CLEANUP SITS IN A `finally` OF THIS UNIT'S OWN, and
+        // putting it after the catch instead was a silent omission under
+        // `Close`.  A close's unwind is taken by no handler, which the C back
+        // end implements by asking `Closing ()` at the head of every handler
+        // chain and re-raising -- and this unit is compiled, so that guard
+        // applies to the `except` below.  With the cleanup written after the
+        // try, the guard skipped the arms AND the statement that followed
+        // them: `Close` ran the coroutine's cleanups nowhere, and reported
+        // success.
+        //
+        // In a `finally` it runs on the path the guard falls into, so the
+        // guest's cleanup happens for a close exactly as it happens for a
+        // raise -- and the six arms below still decide what is CARRIED, which
+        // a close is not.  Increment 1 paying for itself a third time: the
+        // feature this unit gained is what implements the feature it needed.
         try
             try
-                Execute (TheStmt.TryBlock);
+                try
+                    Execute (TheStmt.TryBlock);
+                except
+                    on e : Return do raise e;
+                    on e : Raised do Handle (TheStmt, e.Value, e);
+                    on e : String do Handle (TheStmt, e, e);
+                end
             except
-                on e : Return do raise e;
-                on e : Raised do Handle (TheStmt, e.Value, e);
-                on e : String do Handle (TheStmt, e, e);
+                on e : Return    do begin Failed := e; Blew := True; end
+                on e : Broke     do begin Failed := e; Blew := True; end
+                on e : Continued do begin Failed := e; Blew := True; end
+                on e : Jumped    do begin Failed := e; Blew := True; end
+                on e : Raised    do begin Failed := e; Blew := True; end
+                on e : String    do begin Failed := e; Blew := True; end
             end
-        except
-            on e : Return    do begin Failed := e; Blew := True; end
-            on e : Broke     do begin Failed := e; Blew := True; end
-            on e : Continued do begin Failed := e; Blew := True; end
-            on e : Jumped    do begin Failed := e; Blew := True; end
-            on e : Raised    do begin Failed := e; Blew := True; end
-            on e : String    do begin Failed := e; Blew := True; end
+        finally
+            // A raise HERE replaces what was leaving rather than being caught
+            // by this statement's own arms, as in C# and Java -- which a
+            // `finally` gives directly, the arms being inside it.
+            Execute (TheStmt.Ending);
         end
-
-        // Outside the catch, so a raise HERE replaces what was leaving rather
-        // than being caught by this statement's own arms, as in C# and Java.
-        Execute (TheStmt.Ending);
 
         if Blew then raise Failed;
     end

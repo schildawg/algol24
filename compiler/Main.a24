@@ -26,6 +26,7 @@ uses ObjInstance;
 uses ObjEnum;
 uses ObjCollection;
 uses ObjBuffer;
+uses ObjCoroutine;
 uses ObjFile;
 uses SourceCode;
 uses Console;

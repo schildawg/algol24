@@ -3960,7 +3960,8 @@ for var X in Bag () do Write (X);      // 102030
 from and nothing to announce: a class either has the method or it does not. `Str`
 works the same way through `ToString` [CLS-009], `in` through a `Contains`
 taking one argument, ordering through `Compare` [VAL-014] and subscripting
-through `Get` and `Put` [TYP-010] — five protocols, one convention.
+through `Get` and `Put` [TYP-010], and a lazy walk through `Next` and
+`Current` [TYP-018] — six protocols, one convention.
 
 **A protocol is a name AND a shape.** `Elements` taking an argument does not
 implement this one, and such a class is simply not iterable. Neither processor
@@ -3974,8 +3975,10 @@ instance that also declares `Elements`, and the chain resolves — which is what
 stops a `List` whose `Elements` returns a `List` from recursing forever.
 
 **It is snapshotted like any other walk** [STM-009]. The method answers a
-whole collection, so the loop has its elements before the first pass runs; a
-lazy protocol would be a different feature and would take that guarantee away.
+whole collection, so the loop has its elements before the first pass runs. The
+lazy protocol is a different feature under a different name, so that this
+guarantee keeps its own: **`Elements` wins where a class declares both**
+[TYP-018].
 
 ##### conformance/0032-instance-is-not-iterable.a24
 
@@ -10139,6 +10142,221 @@ a limitation.
 
     conformance  0174-a-foreign-call.a24
 
+**[TYP-018]**  A value is walked **lazily** when it is a `Coroutine`, or an
+instance whose class declares `Next` **taking no arguments** and a `Current`
+read **without parentheses** — a field or a property. `for var X in B do S`
+then runs `while B.Next () do begin X := B.Current; S end`, asking for each
+element as it reaches it and snapshotting nothing. A coroutine answers the
+protocol with `Resume` and `Current` [RT-037], so a generator needs no syntax
+of its own.
+
+```algol24
+/// The even numbers from 0, for as long as they are asked for.
+function Evens () : Coroutine;
+begin
+    procedure Body ();
+    begin
+        var N := 0;
+
+        while true do begin Yield (N); N := N + 2; end
+    end
+
+    Exit Coroutine (Body);
+end
+
+for var E in Evens () do
+begin
+    if E > 10 then break;
+
+    Write (Str (E) + ' ');        // 0 2 4 6 8 10
+end
+```
+
+**`Elements` wins where a class declares both** [TYP-011], so [STM-009]'s
+snapshot keeps its own meaning and nothing that walks today walks differently.
+A class with only this protocol is `Can only iterate a collection or a
+String.` without it, so this turns an error into a walk and changes no working
+program.
+
+**Both members, or it is not this protocol.** The walk binds `Current`, so a
+class offering `Next` alone satisfies nothing — there is no element to bind.
+Keying on `Next` by itself would be a silent wrong answer rather than a
+refusal: a `Next` answering a String would make such a class iterable and hand
+the loop a String where it wants a Boolean, every non-empty one being truthy
+and the walk ending at the empty one. A `Next` **taking an argument**, and a
+**field** of that name, are each a name without the shape and not this
+protocol either — which is [TYP-011]'s own rule about `Elements`.
+
+**A method named `Current` is not the member this wants.** It is read without
+parentheses, and a method read that way is a **value** [FUN-011] — so a walk
+keyed on one would bind a subprogram as every element. A field or a property,
+and nothing else.
+
+**`break` leaves a lazy walk** as it leaves any other, and the walked value
+stays where it was: a coroutine left this way is suspended rather than
+`Done`, and `Close` is how a program ends it [RT-039].
+
+##### conformance/0259-a-lazy-walk.a24
+
+```algol24
+// TYP-018: a lazy walk, where a collection is snapshotted. A coroutine is
+// walked by Resume and Current, and a class by a Next taking no arguments and
+// a Current read without them.
+/// The even numbers from 0, for as long as they are asked for.
+function Evens () : Coroutine;
+begin
+    procedure Body ();
+    begin
+        var N := 0;
+
+        while true do
+        begin
+            Yield (N);
+
+            N := N + 2;
+        end
+    end
+
+    Exit Coroutine (Body);
+end
+
+for var E in Evens () do
+begin
+    if E > 10 then break;
+
+    Write (Str (E) + ' ');
+end
+
+WriteLn ('');
+
+// A class walked lazily, by a Next taking no arguments and a Current read
+// without them. A "break" leaves a lazy walk as it leaves any other, and the
+// walked value stays where it was.
+class Countdown;
+var
+    Current : Integer;
+    Left    : Integer;
+
+begin
+    constructor Init (From : Integer);
+    begin
+        this.Left := From;
+        this.Current := 0;
+    end
+
+    function Next () : Boolean;
+    begin
+        if Left = 0 then Exit False;
+
+        this.Current := Left;
+        this.Left := Left - 1;
+
+        Exit True;
+    end
+end
+
+for var N in Countdown (4) do Write (Str (N) + ' ');
+WriteLn ('');
+
+// Current as a PROPERTY rather than a field.
+class Doubles;
+var
+    At : Integer;
+
+begin
+    constructor Init ();
+    begin
+        this.At := 0;
+    end
+
+    function Next () : Boolean;
+    begin
+        this.At := At + 1;
+
+        Exit At <= 3;
+    end
+
+    property Current : Integer;
+    begin
+        Exit At * 2;
+    end
+end
+
+for var N in Doubles () do Write (Str (N) + ' ');
+WriteLn ('');
+
+// Elements WINS where a class declares both.
+class Both;
+var
+    Current : Integer;
+
+begin
+    constructor Init ();
+    begin
+        this.Current := 99;
+    end
+
+    function Next () : Boolean;
+    begin
+        Exit True;
+    end
+
+    function Elements () : List;
+    begin
+        Exit [7, 8];
+    end
+end
+
+for var N in Both () do Write (Str (N) + ' ');
+WriteLn ('');
+
+// Next ALONE is not the protocol: file.a24's Directory is this shape, and
+// taking it would hand the loop a String where it wants a Boolean.
+class OnlyNext;
+begin
+    function Next () : String;
+    begin
+        Exit 'never asked';
+    end
+end
+
+try
+    for var N in OnlyNext () do WriteLn ('THE LOOP RAN');
+except
+    on e : String do WriteLn ('refused: ' + e);
+end
+
+// And a FIELD named Next is not the protocol either.
+class FieldNext;
+var
+    Next    : Integer;
+    Current : Integer;
+
+begin
+    constructor Init ();
+    begin
+        this.Next := 1;
+        this.Current := 2;
+    end
+end
+
+try
+    for var N in FieldNext () do WriteLn ('THE LOOP RAN');
+except
+    on e : String do WriteLn ('refused: ' + e);
+end
+```
+
+```console
+$ algc conformance/0259-a-lazy-walk.a24
+0 2 4 6 8 10 
+4 3 2 1 
+2 4 6 
+7 8 
+refused: Can only iterate a collection or a String.
+refused: Can only iterate a collection or a String.
+```
+
 **[FUN-017]**  A library **name** in an `in` clause is searched for the way a
 module name is [MOD-002]: beside the **running binary** first, then in an
 **installed library** if there is one, then in the **working directory**, and
@@ -13861,7 +14079,7 @@ from the module
 
 ### 16.1 The set
 
-**[RT-001]**  Forty-two names are built in. Thirty-nine are always
+**[RT-001]**  Forty-four names are built in. Forty-one are always
 available:
 
 ```
@@ -13869,6 +14087,7 @@ Length  Copy  Pos   Str        Ord   Char  Val
 ToUpper ToLower
 Succ    Pred  Foreign
 clock   Collect
+Coroutine     Yield
 Fields  TypeOf     Member     Invoke     New   SetMember
 List    Set   Stack Array      Map   Buffer
 TextFile      FileExists
@@ -16461,6 +16680,545 @@ twice saved 13 bytes
   A file name must be a String.
 ```
 
+**[RT-037]**  `Coroutine (Body)` answers an **execution of its own** over any
+callable [FUN-011], and nothing of it runs until the first `Resume`.
+
+| | |
+| --- | --- |
+| `C.Resume ()` | runs it until its next `Yield` or its end, and answers **whether it gave way** rather than finished |
+| `C.Current` | what its last `Yield` handed over, and `nil` once it is done |
+| `C.Done` | whether its body has ended, by returning or by `Close` |
+| `C.Close ()` | ends a suspended one, by the unwind [RT-039] describes; answers whether it was closed here, so `false` where it had already finished |
+
+**It has its own stack, which is the whole of what it is for.** A `Yield` may be
+written **several frames below** the `Resume`, in subprograms that know nothing
+about coroutines and carry no state of their own, and the resume continues
+inside the one that gave way with every local of every frame between them
+intact. That is what a generator cannot do, and why this is not one.
+
+**Its own stack is its own against whatever the resumer does next.** Between one
+turn and the next the resumer may recurse as deeply as it likes, declare what it
+likes and suspend coroutines of its own, and the suspended execution is
+untouched by all of it — its frames, its locals and the scope its declarations
+land in are its own, not a region of the program's that the program may reach
+again. `conformance/0258` is that case, and it is the one a shared stack passes
+right up until the resumer calls something.
+
+```algol24
+procedure Give (Where : String);
+begin
+    if Yield (Where) then WriteLn ('  gave way from ' + Where);
+end
+
+function Outer (N : Integer) : Integer;
+begin
+    var Mine := N - 1;
+
+    Give ('Outer');
+
+    Exit Inner (N) + Mine;        // Inner gives way again, deeper
+end
+```
+
+`Resume` on a coroutine that is already running is
+`A coroutine cannot resume itself.`, and `Close` on one is
+`A coroutine cannot close itself.`
+
+**A raise out of the body is carried to the resumer, not jumped.** An uncaught
+raise inside a coroutine arrives at its own floor, is recorded, and is raised
+again by `Resume` on the resumer's stack — so a handler around the `Resume`
+catches it as though the raise had happened there. A `goto` out of a coroutine
+is impossible for the reason [STM-024] gives, a label being scoped to its own
+subprogram.
+
+**A coroutine collected while suspended does not run its cleanups.** Nothing of
+the program's may run inside a collection — it would raise, allocate or give way
+— so an abandoned execution's stack is simply released. A program that wants its
+cleanups run calls `Close`, which is what `Close` is for.
+
+**A coroutine is available only in a build that has a stack switch**, which is
+[INI-008]'s arrangement for a foreign call applied to this. Giving way means
+setting one execution's stack aside and taking up another's, and that is
+written per calling convention rather than portably:
+
+| build | `Coroutine (Body)` |
+| --- | --- |
+| with a switch | answers an execution of its own |
+| without | refused at the call: `Coroutines are not available in this build.` |
+
+**Only the constructor is conditional.** `V is Coroutine` is false for anything
+that is not one and answers in every build, as `is Pointer` does [TYP-017];
+`Yield ()` outside a coroutine answers `false` by [RT-038] and needs no switch
+to do it. So a program may ask for one, take the refusal and do its work
+another way — the refusal is an ordinary runtime error and a handler catches it
+[STM-020].
+
+**The corpus runs a build that has one**, which is the opposite of
+[INI-008]'s arrangement and for the same reason: there the default build is the
+one without, and here every platform the corpus runs on has a switch. So
+`conformance/0255`–`0260` describe a build with coroutines and nothing in the
+corpus describes one without.
+
+##### conformance/0255-a-coroutine-gives-way-from-deep-in-a-call-tree.a24
+
+```algol24
+// RT-037: a coroutine is an execution of its own, so a Yield several frames
+// BELOW the Resume comes back to where it stopped with every local between
+// them intact.  Give, Leaf, Inner and Outer know nothing about coroutines and
+// carry no state of their own -- which is what a generator cannot do.
+procedure Give (Where : String);
+begin
+    if Yield (Where) then WriteLn ('  gave way from ' + Where);
+end
+
+function Leaf (N : Integer) : Integer;
+begin
+    var Mine := N * 7;
+
+    Give ('Leaf');
+
+    Exit Mine + N;
+end
+
+function Inner (N : Integer) : Integer;
+begin
+    var Mine := N + 100;
+
+    Give ('Inner');
+
+    Exit Leaf (N) + Mine;
+end
+
+function Outer (N : Integer) : Integer;
+begin
+    var Mine := N - 1;
+
+    Give ('Outer');
+
+    Exit Inner (N) + Mine;
+end
+
+var Answer := 0;
+
+procedure Body ();
+begin
+    Answer := Outer (5);
+end
+
+// Nothing of it runs until the first Resume.
+var C := Coroutine (Body);
+WriteLn ('before any resume: Done = ' + Str (C.Done) + ', Answer = ' + Str (Answer));
+
+var Turns := 0;
+
+while C.Resume () do
+begin
+    Turns := Turns + 1;
+
+    WriteLn ('turn ' + Str (Turns) + ', Current = ' + Str (C.Current));
+end
+
+WriteLn ('Done = ' + Str (C.Done) + ', turns = ' + Str (Turns));
+WriteLn ('Answer = ' + Str (Answer) + ', Current = ' + Str (C.Current));
+```
+
+```console
+$ algc conformance/0255-a-coroutine-gives-way-from-deep-in-a-call-tree.a24
+before any resume: Done = false, Answer = 0
+turn 1, Current = Outer
+  gave way from Outer
+turn 2, Current = Inner
+  gave way from Inner
+turn 3, Current = Leaf
+  gave way from Leaf
+Done = true, turns = 3
+Answer = 149, Current = nil
+```
+
+##### conformance/0258-a-coroutine-keeps-its-stack-across-the-resumers-work.a24
+
+```algol24
+// RT-037: an execution of its own means its own stack, and the test of that
+// is a RESUMER that does deep work of its own between the turns.  Sharing one
+// set of stacks is invisible until it does: the coroutine's frames sit above
+// the resumer's, so the two meet only when the resumer calls something.
+function Four (N : Integer) : Integer;
+begin
+    var Mine := N * 10;
+
+    Yield ('deep');
+
+    Exit Mine + N;
+end
+
+function Three (N : Integer) : Integer;
+begin
+    var Mine := N + 100;
+
+    Exit Four (N) + Mine;
+end
+
+function Two (N : Integer) : Integer;
+begin
+    var Mine := N + 1000;
+
+    Exit Three (N) + Mine;
+end
+
+var Answer := 0;
+
+procedure Body ();
+begin
+    Answer := Two (7);
+end
+
+// The resumer's own recursion, deeper than the coroutine's and run between its
+// turns.
+function Busy (N : Integer) : Integer;
+begin
+    if N = 0 then Exit 0;
+
+    var Mine := N;
+
+    Exit Mine + Busy (N - 1);
+end
+
+var C := Coroutine (Body);
+
+WriteLn ('gave way: ' + Str (C.Resume ()) + ', Current = ' + Str (C.Current));
+WriteLn ('the resumer counted: ' + Str (Busy (40)));
+
+// Its own scope too: a declaration made between the turns belongs to the
+// program, not to whatever the coroutine was in the middle of.
+var After := 'the program''s own';
+
+WriteLn ('again: ' + Str (C.Resume ()));
+WriteLn ('Answer = ' + Str (Answer) + ', ' + After);
+
+// And a second coroutine makes its own, rather than taking over the first's.
+var D := Coroutine (Body);
+
+D.Resume ();
+
+WriteLn ('two suspended at once, ' + After);
+WriteLn ('D done: ' + Str (D.Done) + ', C done: ' + Str (C.Done));
+```
+
+```console
+$ algc conformance/0258-a-coroutine-keeps-its-stack-across-the-resumers-work.a24
+gave way: true, Current = deep
+the resumer counted: 820
+again: false
+Answer = 1191, the program's own
+two suspended at once, the program's own
+D done: false, C done: true
+```
+
+**And the TEXT it is in the middle of is its own too**, which is less obvious
+than its stack and fails more quietly. A `Str` of a collection whose element
+renders through a `ToString` that gives way leaves a **partial render** live
+across the resumer's next safe point; the block repeated `+` is extending is a
+single slot two executions would otherwise ping-pong; and a number renders into
+buffers handed out in rotation. Each is the suspended execution's own.
+`conformance/0260` is the case, and each piece was seen to fail without it —
+an empty render, and a thousand megabytes of text where three hundred
+kilobytes do.
+
+##### conformance/0260-a-coroutine-keeps-the-text-it-is-in-the-middle-of.a24
+
+```algol24
+// The text an execution is in the middle of is ITS OWN: a render it has not
+// finished, the block repeated `+` is extending, and the buffers a number
+// renders into.  A coroutine suspended inside Str holds all three while the
+// other side renders and reaches a safe point.
+class Chatty;
+var
+    Tag : String;
+
+begin
+    constructor Init (Tag : String);
+    begin
+        this.Tag := Tag;
+    end
+
+    /// Gives way from inside the render, which is where a partial one is live.
+    function ToString () : String;
+    begin
+        Yield (Tag);
+
+        Exit '<' + Tag + '>';
+    end
+end
+
+var Built := '';
+
+procedure Body ();
+begin
+    // A render of a collection, suspended part way through building it.
+    var Rendered := Str ([Chatty ('one'), Chatty ('two'), Chatty ('three')]);
+
+    // And a string built by repeated `+`, which extends the block concat last
+    // wrote -- the slot the other side is using between every turn.
+    for var I : Integer := 1; I <= 4; I := I + 1 do
+        Built := Built + 'a' + Str (I);
+
+    WriteLn ('rendered: ' + Rendered);
+end
+
+var C := Coroutine (Body);
+var Turns := 0;
+
+while C.Resume () do
+begin
+    Turns := Turns + 1;
+
+    // FOUR numbers, which is what wraps the scratch ring, and a string of its
+    // own extending the same tail slot.
+    var Mine := Str (Turns) + '/' + Str (Turns * 2) + '/'
+              + Str (Turns * 3) + '/' + Str (Turns * 4);
+
+    WriteLn ('turn ' + Mine + ' while it holds ' + Str (C.Current));
+
+    // A safe point, where a shared render list would be released under it.
+    Collect ();
+end
+
+WriteLn ('turns: ' + Str (Turns));
+WriteLn ('built: ' + Built);
+```
+
+```console
+$ algc conformance/0260-a-coroutine-keeps-the-text-it-is-in-the-middle-of.a24
+turn 1/2/3/4 while it holds one
+turn 2/4/6/8 while it holds two
+turn 3/6/9/12 while it holds three
+rendered: [<one>, <two>, <three>]
+turns: 3
+built: a1a2a3a4
+```
+
+**[RT-038]**  `Yield ()` and `Yield (V)` give way to whoever resumed this
+execution, and **answer whether there was one**: `true` where it gave way and
+`false` where nothing had resumed it. `Yield (V)` sets `Current` to `V`; a bare
+`Yield ()` sets it to `nil`.
+
+**The answer is the point, and it is per call site rather than global.** The
+question is not *is there a scheduler* but *am I, here, on something that can
+give way* — and those differ in the case that decides it. A waiting verb reached
+from inside a coroutine and from the main program in one run of one program must
+give way in the first and sleep in the second, and a global predicate answers one
+thing for both:
+
+```algol24
+var Until := clock () + Ms / 1000.0;
+
+if Yield () then while clock () < Until do Yield ();
+else Nap (Ms);
+```
+
+`clock ()` answers **seconds** [RT-012], which is why a deadline in
+milliseconds divides.
+
+**It needs no import and reserves nothing.** `Yield (V)` hands a value over and
+what a resumer makes of `Current` is the resumer's business — this rule says
+only that it is handed over.
+
+##### conformance/0256-yield-answers-whether-it-gave-way.a24
+
+```algol24
+// RT-038: Yield answers whether it GAVE WAY, which is a question about this
+// call site rather than about the program -- and that is what lets a waiting
+// verb ask without importing anything.
+procedure Waits (Named : String);
+begin
+    if Yield () then WriteLn ('  ' + Named + ' gave way');
+    else WriteLn ('  ' + Named + ' had no resumer, so it did the other thing');
+end
+
+// From the main program there is no resumer.
+Waits ('the main program');
+
+// From inside a coroutine there is one, at the same call site.
+procedure Body ();
+begin
+    Waits ('the coroutine');
+    Waits ('the coroutine again');
+end
+
+var C := Coroutine (Body);
+
+while C.Resume () do WriteLn ('resumed, Current = ' + Str (C.Current));
+
+WriteLn ('done = ' + Str (C.Done));
+
+// Yield (V) sets Current; a bare Yield () sets it to nil.
+procedure Sends ();
+begin
+    Yield ('a value');
+    Yield ();
+end
+
+var D := Coroutine (Sends);
+
+D.Resume ();
+WriteLn ('after Yield (V):  ' + Str (D.Current));
+D.Resume ();
+WriteLn ('after bare Yield: ' + Str (D.Current));
+```
+
+```console
+$ algc conformance/0256-yield-answers-whether-it-gave-way.a24
+  the main program had no resumer, so it did the other thing
+resumed, Current = nil
+  the coroutine gave way
+resumed, Current = nil
+  the coroutine again gave way
+done = true
+after Yield (V):  a value
+after bare Yield: nil
+```
+
+**[RT-039]**  `C.Close ()` ends a **suspended** coroutine by resuming it with
+its `Yield` **unwinding** instead of answering. Every `finally` between that
+`Yield` and the body runs, innermost first, and **no handler matches the
+unwind** — not a typed `except` arm, not a catch-all [STM-019]. It answers
+whether it was closed here, so `false` where the body had already ended: a
+close is safe to repeat and safe on a coroutine that ran to its end. One never
+resumed has nothing on its stack and is closed without running anything.
+
+**It is not a raise, which is why it is a rule of its own.** [STM-020] makes a
+runtime error catchable and [STM-017] and [STM-018] select a handler with no
+notion of something unselectable. This is the one unwind a program may clean
+up after and may not catch — and `Close` does not raise at whoever called it:
+the unwind stops at the body, the coroutine is `Done`, and the program goes on
+from the `Close`.
+
+**A cleanup may still raise, and that raise REPLACES the close** as it
+replaces anything else leaving [STM-025] — so it surfaces at whoever called
+`Close`, where a handler around it takes it in the ordinary way.
+
+**A `Yield` inside a cleanup the close is running** is
+`A coroutine cannot yield while closing.` There is nothing to give way to: the
+close is already on its way out, and answering would leave the execution
+suspended part way through its own cleanups while `Close` reported success.
+
+##### conformance/0257-closing-a-coroutine.a24
+
+```algol24
+// RT-039: Close resumes a suspended coroutine with its Yield unwinding, so
+// every `finally` between that Yield and the body runs, innermost first, and
+// no handler matches the unwind -- not a typed arm, not a catch-all.
+procedure Deep (N : Integer);
+begin
+    if N = 0 then
+    begin
+        Yield ();
+
+        Exit;
+    end
+
+    try
+        Deep (N - 1);
+    except
+        on e : String do WriteLn ('  a typed arm took it at ' + Str (N));
+        WriteLn ('  THE CATCH-ALL TOOK IT at ' + Str (N));
+    finally
+        WriteLn ('  cleanup at ' + Str (N));
+    end
+end
+
+procedure Body ();
+begin
+    Deep (3);
+
+    WriteLn ('  the body ran to its end');
+end
+
+var C := Coroutine (Body);
+
+WriteLn ('gave way: ' + Str (C.Resume ()));
+WriteLn ('closed: '   + Str (C.Close ()));
+WriteLn ('done: '     + Str (C.Done));
+
+// Answers false where the body had already ended, so closing twice is not an
+// error.
+WriteLn ('closed again: ' + Str (C.Close ()));
+
+// One never resumed has nothing on its stack and runs nothing.
+var Fresh := Coroutine (Body);
+
+WriteLn ('closed a fresh one: ' + Str (Fresh.Close ()));
+
+// The same cleanups on the ordinary way out, where the body ends by itself.
+var D := Coroutine (Body);
+
+while D.Resume () do WriteLn ('turn');
+
+WriteLn ('done: ' + Str (D.Done));
+
+// A raise in a cleanup REPLACES the close [STM-025], so it surfaces at
+// whoever called Close.
+procedure Objects ();
+begin
+    try
+        Yield ();
+    finally
+        raise 'the cleanup had something to say';
+    end
+end
+
+var E := Coroutine (Objects);
+
+E.Resume ();
+
+try
+    E.Close ();
+except
+    on e : String do WriteLn ('Close raised: ' + e);
+end
+
+// And a Yield inside a cleanup the close is running has nothing to give way
+// to.
+procedure Gives ();
+begin
+    try
+        Yield ();
+    finally
+        Yield ();
+    end
+end
+
+var G := Coroutine (Gives);
+
+G.Resume ();
+
+try
+    G.Close ();
+except
+    on e : String do WriteLn ('Close raised: ' + e);
+end
+```
+
+```console
+$ algc conformance/0257-closing-a-coroutine.a24
+gave way: true
+  cleanup at 1
+  cleanup at 2
+  cleanup at 3
+closed: true
+done: true
+closed again: false
+closed a fresh one: true
+turn
+  cleanup at 1
+  cleanup at 2
+  cleanup at 3
+  the body ran to its end
+done: true
+Close raised: the cleanup had something to say
+Close raised: A coroutine cannot yield while closing.
+```
+
 **[RT-024]**  A `TextFile` is opened in one of three ways, and every member says
 what it needed when it does not have it:
 
@@ -18096,7 +18854,7 @@ productions from memory is not.
 
 ## Annex B — index of built-in functions *(non-normative)*
 
-The forty-two built-in names, with the rule specifying each. `spec/spec.sh`
+The forty-four built-in names, with the rule specifying each. `spec/spec.sh`
 checks this list — and the count in this sentence — against the names the
 interpreter actually registers.
 
@@ -18132,6 +18890,8 @@ interpreter actually registers.
 | `Str` | [RT-006] | Any value rendered as text |
 | `Val` | [RT-009] | A number parsed from text — an **Integer** without a point, a Double with one |
 | `clock` | [RT-012] | Seconds since the epoch, as a Double |
+| `Coroutine` | [RT-037] | An execution of its own over a callable, not yet entered |
+| `Yield` | [RT-038] | Gives way to whoever resumed this execution; answers whether there was one |
 | `Collect` | [RT-029] | Requests a collection; answers how many objects were released |
 | `FileExists` | [RT-014] | Whether a named file exists |
 | `MkDir` | [RT-026] | Makes one directory; a missing parent is a failure |

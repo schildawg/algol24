@@ -1,0 +1,48 @@
+/// DEF-40: a cell and a closure's cell array come from the arena with no owner,
+/// so a frame that declares a nested subprogram leaks one block per boxed local
+/// per CALL -- for the life of the process.
+///
+/// ⚠️ OUTPUT CANNOT SEE THIS, which is why the entry carries a measurement
+/// instead.  The program is correct and prints the same thing either way; what
+/// grows is the arena, and only at a scale a conformance case would not reach.
+/// Run it compiled under ALG_MEM_REPORT=1 at two scales ten times apart and
+/// compare the arena figure, which is what collector.sh's own scale cases do:
+///
+///     bootstrap/algc --compile --out=DIR defects/DEF-40-...a24
+///     cc -std=c11 -O2 -o DIR/prog DIR/*.c
+///     ALG_MEM_REPORT=1 DIR/prog 10000     # arena: 1.0 MB
+///     ALG_MEM_REPORT=1 DIR/prog 100000    # arena: 7.0 MB
+
+/// Declares a nested subprogram, which is the whole of what it takes.
+///
+/// Every local of such a frame is BOXED, conservatively -- both parameters
+/// here, used or not -- and each box is an arena block the collector cannot
+/// see.  The body need not capture anything and need not even be called.
+procedure Makes (N : Integer, Into : List);
+begin
+    procedure Body ();
+    begin
+    end
+
+    Into.Add (Body);
+end
+
+begin
+    var Rounds := 10000;
+
+    if ParamCount () > 0 then Rounds := Val (ParamStr (1)) as Integer;
+
+    var Keep := List ();
+
+    for var N : Integer := 0; N < Rounds; N := N + 1 do
+    begin
+        // Dropped at once, so nothing the program holds explains the growth.
+        Keep.Clear ();
+
+        Makes (N, Keep);
+
+        if N mod 250 = 0 then Collect ();
+    end
+
+    WriteLn ('rounds ' + Str (Rounds) + ', held ' + Str (Keep.Length));
+end

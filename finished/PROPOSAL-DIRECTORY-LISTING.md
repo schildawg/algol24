@@ -46,7 +46,7 @@
 > loader does not call `Entries` — folding the `uses` lookup [MOD-018] is the
 > work that would, and it is deliberately not taken. So this is the first of
 > [RT-001]'s names with no caller inside the compiler or the machine, which
-> `PROPOSAL-CONCURRENCY.md` records as the one exception to its bar.
+> `finished/PROPOSAL-CONCURRENCY.md` records as the one exception to its bar.
 
 **Status:** accepted and built, shipped in v0.4.0. Written 2026-11-07, out of
 `finished/PLAN-0.2.4.md` item 6.

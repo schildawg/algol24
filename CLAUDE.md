@@ -16,11 +16,29 @@ an old thing, when the old-looking surface is the deliberate part and the
 capability behind it is the point. Pascal may be named as the *syntax's*
 lineage, never as the language's identity.
 
-**v0.6.1.** The language is **stable, not closed**: it changes only on measured
+**v0.7.0.** The language is **stable, not closed**: it changes only on measured
 demand from a project using it, and the measurement goes in the proposal. That
 is the whole policy, and it replaces the sentence this file used to carry about
 the language being done — which had to be rewritten at every release that
 disproved it.
+
+v0.7.0 is **an execution of its own**: `Coroutine`, `Yield` and `Close`
+[RT-037]–[RT-039], and a **lazy walk** over one [TYP-018]. The minor version
+moves for the WALK rather than for the coroutines — `for … in` means something
+new where the thing walked offers `Next` and `Current`, where three built-ins
+only add names. A `Yield` may sit **several frames below** the `Resume`, in
+subprograms that know nothing about coroutines, and the resume continues inside
+the one that gave way with every intermediate local intact; that is what a
+generator cannot do. This is **level 1 of three** in `PROPOSAL-THREADS.md`: the
+scheduler is `algol24-library`'s over these primitives, and carriers are
+designed, priced at +15% and not built. `conformance/0255`–`0260` are the
+cases, `collector/flat-coroutines.a24` the scale case.
+
+⚠️ **NOTHING RUNS IN PARALLEL, and that is the whole of why none of it costs a
+program that does not use it.** One execution runs at a time and gives way
+where the program says so. `finished/PROPOSAL-CONCURRENCY.md` is rejected and
+replaced by the proposal above — its refusal of real threads was never
+refuted, only deferred to the level that prices it.
 
 v0.6.1 is **the pass between two that located said nothing**, and nothing in the
 language changed — only what a refused program is told. A **resolution** error
@@ -1645,12 +1663,13 @@ shared table surfaced in a case about an unrelated feature: run `conform.sh`
   ⚠️ **IT IS EVERY CLASS PROTOCOL AND NOT A REFLECTION CORNER**, which is what
   makes the silent half serious: the twelve overloaded operators, `ToString`
   [CLS-009], `Compare` [VAL-014], `Elements` [TYP-011], `Get`/`Put` [COL-003],
-  a property method, `New`/`Invoke`/`Member` and a singleton's `Init` — about
-  twenty-five `CallNested` sites. **Both other processors are immune for a
-  structural reason**: they are recursive host evaluators, so a protocol call
-  is an ordinary host call and a guest raise unwinds the host stack through it
-  for free. Only the machine has an explicit frame stack, so only the machine
-  has to say what a handler below the floor means.
+  `Next` [TYP-018], a property method, `New`/`Invoke`/`Member` and a
+  singleton's `Init` — about twenty-five `CallNested` sites. **Both other
+  processors are immune for a structural reason**: they are recursive host
+  evaluators, so a protocol call is an ordinary host call and a guest raise
+  unwinds the host stack through it for free. Only the machine has an explicit
+  frame stack, so only the machine has to say what a handler below the floor
+  means.
 
   ⚠️ **THE VALUE NEEDS A CARRIER, and without one the WRONG HANDLER selects.**
   A host exception carries a String, so a declined raise of `Fault ('why')`
@@ -1677,6 +1696,136 @@ shared table surfaced in a case about an unrelated feature: run `conform.sh`
   directory, so run alone after adding a case it fails as
   `the specification cites things that do not exist` — a corpus not yet
   extracted, reading exactly like a bad citation. Run `conform.sh` first.
+
+  ⚠️ **AN EXECUTION OWNS ITS STACKS, AND SHARING THEM LOST A COROUTINE
+  ENTIRELY.** The host gives each execution its own C stack, its own shadow
+  stack of roots and its own held temporaries; the machine's ten arrays —
+  `Slots`, the four `Frame*` and the five `Try*` — were one set for the whole
+  process. A coroutine's frames sit ABOVE the resumer's and the depths are
+  saved per execution, so the two met only when the resumer CALLED something
+  between turns: its frames then overwrote the suspended coroutine's at the
+  same indices, a `Yield` four frames down came back into a frame belonging to
+  the resumer, and `Resume` answered false as though the body had finished. A
+  scheduler does work between turns by definition, so `threads.a24` could not
+  have been written on it. `Stacks ()`/`Standing ()` exchange the references
+  and `OwnStacks ()` installs a fresh set in `Enter`; `conformance/0258` is the
+  case.
+
+  ⚠️ **THE HANDLER STACK IS ONE OF THEM, which `Close` found first.** The
+  coroutine's open `try` sat at depth 0 and the resumer's at depth 1, so a
+  raise inside the coroutine took the INNERMOST record by index — the
+  resumer's — whose frame depth is below the coroutine's floor, which
+  [STM-026] then rightly declined. The cleanups ran when the resumer had no
+  `try` open and silently did not when it had, which is the worst shape a
+  defect can take.
+
+  ⚠️ **THE TREE WALKER HAD THE SAME DEFECT IN ITS OWN CURRENCY, and the
+  compiled back end has none.** `Interpreter.Env` is a FIELD, and every block,
+  body and handler that moves it puts it back in a `finally` — which a yield
+  does not reach, a switch not being a way out of the block. So after the first
+  `Resume` the program's own top-level `var` was defined into the coroutine's
+  body scope: it read back correctly, and a SECOND coroutine's first turn
+  installed a scope that had never seen it, so the name was `Undefined
+  variable`. `Switching ()`/`Switched ()` and the `Gives`/`Across` pair are the
+  fix. Compiled code needs nothing: its registers are C frames, which the
+  runtime's own switch already exchanges. **Three processors, three currencies,
+  one defect** — so ask what each one keeps outside the C stack before
+  trusting a switch.
+
+  ⚠️ **THE ROOMS GROW NOW, and the ceilings are what they grow to.**
+  `FRAME_ROOM`'s own note recorded 4096 frames costing about 34 MB resident for
+  a one-line program and said the cost falls on every script whether it
+  recurses or not. It falls on the ones that do: `SLOTS_FIRST`, `FRAMES_FIRST`
+  and `TRIES_FIRST` start at 256, 16 and 32, `Widen*` doubles to the ceiling,
+  and the ceilings and their diagnostics are unchanged. Measured: **Fib (27)
+  0.73-0.76 s either way** interleaved, a one-line program **36.0 MB to 3.5**,
+  and ten thousand suspended coroutines **killed by the OS at about 2 GB to
+  339 MB** — which is what makes an execution of its own affordable at all.
+  Growing is safe for the C dispatch loop because its fast arm reads
+  `alg_array_slots (Slots)` per instruction and holds it across none.
+
+  ⚠️ **A CLOSE IS ANSWERED BY THE YIELD RATHER THAN RAISED AT IT, for the
+  machine alone.** A raise is a C unwind, which is the right unwind for the two
+  processors whose guest frames ARE C frames — the tree walker evaluates
+  recursively and compiled code is C, so a `longjmp` runs every `finally`
+  between the `Yield` and the body. The machine's guest frames are its own
+  arrays and its cleanups are BYTECODE, so the same `longjmp` leaves the
+  dispatch loop and runs none of them: `Close` reported success having run
+  nothing. `alg_answer_close` is the one no-library `external` that says so,
+  and `Gave` then raises the machine's own mark through `Unwind` — so the
+  `finally` machinery needs nothing new.
+
+  ⚠️ **AND THE MACHINE COULD NOT SIMPLY CATCH IT, which is why the external
+  exists.** `vm/Vm.a24` is compiled by the same back end a guest program is, so
+  its own `try` around `Yield` gets the same close guard a guest's does and
+  cannot take one. One `Yield` built-in cannot mean two things to two callers
+  of one emitter.
+
+  ⚠️ **A CLOSE'S MARK IS THE MACHINE'S OWN AND NOT THE HOST'S, which is a
+  handler away from mattering.** The host's is a Pointer [TYP-017], so a guest
+  writing `on e : Pointer do` would take a close — which is why the C back end
+  asks `alg_closing` ahead of its WHOLE handler chain where the machine asks
+  `OP_IS CLOSE_TYPE` at the catch-all alone. A typed arm asks for a type the
+  program named, and a `VmClose` is none of them however the type is spelled.
+
+  ⚠️ **A `Yield` IN A CLEANUP THE CLOSE IS RUNNING LEFT A HALF-CLOSED
+  EXECUTION, and both processors agreed about it.** It switched back to whoever
+  called `Close`, which then reported success over a coroutine suspended part
+  way through its own cleanups with `Done` false. `A coroutine cannot yield
+  while closing.` is the answer, and it is `closing_co` — WHICH execution is
+  being closed, not whether one is — because a cleanup may resume a different
+  coroutine, whose ordinary yield must still answer.
+
+  ⚠️ **THE FIRST DECLINE OWNS THE REPORTED SITE.** A raise may be declined at
+  several floors in turn — a nested run's, and a coroutine's, where it is
+  carried across the switch and raised again by `Resume` — and each decline
+  recorded wherever THAT loop's `IP` stood. An uncaught raise from a
+  coroutine's cleanup was reported at the `Close` that provoked it where both
+  other processors name the `raise` itself. `SITE_SET` is cleared wherever
+  `PENDING_SET` is, which is the same question: is a raise still travelling.
+
+  ⚠️ **A `for … in` WALKS A CURSOR NOW, and the lazy half is why.** `OP_ITER`
+  answers the materialized List for a collection [STM-009] and the walked
+  value ITSELF where it walks lazily [TYP-018] — a coroutine, or an instance
+  whose class declares `Next` and `Current` — and `OP_MORE`/`OP_ELEMENT`
+  replace `At < Over.Length` and `Over[At]`. A coroutine has no length to
+  answer and asking for one would have to drain it, which is the opposite of
+  walking it lazily. One loop shape serves both, which is the whole reason the
+  question moved into an instruction rather than the loop forking into two
+  copies of its own body.
+
+  ⚠️ **IT IS 1.15× FASTER ON AN ORDINARY WALK, which was not the point and is
+  worth knowing.** Four million passes over a List read **4.35–4.60 s before
+  and 3.77–3.97 after**, interleaved: the old condition asked
+  `OP_GET_MEMBER 'Length'` — a member lookup by FOLDED name — once an
+  iteration, where `OP_MORE` reads the sequence's count directly. `Fib (27)`
+  is 0.73 s either way, having no walk in it.
+
+  ⚠️ **THE TWO MEMBERS ARE THE RULE AND A REAL CLASS IS WHY.** The walk binds
+  `Current`, so a class offering `Next` alone satisfies nothing. Keying on
+  `Next` by itself would be a silent wrong answer: `algol24-library`'s
+  `Directory` declares `function Next () : String` and no `Current`, so it
+  would become iterable and hand the loop a String where it wants a Boolean,
+  every non-empty name being truthy and the walk ending only at the empty one.
+  They found it by auditing their own thirteen units against the design and
+  asked rather than discovering it later.
+
+  ⚠️ **AND A PROPERTY IS *CALLED* WHERE A FIELD IS READ, which `Get` alone
+  does not do.** A property is a method of arity zero marked as one, so the
+  tree walker's `ObjInstance.Get` answers it BOUND — the walk bound a
+  subprogram as every element and printed `<fn Current>` three times where the
+  machine answered the numbers. `VisitGetExpr` already had the shape; the new
+  reader needed it too. The compiled back end is immune, `alg_property` being
+  the one entry point either way.
+
+  ⚠️ **A RUNTIME FUNCTION THE SEED CALLS CANNOT GO IN THE SAME GENERATION.**
+  `alg_iterable_count` was replaced by `alg_iterable_more`, and deleting it
+  outright left the checked-in `bootstrap/*.c` — emitted by the previous
+  generation — calling a function the runtime no longer had: `call to
+  undeclared function 'alg_iterable_count'` from every unit at once. It is the
+  same shape as a new operator needing two commits, one layer along. Keep it
+  while generation 1 builds, reseed, and delete it once the new seed does not
+  call it; that is two reseeds in one commit rather than two commits.
 
   ⚠️ **Subprograms, classes and enums are HOISTED; a `var` is not.** A class is
   hoisted but its **parent is attached in source order** — binding the parent
@@ -3073,6 +3222,48 @@ allocated at exactly its field count rather than a size class, so
 is an `int32_t` array, a different element size from the `Value` blocks the
 spare lists keep.
 
+⚠️ **A SUSPENDED EXECUTION'S RENDERS MUST BE MARKED, AND EXCHANGING THEM WAS
+NOT ENOUGH.** A render is text no Value owns, so nothing marks it and
+`text_sweep` frees every block it cannot reach — the one execution whose
+renders are safe is the RUNNING one, whose `renders_forget` releases them a
+line before the sweep. A suspended one's were simply swept. `Str` of a
+collection whose element renders through a `ToString` that gives way holds a
+PARTIAL render across the resumer's safe point: the machine exited **139**
+there, and under `ALG_POISON=1` the render came back with its first byte
+poisoned. `mark_object` marks them now, and the concat tail is DROPPED there
+rather than marked — which is what `text_sweep` does with the running
+execution's, since after a sweep the block may be on a free list and extending
+it would write into released text.
+
+⚠️ **AND THE SWAP ITSELF IS LOAD-BEARING, SEEN RED FOR TWO OF THE THREE TEXT
+PIECES.** With `renders` left out of the exchange the machine answers an EMPTY
+render; with the concat tail left out, two coroutines each appending 20,000
+times cost **1062 MB of text against 0.3** — the quadratic cliff the doubling
+exists to prevent, and the number behind the design's "worth switching for the
+cost alone". The tree walker survives the render one, because its collections
+render in Algol-24 rather than through the host's `as_text`: this is the
+machine's hazard and compiled code's.
+
+⚠️ **AN OBJECT BODY PAST THE LAST SIZE CLASS IS NEVER HANDED BACK OUT, and one
+kind grew past it in silence.** `obj_class_of` answers -1 above the cap and
+`obj_release` drops the body: it keeps its arena bytes for the life of the
+process. 24 classes is 192 bytes, which every object here fitted until
+`ObjCoroutine` arrived carrying its four render buffers inline — about 450
+bytes, so **every coroutine a program made cost one body permanently**, which
+is exactly what a scheduler does per thread. Making and abandoning coroutines
+read 1, 9 and 88 MB of arena across three scales; it reads 1.0 at all three
+now. The cap is 64 and a `_Static_assert` holds it, so the next large body
+fails to compile rather than leaking.
+
+⚠️ **`collector.sh` HAS A SECOND SCALE CASE FOR IT, because output cannot see
+any of this.** `flat-coroutines.a24` suspends one with live locals and an
+unfinished render and abandons it, and the memory the runtime reports must be
+the same at two scales ten times apart — `flat-text`'s bargain applied to
+stacks. **Its body captures nothing, deliberately**: a nested body that
+captures a variable grows the arena at this scale with NO coroutine in the
+program at all, which is a separate and still-open thing, so capturing here
+would fail the case for a reason it is not about.
+
 ## The text heap
 
 ⚠️ **EVERY STRING AND CHAR IS COLLECTABLE, and text used to be permanent.** It
@@ -3221,6 +3412,68 @@ Build the compiler from the seed (needs only a C compiler; ~2 s):
 ./bootstrap/build.sh --ffi    # ... able to call C, needs libffi
 ./vm/build.sh                 # -> vm/algvm, which ALWAYS calls C
 ```
+
+⚠️ **`bootstrap/algol.c` HAS FOUR CONFIGURATIONS AND ALL FOUR MUST COMPILE
+CLEAN, which is two more than were ever checked.** After touching it:
+
+```sh
+for v in "" "-DALG_FFI" "-DALG_NO_COROUTINES" "-DALG_FFI -DALG_NO_COROUTINES"; do
+    cc -std=c11 -O2 -Wall -Wextra $v -c -o /dev/null bootstrap/algol.c
+done
+```
+
+⚠️ **A CONFIGURATION NOBODY COMPILES IS A CONFIGURATION THAT IS BROKEN**, and
+the stack switch is the case that proved it. `ALG_COROUTINES` is derived from
+the PLATFORM, so the no-switch half of that `#if` is unreachable on every
+machine this repository is developed on — this one and the Linux container
+both being aarch64. `as_coroutine` sat inside the gate while three members
+outside it called it, and the first compiler to say so was **MinGW in CI,
+after a green pull request and a release commit**. `-DALG_NO_COROUTINES` exists
+to make that half buildable in one command; the flag is for checking, and the
+platform decides what actually ships.
+
+⚠️ **AND AN ARM THAT NOTHING RUNS PASSES CI, which is the same lesson one turn
+further on.** All three switches — AArch64, x86-64 SysV and Microsoft x64 —
+are written now, and the Windows one went GREEN on the run that first carried
+it, because no test block on any platform makes a coroutine: green meant the
+assembly assembled. The step that resumes one, yields two frames down, closes
+it and raises out of it **segfaulted on its first run**, and the cause was
+entry parity — a frame handing the body `rsp` congruent to 0 modulo 16 where a
+`call` leaves 8, which Microsoft x64 minds because it spills vector registers
+with the aligned form. The POSIX arms hand over 0 and work, measured. So: the
+arm you cannot run is the one to write to the RULE rather than to what the
+other arms get away with, and `windows.yml` must exercise a feature rather
+than link it.
+
+⚠️ **AND THE NO-SWITCH BUILD IS WORTH RUNNING, not just compiling.** A
+coroutine program there answers `Coroutines are not available in this build.`
+and exits 70, which is [INI-008]'s own shape for a build without foreign
+calls. The three suites the Windows job runs — the compiler's, the machine's
+and the image's — all pass under one, because no test block makes a coroutine.
+The corpus is a different matter and is **not** run on Windows:
+`conformance/0255`–`0260` need a switch and would fail there.
+
+⚠️ **x86-64 IS TESTABLE HERE, which removes the last excuse for an untested
+architecture arm.** Apple Silicon builds one with `cc -arch x86_64` and Rosetta
+runs it, so the **x86-64 SysV stack switch** is exercised rather than assumed:
+
+```sh
+mkdir -p /tmp/x64 && cp bootstrap/*.c bootstrap/*.h /tmp/x64/
+cc -arch x86_64 -std=c11 -O2 -o /tmp/x64/algc /tmp/x64/*.c
+/tmp/x64/algc --test compiler/Main.a24          # 252, and the probes agree
+```
+
+Worth doing before tagging anything that touches architecture-gated code in
+`algol.c`. The colima container is aarch64 too and this repository has no Linux
+CI, so without this the x86-64 paths wait for the `x86_64_linux` bottle build —
+which runs **after** the tag is pushed, making a failure there a 0.7.1 rather
+than an amended branch.
+
+⚠️ **AND WINDOWS NEEDS NO WINDOWS MACHINE EITHER.** The switch is a string in
+`algol.c`, so writing one wants the ABI and nothing else, and
+`.github/workflows/windows.yml` builds both binaries on a runner and runs all
+three suites. That loop is proven: it is what caught `as_coroutine` on the
+wrong side of the platform gate. Write the arm, push a branch, read the run.
 
 Run, test, and compile (from the repository root, so `uses` resolves):
 
@@ -4273,6 +4526,22 @@ found an untyped expression.` It reaches this compiler's own sources:
 `ObjFunction.a24` declares `EXACT` below `Select`, which reads it, so writing
 `for var Pass : Integer := EXACT;` makes `algc` refuse the file it was built
 from.
+
+**DEF-40 — a boxed local, and a closure's array of them, are never reclaimed.**
+`alg_cell` and `alg_closure`'s `cells` come straight from `arena_alloc` with no
+owning object, so the collector can neither see nor release them — and a frame
+that declares a nested subprogram boxes **every** local, conservatively. One
+block per local per CALL, for the life of the process: 100,000 calls to a frame
+with an empty nested body hold 7.0 MB of arena against 1.0 for 10,000. Compiled
+code only; the tree walker captures an `Environment` and the machine a `VmCell`,
+both of which the collector walks.
+
+⚠️ **NO HARNESS HERE CAN FAIL ON IT, which is why it is filed rather than
+gated.** A leak is invisible to output, so `conform.sh` keeps the reproduction
+running and nothing more; the two checks that CAN see one are
+`collector.sh`'s scale cases, and `flat-coroutines.a24` had to be written to
+capture nothing so that it would not fail for this instead of for what it is
+about. The measurement in the reproduction's own header is the evidence.
 
 ⚠️ **Overload selection is at run time and no amount of type annotation changes
 that.** [EXP-013] requires it: the type system is gradual, so an argument's

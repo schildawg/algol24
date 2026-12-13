@@ -1,9 +1,17 @@
 # Finished proposals and plans
 
-A proposal lands here when **what it proposed has been built**. It is kept
-rather than deleted because the measurements in it are the reason the thing
-looks the way it does, and because a proposal is the only place that records
-what was considered and rejected.
+A proposal lands here when its subject is **settled** — built, or decided
+against. It is kept rather than deleted because the measurements in it are the
+reason the thing looks the way it does, and because a proposal is the only
+place that records what was considered and rejected.
+
+⚠️ **A REJECTED PROPOSAL LANDS HERE ONLY ONCE SOMETHING REPLACES IT**, and
+that is the distinction the word "settled" is carrying. A refusal with nothing
+in its place is a question still open, and open questions live in the root
+where they are read. `PROPOSAL-CONCURRENCY.md` is the first of this kind: it
+was rejected by `PROPOSAL-THREADS.md`, which answered its one objection to
+coroutines on the merits, so the question it asked is no longer waiting on
+anybody. Its header says what survived, and half of it did.
 
 ⚠️ **Landing here does not mean every question in the document is answered.**
 Several carry open questions that were future work when the proposal was
@@ -11,8 +19,8 @@ accepted and still are. Each file's header says what it decided, when that
 landed, and what remains — read the header before assuming the body is
 history.
 
-A proposal that was **refused**, or that is still **open**, stays in the
-repository root. Those are live documents; these are not.
+A proposal that is still **open**, or that was refused with **nothing in its
+place**, stays in the repository root. Those are live documents; these are not.
 
 | | decided | what remains |
 | --- | --- | --- |
@@ -26,6 +34,7 @@ repository root. Those are live documents; these are not.
 | `PROPOSAL-LIBRARY-PATH.md` | v0.2.1 for the module path, v0.4.0 for the shims [FUN-017] | whether `--compile` copies a used unit's shims, and a `--where` flag |
 | `PROPOSAL-BYTECODE-IMAGE.md` | v0.5.0 — a compiled program as a file | nothing checks an image against its source's age, and the whole file is in memory twice while it decodes |
 | `PROPOSAL-SINGLE.md` | v0.5.1 — the binary32 **format**, and not a type | whether `var S : Single` ever earns its place, and whether `Half` follows |
+| `PROPOSAL-CONCURRENCY.md` | **rejected**, by `PROPOSAL-THREADS.md` answering its one objection to coroutines | the rule it asked for — what the execution model IS — was never written, and the re-entry convention is untouched |
 | `PLAN-0.1.6.md` | v0.1.6 — four items | nothing |
 | `PLAN-0.2.4.md` | v0.2.4 — sixteen defects, all closed | nothing |
 
@@ -33,7 +42,8 @@ Still live, in the root:
 
 | | |
 | --- | --- |
-| `PROPOSAL-CONCURRENCY.md` | **proposed, not decided.** |
+| `PROPOSAL-THREADS.md` | **open.** Level 1 is built; level 2 is proposed and not built; level 3 is designed so that nothing above forecloses it, and priced at +15% |
+| `PLAN-THREADS.md` | **open.** Its three increments are done; `algol24-library`'s own half is not |
 
 ⚠️ **A DOWNSTREAM PROJECT'S ADOPTION IS NOT PART OF THE TEST.**
 `PROPOSAL-REFLECTION.md` sat here for two releases after it was built, because
