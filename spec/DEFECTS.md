@@ -18,12 +18,70 @@ share the fault says nothing about whether the interpreter still has it.
 
 ---
 
-## There are none
+**DEF-42 — The bytecode machine's own collector releases something a running
+program still needs.**
+*(violates no rule; [RT-029] is what it disappoints)*
 
-**This annex held thirty-six defects and holds none.** Every one has been fixed
-and its reproduction removed. That is a statement about today and not a claim
-about the implementation being finished: the next report from a project using
-the language will open it again, which is what the file is for.
+`algvm` is itself a compiled Algol-24 program, so its structures are collected
+on its own safe points. Something live is not marked, and the damage shows only
+when the body is handed back out — a guest `List` that reads **empty** while the
+program still holds it, which stops a scheduler that was walking it.
+
+| | |
+| --- | --- |
+| `algvm --test threads.a24` | 1 of 33 fails |
+| `ALG_COLLECT_EVERY=0 algvm --test threads.a24` | all 33 pass |
+| `ALG_POISON=1 algvm --test threads.a24` | all 33 pass |
+
+⚠️ **`--collect 0` DOES NOT RULE THE COLLECTOR OUT and nearly ended this hunt
+early.** That flag is the GUEST machine's interval; the machine's own safe
+points answer to `ALG_COLLECT_EVERY`, which `CLAUDE.md` has said since R-19 and
+which was walked into anyway.
+
+⚠️ **POISONING HIDES IT, so marking is at fault and the damage needs REUSE.**
+That is the split to read first: a withheld body is never handed to a second
+owner, so a bug that needs two owners vanishes. `check_live` reports nothing,
+which says the stale reference is not read through a checked path.
+
+⚠️ **COLLECTING MORE OFTEN MAKES IT PASS**, which is the opposite of how a
+missing mark usually behaves and is the sharpest clue in the entry: red at
+10,000 instructions and above, green at 1,000 and at 0.
+
+⚠️ **THE TRIGGER IS ANY ADDED TOP-LEVEL DECLARATION, including a plain `var`.**
+It is not about `private` and not about subprograms, which is where the report
+started. A declaration shifts the machine's own allocation and instruction
+counts, so its safe points land at different moments.
+
+⚠️ **AND IT MOVES UNDER OBSERVATION, which is why it is still open.** A
+one-line `fprintf` in the runtime's release path changed which test fails.
+Reduction fails for the same reason: cutting anything out changes the schedule,
+and the schedule IS the trigger. So neither of the two obvious instruments
+works, and the next one has to record without perturbing — a fixed-size ring
+written with no I/O until exit, which is `--trace`'s own shape applied to the
+sweep.
+
+**Ruled out, each measured rather than reasoned:** global slot width, every
+access going through the narrow/long chooser and the file being far under 256
+slots; the guest collector; a mismatch between any unit's roots array and the
+count passed to `alg_roots`, cross-checked across every unit; and four
+library-free shapes of a coroutine held in a list and in an instance field
+across forced collections, which stay clean.
+
+**Pre-existing**, and v0.7.2's own collector change did not cause it: a machine
+built from the `v0.7.1` tag behaves identically, including the interval sweep.
+
+<!-- spec.sh: no-reproduction DEF-42 -->
+⚠️ **THERE IS NO REPRODUCTION IN `defects/`, and the marker above says so.**
+The only known one is a PERTURBATION of `algol24-library`'s `threads.a24` —
+that file with one unused declaration added — and this repository cannot carry
+it: the library has its own maintainer, and a copy here would be a fork of a
+file that moves. The recipe is the entry instead. `algol24-library`'s L-11 is
+the report.
+
+---
+
+**Everything else is closed.** This annex held thirty-six defects; DEF-42 is the
+only one open, and the rest have been fixed and their reproductions removed.
 
 The four that closed last, in v0.7.2, are worth reading as a set, because each
 was invisible to a different thing:

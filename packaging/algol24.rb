@@ -27,6 +27,14 @@ class Algol24 < Formula
   url "https://github.com/schildawg/algol24/archive/refs/tags/v0.7.2.tar.gz"
   sha256 "f963462674b2b589acfcf6355bf7de3bb5593c5c16c6f3d7ae264e2860d95470"
   license "MIT"
+
+  # ⚠️ A REVISION RATHER THAN A VERSION, because nothing in the CORE changed:
+  # this release pairs the same algol24 with a newer library.  Homebrew keys a
+  # bottle on version AND revision, so bumping it is what makes an installed
+  # keg upgrade when only the pinned library has moved -- and it keeps the
+  # core's own three version sites honest, which spec/spec.sh holds to the
+  # tag.  Reset it to nothing when the version next moves.
+  revision 1
   head "https://github.com/schildawg/algol24.git", branch: "main"
 
   # ⚠️ sdl2-compat AND NOT sdl2, which is merely its alias -- `brew linkage
@@ -49,8 +57,8 @@ class Algol24 < Formula
   # and its own defect record, where algc and algvm are two binaries from one
   # tree and so share a version.
   resource "library" do
-    url "https://github.com/schildawg/algol24-library/archive/refs/tags/v0.4.0.tar.gz"
-    sha256 "bf9c4a5e3b6b52de8f667a406c2edac946c67ce86012855392d9c075d2f7b60f"
+    url "https://github.com/schildawg/algol24-library/archive/refs/tags/v0.4.1.tar.gz"
+    sha256 "e6a68a5e908ba42dfa22345cc7963a93d3588c938359cc76d0c4b1c7ce5f42f1"
   end
 
   def install
