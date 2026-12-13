@@ -8,10 +8,10 @@
 #include "Token.h"
 #include "TokenType.h"
 
-Value f_readwholefile(Value **cells, Value *args, int32_t count);
-Value f_setmodulefolders(Value **cells, Value *args, int32_t count);
-Value f_folderof(Value **cells, Value *args, int32_t count);
-Value f_libraryfolders(Value **cells, Value *args, int32_t count);
+Value f_readwholefile(Value *cells, Value *args, int32_t count);
+Value f_setmodulefolders(Value *cells, Value *args, int32_t count);
+Value f_folderof(Value *cells, Value *args, int32_t count);
+Value f_libraryfolders(Value *cells, Value *args, int32_t count);
 Value fn_readwholefile;
 static const char *t_f_readwholefile[] = { "Name : String" };
 Value v_moduleVfolders;
@@ -127,7 +127,7 @@ static const char *t_parser_consume_2_tokentype_string[] = { "TypeOfToken : Toke
 static const char *t_parser_check_1_tokentype[] = { "TheType : TokenType" };
 static const char *t_parser_checkword_1_string[] = { "Word : String" };
 
-Value f_readwholefile(Value **cells, Value *args, int32_t count) {
+Value f_readwholefile(Value *cells, Value *args, int32_t count) {
     (void)cells; (void)args; (void)count;
     Value q_0;
     alg_arity(count, 1);
@@ -174,7 +174,7 @@ Value f_readwholefile(Value **cells, Value *args, int32_t count) {
     return ret_1;
 }
 
-Value f_setmodulefolders(Value **cells, Value *args, int32_t count) {
+Value f_setmodulefolders(Value *cells, Value *args, int32_t count) {
     (void)cells; (void)args; (void)count;
     alg_arity(count, 1);
     int32_t rt_base = alg_root_top;
@@ -190,7 +190,7 @@ Value f_setmodulefolders(Value **cells, Value *args, int32_t count) {
     return ret_2;
 }
 
-Value f_folderof(Value **cells, Value *args, int32_t count) {
+Value f_folderof(Value *cells, Value *args, int32_t count) {
     (void)cells; (void)args; (void)count;
     Value q_0, q_1;
     alg_arity(count, 1);
@@ -239,7 +239,7 @@ Value f_folderof(Value **cells, Value *args, int32_t count) {
     return ret_5;
 }
 
-Value f_libraryfolders(Value **cells, Value *args, int32_t count) {
+Value f_libraryfolders(Value *cells, Value *args, int32_t count) {
     (void)cells; (void)args; (void)count;
     Value q_0;
     alg_arity(count, 0);

@@ -4,10 +4,10 @@
 
 #include "algol.h"
 
-Value f_readwholefile(Value **cells, Value *args, int32_t count);
-Value f_setmodulefolders(Value **cells, Value *args, int32_t count);
-Value f_folderof(Value **cells, Value *args, int32_t count);
-Value f_libraryfolders(Value **cells, Value *args, int32_t count);
+Value f_readwholefile(Value *cells, Value *args, int32_t count);
+Value f_setmodulefolders(Value *cells, Value *args, int32_t count);
+Value f_folderof(Value *cells, Value *args, int32_t count);
+Value f_libraryfolders(Value *cells, Value *args, int32_t count);
 extern Value fn_readwholefile;
 extern Value v_moduleVfolders;
 extern bool d_moduleVfolders;

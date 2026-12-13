@@ -20,7 +20,7 @@
 # field rather than through alg_declared/alg_widen/alg_add.
 #
 # ⚠️ WHAT IT COSTS is the calling convention.  Giving C a stable name to call
-# FREEZES `Value **cells, Value *args, int32_t count`, which is private to the
+# FREEZES `Value *cells, Value *args, int32_t count`, which is private to the
 # emitter today and has changed before.  A change to it now breaks this file,
 # which is why this script exists rather than a hand-maintained copy: the
 # breakage is a regeneration away.
@@ -227,9 +227,9 @@ END {
     w("   what freezes it -- see vm/dispatch.sh. */")
 
     for (i = 1; i <= hn; i++)
-        w("Value " mangle("f_", HLIST[i]) "(Value **cells, Value *args, int32_t count);")
+        w("Value " mangle("f_", HLIST[i]) "(Value *cells, Value *args, int32_t count);")
 
-    w("Value f_traced(Value **cells, Value *args, int32_t count);")
+    w("Value f_traced(Value *cells, Value *args, int32_t count);")
     w("")
     w("/* Reached from vm/Vm.a24 as a no-library `external`, once per run rather")
     w("   than once per instruction, so the foreign call costs nothing measurable.")

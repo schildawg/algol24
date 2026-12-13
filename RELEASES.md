@@ -14,6 +14,89 @@ go stale.
 
 ---
 
+## v0.7.2 — the defects annex is empty
+
+Every open defect is closed. `spec/DEFECTS.md` held four and holds none, which
+it has never done before — and that is a statement about today rather than a
+claim that the implementation is finished: the next report from a project using
+the language will open it again, which is what the file is for.
+
+Nothing in the language changed. Two of the four were **correct programs being
+refused**, one was a **wrong answer**, and one was **memory**.
+
+**`Val` reads the language's numbers instead of C's.** It delegated acceptance
+to `strtod`, whose idea of a number is a different language's, so five forms
+disagreed with [RT-009]: `'0x1F'` answered a Double where a hex literal is an
+Integer, `'1_000'` was refused where a separator is permitted, and `' 42'`,
+`'.5'`, `'5.'` and `'+7'` were accepted where no literal spells them.
+
+```algol24
+Val ('0x1F')     // was Double 31.0, now Integer 31
+Val ('1_000')    // was refused, now Integer 1000
+Val ('5.')       // was Double 5.0, now refused
+```
+
+⚠️ **Only the acceptance moved; the arithmetic did not.** A Double still goes
+to `strtod`, because a correctly-rounded decimal-to-binary conversion is a hard
+numerical problem it already solves — an Algol-24 rewrite got every literal
+form right and read `1.0E300` back as `1.0000000000000002E300`. What bounded
+the risk is that `Val` is the scanner's own number parser: `ScanNumber` reads a
+radix literal and a plain integer itself and reaches `Val` only where a point
+or an exponent has already made the literal a Double, so no literal form
+depended on the parts that were narrowed. `conformance/0265`.
+
+**A deduced type is visible above its own declaration.** [DCL-007] resolves a
+free name in a body when the body **runs**, so a subprogram may read a
+module-level `var` or `const` declared below it — and a *written* type was
+visible there while a *deduced* one was not, so [VAR-006] refused the
+assignment as *found an untyped expression* about a correct program. It reached
+this compiler's own sources: `ObjFunction.a24` declares `EXACT` below the
+`Select` that reads it, so writing the natural `for var Pass : Integer := EXACT;`
+made `algc` refuse the file it was built from, and the absence of a type was the
+only reason it compiled. The fix is a pass of its own, after the one that
+records written types and before any body is checked. `conformance/0266`.
+
+**A class declared in a body is a local like any other**, in all three
+processors. The bytecode machine did not box it, so in a frame that also
+declares a nested subprogram every read of the class's name went through a box
+that was never made — `Undefined property 'Held'`, an internal field named at a
+program with no such name. The C back end did not emit the construction at all:
+its survey of which classes a file declares walked a unit's **top-level**
+statements, so a class in a body had its handle emitted and its construction
+refused as `Undefined variable 'Thing'`. `conformance/0264`.
+
+**A boxed local is reclaimed, and so is a closure's array of them.** A frame
+that declares a nested subprogram boxes every local, conservatively [FUN-009],
+and a cell came from the arena with no owning object — so the collector could
+neither see it nor release it, and each **call** to such a frame leaked one
+block per local plus one array per closure, for the life of the process. A cell
+is an ordinary object now, which gives it marking and sweeping for free: the
+shadow stack already roots a frame's locals. `collector.sh`'s new `flat-cells`
+is the gate, and it reads a flat 35 MB across a tenfold scale where v0.7.1 read
+55 MB against 426.
+
+⚠️ **This moved a contract that was documented as frozen.** `cells` in
+`AlgFunction` is an array of cell **values** where it was an array of pointers
+to values. That is the convention `vm/dispatch.c` reaches Algol-24 handlers
+through, and its own note said the breakage would be a regeneration away —
+which proved exactly true, since handlers are called with `NULL` for cells and
+only the declarations changed.
+
+⚠️ **And it needed a generation to cross, which the normal reseed does not do.**
+`alg_cell`'s signature changed and the checked-in seed *calls* it, so the old
+seed cannot compile against the new runtime at all — the same hazard as removing
+a runtime function in one generation, and worse in kind. The bootstrap crossed
+it by building generation 1 against the **old** runtime, emitting generation 2
+with it, and compiling that against the new one. The committed state is
+self-consistent and `fixedpoint.sh` reproduces it in one generation.
+
+⚠️ **One new check, because a version pin drifted in v0.7.1.** `windows.yml`
+fetches the library separately from the two formulae, and its own comment
+claimed the three ship one pairing; nothing held it to that, so the v0.7.1
+Windows zip was published carrying `algol24-library 0.3.1` while macOS and Linux
+carried 0.4.0. `spec/spec.sh` holds the three pins to each other now. The
+published asset was replaced.
+
 ## v0.7.1 — a caught name belongs to its arm
 
 Nothing in the language changed and one thing it had never said now has an

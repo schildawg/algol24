@@ -4,7 +4,7 @@
 #include "ObjFunction.h"
 #include "Token.h"
 
-Value f_setinstanceshown(Value **cells, Value *args, int32_t count);
+Value f_setinstanceshown(Value *cells, Value *args, int32_t count);
 Value v_instanceVshown;
 bool d_instanceVshown;
 Value fn_setinstanceshown;
@@ -20,7 +20,7 @@ static const char *t_objsingleton_get_1_token[] = { "Name : Token" };
 static const char *t_objsingleton_getfield_1_token[] = { "Name : Token" };
 static const char *t_objsingleton_set_2_token[] = { "Name : Token", "Value : Any" };
 
-Value f_setinstanceshown(Value **cells, Value *args, int32_t count) {
+Value f_setinstanceshown(Value *cells, Value *args, int32_t count) {
     (void)cells; (void)args; (void)count;
     alg_arity(count, 1);
     int32_t rt_base = alg_root_top;

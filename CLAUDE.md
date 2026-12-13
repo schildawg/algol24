@@ -16,11 +16,57 @@ an old thing, when the old-looking surface is the deliberate part and the
 capability behind it is the point. Pascal may be named as the *syntax's*
 lineage, never as the language's identity.
 
-**v0.7.1.** The language is **stable, not closed**: it changes only on measured
+**v0.7.2.** The language is **stable, not closed**: it changes only on measured
 demand from a project using it, and the measurement goes in the proposal. That
 is the whole policy, and it replaces the sentence this file used to carry about
 the language being done — which had to be rewritten at every release that
 disproved it.
+
+v0.7.2 is **the defects annex is empty**, and nothing in the language changed.
+Four were open and all four are closed: `Val` read `strtod`'s numbers rather
+than the language's [RT-009]; a type deduced from an initializer was invisible
+above its own declaration, so a correct program was refused [DCL-007],
+[VAR-006]; a class declared in a BODY was unboxed on the machine and an
+`alg_error` stub when compiled; and a boxed local, with a closure's array of
+them, was never reclaimed. `conformance/0264`–`0266` are the cases and
+`collector/flat-cells.a24` is the scale case.
+
+⚠️ **A CELL IS AN `OBJ_CELL` NOW, AND THAT MOVED A FROZEN CONTRACT.** `cells`
+in `AlgFunction` is an array of cell VALUES where it was an array of pointers to
+values, which is the convention `vm/dispatch.c` reaches Algol-24 handlers
+through — `vm/dispatch.sh` regenerates against it, and its own note that "the
+breakage is a regeneration away" proved exactly right, handlers being called
+with `NULL` for cells so that only the declarations changed. What the object
+buys is everything else for free: the shadow stack already roots a frame's
+locals, so `mark_value` reaches a cell and `obj_release` hands its body back by
+size class, with no third root stack and no header trick.
+
+⚠️ **CHANGING `alg_cell`'s SIGNATURE NEEDED A GENERATION TO CROSS, and the
+normal reseed cannot do it.** The checked-in seed CALLS `alg_cell`, so the old
+seed does not compile against the new runtime at all — the same hazard as
+removing a runtime function in one generation, and worse in kind, because it is
+a build failure in `bootstrap/` rather than a missing symbol. The way across is
+to build generation 1 against the **old** runtime, emit generation 2 with it,
+and compile that against the new one; the committed state is then consistent and
+`fixedpoint.sh` reproduces it in one generation. Keep the old runtime aside
+before starting, because `git checkout -- bootstrap/algol.c` takes every other
+change to that file with it.
+
+⚠️ **A LEAK LOOKED LIKE IT SURVIVED THE FIX AND HAD NOT, which is the trap
+`flat-text` already names one scale down.** `flat-cells` read 3 MB at 20,000
+rounds and 12 at 200,000, which reads as linear growth and is the arena warming
+to its high-water mark; from 200,000 to 2,000,000 it does not move. So that case
+takes TEN TIMES the scales the other two use, and the figure to compare is the
+one after steady state rather than the first one measured.
+
+⚠️ **`Val` IS THE SCANNER'S OWN NUMBER PARSER, and that is narrower than it
+sounds.** `ScanNumber` reads a radix literal with `ScanRadix` and a plain
+integer with `ToInteger`, and reaches `Val` ONLY where a point or an exponent
+has already made the literal a Double — and `ScanDigits` drops `_` as it goes.
+So the scanner sends well-formed decimal text and nothing else, which is what
+made tightening the acceptance safe. Only the acceptance moved: a Double still
+goes to `strtod`, because an Algol-24 rewrite got every literal form right and
+read `1.0E300` back as `1.0000000000000002E300`.
 
 v0.7.1 is **a caught name belongs to its arm**, and nothing in the language
 changed — one thing it had never said now has an answer. An `except` arm's
@@ -4658,34 +4704,26 @@ short.
 
 ## Known issues
 
-**DEF-34 — `Val` follows `strtod`'s acceptance rather than the language's literal
-rules**, so `'0x1F'` answers a Double where a hex literal is an Integer. Any fix
-must keep the precision: an Algol-24 rewrite got every acceptance case right and
-then read `1.0E300` back as `1.0000000000000002E300`.
+**`spec/DEFECTS.md` is EMPTY as of v0.7.2**, for the first time since it was
+written — it held thirty-six over the project's life and holds none. That says
+what is true today and nothing about the implementation being finished: the
+next report from a project using the language opens it again, which is what the
+file is for. The notes below are hazards rather than defects: things that work
+as specified and surprise people anyway.
 
-**DEF-35 — a type inferred from an initializer is invisible above the
-declaration.** A module-level `var` or `const` declared below a body that reads
-it has no type there, so a *correct* program is refused with `Expected Integer,
-found an untyped expression.` It reaches this compiler's own sources:
-`ObjFunction.a24` declares `EXACT` below `Select`, which reads it, so writing
-`for var Pass : Integer := EXACT;` makes `algc` refuse the file it was built
-from.
+⚠️ **DO NOT READ AN EMPTY ANNEX AS A CLEAN BILL.** Three of the four closed in
+v0.7.2 were invisible to every gate in this repository until something outside
+it looked: `Val`'s acceptance, because the scanner never sends it the
+disagreeing forms; a deduced type above its declaration, because a *written*
+type was visible and the absence of one was what kept this compiler compiling;
+and a class in a body, which `algol24-library`'s own suite found after eleven
+green gates here. The fourth was a leak, which output cannot see at all.
 
-**DEF-40 — a boxed local, and a closure's array of them, are never reclaimed.**
-`alg_cell` and `alg_closure`'s `cells` come straight from `arena_alloc` with no
-owning object, so the collector can neither see nor release them — and a frame
-that declares a nested subprogram boxes **every** local, conservatively. One
-block per local per CALL, for the life of the process: 100,000 calls to a frame
-with an empty nested body hold 7.0 MB of arena against 1.0 for 10,000. Compiled
-code only; the tree walker captures an `Environment` and the machine a `VmCell`,
-both of which the collector walks.
-
-⚠️ **NO HARNESS HERE CAN FAIL ON IT, which is why it is filed rather than
-gated.** A leak is invisible to output, so `conform.sh` keeps the reproduction
-running and nothing more; the two checks that CAN see one are
-`collector.sh`'s scale cases, and `flat-coroutines.a24` had to be written to
-capture nothing so that it would not fail for this instead of for what it is
-about. The measurement in the reproduction's own header is the evidence.
+⚠️ **AND THE CLOSED ONES STAY NAMED IN THAT FILE, because a case may cite one.**
+`spec/spec.sh` resolves a `DEF-NN` cited from inside a case against
+`spec/DEFECTS.md`, and a case comment often points at the defect that caused
+it. Emptying the annex without keeping the names was seen to strand
+`refusals/0204`, which cites DEF-39.
 
 ⚠️ **Overload selection is at run time and no amount of type annotation changes
 that.** [EXP-013] requires it: the type system is gradual, so an argument's

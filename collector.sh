@@ -223,6 +223,13 @@ check () {
 check_flat () {
     check_scale flat-text        collector/flat-text.a24        20000 200000
     check_scale flat-coroutines  collector/flat-coroutines.a24   20000 200000
+
+    # ⚠️ TEN TIMES THE SCALES THE OTHER TWO USE, because a boxing frame reaches
+    # steady state later: 20,000 rounds peaks at a third of where it settles,
+    # which would read as a leak.  flat-text's own note records the same trap
+    # one scale down, which is what made the figure worth checking rather than
+    # copying.
+    check_scale flat-cells       collector/flat-cells.a24       200000 2000000
 }
 
 check_scale () {

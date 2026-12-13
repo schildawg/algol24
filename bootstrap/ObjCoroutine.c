@@ -114,17 +114,17 @@ static Value i_objcoroutine(Value v_this, Value *args, int32_t count) {
     return alg_nil();
 }
 
-static Value f_enter_in_m_objcoroutine_init_2(Value **cells, Value *args, int32_t count) {
+static Value f_enter_in_m_objcoroutine_init_2(Value *cells, Value *args, int32_t count) {
     (void)cells; (void)args; (void)count;
     Value q_0, q_1;
     int32_t rt_base = alg_root_top;
     alg_root(args, count);
-    alg_root(cells[0], 1);
-    alg_root(cells[1], 1);
-    alg_root(cells[2], 1);
-    alg_root(cells[3], 1);
+    alg_root(&cells[0], 1);
+    alg_root(&cells[1], 1);
+    alg_root(&cells[2], 1);
+    alg_root(&cells[3], 1);
     int32_t rh_225 = alg_hold_top;
-    (void)(alg_hold((q_0 = alg_hold((*cells[1])), q_1 = alg_hold((*cells[2])), alg_invoke(q_0, "Call", (Value[]){q_1, alg_hold(alg_list())}, 2))));
+    (void)(alg_hold((q_0 = alg_hold(alg_cell_get(cells[1])), q_1 = alg_hold(alg_cell_get(cells[2])), alg_invoke(q_0, "Call", (Value[]){q_1, alg_hold(alg_list())}, 2))));
     alg_hold_top = rh_225;
     Value ret_7 = alg_nil();
     alg_root_top = rt_base;
@@ -137,24 +137,24 @@ static Value m_objcoroutine_init_2(Value v_this, Value *args, int32_t count) {
     int32_t rt_base = alg_root_top;
     alg_root(&v_this, 1);
     alg_root(args, count);
-    Value *c_this = alg_cell(v_this);
+    Value c_this = alg_cell(v_this);
     (void)c_this;
-    alg_root(c_this, 1);
-    Value *c_body = alg_cell(args[0]);
+    alg_root(&c_this, 1);
+    Value c_body = alg_cell(args[0]);
     (void)c_body;
-    alg_root(c_body, 1);
-    Value *c_theinterpreter = alg_cell(args[1]);
+    alg_root(&c_body, 1);
+    Value c_theinterpreter = alg_cell(args[1]);
     (void)c_theinterpreter;
-    alg_root(c_theinterpreter, 1);
-    Value *c_enter = alg_cell(alg_nil());
+    alg_root(&c_theinterpreter, 1);
+    Value c_enter = alg_cell(alg_nil());
     (void)c_enter;
-    alg_root(c_enter, 1);
+    alg_root(&c_enter, 1);
     int32_t rh_224 = alg_hold_top;
-    (*c_enter) = alg_closure("Enter", f_enter_in_m_objcoroutine_init_2, (Value*[]){c_this, c_body, c_theinterpreter, c_enter}, 4, 0, NULL);
+    (void)alg_cell_put(c_enter, alg_closure("Enter", f_enter_in_m_objcoroutine_init_2, (Value[]){c_this, c_body, c_theinterpreter, c_enter}, 4, 0, NULL));
     alg_hold_top = rh_224;
-    (void)(alg_hold(alg_set_property(v_this, "Walker", (*c_theinterpreter))));
+    (void)(alg_hold(alg_set_property(v_this, "Walker", alg_cell_get(c_theinterpreter))));
     alg_hold_top = rh_224;
-    (void)(alg_hold((q_0 = alg_hold(v_this), alg_set_property(q_0, "Handle", alg_hold(alg_coroutine((*c_enter)))))));
+    (void)(alg_hold((q_0 = alg_hold(v_this), alg_set_property(q_0, "Handle", alg_hold(alg_coroutine(alg_cell_get(c_enter)))))));
     alg_hold_top = rh_224;
     Value ret_8 = alg_nil();
     alg_root_top = rt_base;

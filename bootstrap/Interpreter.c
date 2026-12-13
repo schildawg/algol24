@@ -19,14 +19,14 @@
 #include "Token.h"
 #include "TokenType.h"
 
-Value f_setprogramarguments(Value **cells, Value *args, int32_t count);
-Value f_suppressoutput(Value **cells, Value *args, int32_t count);
-Value f_rendered(Value **cells, Value *args, int32_t count);
-Value f_hostsequence(Value **cells, Value *args, int32_t count);
-Value f_stringify(Value **cells, Value *args, int32_t count);
-Value f_parsednumber(Value **cells, Value *args, int32_t count);
-Value f_labelat(Value **cells, Value *args, int32_t count);
-Value f_names(Value **cells, Value *args, int32_t count);
+Value f_setprogramarguments(Value *cells, Value *args, int32_t count);
+Value f_suppressoutput(Value *cells, Value *args, int32_t count);
+Value f_rendered(Value *cells, Value *args, int32_t count);
+Value f_hostsequence(Value *cells, Value *args, int32_t count);
+Value f_stringify(Value *cells, Value *args, int32_t count);
+Value f_parsednumber(Value *cells, Value *args, int32_t count);
+Value f_labelat(Value *cells, Value *args, int32_t count);
+Value f_names(Value *cells, Value *args, int32_t count);
 Value v_programarguments;
 bool d_programarguments;
 Value fn_setprogramarguments;
@@ -240,7 +240,7 @@ static const char *t_raised_init_1[] = { "Value : Any" };
 Value k_return;
 static const char *t_return_init_1[] = { "Value : Any" };
 
-Value f_setprogramarguments(Value **cells, Value *args, int32_t count) {
+Value f_setprogramarguments(Value *cells, Value *args, int32_t count) {
     (void)cells; (void)args; (void)count;
     alg_arity(count, 1);
     int32_t rt_base = alg_root_top;
@@ -256,7 +256,7 @@ Value f_setprogramarguments(Value **cells, Value *args, int32_t count) {
     return ret_0;
 }
 
-Value f_suppressoutput(Value **cells, Value *args, int32_t count) {
+Value f_suppressoutput(Value *cells, Value *args, int32_t count) {
     (void)cells; (void)args; (void)count;
     alg_arity(count, 1);
     int32_t rt_base = alg_root_top;
@@ -272,7 +272,7 @@ Value f_suppressoutput(Value **cells, Value *args, int32_t count) {
     return ret_1;
 }
 
-Value f_rendered(Value **cells, Value *args, int32_t count) {
+Value f_rendered(Value *cells, Value *args, int32_t count) {
     (void)cells; (void)args; (void)count;
     Value q_0;
     alg_arity(count, 2);
@@ -317,7 +317,7 @@ Value f_rendered(Value **cells, Value *args, int32_t count) {
     return ret_4;
 }
 
-Value f_hostsequence(Value **cells, Value *args, int32_t count) {
+Value f_hostsequence(Value *cells, Value *args, int32_t count) {
     (void)cells; (void)args; (void)count;
     alg_arity(count, 1);
     int32_t rt_base = alg_root_top;
@@ -341,7 +341,7 @@ Value f_hostsequence(Value **cells, Value *args, int32_t count) {
     return ret_7;
 }
 
-Value f_stringify(Value **cells, Value *args, int32_t count) {
+Value f_stringify(Value *cells, Value *args, int32_t count) {
     (void)cells; (void)args; (void)count;
     Value q_0, q_1, q_2, q_3, q_4, q_5, q_6, q_7;
     alg_arity(count, 2);
@@ -1269,7 +1269,7 @@ static Value m_native_call_2(Value v_this, Value *args, int32_t count) {
     return ret_76;
 }
 
-Value f_parsednumber(Value **cells, Value *args, int32_t count) {
+Value f_parsednumber(Value *cells, Value *args, int32_t count) {
     (void)cells; (void)args; (void)count;
     Value q_0, q_1, q_2, q_3;
     alg_arity(count, 1);
@@ -5910,15 +5910,15 @@ static Value m_interpreter_currentof_1(Value v_this, Value *args, int32_t count)
     return ret_336;
 }
 
-static Value f_pass_in_m_interpreter_visitforinstmt_1_forinstmt(Value **cells, Value *args, int32_t count) {
+static Value f_pass_in_m_interpreter_visitforinstmt_1_forinstmt(Value *cells, Value *args, int32_t count) {
     (void)cells; (void)args; (void)count;
     Value q_0, q_1, q_2, q_3;
     int32_t rt_base = alg_root_top;
     alg_root(args, count);
-    alg_root(cells[0], 1);
-    alg_root(cells[1], 1);
-    alg_root(cells[2], 1);
-    alg_root(cells[3], 1);
+    alg_root(&cells[0], 1);
+    alg_root(&cells[1], 1);
+    alg_root(&cells[2], 1);
+    alg_root(&cells[3], 1);
     volatile Value v_element = args[0];
     (void)v_element;
     alg_root(&v_element, 1);
@@ -5927,9 +5927,9 @@ static Value f_pass_in_m_interpreter_visitforinstmt_1_forinstmt(Value **cells, V
     (void)v_scope;
     alg_root(&v_scope, 1);
     alg_hold_top = rh_1212;
-    (void)(alg_hold(alg_set_property(v_scope, "Enclosing", alg_property((*cells[0]), "Env"))));
+    (void)(alg_hold(alg_set_property(v_scope, "Enclosing", alg_property(alg_cell_get(cells[0]), "Env"))));
     alg_hold_top = rh_1212;
-    (void)(alg_hold((q_0 = alg_hold(v_scope), q_1 = alg_hold(alg_property(alg_hold(alg_property((*cells[1]), "Name")), "Lexeme")), alg_invoke(q_0, "Define", (Value[]){q_1, v_element}, 2))));
+    (void)(alg_hold((q_0 = alg_hold(v_scope), q_1 = alg_hold(alg_property(alg_hold(alg_property(alg_cell_get(cells[1]), "Name")), "Lexeme")), alg_invoke(q_0, "Define", (Value[]){q_1, v_element}, 2))));
     alg_hold_top = rh_1212;
     {
         AlgFrame frame_337;
@@ -5937,7 +5937,7 @@ static Value f_pass_in_m_interpreter_visitforinstmt_1_forinstmt(Value **cells, V
         if (ALG_SETJMP(frame_337.jump) == 0) {
             {
                 int32_t rh_1213 = alg_hold_top;
-                (void)(alg_hold((q_2 = alg_hold(alg_list_keep(alg_hold(alg_list()), alg_hold(alg_property((*cells[1]), "Body")))), alg_invoke((*cells[0]), "ExecuteBlock", (Value[]){q_2, v_scope}, 2))));
+                (void)(alg_hold((q_2 = alg_hold(alg_list_keep(alg_hold(alg_list()), alg_hold(alg_property(alg_cell_get(cells[1]), "Body")))), alg_invoke(alg_cell_get(cells[0]), "ExecuteBlock", (Value[]){q_2, v_scope}, 2))));
                 alg_hold_top = rh_1213;
             }
             alg_pop_frame();
@@ -5955,7 +5955,7 @@ static Value f_pass_in_m_interpreter_visitforinstmt_1_forinstmt(Value **cells, V
                         volatile Value v_c = frame_337.raised;
                         (void)v_c;
                         alg_root(&v_c, 1);
-                        if (alg_truthy(alg_hold(alg_not(alg_hold((q_3 = alg_hold(alg_property(v_c, "Label")), f_names(NULL, (Value[]){q_3, alg_hold(alg_property((*cells[1]), "Label"))}, 2))))))) {
+                        if (alg_truthy(alg_hold(alg_not(alg_hold((q_3 = alg_hold(alg_property(v_c, "Label")), f_names(NULL, (Value[]){q_3, alg_hold(alg_property(alg_cell_get(cells[1]), "Label"))}, 2))))))) {
                             alg_raise(v_c);
                         }
                         alg_root_top = rt_1214;
@@ -5979,22 +5979,22 @@ static Value m_interpreter_visitforinstmt_1_forinstmt(Value v_this, Value *args,
     int32_t rt_base = alg_root_top;
     alg_root(&v_this, 1);
     alg_root(args, count);
-    Value *volatile c_this = alg_cell(v_this);
+    Value volatile c_this = alg_cell(v_this);
     (void)c_this;
-    alg_root(c_this, 1);
-    Value *volatile c_thestmt = alg_cell(alg_widen(args[0], "ForInStmt"));
+    alg_root(&c_this, 1);
+    Value volatile c_thestmt = alg_cell(alg_widen(args[0], "ForInStmt"));
     (void)c_thestmt;
-    alg_root(c_thestmt, 1);
-    Value *volatile c_over = alg_cell(alg_nil());
+    alg_root(&c_thestmt, 1);
+    Value volatile c_over = alg_cell(alg_nil());
     (void)c_over;
-    alg_root(c_over, 1);
-    Value *volatile c_pass = alg_cell(alg_nil());
+    alg_root(&c_over, 1);
+    Value volatile c_pass = alg_cell(alg_nil());
     (void)c_pass;
-    alg_root(c_pass, 1);
+    alg_root(&c_pass, 1);
     int32_t rh_1211 = alg_hold_top;
-    *c_over = alg_hold(alg_invoke(v_this, "Evaluate", (Value[]){alg_hold(alg_property((*c_thestmt), "Iterable"))}, 1));
+    alg_cell_set(c_over, alg_hold(alg_invoke(v_this, "Evaluate", (Value[]){alg_hold(alg_property(alg_cell_get(c_thestmt), "Iterable"))}, 1)));
     alg_hold_top = rh_1211;
-    (*c_pass) = alg_closure("Pass", f_pass_in_m_interpreter_visitforinstmt_1_forinstmt, (Value*[]){c_this, c_thestmt, c_over, c_pass}, 4, 1, t_f_pass_in_m_interpreter_visitforinstmt_1_forinstmt);
+    (void)alg_cell_put(c_pass, alg_closure("Pass", f_pass_in_m_interpreter_visitforinstmt_1_forinstmt, (Value[]){c_this, c_thestmt, c_over, c_pass}, 4, 1, t_f_pass_in_m_interpreter_visitforinstmt_1_forinstmt));
     alg_hold_top = rh_1211;
     {
         AlgFrame frame_339;
@@ -6002,27 +6002,27 @@ static Value m_interpreter_visitforinstmt_1_forinstmt(Value v_this, Value *args,
         if (ALG_SETJMP(frame_339.jump) == 0) {
             {
                 int32_t rh_1215 = alg_hold_top;
-                if (alg_truthy(alg_hold(alg_invoke(v_this, "WalksLazily", (Value[]){(*c_over)}, 1)))) {
+                if (alg_truthy(alg_hold(alg_invoke(v_this, "WalksLazily", (Value[]){alg_cell_get(c_over)}, 1)))) {
                     {
                         int32_t rh_1216 = alg_hold_top;
-                        while ((alg_hold_top = rh_1216, alg_truthy(alg_hold(alg_invoke(v_this, "Advanced", (Value[]){(*c_over)}, 1))))) {
+                        while ((alg_hold_top = rh_1216, alg_truthy(alg_hold(alg_invoke(v_this, "Advanced", (Value[]){alg_cell_get(c_over)}, 1))))) {
                             alg_safe_point();
-                            (void)(alg_hold(alg_call((*c_pass), (Value[]){alg_hold(alg_invoke(v_this, "CurrentOf", (Value[]){(*c_over)}, 1))}, 1)));
+                            (void)(alg_hold(alg_call(alg_cell_get(c_pass), (Value[]){alg_hold(alg_invoke(v_this, "CurrentOf", (Value[]){alg_cell_get(c_over)}, 1))}, 1)));
                         }
                     }
                 } else {
                     {
                         int32_t rt_1217 = alg_root_top;
-                        volatile Value loop_340 = alg_iterable(alg_hold((q_0 = alg_hold(alg_property((*c_thestmt), "Name")), alg_invoke(v_this, "ElementsOf", (Value[]){q_0, (*c_over)}, 2))));
+                        volatile Value loop_340 = alg_iterable(alg_hold((q_0 = alg_hold(alg_property(alg_cell_get(c_thestmt), "Name")), alg_invoke(v_this, "ElementsOf", (Value[]){q_0, alg_cell_get(c_over)}, 2))));
                         (void)loop_340;
                         alg_root(&loop_340, 1);
                         for (volatile int32_t at_340 = 0; alg_iterable_more(loop_340, at_340); at_340++) {
                             alg_safe_point();
                             int32_t rt_1218 = alg_root_top;
-                            Value *volatile c_element = alg_cell(alg_iterable_at(loop_340, at_340));
+                            Value volatile c_element = alg_cell(alg_iterable_at(loop_340, at_340));
                             (void)c_element;
-                            alg_root(c_element, 1);
-                            (void)(alg_hold(alg_call((*c_pass), (Value[]){(*c_element)}, 1)));
+                            alg_root(&c_element, 1);
+                            (void)(alg_hold(alg_call(alg_cell_get(c_pass), (Value[]){alg_cell_get(c_element)}, 1)));
                             alg_root_top = rt_1218;
                         }
                         alg_root_top = rt_1217;
@@ -6042,11 +6042,11 @@ static Value m_interpreter_visitforinstmt_1_forinstmt(Value v_this, Value *args,
                 if (which_339 == 0) {
                     {
                         int32_t rt_1219 = alg_root_top;
-                        Value *volatile c_e = alg_cell(frame_339.raised);
+                        Value volatile c_e = alg_cell(frame_339.raised);
                         (void)c_e;
-                        alg_root(c_e, 1);
-                        if (alg_truthy(alg_hold(alg_not(alg_hold((q_1 = alg_hold(alg_property((*c_e), "Label")), f_names(NULL, (Value[]){q_1, alg_hold(alg_property((*c_thestmt), "Label"))}, 2))))))) {
-                            alg_raise((*c_e));
+                        alg_root(&c_e, 1);
+                        if (alg_truthy(alg_hold(alg_not(alg_hold((q_1 = alg_hold(alg_property(alg_cell_get(c_e), "Label")), f_names(NULL, (Value[]){q_1, alg_hold(alg_property(alg_cell_get(c_thestmt), "Label"))}, 2))))))) {
+                            alg_raise(alg_cell_get(c_e));
                         }
                         alg_root_top = rt_1219;
                     }
@@ -7004,7 +7004,7 @@ static Value m_jumped_init_1_string(Value v_this, Value *args, int32_t count) {
     return ret_376;
 }
 
-Value f_labelat(Value **cells, Value *args, int32_t count) {
+Value f_labelat(Value *cells, Value *args, int32_t count) {
     (void)cells; (void)args; (void)count;
     Value q_0, q_1;
     alg_arity(count, 2);
@@ -7050,7 +7050,7 @@ Value f_labelat(Value **cells, Value *args, int32_t count) {
     return ret_379;
 }
 
-Value f_names(Value **cells, Value *args, int32_t count) {
+Value f_names(Value *cells, Value *args, int32_t count) {
     (void)cells; (void)args; (void)count;
     Value q_0;
     alg_arity(count, 2);
