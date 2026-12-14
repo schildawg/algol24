@@ -1,0 +1,21 @@
+/// Allocation-heavy work, for what making the arena safe costs.
+///
+/// Every pass builds a small List and abandons it, so the arena, the object
+/// registry and the free lists are all on the path -- which the other three
+/// workloads deliberately keep off it. A loop, so carriers reach safe points
+/// while they run.
+function Make (Rounds : Integer) : Integer;
+begin
+    var Total := 0;
+
+    for var I : Integer := 0; I < Rounds; I := I + 1 do
+    begin
+        var Held := [I, I + 1, I + 2];
+
+        Total := Total + Held[1];
+    end
+
+    Exit Total;
+end
+
+WriteLn (Make (1000));

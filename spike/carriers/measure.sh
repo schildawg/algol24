@@ -326,3 +326,72 @@ echo "  the same answer from every build: $(
 
 echo
 echo "cores available: $( (sysctl -n hw.ncpu 2>/dev/null || nproc 2>/dev/null) || echo '?')"
+
+# ---- 5. Allocation, which is the audit column made executable -------------
+
+# An allocating workload patched four ways over.  Each variant stands on the
+# conclusions of the sections above -- `tick.awk` is applied to every one of
+# them, because a build without it has carriers collecting at their own safe
+# points, and measuring allocation on such a build re-finds the fault from
+# section 4 instead.  That was done once, by me, before this comment existed.
+build_alloc () {   # build_alloc <dir> <lock|nolock>
+    rm -rf "$WORK/$1"
+    mkdir -p "$WORK/$1"
+    ( cd "$ROOT" && "$ALGC" --compile --out="$WORK/$1" "$HERE/allocate.a24" ) >/dev/null
+
+    own_objects "$WORK/$1"
+    awk -f "$HERE/tick.awk" "$WORK/$1/algol.c" > "$WORK/$1/t" && mv "$WORK/$1/t" "$WORK/$1/algol.c"
+
+    if [ "$2" = lock ]; then
+        awk -f "$HERE/heap.awk" "$WORK/$1/algol.c" > "$WORK/$1/h" && mv "$WORK/$1/h" "$WORK/$1/algol.c"
+    fi
+
+    awk '
+        /^#include "algol.h"$/ && !d {
+            print
+            print "extern void heap_enter(void);"
+            print "extern void heap_leave(void);"
+            d = 1
+            next
+        }
+        { print }
+    ' "$WORK/$1/algol.c" > "$WORK/$1/e" && mv "$WORK/$1/e" "$WORK/$1/algol.c"
+
+    thread_local_in "$WORK/$1" >/dev/null
+
+    sed 's/^int main(int argc, char \*\*argv) {/static int algol_main(int argc, char **argv) {/' \
+        "$WORK/$1/allocate.c" > "$WORK/$1/body.c"
+    cat "$HERE/alloc.c" >> "$WORK/$1/body.c"
+    ( cd "$WORK/$1" && $CC $CFLAGS -o run body.c algol.c "$HERE/world.c" -lpthread )
+}
+
+echo
+echo "5. WHAT MAKING ALLOCATION SAFE COSTS -- the audit column, executable"
+build_alloc alloc-nolock nolock
+build_alloc alloc-lock   lock
+
+echo "  carriers that allocate, with nothing protecting the heap:"
+for n in 1 2 4; do
+    out=$("$WORK/alloc-nolock/run" "$n" 2>&1 | tr '\n' ' ')
+    printf "    %d carrier(s): %s\n" "$n" "$out"
+done
+echo "    (a fault above 1 is the FINDING, not a harness failure: the arena, the"
+echo "     registry and the free lists are one copy for the process)"
+
+echo
+echo "  the same workload with one recursive lock on the heap:"
+one=''
+for n in 1 2 4 8; do
+    out=$("$WORK/alloc-lock/run" "$n" 2>&1)
+    t=$(printf '%s' "$out" | awk '{ print $2 }')
+    [ -z "$one" ] && one="$t"
+    printf "    %d carrier(s): %s   %s\n" "$n" "$out" \
+        "$(awk -v a="$one" -v b="$t" -v n="$n" 'BEGIN { if (b > 0) printf "%.2fx the throughput of one", n * a / b }')"
+done
+
+base=$("$WORK/alloc-nolock/run" 1 | awk '{ print $2 }')
+lock=$("$WORK/alloc-lock/run" 1 | awk '{ print $2 }')
+echo
+printf "  the tax on a program that never makes a carrier: %s\n" "$(percent "$base" "$lock")"
+echo "  (an upper bound: the mutex is RECURSIVE, because obj_alloc calls obj_spare"
+echo "   and arena_alloc, and this workload allocates on every iteration)"
