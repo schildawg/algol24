@@ -880,6 +880,33 @@ sweep afterwards is per registry and parallel. So stop-the-world is
 proportional to LIVE DATA rather than to garbage, and the part that scales
 stays scaled.
 
+⚠️ **AND THE REGISTRY SHOULD BE SEGMENTED RATHER THAN PARTITIONED, which makes
+handover a non-question.** One logical registry, a segment per carrier appended
+to without a lock, the collector walking every segment: the free lists already
+have exactly this shape, bucketed by size class, so it is a second partition of
+a structure that has one rather than a new scheme. It also keeps the invariant
+`algol.c` states -- the registry holds **each object exactly once** -- where a
+per-carrier registry quietly changes it to once per carrier, and handover is
+where that difference corrupts.
+
+⚠️ **THE MARK'S SHARE OF A COLLECTION IS 0.3% TO 59%, MEASURED, so the barrier's
+cost depends entirely on the heap's shape.** `spike/carriers/phases.awk` times
+the four phases: a program discarding everything spends its collection
+sweeping, and the compiler compiling itself spends 59.4% of it marking, because
+mark is O(live) where the rest is O(live + garbage). For `prism` at 10%
+collecting that brackets the serial fraction between 0% and 6%, so **3.3x to
+3.9x at four carriers against 3.0x for a wholly serial collection** -- and
+ownership transfer, which removes the barrier entirely, buys at most the
+difference between 3.3x and 3.9x. A keyword and a silent-corruption footgun
+for that is a poor trade.
+
+⚠️ **AND THE BARRIER WANTS STOPPED MUTATORS, NOT SERIAL MARKING.** Once every
+carrier is parked they can all mark: marking is read-mostly and its only write
+is a bool set to true, where two carriers racing write the same value. With
+work stealing the mark divides by N too and the serial residue is the handshake.
+Reasoned rather than measured, and parallel marking has real hazards -- but it
+needs no language change, which is what makes it the direction.
+
 ⚠️ **HANDOVER IS WHAT FORCES THAT, and it corrupts SILENTLY without it.** A
 carrier that computes something and hands it back is the ordinary pattern --
 `prism`'s mesher giving a chunk to the main carrier is exactly this shape. With

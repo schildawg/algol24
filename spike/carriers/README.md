@@ -341,6 +341,53 @@ handover fatal would forbid the pattern carriers exist for, so the answer is
 either marking from all roots, an explicit transfer of ownership, or a copy at
 the boundary -- a language-level decision rather than a runtime one.
 
+### The mark/sweep split, which decides how much the barrier costs
+
+Under the segmented design only the MARK needs every carrier stopped -- it
+reads every carrier's roots -- while clearing marks, sweeping and the text
+sweep are per segment. `phases.awk` times the four phases, and the answer is
+not one number:
+
+| workload | clear | **mark** | sweep | text |
+| --- | --- | --- | --- | --- |
+| 200,000 discarded Lists, nothing live | 38.2% | **0.3%** | 55.5% | 6.0% |
+| the compiler compiling itself | 10.0% | **59.4%** | 13.0% | 17.6% |
+
+⚠️ **MARK IS O(LIVE) AND THE OTHER THREE ARE O(LIVE + GARBAGE), which is why the
+share swings by two orders of magnitude.** A program that discards everything
+spends its collection sweeping; one holding a large and growing structure
+spends it marking. Neither figure describes a program of the other shape, and
+quoting either alone would be the toy-rung mistake in a new costume.
+
+For `prism` at 10% collecting and 3.90x parallel scaling, that brackets the
+serial fraction between about 0% and 6%:
+
+| | 4 carriers |
+| --- | --- |
+| the whole collection serial | 3.0x |
+| mark serial at 59% of collection | **3.3x** |
+| mark serial at 0.3% | **3.9x** |
+| no barrier at all | 3.9x |
+
+⚠️ **SO OWNERSHIP TRANSFER BUYS AT MOST 3.3x TO 3.9x, in the worst case for the
+barrier, in exchange for a keyword and a silent-corruption footgun.** That is a
+poor trade, and it is the measurement that chooses between the handover
+options rather than taste.
+
+⚠️ **AND THE BARRIER NEEDS STOPPED MUTATORS, NOT SERIAL MARKING -- which closes
+most of even that gap.** Once every carrier is parked they can all mark, in
+parallel: marking is read-mostly and its only write is a bool set to true,
+where two carriers racing both write the same value. With work stealing the
+mark divides by N as well, and the genuinely serial residue is the stop-and-
+start handshake. **Reasoned, not measured**, and the hazards of parallel
+marking are real -- but it is the direction, and it needs no language change.
+
+⚠️ **THE INSTRUMENT REFUSES TO RUN UNLESS ITS HOOK APPLIED, because the first
+attempt built cleanly and printed NOTHING.** `alg_shutdown` is `static` and the
+patch expected `void alg_shutdown`, so the report was never called -- a
+successful build and a silent run look exactly like a program that collected
+nothing. The hook site is counted before the build and a count of zero aborts.
+
 ## What it does NOT measure
 
 The scaling row's workload is **allocation-free on purpose**, so the free
@@ -400,4 +447,4 @@ collected nothing cannot read as a success.
 | `handover.c` | a carrier hands a value back, then collects -- the last design question |
 | `alloc.c` | runs an allocating subprogram on N carriers and checks every answer |
 | `world.c` | the ownership check and the stop-the-world barrier |
-| `own.awk`, `tick.awk`, `heap.awk`, `percarrier.awk`, `exec.awk` | the runtime patches, kept as files so they can be read |
+| `own.awk`, `tick.awk`, `heap.awk`, `percarrier.awk`, `exec.awk`, `phases.awk` | the runtime patches, kept as files so they can be read |
