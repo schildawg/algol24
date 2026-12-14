@@ -1,30 +1,17 @@
-// Many SHORT reads while a carrier collects in a tight loop.
-//
-// This is the other half of the blocking question, and the stall probe beside
-// it does not reach it: LEAVING a declared span while a stop is in progress
-// drops `world_blocking` and then waits, so a collector already waiting for
-// `parked + blocking` waits for a thread that is itself waiting for that
-// collector. Two threads, neither able to move, and `thread backtrace all`
-// names both sides.
-procedure StartCollector (); external 'start_collector' in 'libchurn.so';
-function  StopCollector () : Integer; external 'stop_collector' in 'libchurn.so';
-
-StartCollector ();
-
-var F := TextFile ();
-var N := 0;
-
-F.Assign ('lines');
-F.Reset ();
-
-while not F.Eof do
+/// A loop inside the subprogram a carrier enters, so that carriers reach safe
+/// points while they run.
+///
+/// `fib.a24` is recursive and has no loop in the called body, so the emitter
+/// puts no `alg_safe_point ()` where a carrier would be executing -- a stop
+/// asked for while carriers ran that would never be noticed. The loop here is
+/// where the safe point goes, which is the whole thing being tested.
+function Churn (Rounds : Integer) : Integer;
 begin
-    var Line := F.ReadLn ();
+    var Total := 0;
 
-    N := N + 1;
+    for var I : Integer := 0; I < Rounds; I := I + 1 do Total := Total + (I mod 7);
+
+    Exit Total;
 end
 
-F.Close ();
-
-WriteLn ('lines read      : ', N);
-WriteLn ('collections ran : ', StopCollector () > 0);
+WriteLn (Churn (1000));

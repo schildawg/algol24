@@ -175,25 +175,25 @@ echo
 #    then waits, so a collector already waiting on `parked + blocking` waits for
 #    a thread that is itself waiting for it. It wants MANY SHORT reads with a
 #    collector in a tight loop rather than one slow read.
-if [ -f "$ROOT/spike/carriers/churn.a24" ]; then
+if [ -f "$ROOT/spike/carriers/leaving.a24" ]; then
     seq 1 200 | awk '{print "line " $1}' > "$WORK/lines"
 
     if $CC $CFLAGS -dynamiclib -undefined dynamic_lookup \
-         -o "$WORK/libchurn.so" "$ROOT/spike/carriers/churn-shim.c" 2>/dev/null \
+         -o "$WORK/libleaving.so" "$ROOT/spike/carriers/leaving-shim.c" 2>/dev/null \
        || $CC $CFLAGS -shared -fPIC \
-         -o "$WORK/libchurn.so" "$ROOT/spike/carriers/churn-shim.c" 2>/dev/null
+         -o "$WORK/libleaving.so" "$ROOT/spike/carriers/leaving-shim.c" 2>/dev/null
     then
-        sed "s|'lines'|'$WORK/lines'|; s|'libchurn.so'|'$WORK/libchurn.so'|g" \
-            "$ROOT/spike/carriers/churn.a24" > "$WORK/churn.a24"
+        sed "s|'lines'|'$WORK/lines'|; s|'libleaving.so'|'$WORK/libleaving.so'|g" \
+            "$ROOT/spike/carriers/leaving.a24" > "$WORK/leaving.a24"
 
-        mkdir -p "$WORK/churned"
+        mkdir -p "$WORK/leaving"
 
-        if "$ROOT/bootstrap/algc" --compile --out="$WORK/churned" "$WORK/churn.a24" \
+        if "$ROOT/bootstrap/algc" --compile --out="$WORK/leaving" "$WORK/leaving.a24" \
              > /dev/null 2>&1 \
-           && ( cd "$WORK/churned" && $CC $CFLAGS -DALG_CARRIERS -DALG_FFI \
+           && ( cd "$WORK/leaving" && $CC $CFLAGS -DALG_CARRIERS -DALG_FFI \
                   -o prog ./*.c -lpthread -lffi -lm 2>/dev/null )
         then
-            if bounded "$WORK/churned/prog" && grep -q "lines read      : 200" "$WORK/out"
+            if bounded "$WORK/leaving/prog" && grep -q "lines read      : 200" "$WORK/out"
             then
                 ok "leaving a blocking span during a stop does not deadlock"
             else
