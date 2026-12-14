@@ -798,6 +798,16 @@ should expect about 2x, not 4x**, which is worth saying to `prism` before its
 world build is restructured around a larger number. Collection running would
 reuse pages rather than touch new ones, and measuring that needs the
 stop-the-world design — so it is the next experiment rather than a conclusion.
+⚠️ **TWO CANDIDATES FOR THAT CEILING ARE RULED OUT BY MEASUREMENT.** Sixteen
+times fewer arena refills changed nothing, so `malloc` is not it; one-element
+lists instead of three -- a third the bytes at the same allocation count --
+changed the ratio not at all while making one carrier 22% faster, so payload
+size is not it either. What survives is per-allocation memory traffic: every
+allocation touches a fresh line and eventually a fresh page, whatever its size,
+and nothing in these runs reuses memory because nothing collects. **The test is
+collection running**, which needs the registry-of-registries below, so the
+ceiling is an open question rather than a settled limit.
+
 
 ⚠️ **THE RECORD MUST ALSO BE A STRUCT BEHIND A POINTER RATHER THAN LOOSE
 THREAD-LOCALS, for a reason that has nothing to do with speed.** Thread-local
