@@ -529,9 +529,15 @@ static bool collect_disabled = false;
 /* The shadow stack, where generated code registers its locals.  Declared in
    algol.h because the push is inline there and the depth is read and written
    straight by the emitted C; see that comment for why. */
-AlgRoots *alg_root_stack = NULL;
-int32_t   alg_root_top   = 0;
-int32_t   alg_root_room  = 0;
+/* The one execution, where there are no carriers; see `alg_stacks` in
+   algol.h for why this is a struct behind a pointer rather than six
+   variables.  A carrier build points at one of these per carrier. */
+#ifdef ALG_CARRIERS
+_Thread_local AlgStacks *alg_stacks_of_carrier;
+_Thread_local AlgStacks  alg_stacks_of_its_own;
+#else
+AlgStacks alg_the_only_stacks;
+#endif
 
 void alg_root_grow(void) {
     int32_t   room  = alg_root_room < 256 ? 256 : alg_root_room * 2;
@@ -549,9 +555,6 @@ void alg_root_grow(void) {
 /* Held temporaries, where generated code parks each intermediate of an
    expression.  A stack of its own because its lifetime is the statement
    rather than the block; see `alg_hold` in algol.h. */
-Value  *alg_holds    = NULL;
-int32_t alg_hold_top  = 0;
-int32_t alg_hold_room = 0;
 
 void alg_hold_grow(void) {
     int32_t room   = alg_hold_room < 256 ? 256 : alg_hold_room * 2;
