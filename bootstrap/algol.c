@@ -922,25 +922,52 @@ static void coroutine_forget(const Obj *obj);
 static bool coroutine_method(Value receiver, const char *name, Value *args,
                              int32_t count, Value *result);
 
-static Obj   **obj_registry = NULL;
-static size_t  obj_count    = 0;
-static size_t  obj_room     = 0;
+/* ONE REGISTRY, PHYSICALLY A CHAIN OF SEGMENTS.  Every object is registered
+   exactly once and the collector walks every segment, so this is the same
+   logical structure the array was -- what changes is who may append.  A
+   carrier appends to a segment of its own without a lock, where a single array
+   would need one per allocation: `obj_register` runs on EVERY allocation, so a
+   shared registry is a lock on the hottest path there is.
+   `spike/carriers/` measured that at 0.53x the throughput of one carrier.
+
+   ⚠️ SEGMENTED AND NOT PARTITIONED, which is the distinction the whole design
+   turns on.  A registry PER CARRIER would make the invariant "each object
+   exactly once PER CARRIER", and then a carrier handing a value back to
+   another is an object one of them will sweep while the other still holds it
+   -- demonstrated in `spike/carriers/handover.c`, where the main execution
+   read [1999999, 2000000] for [11, 22].  One logical registry has no such
+   question to answer.
+
+   ⚠️ AND THE FREE LISTS ALREADY HAVE THIS SHAPE, bucketed by size class, so
+   this is a second partition of a structure that had one rather than a new
+   scheme. */
+#define REGISTRY_ROOM 1024
+
+typedef struct RegistrySegment {
+    struct RegistrySegment *next;
+    size_t                  count;
+    Obj                    *objects[REGISTRY_ROOM];
+} RegistrySegment;
+
+static RegistrySegment *obj_segments  = NULL;   /* every segment, for the walk */
+static RegistrySegment *obj_appending = NULL;   /* where the next object goes */
 
 static void obj_register(Obj *obj) {
-    if (obj_count == obj_room) {
-        size_t room = obj_room < 1024 ? 1024 : obj_room * 2;
-        Obj  **grown = realloc(obj_registry, room * sizeof(Obj *));
+    if (obj_appending == NULL || obj_appending->count == REGISTRY_ROOM) {
+        RegistrySegment *fresh = malloc(sizeof *fresh);
 
         /* Out of memory here is not fatal to the PROGRAM, only to collection:
            an unregistered object is simply one a sweep will never free, which
            is the behaviour every object had before this existed. */
-        if (grown == NULL) return;
+        if (fresh == NULL) return;
 
-        obj_registry = grown;
-        obj_room     = room;
+        fresh->count  = 0;
+        fresh->next   = obj_segments;
+        obj_segments  = fresh;
+        obj_appending = fresh;
     }
 
-    obj_registry[obj_count++] = obj;
+    obj_appending->objects[obj_appending->count++] = obj;
 }
 
 /* Allocates an object, tags it, and registers it.  The one door every object
@@ -5568,7 +5595,9 @@ int32_t alg_collect(void) {
        discarded strings and not one collection: `obj_registry == NULL` was
        the early return, and a program doing nothing but build text allocates
        no object at all. */
-    for (size_t i = 0; i < obj_count; i++) obj_registry[i]->marked = false;
+    for (RegistrySegment *seg = obj_segments; seg != NULL; seg = seg->next) {
+        for (size_t i = 0; i < seg->count; i++) seg->objects[i]->marked = false;
+    }
 
     for (int32_t t = 0; t < root_count; t++)
         for (int32_t i = 0; i < root_tables[t].count; i++)
@@ -5615,51 +5644,65 @@ int32_t alg_collect(void) {
        the Dew Drop Inn could not finish 120 frames.  Compacting is what makes
        the cost proportional to what is alive. */
     int32_t freed = 0;
-    size_t  kept  = 0;
 
-    for (size_t i = 0; obj_registry != NULL && i < obj_count; i++) {
-        Obj *obj = obj_registry[i];
+    for (RegistrySegment *seg = obj_segments; seg != NULL; seg = seg->next) {
+        size_t kept = 0;
 
-        /* A TextFile is never swept, because it is on `all_files` -- a list
-           `close_open_files` WALKS at exit -- and `obj_release` writes its
-           free-list link over the body, `next` included.  Releasing one left
-           it linked into a list whose `next` then said whatever the body's
-           new owner wrote there, so `close_open_files` walked in a circle:
-           every pass found the handle already NULL, did nothing, and went
-           round again.  Twenty-six minutes of spin on one run, and invisible
-           under `ALG_POISON=1`, where a body is never handed back out and
-           the list stays intact.
+        for (size_t i = 0; i < seg->count; i++) {
+            Obj *obj = seg->objects[i];
 
-           The price is that an abandoned TextFile is not reclaimed until the
-           process ends.  Unlinking it on release instead would both reclaim
-           it and close it early, which wants a predecessor pointer and is a
-           change to WHEN a file is closed -- observable, since an unflushed
-           write is lost if the close is skipped.
+            /* A TextFile is never swept, because it is on `all_files` -- a list
+               `close_open_files` WALKS at exit -- and `obj_release` writes its
+               free-list link over the body, `next` included.  Releasing one left
+               it linked into a list whose `next` then said whatever the body's
+               new owner wrote there, so `close_open_files` walked in a circle:
+               every pass found the handle already NULL, did nothing, and went
+               round again.  Twenty-six minutes of spin on one run, and invisible
+               under `ALG_POISON=1`, where a body is never handed back out and
+               the list stays intact.
 
-           ⚠️ A BUFFER USED TO BE EXEMPT HERE TOO AND IS NOT ANY MORE.  Its
-           list had no reader, so there was nothing to walk into a circle --
-           see `obj_release`, which frees its bytes. */
-        if (obj->marked || obj->type == OBJ_FILE) {
-            obj_registry[kept++] = obj;
-            continue;
-        }
+               The price is that an abandoned TextFile is not reclaimed until the
+               process ends.  Unlinking it on release instead would both reclaim
+               it and close it early, which wants a predecessor pointer and is a
+               change to WHEN a file is closed -- observable, since an unflushed
+               write is lost if the close is skipped.
 
-        /* Dropped from the registry whether or not there was anything left to
-           do, which is what keeps it holding each object exactly once.
+               ⚠️ A BUFFER USED TO BE EXEMPT HERE TOO AND IS NOT ANY MORE.  Its
+               list had no reader, so there was nothing to walk into a circle --
+               see `obj_release`, which frees its bytes. */
+            if (obj->marked || obj->type == OBJ_FILE) {
+                seg->objects[kept++] = obj;
+                continue;
+            }
 
-           ⚠️ Keeping a DEAD one -- it was in this condition, next to the
-           Buffer -- was the registry's slow leak: `obj_spare` hands a released
-           body back out and `obj_alloc` registers it again, so one body
-           accumulated an entry per reuse.  Clearing marks and sweeping both
-           walk the registry, so the cost crept back to O(every allocation
-           ever) by a different road than the one already fixed here. */
-        if (!obj->dead) {
-            obj_release(obj);
-            freed++;
-        }
+            /* Dropped from the registry whether or not there was anything left to
+               do, which is what keeps it holding each object exactly once.
+
+               ⚠️ Keeping a DEAD one -- it was in this condition, next to the
+               Buffer -- was the registry's slow leak: `obj_spare` hands a released
+               body back out and `obj_alloc` registers it again, so one body
+               accumulated an entry per reuse.  Clearing marks and sweeping both
+               walk the registry, so the cost crept back to O(every allocation
+               ever) by a different road than the one already fixed here. */
+            if (!obj->dead) {
+                obj_release(obj);
+                freed++;
+            }
     }
 
-    obj_count = kept;
+    /* Where the next object goes.  A segment the sweep emptied is room to
+       reuse, so the appending point moves to the first with any -- without
+       this, holes opened by a sweep are never filled and a churning program
+       keeps allocating segments.  Segments themselves are not returned, as
+       the array this replaced never shrank either. */
+    obj_appending = NULL;
+
+    for (RegistrySegment *seg = obj_segments; seg != NULL; seg = seg->next) {
+        if (seg->count < REGISTRY_ROOM) { obj_appending = seg; break; }
+    }
+
+    seg->count = kept;
+    }
 
     /* Text is swept after the objects, because an object's slots are what
        marked much of it. */
