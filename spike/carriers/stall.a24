@@ -1,0 +1,26 @@
+// Does collection make progress while the main execution sits in ONE slow read?
+procedure StartCollector (); external 'start_collector' in 'libstall.so';
+function  RoundsSoFar () : Integer; external 'rounds_so_far' in 'libstall.so';
+function  StopCollector () : Integer; external 'stop_collector' in 'libstall.so';
+procedure FeedAfterDelay (Path : String); external 'feed_after_delay' in 'libstall.so';
+
+StartCollector ();
+FeedAfterDelay ('pipe');
+
+var Before := RoundsSoFar ();
+
+var F := TextFile ();
+
+F.Assign ('pipe');
+F.Reset ();
+
+var Line := F.ReadLn ();
+
+F.Close ();
+
+var During := RoundsSoFar () - Before;
+
+WriteLn ('read          : ', Line);
+WriteLn ('collected during the read: ', During > 10);
+
+var Total := StopCollector ();

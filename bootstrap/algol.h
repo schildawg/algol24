@@ -973,15 +973,28 @@ ALG_EXPORTED int32_t alg_carrier_call(int64_t handle);
  * state of its own compares this so it can refuse rather than corrupt. */
 ALG_EXPORTED int32_t alg_carrier_slot(void);
 
-#ifdef ALG_CARRIERS
-extern volatile int32_t alg_carrier_stop;
-
+/* ⚠️ DECLARED IN EVERY BUILD, BECAUSE THEY ARE DEFINED IN EVERY BUILD.  These
+ * sat inside the carrier guard while `algol.c` defined them unconditionally, so
+ * a build without carriers had `alg_carrier_blocking` present and undeclared --
+ * which the runtime's own I/O then could not call, and which `algol24-library`
+ * depends on being callable from a shim built once with no knowledge of the
+ * consuming program.  A header that hides what the runtime defines is a header
+ * that makes its own callers guess. */
 ALG_EXPORTED void alg_carrier_park(void);
 ALG_EXPORTED void alg_carrier_blocking(int32_t entering);
+
+/* How many declared blocking spans the calling carrier is inside, and the
+ * unwind a raise performs to put that back.  A span must be left on every way
+ * out, and a raise is one of them. */
+int32_t alg_blocking_depth(void);
+void    alg_blocking_unwind(int32_t to);
 
 ALG_EXPORTED int64_t alg_interlocked_add(void *cell, int64_t delta);
 ALG_EXPORTED int64_t alg_interlocked_read(void *cell);
 ALG_EXPORTED int32_t alg_interlocked_swap(void *cell, int64_t expect, int64_t want);
+
+#ifdef ALG_CARRIERS
+extern volatile int32_t alg_carrier_stop;
 #endif
 
 static inline void alg_safe_point(void) {
@@ -1065,6 +1078,15 @@ typedef struct AlgFrame {
        skips past in exactly the same way. */
     int32_t          roots;
     int32_t          holds;
+
+    /* ⚠️ AND `blocking` IS THE SAME QUESTION FOR A DECLARED BLOCKING SPAN,
+       which a raise skips past exactly as it skips a block.  The runtime
+       declares itself blocking around its own I/O so that a carrier waiting to
+       collect does not wait for a thread sitting in `fread` -- and a `file_
+       error` or an out-of-memory raise from INSIDE that span would otherwise
+       jump past the leave, leaving the world stopped for ever.  A declaration
+       that is only undone on the happy path is not a declaration. */
+    int32_t          blocking;
 } AlgFrame;
 
 void alg_push_frame(AlgFrame *frame);

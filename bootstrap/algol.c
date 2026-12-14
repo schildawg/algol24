@@ -152,7 +152,28 @@ static char *host_getcwd(char *into, size_t size) {
 
 #else
 
-static FILE *host_fopen(const char *path, const char *mode) { return fopen(path, mode); }
+/* ⚠️ A SPAN OF C THAT MAY BLOCK WITHOUT REACHING A SAFE POINT, declared so a
+ * carrier waiting to collect does not wait for a thread sitting in `fread`.
+ * Skipping one is a HANG rather than an error -- no diagnostic, no exit code,
+ * and no partial output either, since what the program printed dies buffered
+ * when the process is killed.
+ *
+ * A span is left on every way out, a raise included: `AlgFrame` records the
+ * depth and `alg_raise` unwinds to it, because `file_error` out of a wrapped
+ * read is the ordinary case rather than the exotic one. */
+static void blocking_enter(void) { alg_carrier_blocking(1); }
+static void blocking_leave(void) { alg_carrier_blocking(0); }
+
+/* Opens a file, which can block on a slow or remote filesystem. */
+static FILE *host_fopen(const char *path, const char *mode) {
+    blocking_enter();
+
+    FILE *answer = fopen(path, mode);
+
+    blocking_leave();
+
+    return answer;
+}
 static int host_remove(const char *path) { return remove(path); }
 static int host_rename(const char *from, const char *to) { return rename(from, to); }
 static int host_mkdir(const char *path)  { return mkdir(path, 0777); }
@@ -1062,6 +1083,30 @@ static int32_t    carriers_known = 0;
 /* Which slot this carrier took, or -1 for a thread that never entered --
    one the library made for its own purposes and never gave guest code to. */
 static ALG_PER_CARRIER int32_t carrier_slot = -1;
+
+/* How many declared blocking spans this carrier is inside.
+ *
+ * ⚠️ A SPAN MUST BE LEFT ON EVERY WAY OUT, and a raise is one of them.  The
+ * runtime's own I/O declares itself blocking so a collector does not wait for a
+ * thread sitting in `fread`; a `file_error` from inside that `fread` then jumps
+ * straight to a handler, and without this the count never comes back down and
+ * the next collection waits for a carrier that is already running guest code.
+ * `AlgFrame` records this depth and `alg_raise` unwinds to it, which is exactly
+ * what it already does for the root and hold stacks. */
+#ifdef ALG_CARRIERS
+static ALG_PER_CARRIER int32_t blocking_depth = 0;
+
+int32_t alg_blocking_depth(void) { return blocking_depth; }
+
+/* Leaves every span opened since `to`, which is what a raise skipped past.
+ *
+ * It may WAIT, and that is correct rather than a hazard: leaving the last span
+ * means this carrier is about to run guest code again, so a stop in progress
+ * must finish first.  That is the same wait the next safe point would do. */
+void alg_blocking_unwind(int32_t to) {
+    while (blocking_depth > to) alg_carrier_blocking(0);
+}
+#endif
 
 static RegistrySegment *obj_segments  = NULL;   /* every segment, for the walk */
 
@@ -3724,6 +3769,11 @@ static char *file_read_line(ObjFile *file) {
         if (file->line == NULL) alg_error("Out of memory reading a line.");
     }
 
+    /* The whole loop, not each `fgetc`: a declaration per character would cost
+       two mutex operations a byte.  An out-of-memory raise from inside is what
+       the frame's recorded depth is for. */
+    blocking_enter();
+
     while ((c = fgetc(file->handle)) != EOF) {
         any = true;
 
@@ -3741,6 +3791,8 @@ static char *file_read_line(ObjFile *file) {
         }
         file->line[length++] = (char)c;
     }
+
+    blocking_leave();
 
     if (!any) return NULL;
 
@@ -3813,7 +3865,13 @@ static bool file_method(Value receiver, const char *name, Value *args, int32_t c
     }
     if (alg_stricmp(name, "Close") == 0) {
 
-        if (file->handle != NULL && fclose(file->handle) != 0) {
+        blocking_enter();
+
+        int closed = file->handle != NULL ? fclose(file->handle) : 0;
+
+        blocking_leave();
+
+        if (file->handle != NULL && closed != 0) {
             file->handle = NULL;
             file_error("Close", "", file->name);
         }
@@ -3837,14 +3895,18 @@ static bool file_method(Value receiver, const char *name, Value *args, int32_t c
     }
     if (alg_stricmp(name, "Write") == 0) {
         file_writing(file, "Write");
+        blocking_enter();
         fputs(as_text(alg_str(args[0])), file->handle);
+        blocking_leave();
 
         *result = alg_nil();
         return true;
     }
     if (alg_stricmp(name, "WriteLn") == 0) {
         file_writing(file, "WriteLn");
+        blocking_enter();
         fputs(as_text(alg_str(args[0])), file->handle);
+        blocking_leave();
         fputc('\n', file->handle);
 
         *result = alg_nil();
@@ -3852,7 +3914,13 @@ static bool file_method(Value receiver, const char *name, Value *args, int32_t c
     }
     if (alg_stricmp(name, "Flush") == 0) {
         file_writing(file, "Flush");
-        if (fflush(file->handle) != 0) file_error("Flush", "", file->name);
+        blocking_enter();
+
+        int flushed = fflush(file->handle);
+
+        blocking_leave();
+
+        if (flushed != 0) file_error("Flush", "", file->name);
 
         *result = alg_nil();
         return true;
@@ -4089,7 +4157,9 @@ Value alg_file_exists(Value name) {
     FILE *probe = host_fopen(path, "r");
     if (probe == NULL) return alg_bool(false);
 
+    blocking_enter();
     fclose(probe);
+    blocking_leave();
     return alg_bool(true);
 }
 
@@ -4595,6 +4665,8 @@ static void buffer_read_all(ObjBuffer *buffer, FILE *handle) {
 
     buffer_reserve(buffer, room);
 
+    blocking_enter();
+
     for (;;) {
         if (buffer->length == buffer->capacity)
             buffer_reserve(buffer, buffer->capacity * 2);
@@ -4606,6 +4678,8 @@ static void buffer_read_all(ObjBuffer *buffer, FILE *handle) {
 
         buffer->length += got;
     }
+
+    blocking_leave();
 }
 
 static bool buffer_method(Value receiver, const char *name, Value *args, int32_t count, Value *result) {
@@ -4746,12 +4820,15 @@ static bool buffer_method(Value receiver, const char *name, Value *args, int32_t
 
         buffer_read_all(buffer, handle);
 
-        if (ferror(handle)) {
-            fclose(handle);
-            file_error("Load", "cannot read ", path);
-        }
+        blocking_enter();
+
+        int broken = ferror(handle);
 
         fclose(handle);
+
+        blocking_leave();
+
+        if (broken) file_error("Load", "cannot read ", path);
 
         *result = alg_nil();
         return true;
@@ -5996,6 +6073,10 @@ static int32_t carriers_running(void) {
 ALG_EXPORTED void alg_carrier_blocking(int32_t entering) {
     if (carrier_slot < 0) return;
 
+    /* Counted per carrier as well as globally, because a raise out of a
+       blocking span has to know how many spans it skipped. */
+    blocking_depth += entering ? 1 : -1;
+
     pthread_mutex_lock(&world_lock);
 
     if (entering) {
@@ -6007,7 +6088,29 @@ ALG_EXPORTED void alg_carrier_blocking(int32_t entering) {
     } else {
         world_blocking--;
 
-        while (world_stopping) pthread_cond_wait(&world_wake, &world_lock);
+        /* ⚠️ COUNTED AS PARKED WHILE WAITING HERE, or the stop being waited for
+           can never finish.  Leaving the span drops `world_blocking`, and a
+           collector already waiting on `parked + blocking` would then be
+           waiting for a thread that is itself waiting for that collector --
+           a two-thread deadlock with neither side able to move.
+
+           It was in this function from the day it was written and nothing
+           reached it: the only declarations were in a library's shims, whose
+           carrier never collected.  The runtime declaring its OWN I/O is what
+           made it reachable, and `thread backtrace all` named both sides in one
+           run -- `file_peek` waiting in one thread and `alg_collect` in the
+           other.  This is the same shape `world_stop` already handles for a
+           collector that arrives while another stop is running. */
+        while (world_stopping) {
+            world_parked++;
+
+            if (world_parked + world_blocking >= carriers_running() - 1)
+                pthread_cond_signal(&world_still);
+
+            pthread_cond_wait(&world_wake, &world_lock);
+
+            world_parked--;
+        }
     }
 
     pthread_mutex_unlock(&world_lock);
@@ -6246,6 +6349,10 @@ ALG_EXPORTED void alg_carrier_leave(int32_t which) { (void)which; }
  * `algol24-library` depends on this: the wrapper is unconditional in five of
  * its shims.  Do not symmetrise it. */
 ALG_EXPORTED void alg_carrier_blocking(int32_t entering) { (void)entering; }
+
+int32_t alg_blocking_depth(void) { return 0; }
+
+void alg_blocking_unwind(int32_t to) { (void)to; }
 
 ALG_EXPORTED void alg_carrier_park(void) { }
 
@@ -6651,6 +6758,7 @@ void alg_push_frame(AlgFrame *frame) {
     frame->raised   = alg_nil();
     frame->roots    = alg_root_top;
     frame->holds    = alg_hold_top;
+    frame->blocking = alg_blocking_depth();
     alg_stacks()->frames          = frame;
 }
 
@@ -6704,6 +6812,12 @@ _Noreturn void alg_raise(Value value) {
        stack pointing at locals whose frames no longer exist. */
     alg_root_top = frame->roots;
     alg_hold_top = frame->holds;
+
+    /* And every blocking span the raise skipped, for the same reason: a
+       `file_error` out of a wrapped `fread` would otherwise leave this carrier
+       declared blocking for ever, and the next collection would wait on a
+       thread that is already running guest code again. */
+    alg_blocking_unwind(frame->blocking);
 
     ALG_LONGJMP(frame->jump, 1);
 }
@@ -10011,7 +10125,11 @@ void alg_write(Value v) {
        [CLS-009], which can print and recurse, and that is ordinary output
        rather than time spent inside stdio. */
     fault_in_stdio = 1;
+    blocking_enter();
+
     fwrite(text, 1, (size_t)length, stdout);
+
+    blocking_leave();
     fault_in_stdio = 0;
 }
 
@@ -10029,9 +10147,13 @@ void alg_stderr_line(Value v) {
 
     /* The program's own output first, or a diagnostic written after it would
        appear before it in any pipe. */
+    blocking_enter();
+
     fflush(stdout);
 
     fprintf(stderr, "%s\n", as_text(v));
+
+    blocking_leave();
 }
 
 void alg_writeln_blank(void) {
