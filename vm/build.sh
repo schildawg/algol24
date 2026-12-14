@@ -33,6 +33,23 @@ CFLAGS="${CFLAGS:--std=c11 -O2}"
 ALGC="${ALGC:-bootstrap/algc}"
 OUT="${1:-vm/algvm}"
 
+# ⚠️ CARRIERS ARE NOT A SWITCH ON THE MACHINE, for the reason foreign calls
+# are not: a carrier is a feature of the language the LIBRARY builds `Carrier`
+# over, so a binary without them cannot run a program that asks for one.  A
+# release shipped with the switch off and `alg_carrier_blocking` simply absent
+# from every installed binary -- while `alg_carrier_enter` was outside the
+# guard and so SUCCEEDED, handing out slots in a build where every carrier
+# shares one record.  An API that reports success and silently shares state
+# is worse than one that is missing.
+#
+# It costs nothing: the per-execution record measured -1.4% with carriers and
+# nothing without, the emitted C being byte-identical either way, because the
+# cost is the number of descriptor lookups a function needs rather than the
+# qualifier.  And unlike libffi it does not threaten the bootstrap -- pthreads
+# are POSIX, and MinGW has them.
+CARRIER_CFLAGS="${CARRIER_CFLAGS:--DALG_CARRIERS}"
+CARRIER_LIBS="${CARRIER_LIBS:--lpthread}"
+
 FFI_CFLAGS="${FFI_CFLAGS:--DALG_FFI}"
 # -lm for the reason bootstrap/build.sh gives: a bare-named external resolves
 # from the running program [FUN-017], and on Linux the C library's math is a
@@ -237,7 +254,7 @@ if [ "$_exports_found" -eq 0 ] && [ "$_want_c" != 0 ]; then
 fi
 
 # shellcheck disable=SC2086
-if ! $CC $CFLAGS $LTO $FFI_CFLAGS $EXPORTS -o "$OUT" "$WORK/out"/*.c $FFI_LIBS 2>"$WORK/cc.log"; then
+if ! $CC $CFLAGS $LTO $FFI_CFLAGS $CARRIER_CFLAGS $EXPORTS -o "$OUT" "$WORK/out"/*.c $FFI_LIBS $CARRIER_LIBS 2>"$WORK/cc.log"; then
     cat "$WORK/cc.log" >&2
     echo >&2
     echo "algvm needs libffi: a foreign call is part of the language [FUN-014]," >&2

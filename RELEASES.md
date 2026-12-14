@@ -14,6 +14,49 @@ go stale.
 
 ---
 
+## v0.7.7 — the binaries that ship can carry
+
+Nothing in the language changed, and no program behaves differently. v0.7.6
+added the carrier primitives and shipped binaries that could not use them:
+`ALG_CARRIERS` was off in both builds, so `alg_carrier_blocking` was absent from
+every installed `algc` and `algvm`.
+
+⚠️ **AND `alg_carrier_enter` SUCCEEDED THERE, WHICH IS WORSE THAN MISSING.** It
+sat outside the guard, so it handed out roster slots while `ALG_PER_CARRIER`
+expanded to nothing — every carrier sharing one record, one arena bump, one
+registry segment and one set of caches. The installed 0.7.6 `algc` answers
+`entered as carrier 0` to this day. An API that reports success and silently
+shares state is the worst shape an API can take, and this one was reachable the
+moment the library declared its first `external`.
+
+**Carriers are not a switch on the machine**, for the reason foreign calls are
+not: a carrier is a feature of the language that `algol24-library` builds
+`Carrier` over, so a binary without them cannot run a program that asks for one.
+`./vm/build.sh` and `./bootstrap/build.sh` both define `ALG_CARRIERS` and link
+`-lpthread` now.
+
+⚠️ **AND THAT IS A DIFFERENT QUESTION FROM libffi, which is why `--ffi` stays a
+switch and this does not.** The compiler must build from a C compiler and
+nothing else, so libffi is a dependency it cannot assume; pthreads are POSIX,
+and MinGW has them. `CARRIERS=0` opts out for a platform where the link fails.
+
+**The API is present and honest in a build without carriers.**
+`alg_carrier_enter` raises `Carriers are not available in this build.` by name,
+which is [INI-008]'s shape for a build without foreign calls and for one without
+a stack switch. An emitted program wanting carriers adds
+`-DALG_CARRIERS -lpthread`, exactly as one wanting foreign calls adds
+`-DALG_FFI -lffi -lm`.
+
+⚠️ **NO GATE FOUND THIS AND THE INSTALLED BINARY DID.** The source was right,
+the build was right, fourteen gates were green, and the artifact could not do
+the thing the release was about — five primitives, four reachable, and the
+fifth the one a carrier cannot work without. `./carriers.sh` has a third and
+fourth check now, and they ask by **resolving the names the way a program
+does**: the first attempt read the symbol table with `nm` and reported all six
+missing from an installed `algc` that resolves them perfectly well, Homebrew
+having stripped it while `dlsym` reads the dynamic exports instead. A release is
+what ships, not what compiles.
+
 ## v0.7.6 — the primitives a carrier needs, and nothing a program sees
 
 **Nothing in the language changed**, and no program behaves differently. This is

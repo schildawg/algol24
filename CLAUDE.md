@@ -16,13 +16,46 @@ an old thing, when the old-looking surface is the deliberate part and the
 capability behind it is the point. Pascal may be named as the *syntax's*
 lineage, never as the language's identity.
 
-**v0.7.6.** The language is **stable, not closed**: it changes only on measured
+**v0.7.7.** The language is **stable, not closed**: it changes only on measured
 demand from a project using it, and the measurement goes in the proposal. That
 is the whole policy, and it replaces the sentence this file used to carry about
 the language being done — which had to be rewritten at every release that
 disproved it.
 
-v0.7.6 is **the primitives a carrier needs**, and nothing in the language
+v0.7.7 is **the binaries that ship can carry**, and nothing in the language
+changed. v0.7.6 added the primitives and shipped binaries that could not use
+them: `ALG_CARRIERS` was off in both builds, so `alg_carrier_blocking` was
+absent from every installed `algc` and `algvm`. Both builds define it now and
+link `-lpthread`.
+
+⚠️ **AND `alg_carrier_enter` SUCCEEDED THERE, WHICH IS WORSE THAN MISSING.** It
+sat outside the guard, so it handed out roster slots while `ALG_PER_CARRIER`
+expanded to nothing — every carrier sharing one record, one arena bump, one
+registry segment and one set of caches. The installed 0.7.6 `algc` answers
+`entered as carrier 0` to this day. An API that reports success and silently
+shares state is the worst shape an API can take.
+
+⚠️ **CARRIERS ARE NOT A SWITCH ON THE MACHINE, for the reason foreign calls are
+not — and that is a DIFFERENT question from libffi.** The compiler must build
+from a C compiler and nothing else, so libffi is a dependency it cannot assume;
+pthreads are POSIX and MinGW has them, so `--ffi` stays a switch and this does
+not. `CARRIERS=0` opts out for a platform where the link fails, and a build
+without carriers raises `Carriers are not available in this build.` by name
+[INI-008] rather than answering wrongly. An emitted program wanting them adds
+`-DALG_CARRIERS -lpthread`, as one wanting foreign calls adds
+`-DALG_FFI -lffi -lm`.
+
+⚠️ **NO GATE FOUND THIS AND THE INSTALLED BINARY DID, which is why `carriers.sh`
+now asks by RESOLVING THE NAMES rather than reading the symbol table.** The
+source was right, the build was right, fourteen gates were green, and the
+artifact could not do the thing the release was about. The first version of the
+new check used `nm` and reported all six primitives missing from an installed
+`algc` that resolves them perfectly well — Homebrew strips, and `dlsym` reads
+the dynamic exports rather than the table `nm` prints. **A release is what
+ships, not what compiles**, and a check on the artifact is the only thing that
+says so.
+
+v0.7.6 was **the primitives a carrier needs**, and nothing in the language
 changed. The core half of level 3: a carrier owns its record, its arena block,
 its registry segment, its free lists, its text heap and its four caches, while
 the arena's chunk list and the registry's segment list stay shared so the
@@ -57,9 +90,11 @@ defects in all: the seventh was a loop nested inside another, merged three
 increments earlier, correct by scoping luck and invisible to fourteen gates.
 
 ⚠️ **`./carriers.sh` IS THE FOURTEENTH GATE**, bounded because a deadlock is this
-subsystem's natural failure, and both its checks were seen red. Its probes are C
-because there is no way to make a carrier from Algol-24 — that is the library's
-to do.
+subsystem's natural failure, and every one of its checks was seen red. Its first
+two probes are C because there is no way to make a carrier from Algol-24 — that
+is the library's to do. Its **third and fourth are Algol-24**, and they ask the
+only question the first two cannot: whether the BINARY THAT SHIPS can reach the
+primitives at all.
 
 ⚠️ **PARALLEL MARKING IS NOT HERE.** A collection marks on one carrier, so the
 serial fraction is the whole mark rather than the mark divided by N — about 3.3x
@@ -3780,14 +3815,22 @@ Build the compiler from the seed (needs only a C compiler; ~2 s):
 ./vm/build.sh                 # -> vm/algvm, which ALWAYS calls C
 ```
 
-⚠️ **`bootstrap/algol.c` HAS FOUR CONFIGURATIONS AND ALL FOUR MUST COMPILE
-CLEAN, which is two more than were ever checked.** After touching it:
+⚠️ **`bootstrap/algol.c` HAS SIX CONFIGURATIONS AND ALL SIX MUST COMPILE
+CLEAN, which is four more than were ever checked.** After touching it:
 
 ```sh
-for v in "" "-DALG_FFI" "-DALG_NO_COROUTINES" "-DALG_FFI -DALG_NO_COROUTINES"; do
+for v in "" "-DALG_FFI" "-DALG_NO_COROUTINES" "-DALG_FFI -DALG_NO_COROUTINES" \
+         "-DALG_CARRIERS" "-DALG_FFI -DALG_CARRIERS"; do
     cc -std=c11 -O2 -Wall -Wextra $v -c -o /dev/null bootstrap/algol.c
 done
 ```
+
+⚠️ **THE CARRIER PAIR IS WHAT THE BUILDS ACTUALLY SHIP, and the no-carrier half
+is now the one nothing runs.** Both build scripts define `ALG_CARRIERS`, so the
+configuration this list calls "(default)" reaches only a program compiled by
+hand — which is the inversion of the `ALG_NO_COROUTINES` case above, where the
+flag exists to make an unreachable half buildable. Here the flag's ABSENCE is
+the unreachable half, so it is the one to read when changing anything guarded.
 
 ⚠️ **A CONFIGURATION NOBODY COMPILES IS A CONFIGURATION THAT IS BROKEN**, and
 the stack switch is the case that proved it. `ALG_COROUTINES` is derived from

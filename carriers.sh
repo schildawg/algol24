@@ -114,7 +114,61 @@ case "$state" in
     *) no "four carriers allocating and collecting" "$(tail -1 "$WORK/out")" ;;
 esac
 
+
+# 3. The binaries that SHIP have to carry, which is a different question from
+#    whether the source does.  v0.7.6 was released with ALG_CARRIERS off in both
+#    builds: `alg_carrier_blocking` was absent from every installed binary,
+#    while `alg_carrier_enter` sat outside the guard and SUCCEEDED -- handing out
+#    slot 0 in a build where every carrier shares one record. The source was
+#    right, the build was right, fourteen gates were green, and the artifact
+#    could not do the thing the release was about.
+#
+# ⚠️ ASKED BY RESOLVING THE NAMES AND NOT BY READING THE SYMBOL TABLE.  The
+#    first version of this check used `nm`, which reported all six missing from
+#    an installed `algc` that resolves them perfectly well: Homebrew strips, and
+#    `dlsym` reads the dynamic exports rather than the table `nm` prints.  A
+#    program asking the way a program asks is the only check that answers the
+#    question a program has.
+cat > "$WORK/reach.a24" <<'A24'
+function Enter () : Integer; external 'alg_carrier_enter';
+procedure Blocking (Entering : Integer); external 'alg_carrier_blocking';
+procedure Leave (Which : Integer); external 'alg_carrier_leave';
+
+var Slot := Enter ();
+
+Blocking (1);
+Blocking (0);
+Leave (Slot);
+
+WriteLn ('reached');
+A24
+
+if [ -x "$ROOT/vm/algvm" ]; then
+    if "$ROOT/vm/algvm" "$WORK/reach.a24" 2>&1 | grep -q "^reached$"; then
+        ok "a program reaches the primitives through algvm"
+    else
+        no "a program reaches the primitives through algvm" \
+           "$("$ROOT/vm/algvm" "$WORK/reach.a24" 2>&1 | head -1)"
+    fi
+else
+    no "a program reaches the primitives through algvm" "not built"
+fi
+
+# ⚠️ AND NOT THROUGH THE DEFAULT `algc`, WHICH IS NOT A FAULT [INI-008]: that
+#    build has no libffi, so no `external` of any kind resolves. The check that
+#    belongs here is the --ffi build, and `./installed.sh` is where a built
+#    install is exercised.
+if [ -x "$ROOT/bootstrap/algc" ]; then
+    answered=$("$ROOT/bootstrap/algc" "$WORK/reach.a24" 2>&1 | head -1)
+
+    case "$answered" in
+        reached*) ok "a program reaches them through algc as well" ;;
+        *"not available in this build"*)
+            ok "algc says so by name rather than answering wrongly" ;;
+        *) no "algc either reaches them or says so" "$answered" ;;
+    esac
+fi
+
 echo
-echo "  carriers: $passed passed, $failed failed."
 
 [ "$failed" -eq 0 ]

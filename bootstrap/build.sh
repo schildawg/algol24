@@ -32,6 +32,23 @@ cd "$(dirname "$0")"
 CC="${CC:-cc}"
 CFLAGS="${CFLAGS:--std=c11 -O2}"
 
+# ⚠️ CARRIERS ARE ON HERE TOO, and that is a different question from libffi.
+# The compiler must build from a C compiler and nothing else, which is why
+# `--ffi` is a switch: libffi is a dependency this cannot assume.  Pthreads are
+# not -- they are POSIX, MinGW has them, and a platform without them gets
+# ALG_CARRIERS undefined by its own hand rather than by ours.  So a carrier is
+# a feature of the language here as much as on the machine, and a tree walker
+# that could not run one would make `Carrier` mean two things.
+#
+# CARRIERS=0 opts out, for a platform where the link fails.
+if [ "${CARRIERS:-1}" = 1 ]; then
+    CARRIER_CFLAGS="-DALG_CARRIERS"
+    CARRIER_LIBS="-lpthread"
+else
+    CARRIER_CFLAGS=""
+    CARRIER_LIBS=""
+fi
+
 # Link-time optimization, which is not an optimization of the program at all:
 # algol.c is a separate translation unit, so EVERY alg_* call in the emitted C
 # crosses a translation-unit boundary and cannot be inlined without it.
@@ -80,7 +97,7 @@ case "${1:-}" in
 esac
 
 # shellcheck disable=SC2086
-$CC $CFLAGS $LTO $FFI -o algc *.c $FFI_LIBS
+$CC $CFLAGS $LTO $FFI $CARRIER_CFLAGS -o algc *.c $FFI_LIBS $CARRIER_LIBS
 
 echo "Built $(pwd)/algc${FFI:+  (with foreign calls)}${LTO:+  (link-time optimized)}"
 echo "Try:  ./algc --help  or  ./algc <program.a24>"
