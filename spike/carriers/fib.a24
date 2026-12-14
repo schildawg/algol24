@@ -1,0 +1,16 @@
+/// Allocation-free compute, for measuring what a carrier can do in parallel.
+///
+/// Recursive so that every call crosses `alg_push_frame` and the shadow stack,
+/// which is the per-execution state carriers have to own; and small enough
+/// that every Integer stays inside a machine word, so nothing reaches the
+/// arena and the figure is about the frames rather than about allocation.
+function Fib (N : Integer) : Integer;
+begin
+    if N < 2 then Exit N;
+
+    Exit Fib (N - 1) + Fib (N - 2);
+end
+
+var Total := 0;
+for var I : Integer := 0; I < 4; I := I + 1 do Total := Total + Fib (24);
+WriteLn (Total);

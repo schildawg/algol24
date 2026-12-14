@@ -1,0 +1,26 @@
+/// Subscript-heavy work, for measuring what an ownership check costs.
+///
+/// Every iteration reads and writes a List through `[]`, which is where the
+/// check would go -- `alg_subscript_get` and `alg_subscript_set` are the two
+/// hottest collection accessors a program has. It allocates once and then
+/// touches the same collection, so the figure is about the CHECK rather than
+/// about allocation or growth.
+var Items := List ();
+
+for var I : Integer := 0; I < 64; I := I + 1 do Items.Add (I);
+
+var Began := Clock ();
+var Total := 0;
+
+for var Round : Integer := 0; Round < 300000; Round := Round + 1 do
+begin
+    for var J : Integer := 0; J < 64; J := J + 1 do
+    begin
+        Total := Total + Items[J];
+        Items[J] := Items[J];
+    end
+end
+
+// Its own clock, because `date` on this platform has one-second resolution
+// and the effects measured here are a few percent [RT-012].
+WriteLn (Total, ' ', Str (Clock () - Began, 4));
