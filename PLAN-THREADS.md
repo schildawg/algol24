@@ -838,6 +838,33 @@ store rather than in `obj_alloc`. That is exactly the surviving candidate for
 the allocation ceiling above, and neither a sampling profile nor the probes
 here can see it.
 
+⚠️ **AND THE 10% SERIAL FRACTION CAN BE REMOVED, BUT NOT FOR FREE — MEASURED.**
+Stop-the-world makes collection serial by definition, and at 10% it caps the
+scheme at 10x however many carriers exist. With a per-carrier heap the barrier
+turns out to be **unnecessary**: the registry, the free lists and the roots are
+all that a collection touches, and all three are per carrier, so every carrier
+collecting its own answers correctly with no stop-the-world at all. The earlier
+rule — a carrier must not collect — was about a SHARED registry, and removing
+the sharing removes the rule.
+
+What it costs is scaling. Collection-dominated work goes from 1.57x to **1.07x**
+at eight carriers, because each collection clears marks, marks and sweeps across
+a registry of about 200,000 objects and running that per carrier multiplies
+memory traffic rather than dividing work. Per-allocation cost IMPROVES at the
+same time, 13.4 M to 18.6 M rounds a second, which `prism`'s 99% reuse figure
+predicts. So the choice is a serial 10% against a parallel-but-bandwidth-bound
+one, and which wins depends on how much of a program's time is collection:
+`prism`'s 10% says the per-carrier scheme, a collection-dominated program says
+neither.
+
+⚠️ **THE TEXT HEAP MUST BE PER CARRIER FOR CORRECTNESS, and this plan had it in
+the wrong column.** `alg_collect` ends in `text_sweep`, which walks
+`text_chunks` and both spare tables, so EVERY collection reaches the text heap
+whatever the program allocates — not only a program that handles text. Two
+carriers sweeping one text heap is a double free. It is not the scaling limit,
+measured: per-carrier text reads 1.77x / 1.58x / 1.07x against 1.75x / 1.53x /
+1.03x, which is the same.
+
 ⚠️ **AND THE 10% SERIAL FRACTION IS A DESIGN LEVER RATHER THAN A CONSTANT.**
 Stop-the-world makes collection serial by definition, and at 10% it caps the
 whole scheme at 10x however many carriers exist. Per-carrier collection -- each

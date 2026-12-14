@@ -184,6 +184,48 @@ carrier can register `&obj_registry`, `&obj_count`, `&alg_root_stack` and
 pointers. No publishing at a safe point, no swapping, and the existing
 `AlgExecution` swap stays what it is for coroutines.
 
+### Per-carrier collection: it works, and it does not scale
+
+Prompted by `prism` counting its own allocation: **2.32 M objects a second, 99%
+of them recycled from swept spares**, only about 2 MB/s fresh from the arena.
+That answers whether collection changes the traffic's character -- it does --
+and it prompted the test below, because with `percarrier.awk` the registry, the
+free lists and the roots are ALL per carrier, so a carrier collecting its own
+registry touches nothing shared.
+
+⚠️ **SO THE BARRIER IS NOT NEEDED FOR A PER-CARRIER HEAP, which is the design
+finding.** Every count answers correctly with no stop-the-world at all, and the
+earlier rule -- a carrier must not collect -- was about a SHARED registry.
+Remove the sharing and the rule goes with it.
+
+| carriers | no collection | each collecting its own |
+| --- | --- | --- |
+| 2 | 1.89x | **1.77x** |
+| 4 | 2.02x | **1.58x** |
+| 8 | 1.57x | **1.07x** |
+
+⚠️ **AND REUSE IS CHEAPER PER ALLOCATION WHILE SCALING WORSE, which is the
+shape of newly-contended work.** Per-round cost improved from 13.4 M to 18.6 M
+rounds a second -- `prism`'s 99% reuse figure predicts exactly that -- while
+eight carriers went from 1.57x to 1.07x, which is no scaling at all. Each
+collection clears marks, marks and sweeps across a registry holding about
+200,000 objects, so running it per carrier multiplies memory traffic rather
+than dividing work.
+
+⚠️ **THE TEXT HEAP WAS THE HYPOTHESIS AND WAS WRONG.** `alg_collect` ends in
+`text_sweep`, which walks `text_chunks` and both spare tables, so a carrier
+"collecting its own" was reaching shared state on every collection whatever the
+program allocated. Making those per carrier too reads 1.77x / 1.58x / 1.07x
+against 1.75x / 1.53x / 1.03x -- identical. It remains a CORRECTNESS
+requirement, two carriers sweeping one text heap being a double free, and the
+run before it was correct only because nothing in it allocated text.
+
+⚠️ **AND THIS WORKLOAD IS THE WORST CASE RATHER THAN THE EXPECTED ONE.** It does
+nothing but allocate, so collection is most of its time; `prism` measured 10%.
+A consumer whose carriers mostly compute is nearer the compute row, and the
+composed estimate of about 3x at four carriers stands. What this rules out is
+collection-dominated work scaling at all.
+
 ## What it does NOT measure
 
 The scaling row's workload is **allocation-free on purpose**, so the free

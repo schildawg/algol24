@@ -16,7 +16,11 @@
 # demonstration is where a collection happens.  A registry of registries is
 # the piece level 3 would have to add, and naming it is the point.
 BEGIN {
-    split("arena_next arena_left obj_registry obj_count obj_room obj_spares seq_spares", own, " ")
+    # The text heap goes with them: `alg_collect` ends in `text_sweep`, which
+    # walks `text_chunks` and the two spare tables -- so a carrier collecting
+    # its own registry still reached shared state through the text sweep, and
+    # that was measured as the scaling getting WORSE when carriers collected.
+    split("arena_next arena_left obj_registry obj_count obj_room obj_spares seq_spares text_chunks text_spares text_big_spares text_live_bytes text_sweeps", own, " ")
 }
 
 # One declaration per name becomes thread-local.
