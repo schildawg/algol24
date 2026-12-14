@@ -5024,6 +5024,7 @@ begin
         if Key = 'foreign/5' then Exit 'alg_foreign_call';
         if Key = 'clock/0'   then Exit 'alg_clock';
         if Key = 'collect/0' then Exit 'alg_collected';
+        if Key = 'handoff/1' then Exit 'alg_handoff';
         if Key = 'halt/1'    then Exit 'alg_halt';
 
         // An execution of its own, and giving way to whoever resumed it.

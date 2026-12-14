@@ -14452,7 +14452,7 @@ from the module
 
 ### 16.1 The set
 
-**[RT-001]**  Forty-four names are built in. Forty-one are always
+**[RT-001]**  Forty-five names are built in. Forty-two are always
 available:
 
 ```
@@ -14460,7 +14460,7 @@ Length  Copy  Pos   Str        Ord   Char  Val
 ToUpper ToLower
 Succ    Pred  Foreign
 clock   Collect
-Coroutine     Yield
+Coroutine     Yield  Handoff
 Fields  TypeOf     Member     Invoke     New   SetMember
 List    Set   Stack Array      Map   Buffer
 TextFile      FileExists
@@ -17662,6 +17662,49 @@ Close raised: the cleanup had something to say
 Close raised: A coroutine cannot yield while closing.
 ```
 
+**[RT-040]**  `Handoff (Work)` **parks** anything callable [FUN-011] for a
+**carrier** to run, and answers an opaque **handle** — an Integer that is never
+0, so a cell holding none cannot name the first thing parked. Parking is the
+whole of what a program does with it: a carrier is an operating-system thread,
+which the language does not create and cannot see, so what runs the parked work
+comes from outside the program.
+
+The table a handle names is a **collector root**. A parked body is reachable
+from no variable — the only thing holding it is an integer somewhere outside the
+language — so nothing else could keep it alive, and a program may park work and
+let a carrier take it much later.
+
+**Whether a carrier can run the work is the processor's answer and not the
+language's.** Parking answers alike everywhere; running needs per-carrier
+execution state, and a processor without it refuses by name rather than
+corrupting the execution already in progress, as a build without a stack switch
+refuses a coroutine [INI-008]. No program can provoke that difference from
+inside the language, a carrier having to come from outside it.
+
+##### conformance/0268-handing-work-off-answers-a-handle.a24
+
+```algol24
+// RT-040: parking answers an opaque handle, and a handle is never 0 -- so a
+// cell holding none cannot name the first thing parked.  Any callable may be
+// parked, a coroutine among them, and each gets a handle of its own.
+procedure Work ();
+begin
+    WriteLn ('never run here: a carrier is what runs it');
+end
+
+var First  := Handoff (Work);
+var Second := Handoff (Coroutine (Work));
+
+WriteLn ('two handles, neither zero: ', First <> 0, ' ', Second <> 0);
+WriteLn ('and they differ: ', First <> Second);
+```
+
+```console
+$ algc conformance/0268-handing-work-off-answers-a-handle.a24
+two handles, neither zero: true true
+and they differ: true
+```
+
 **[RT-024]**  A `TextFile` is opened in one of three ways, and every member says
 what it needed when it does not have it:
 
@@ -19297,7 +19340,7 @@ productions from memory is not.
 
 ## Annex B — index of built-in functions *(non-normative)*
 
-The forty-four built-in names, with the rule specifying each. `spec/spec.sh`
+The forty-five built-in names, with the rule specifying each. `spec/spec.sh`
 checks this list — and the count in this sentence — against the names the
 interpreter actually registers.
 
@@ -19336,6 +19379,7 @@ interpreter actually registers.
 | `Coroutine` | [RT-037] | An execution of its own over a callable, not yet entered |
 | `Yield` | [RT-038] | Gives way to whoever resumed this execution; answers whether there was one |
 | `Collect` | [RT-029] | Requests a collection; answers how many objects were released |
+| `Handoff` | [RT-040] | Parks a callable for a carrier to run; answers an opaque handle |
 | `FileExists` | [RT-014] | Whether a named file exists |
 | `MkDir` | [RT-026] | Makes one directory; a missing parent is a failure |
 | `RmDir` | [RT-026] | Removes an empty directory, never a tree |

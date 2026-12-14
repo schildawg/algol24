@@ -8691,6 +8691,27 @@ ALG_EXPORTED int32_t alg_carrier_call (int64_t handle) {
 
     Value work = handoff_work[slot];
 
+    /* ⚠️ ONLY COMPILED WORK CAN BE RUN FROM HERE, and the reason is narrower
+     * than "per-carrier state".  `alg_call` runs what the HOST can call, which
+     * is a compiled subprogram; the machine's callable is a `VmClosure` and the
+     * tree walker's an `ObjFunction`, and both are guest INSTANCES of those
+     * processors' own classes -- so each needs its own processor to run its own
+     * work, not this runtime.
+     *
+     * A first version of this said "or run it on the machine", which was wrong:
+     * the machine has per-carrier stacks now and still cannot be entered from
+     * here.  It needs an entry point of its own, the shape `alg_answer_close`
+     * and `INSTANCE_RENDERER` already use -- a hook the machine registers and
+     * this calls.  Until that exists the honest answer names the one processor
+     * that works.
+     *
+     * Recognised by the work being a guest instance, because `alg_call` would
+     * otherwise answer `Can only call functions and classes.` and send a reader
+     * looking for a bad callable rather than a processor that cannot oblige. */
+    if (is_obj (work, OBJ_INSTANCE))
+        alg_error ("A carrier can run only compiled work; "
+                   "compile the program.");
+
     AlgFrame frame;
 
     alg_push_frame (&frame);

@@ -52,8 +52,31 @@ iterations at the same interval completes, with 50,002 sweeps.
 | the control, blocking NOT declared | **hangs**, as it must |
 | the machine, the tree walker | refused by name |
 
-The last row is the honest state: a carrier runs **compiled** work. The machine
-keeps ten arrays per execution and the tree walker keeps its environment, both
-one set per process, so guest code on a second carrier would use the first's.
-Until each owns a set per carrier, `Handoff` refuses there rather than
-corrupting.
+## Where it stands, and what the remaining gap actually is
+
+`Handoff` is a built-in on all three processors [RT-040]: **parking is
+uniform** — a value into a table and an Integer back, `handles: 1 2` everywhere.
+Only RUNNING the work differs, and the difference is not the one this file first
+recorded.
+
+⚠️ **IT IS NOT "PER-CARRIER STATE", IT IS WHO CAN CALL THE CALLABLE.**
+`alg_carrier_call` runs the work through `alg_call`, which runs what the HOST can
+call — a compiled subprogram. The machine's callable is a `VmClosure` and the
+tree walker's an `ObjFunction`, both guest instances of those processors' own
+classes, so each needs its own processor to run its own work. The machine now
+has per-carrier stacks and still cannot be entered from C.
+
+An earlier version of the refusal said "or run it on the machine" and was
+measured wrong the first time a program asked: the machine refuses too, for this
+reason rather than for want of state.
+
+| | |
+| --- | --- |
+| compiled | **runs it** — 50,002 sweeps at `ALG_COLLECT_EVERY=1`, main's locals intact |
+| the machine | refused: needs an entry point of its own |
+| the tree walker | refused: needs per-carrier `Env`, declined as not worth the cost |
+
+**What the machine needs** is the shape `alg_answer_close` and
+`INSTANCE_RENDERER` already use: a hook the machine registers at start-up and
+`alg_carrier_call` calls when present, so a carrier's thread enters the dispatch
+loop rather than `alg_call`. Its per-carrier stacks are the half that is done.

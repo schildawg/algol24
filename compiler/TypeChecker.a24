@@ -143,6 +143,7 @@ begin
     for var Name in ['Array', 'AssertEqual', 'AssertTrue', 'Buffer', 'ChDir',
                      'Coroutine', 'Yield',
                      'Char', 'clock', 'Collect', 'Copy', 'Entries', 'ErrorLn',
+                     'Handoff',
                      'Fail',
                      'Fields', 'FileExists', 'Foreign', 'GetDir', 'Halt',
                      'Invoke', 'Member', 'New', 'SetMember',

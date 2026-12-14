@@ -4600,6 +4600,7 @@ begin
         // the machine must not defer about truth.
         if Name = 'ord' and A is VmEnum then begin Push (A.Ordinal); Exit; end
 
+        if Name = 'handoff'    then begin Push (Handoff (A));    Exit; end
         if Name = 'ord'        then begin Push (Ord (A));        Exit; end
         if Name = 'char'       then begin Push (Char (A));       Exit; end
         if Name = 'val'        then begin Push (Val (A));        Exit; end
@@ -4852,7 +4853,7 @@ end
 /// `spec/spec.sh` now holds this table and the exemption below against the
 /// names the interpreter registers.
 // spec.sh: variadic = str pos set write writeln buffer errorln yield
-var BUILTIN_ARITY := ['clock' : 0, 'collect' : 0, 'length' : 1, 'copy' : 3,
+var BUILTIN_ARITY := ['clock' : 0, 'collect' : 0, 'handoff' : 1, 'length' : 1, 'copy' : 3,
                       'coroutine' : 1,
                       'toupper' : 1, 'tolower' : 1, 'array' : 1, 'list' : 0,
                       'map' : 0, 'stack' : 0, 'halt' : 1, 'ord' : 1,
