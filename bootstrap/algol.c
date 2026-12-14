@@ -514,6 +514,7 @@ static void text_sweep(void) {
 
 static void close_open_files(void);
 
+
 /* ── The object registry ──────────────────────────────────────────────────
    Every heap object, in allocation order, so a sweep has something to walk.
 
@@ -1005,6 +1006,33 @@ static inline AlgHeap *alg_heap(void) { return &alg_the_only_heap; }
 #define arena_next    (alg_heap()->arena_next)
 #define arena_left    (alg_heap()->arena_left)
 #define obj_appending (alg_heap()->appending)
+
+/* ── The carriers ─────────────────────────────────────────────────────────
+ *
+ * Every carrier, so that a collection can reach the roots of all of them.
+ *
+ * ⚠️ A THREAD-LOCAL CANNOT BE ENUMERATED, which is the whole reason this
+ * exists.  A carrier's record and heap are reached through `alg_stacks` and
+ * `alg_heap`, and no amount of asking the compiler will produce the set of
+ * them -- so each carrier registers the ADDRESS of its own, once, when it
+ * enters.  A thread-local's address is stable within its thread, so nothing
+ * has to be published at a safe point and nothing has to be swapped.
+ *
+ * ⚠️ AND A COROUTINE IS NOT A CARRIER.  A suspended coroutine's record is
+ * reached through its object, which the collector already marks; this is for
+ * records no object owns.  Conflating them would mark a coroutine twice,
+ * which is harmless, and would make `alg_carrier_leave` the wrong question to
+ * ask about a yield, which is not.
+ */
+#define CARRIERS_MOST 64
+
+typedef struct {
+    AlgExecution *stacks;
+    AlgHeap      *heap;
+} AlgCarrier;
+
+static AlgCarrier carriers[CARRIERS_MOST];
+static int32_t    carriers_known = 0;
 
 static RegistrySegment *obj_segments  = NULL;   /* every segment, for the walk */
 
@@ -5139,6 +5167,54 @@ typedef struct {
    the VM in Algol-24 buys the collector. */
 static void mark_value(Value v);
 
+/* Every value an execution that is NOT the running one is holding.
+ *
+ * A suspended coroutine and a parked carrier are the same situation: their
+ * state is in a record nothing on the C stack reaches, so the collector has to
+ * walk it by hand.  One function, so the two cannot drift -- which they would,
+ * the reasons below having been learned one at a time.
+ *
+ * ⚠️ THE OPEN `try` FRAMES CARRY A RAISE IN FLIGHT, which a yield or a park
+ * across it would otherwise lose.
+ *
+ * ⚠️ AND THE UNFINISHED RENDERS, which exchanging them was not enough to
+ * protect.  A render is text no Value owns, so nothing marks it and
+ * `text_sweep` frees every block it does not reach: the one execution whose
+ * renders are safe is the RUNNING one, whose `renders_forget` releases them a
+ * line before the sweep.  A suspended execution's were simply swept.  `Str` of
+ * a collection whose element's `ToString` gives way holds a PARTIAL render
+ * across the resumer's safe point, and the resumer collecting there took it --
+ * exit 139 on the machine, and under ALG_POISON=1 the render came back with
+ * its first byte poisoned: `rendered: ?<one>, <two>]`.
+ */
+static void mark_execution(AlgExecution *own) {
+    for (int32_t i = 0; i < own->root_top; i++) {
+        AlgRoots entry = own->root_stack[i];
+
+        for (int32_t at = 0; at < entry.count; at++)
+            mark_value(((Value *)entry.slots)[at]);
+    }
+
+    for (int32_t i = 0; i < own->hold_top; i++) mark_value(own->holds[i]);
+
+    for (AlgFrame *at = own->frames; at != NULL; at = at->previous) {
+        mark_value(at->raised);
+    }
+
+    for (size_t i = 0; i < own->render_count; i++) text_mark(own->renders[i]);
+
+
+    /* ⚠️ AND ITS CONCAT TAIL IS DROPPED RATHER THAN MARKED, which is what
+       `text_sweep` does with the running execution's.  The tail is an
+       optimization -- the block repeated `+` may extend in place -- and
+       after a sweep the block may be on a free list, so extending it would
+       write into released text.  Dropping it costs one allocation on this
+       execution's next `+`; marking it would keep a block alive for a
+       Value that may be gone. Done in the MARK phase because the sweep
+       runs immediately after it and has no list of executions to walk. */
+    own->text_tail_text = NULL;
+}
+
 static void mark_obj(Obj *obj) {
     if (obj == NULL || obj->marked) return;
 
@@ -5210,42 +5286,7 @@ static void mark_obj(Obj *obj) {
         mark_value(co->current);
         mark_value(co->raised);
 
-        for (int32_t i = 0; i < co->own.root_top; i++) {
-            AlgRoots entry = co->own.root_stack[i];
-
-            for (int32_t at = 0; at < entry.count; at++)
-                mark_value(((Value *)entry.slots)[at]);
-        }
-
-        for (int32_t i = 0; i < co->own.hold_top; i++) mark_value(co->own.holds[i]);
-
-        /* And the values its open `try` frames are carrying, which a raise in
-           flight across a yield would otherwise lose. */
-        for (AlgFrame *at = co->own.frames; at != NULL; at = at->previous)
-            mark_value(at->raised);
-
-        /* ⚠️ AND ITS UNFINISHED RENDERS, which EXCHANGING them was not enough
-           to protect.  A render is text no Value owns, so nothing marks it and
-           `text_sweep` frees every block it does not reach: the one execution
-           whose renders are safe is the running one, whose `renders_forget`
-           releases them a line before the sweep.  A suspended execution's
-           were simply swept.  `Str` of a collection whose element's
-           `ToString` gives way holds a PARTIAL render across the resumer's
-           safe point, and the resumer collecting there took it -- exit 139 on
-           the machine, and under ALG_POISON=1 the render came back with its
-           first byte poisoned: `rendered: ?<one>, <two>]`. */
-        for (size_t i = 0; i < co->own.render_count; i++)
-            text_mark(co->own.renders[i]);
-
-        /* ⚠️ AND ITS CONCAT TAIL IS DROPPED RATHER THAN MARKED, which is what
-           `text_sweep` does with the running execution's.  The tail is an
-           optimization -- the block repeated `+` may extend in place -- and
-           after a sweep the block may be on a free list, so extending it would
-           write into released text.  Dropping it costs one allocation on this
-           execution's next `+`; marking it would keep a block alive for a
-           Value that may be gone. Done in the MARK phase because the sweep
-           runs immediately after it and has no list of executions to walk. */
-        co->own.text_tail_text = NULL;
+        mark_execution(&co->own);
         co->own.text_tail_len  = 0;
 
         break;
@@ -5628,6 +5669,51 @@ void alg_tick_over(void) {
    ⚠️ AND THE CALLER MUST HAVE A POLICY OF ITS OWN BEFORE SAYING THIS.  With
    the tick off and no interval stated, nothing collects at all: it is a
    hand-over and not an off switch. */
+
+/* ── Entering and leaving a carrier ───────────────────────────────────────
+ *
+ * The library makes the thread; the core accepts it.  That division is
+ * PLAN-THREADS.md's rule applied: creating an operating-system thread is
+ * something the library's shim can do, so the core must not, and giving that
+ * thread a record the collector can reach is something nobody else can, so the
+ * core must.
+ *
+ * ⚠️ EXPORTED BY NAME, because a bare `external` resolves against the running
+ * program and `-flto` on MinGW otherwise answers an address that is not the
+ * function.  `vm/dispatch.sh` audits every `external 'alg_*'` against this
+ * annotation, which is the gate that caught `alg_own_collection` shipping
+ * without it.
+ */
+ALG_EXPORTED int32_t alg_carrier_enter(void) {
+    int32_t mine;
+
+    /* The roster is written by carriers arriving and read by whichever one is
+       collecting, so it wants the heap lock the arena refill already takes --
+       which does not exist yet.  Until it does, this is correct for the one
+       execution that calls it before any other carrier runs. */
+    if (carriers_known == CARRIERS_MOST) return -1;
+
+    mine = carriers_known;
+
+    carriers[mine].stacks = alg_stacks();
+    carriers[mine].heap   = alg_heap();
+
+    carriers_known = mine + 1;
+
+    return mine;
+}
+
+/* Takes a carrier off the roster.  Its objects stay in the segments it filled
+   and its spares stay on lists nobody now reads, which is a cost rather than a
+   fault: the memory is reachable by the collector and reclaimable, just not
+   reusable by a later carrier until that is written. */
+ALG_EXPORTED void alg_carrier_leave(int32_t which) {
+    if (which < 0 || which >= carriers_known) return;
+
+    carriers[which].stacks = NULL;
+    carriers[which].heap   = NULL;
+}
+
 ALG_EXPORTED int32_t alg_own_collection(void) {
     if (getenv("ALG_COLLECT_EVERY") != NULL) return 0;
 
@@ -5684,6 +5770,23 @@ int32_t alg_collect(void) {
     for (int32_t i = 0; i < type_cached; i++) mark_value(type_cache[i].held);
 
     /* And from the FOLD CACHE, whose slots own their key and their answer. */
+
+    /* And from every OTHER carrier's record.  The running one's roots and
+       holds are marked above, where they always were; this reaches the ones
+       no C stack here can see.
+
+       ⚠️ THE RUNNING EXECUTION IS MARKED EITHER WAY, which is deliberate
+       rather than redundant: if a carrier ever failed to register, this walk
+       would find nothing and the failure would be the whole heap freed.
+       Marking the running one first means the worst a broken roster can do is
+       behave as this runtime did before carriers existed.  Marking an object
+       twice sets a bool twice. */
+    for (int32_t c = 0; c < carriers_known; c++) {
+        if (carriers[c].stacks == NULL || carriers[c].stacks == alg_stacks()) continue;
+
+        mark_execution(carriers[c].stacks);
+    }
+
     for (int32_t i = 0; i < FOLD_CACHE; i++) {
         if (fold_cache[i].answer == NULL) continue;
 
