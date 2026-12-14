@@ -24,7 +24,7 @@
    three to each other instead, so bumping the release bumps this too or the
    gate goes red -- which is the whole point, since a version in two places
    with nothing comparing them is what Release.a24 was created to end. */
-#define ALG_RUNTIME_VERSION 705
+#define ALG_RUNTIME_VERSION 706
 
 /* glibc hides POSIX behind a feature test, and -std=c11 asks for it to: the
    flag defines __STRICT_ANSI__, which suppresses the _DEFAULT_SOURCE glibc
@@ -932,6 +932,10 @@ extern volatile int32_t alg_carrier_stop;
 
 ALG_EXPORTED void alg_carrier_park(void);
 ALG_EXPORTED void alg_carrier_blocking(int32_t entering);
+
+ALG_EXPORTED int64_t alg_interlocked_add(void *cell, int64_t delta);
+ALG_EXPORTED int64_t alg_interlocked_read(void *cell);
+ALG_EXPORTED int32_t alg_interlocked_swap(void *cell, int64_t expect, int64_t want);
 #endif
 
 static inline void alg_safe_point(void) {

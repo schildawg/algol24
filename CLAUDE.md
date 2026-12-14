@@ -16,7 +16,58 @@ an old thing, when the old-looking surface is the deliberate part and the
 capability behind it is the point. Pascal may be named as the *syntax's*
 lineage, never as the language's identity.
 
-**v0.7.5.** The language is **stable, not closed**: it changes only on measured
+**v0.7.6.** The language is **stable, not closed**: it changes only on measured
+demand from a project using it, and the measurement goes in the proposal. That
+is the whole policy, and it replaces the sentence this file used to carry about
+the language being done — which had to be rewritten at every release that
+disproved it.
+
+v0.7.6 is **the primitives a carrier needs**, and nothing in the language
+changed. The core half of level 3: a carrier owns its record, its arena block,
+its registry segment, its free lists, its text heap and its four caches, while
+the arena's chunk list and the registry's segment list stay shared so the
+collector walks every object once. `algol24-library` builds `Carrier` over
+`alg_carrier_enter`, `alg_carrier_leave`, `alg_carrier_blocking` and the
+interlocked three.
+
+⚠️ **THE LIBRARY MAKES A CARRIER AND THE CORE ACCEPTS ONE.**
+`alg_carrier_enter` takes no thread: it registers the caller. Creating an
+operating-system thread is something a shim can do, so the core must not; giving
+that thread a record the collector can reach is something nobody else can, so
+the core must. That is `PLAN-THREADS.md`'s rule, sharpened to *do what no one
+else can and not what someone else can*.
+
+⚠️ **SEGMENTED AND NOT PARTITIONED, which is what makes handover a non-question.**
+A registry per CARRIER would change the invariant from "each object exactly
+once" to "once per carrier", and then a carrier handing a value back is an
+object one of them sweeps while the other holds it —
+`spike/carriers/handover.c` reads `[1999999, 2000000]` for `[11, 22]` and is
+silent about it in every configuration but `ALG_POISON=1`.
+
+⚠️ **THE COST IS THE NUMBER OF DESCRIPTOR LOOKUPS A FUNCTION NEEDS, NOT THE
+QUALIFIER.** Six separate thread-locals measured **+16%**; one record measured
+nothing, because the compiler hoists one lookup per function. That decides every
+shape here: the bump pair is a record reached once, a free list is a qualifier
+read once.
+
+⚠️ **A COLLECTION THAT FREES NOTHING PASSES EVERY CHECK, which is how the six
+defects in the barrier hid.** Twenty stops freeing zero objects read as success
+because the warm-up call's own safe points had swept the garbage first. Seven
+defects in all: the seventh was a loop nested inside another, merged three
+increments earlier, correct by scoping luck and invisible to fourteen gates.
+
+⚠️ **`./carriers.sh` IS THE FOURTEENTH GATE**, bounded because a deadlock is this
+subsystem's natural failure, and both its checks were seen red. Its probes are C
+because there is no way to make a carrier from Algol-24 — that is the library's
+to do.
+
+⚠️ **PARALLEL MARKING IS NOT HERE.** A collection marks on one carrier, so the
+serial fraction is the whole mark rather than the mark divided by N — about 3.3x
+against 3.9x at four carriers on `prism`'s profile. It needs no language change
+and no library change, and the part that would help a live-heavy program is the
+transitive closure, which wants a work deque rather than a partition.
+
+v0.7.5 was **the machine collects on its own policy**, and nothing in the
 demand from a project using it, and the measurement goes in the proposal. That
 is the whole policy, and it replaces the sentence this file used to carry about
 the language being done — which had to be rewritten at every release that

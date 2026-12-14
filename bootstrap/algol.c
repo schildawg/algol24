@@ -3,7 +3,7 @@
 /* The header this body was written against.  See ALG_RUNTIME_VERSION there for
    why a mismatched pair is worth one line of diagnostic rather than twenty of
    symptom. */
-_Static_assert (ALG_RUNTIME_VERSION == 705,
+_Static_assert (ALG_RUNTIME_VERSION == 706,
                 "algol.c and algol.h are from different releases");
 
 #include <float.h>
@@ -472,7 +472,7 @@ typedef struct {
     bool        upper;
 } FoldSlot;
 
-static FoldSlot fold_cache[FOLD_CACHE];
+static ALG_PER_CARRIER FoldSlot fold_cache[FOLD_CACHE];
 
 /* ⚠️ MARKING NEEDS NO SEARCH, because a Value's bytes ARE a payload and the
    header sits immediately before them.  That holds for every String and Char
@@ -2694,8 +2694,8 @@ static void class_fields_into(ObjClass *klass, Value into) {
    and the renderer that names a value's type sits further down. */
 static const char *type_name(Value v);
 
-static struct { const char *name; Value held; } type_cache[TYPE_CACHE];
-static int32_t type_cached = 0;
+static ALG_PER_CARRIER struct { const char *name; Value held; } type_cache[TYPE_CACHE];
+static ALG_PER_CARRIER int32_t type_cached = 0;
 
 static Value type_for(const char *name) {
     for (int32_t i = 0; i < type_cached; i++)
@@ -3614,8 +3614,10 @@ Value alg_text_file(void) {
     file->line      = NULL;
     file->line_room = 0;
 
+    heap_enter();
     file->next  = all_files;
     all_files   = file;
+    heap_leave();
 
     return object((Obj *)file);
 }
@@ -5877,6 +5879,48 @@ static void world_go(void) {
 }
 #endif
 
+
+/* ── Interlocked ──────────────────────────────────────────────────────────
+ *
+ * The two operations the language cannot express, which is the whole of why
+ * they are here: `PLAN-THREADS.md`'s rule is that the core must do what nobody
+ * else can and should not do what somebody else can, and a compare-exchange is
+ * unwritable in Algol-24 at any length.
+ *
+ * ⚠️ THEY TAKE A POINTER AND NOT A BUFFER, because a Buffer is not a foreign
+ * type [TYP-017] and these are reached by a no-library `external`.  The
+ * library allocates the cell through a shim of its own -- which it may, the
+ * FFI being an ordinary part of the language -- and hands the address here.
+ * The core needs to know nothing about where the cell lives.
+ *
+ * ⚠️ AND THE CELL MUST BE ALIGNED, which the caller owns.  `malloc` answers
+ * memory aligned for any type, so a cell from a shim is aligned by
+ * construction; a byte offset into something else may not be, and a
+ * misaligned atomic is undefined rather than slow.
+ *
+ * ⚠️ SEQUENTIALLY CONSISTENT, deliberately.  A queue built on a weaker order
+ * needs its own fences to be correct, and the library writing those in
+ * Algol-24 is not possible -- so the strong order is the only one that can be
+ * offered to a caller who cannot add fences.  It costs a barrier per
+ * operation, which is the price of the operation existing at all.
+ */
+ALG_EXPORTED int64_t alg_interlocked_add(void *cell, int64_t delta) {
+    return __atomic_add_fetch((int64_t *)cell, delta, __ATOMIC_SEQ_CST);
+}
+
+ALG_EXPORTED int64_t alg_interlocked_read(void *cell) {
+    return __atomic_load_n((int64_t *)cell, __ATOMIC_SEQ_CST);
+}
+
+/* Answers 1 where the cell held `expect` and now holds `want`, 0 otherwise --
+   a Boolean, because the caller's next question is always whether it won. */
+ALG_EXPORTED int32_t alg_interlocked_swap(void *cell, int64_t expect, int64_t want) {
+    int64_t seen = expect;
+
+    return __atomic_compare_exchange_n((int64_t *)cell, &seen, want, 0,
+                                       __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST) ? 1 : 0;
+}
+
 /* ── Entering and leaving a carrier ───────────────────────────────────────
  *
  * The library makes the thread; the core accepts it.  That division is
@@ -6083,6 +6127,9 @@ int32_t alg_collect(void) {
                 obj_release(obj);
                 freed++;
             }
+        }
+
+        seg->count = kept;
     }
 
     /* Where the next object goes.  A segment the sweep emptied is room to
@@ -6098,8 +6145,6 @@ int32_t alg_collect(void) {
         if (seg->count < REGISTRY_ROOM) { obj_appending = seg; break; }
     }
 
-    seg->count = kept;
-    }
 
     /* Text is swept after the objects, because an object's slots are what
        marked much of it. */
@@ -6669,7 +6714,7 @@ typedef struct {
 } TextInfo;
 
 #define TEXT_CACHE_SLOTS 64
-static TextInfo text_cache[TEXT_CACHE_SLOTS];
+static ALG_PER_CARRIER TextInfo text_cache[TEXT_CACHE_SLOTS];
 
 /* The slot an address maps to.  One function, so the cache and the thing that
    invalidates it cannot disagree about where an entry lives -- which they would
@@ -9273,8 +9318,8 @@ typedef struct {
     void       *fn;
 } ForeignEntry;
 
-static ForeignEntry foreign_cache[FOREIGN_CACHE_SLOTS];
-static int32_t      foreign_cached = 0;
+static ALG_PER_CARRIER ForeignEntry foreign_cache[FOREIGN_CACHE_SLOTS];
+static ALG_PER_CARRIER int32_t      foreign_cached = 0;
 
 static uint32_t foreign_hash(const char *symbol, const char *library) {
 
