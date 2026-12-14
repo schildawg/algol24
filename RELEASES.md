@@ -14,6 +14,57 @@ go stale.
 
 ---
 
+## v0.7.5 — the machine collects on its own policy
+
+**Nothing in the language changed**, and one driver went away.
+
+The machine states a collection policy — `--collect N`, every N instructions,
+2,000,000 by default — and ran a **second** one underneath it. `algvm` is itself
+a compiled Algol-24 program, so the emitter's own safe points fired inside it
+at `ALG_COLLECT_EVERY`'s default of 100,000 loop iterations, which is a policy
+for a compiled program rather than for a machine with an instruction boundary
+of its own. Four fifths of the machine's collections came from the knob that
+was not its own.
+
+`alg_own_collection` hands collection over, and `vm/run.a24` calls it where the
+machine's policy is already stated. On `prism`'s world build:
+
+| | building | frames | peak |
+| --- | --- | --- | --- |
+| before | 87.3 s | 14.4 fps | 271 MB |
+| after | **57.7 s** | **19.7 fps** | 319 MB |
+
+So **34% off the build and 37% more frames, for 18% more peak memory** — and
+the old profile is exactly one variable away, because an explicit
+`ALG_COLLECT_EVERY` overrides the hand-over and restores both drivers.
+
+**`--collect 0` turns collection off now, which `vm/run.a24` had claimed for
+several releases.** It did not: the loop tick kept collecting whatever the flag
+said. That matters beyond the documentation, because `--collect 0` is the
+obvious instrument for asking whether the collector is involved in a defect at
+all, and it answered the wrong question — which cost a wrong conclusion during
+the `DEF-42` hunt.
+
+**And the knob reaches the memory now.** Compiling the compiler on the machine
+reads 242 MB at 5,000,000 against 90 MB at 200,000, where the figures this
+replaces moved from 780 MB to 658 across the same 25-fold change. A knob whose
+whole range moves the number by 7% is a knob connected to nothing, and that
+should have been read as the finding it was.
+
+⚠️ **WHAT THE KNOB BUYS DEPENDS ON THE WORKLOAD, and a compile is the
+favourable case.** It discards its ASTs and its strings, so collecting more
+often reclaims more. A program whose peak is LIVE data does not answer the knob
+at all: `prism`'s world build reads 319 MB at 2,000,000 and 358 at 500,000 —
+flat to noisy in a band, while the time climbs 19%. An instruction count cannot
+control a heap whose size is what the program is holding, which is the argument
+for a rule measured against the live set instead, and `prism` has proposed one.
+
+⚠️ **THE TWO DRIVERS COVERED DIFFERENT WORK, which is why the hand-over is
+said at the run and not at start-up.** The loop tick is what collects while a
+program is being COMPILED, where the machine's instruction interval does not
+apply at all — compiling `prism`'s engine peaks at 86 MB with it and 185
+without. Handing over any earlier would have traded one regression for another.
+
 ## v0.7.4 — a pointer the runtime had stopped owning
 
 **`DEF-42` is fixed, and v0.7.3 named its cause wrong.** That release closed it

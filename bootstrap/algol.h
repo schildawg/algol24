@@ -24,7 +24,7 @@
    three to each other instead, so bumping the release bumps this too or the
    gate goes red -- which is the whole point, since a version in two places
    with nothing comparing them is what Release.a24 was created to end. */
-#define ALG_RUNTIME_VERSION 704
+#define ALG_RUNTIME_VERSION 705
 
 /* glibc hides POSIX behind a feature test, and -std=c11 asks for it to: the
    flag defines __STRICT_ANSI__, which suppresses the _DEFAULT_SOURCE glibc
@@ -625,6 +625,21 @@ void alg_tick_over(void);
 static inline void alg_safe_point(void) {
     if (alg_tick_every > 0 && ++alg_tick >= alg_tick_every) alg_tick_over();
 }
+
+
+/* Hands collection to a caller that has a safe point and an interval of its
+ * own, turning the loop tick off.
+ *
+ * A processor that interprets -- the machine, over its instruction boundary --
+ * states its own interval, and the loop tick is then a second driver on a
+ * schedule nobody chose.  The two cover different work, so this is called
+ * once the caller's own policy is in force and not before: the loop tick is
+ * what collects while a program is being COMPILED, where the machine's
+ * interval does not apply at all.
+ *
+ * Answers 0 and changes nothing where ALG_COLLECT_EVERY was set, so a swept
+ * interval still reaches a processor that would otherwise own it. */
+int32_t alg_own_collection(void);
 
 Value alg_is(Value v, const char *name);
 

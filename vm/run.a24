@@ -399,6 +399,15 @@ var Watch : String := '';
 /// Whether the next argument is that text.
 var WantsWatch := False;
 
+/// Hands collection to the machine's own interval, turning the host's loop
+/// tick off.
+///
+/// A no-library `external` like the dispatch loop's, and a question about this
+/// binary rather than about the program.  Answers 0 where `ALG_COLLECT_EVERY`
+/// was set from outside, which is what keeps a swept interval reaching the
+/// machine.
+function OwnCollection () : Integer; external 'alg_own_collection';
+
 /// How many instructions between collections.  `--collect N` overrides it,
 /// and `--collect 0` turns collection off.
 ///
@@ -407,20 +416,34 @@ var WantsWatch := False;
 /// so a program holding a lot pays more per collection and wants fewer of
 /// them.
 ///
-/// ON BY DEFAULT, and 2,000,000 is where the measurement put the knee.
-/// Compiling the compiler on the machine:
+/// ON BY DEFAULT, and this is the ONLY driver once `OwnCollection` has been
+/// called.  Compiling the compiler on the machine:
 ///
-///       off          30.59 s   2952 MB
-///       5,000,000    32.03 s    780 MB
-///   --> 2,000,000    32.38 s    707 MB
-///       1,000,000    33.27 s    674 MB
-///         200,000    39.59 s    658 MB
+///       off          38.78 s   2256 MB
+///       5,000,000    39.21 s    242 MB
+///   --> 2,000,000    39.91 s    150 MB
+///       1,000,000    40.85 s    112 MB
+///         200,000    46.90 s     90 MB
 ///
-/// So about 4x less memory for about 6% of the time, and below the knee the
-/// time climbs while the memory does not: 200,000 costs five times as much
-/// time as 2,000,000 to save 7% more memory.  A program that allocates almost
-/// nothing pays the same 5% -- Fib (27) reads 1.29 s off and 1.35 s here --
-/// because the counter is tested per instruction either way.
+/// So below the knee the time climbs faster than the memory falls: 1,000,000
+/// costs 2% more time for 25% less memory, and 200,000 costs 17% for 40%.
+///
+/// WHAT THE KNOB BUYS DEPENDS ON THE WORKLOAD, and the table above is the
+/// favourable case.  That run is garbage-heavy -- a compile discards its
+/// ASTs and its strings -- so collecting more often reclaims more.  A
+/// program whose peak is LIVE data does not answer the knob at all:
+/// `prism`'s world build reads 319 MB at 2,000,000 and 358 at 500,000, flat
+/// to noisy in a 320-390 MB band while the time climbs 19%.  An instruction
+/// count cannot control a heap whose size is what the program is holding,
+/// which is the argument for a rule measured against the live set instead.
+///
+/// THE FIGURES THIS REPLACES WERE BOTH STALE AND CONTAMINATED, and the
+/// second is the lesson. They read 707 MB here at 2,000,000 and 658 at
+/// 200,000 -- a 25x change in the interval moving the memory by 7% -- which
+/// should have been read as the knob not being connected to anything. It was
+/// not: the host's loop tick was collecting whatever this said, so every row
+/// measured that driver plus a little of this one.  A knee measured over a
+/// contaminated range is a knee in the wrong place.
 ///
 /// Every interval emitted byte-identical C, which is what [RT-029] asks of a
 /// request: collection changes how much memory a correct program uses and
@@ -646,6 +669,18 @@ SetArguments (Given);
 
 // Before the run, so the first collection honours it.
 if Every >= 0 then SetCollectEvery (Every);
+
+// AND THE MACHINE OWNS IT FROM HERE.  The host's loop tick is a policy for a
+// COMPILED program, whose only boundary is the top of a loop body; this
+// machine has a better one and an interval of its own over it, so leaving
+// both on runs two drivers at once -- measured at about four times the rate
+// stated above, and 32% of `prism`'s world build.
+//
+// Said HERE and not earlier because the two cover different work: the loop
+// tick is what collects while a program is being COMPILED, where the interval
+// above does not apply at all.  Compiling `prism`'s engine peaks at 86 MB with
+// it and 185 without.
+OwnCollection ();
 
 // And before the run for the same reason: a trace of the instructions after
 // the failure would be no use.

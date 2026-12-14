@@ -3,7 +3,7 @@
 /* The header this body was written against.  See ALG_RUNTIME_VERSION there for
    why a mismatched pair is worth one line of diagnostic rather than twenty of
    symptom. */
-_Static_assert (ALG_RUNTIME_VERSION == 704,
+_Static_assert (ALG_RUNTIME_VERSION == 705,
                 "algol.c and algol.h are from different releases");
 
 #include <float.h>
@@ -5581,6 +5581,31 @@ void alg_tick_over(void) {
     alg_collect();
 }
 
+/* THE CALLER OWNS COLLECTION FROM HERE, which a processor with a safe point of
+   its OWN says before it starts running a guest program.
+
+   `alg_tick_every` is a policy for a compiled program, whose only boundary is
+   the top of a loop body.  A processor that interprets has a better one -- the
+   machine's instruction boundary, the tree walker's statement boundary -- and
+   states its own interval over it, so the loop tick is then a SECOND driver on
+   a schedule nobody chose.  On `prism`'s world build the two together ran at
+   about four times the machine's stated rate and cost 32% of the build.
+
+   ⚠️ AN EXPLICIT `ALG_COLLECT_EVERY` STANDS, and that is what keeps every
+   instrument working.  Debugging this class means sweeping the interval --
+   `DEF-42` was found that way and confirmed that way -- so a request from
+   outside is honoured and this answers 0 to say it was.
+
+   ⚠️ AND THE CALLER MUST HAVE A POLICY OF ITS OWN BEFORE SAYING THIS.  With
+   the tick off and no interval stated, nothing collects at all: it is a
+   hand-over and not an off switch. */
+int32_t alg_own_collection(void) {
+    if (getenv("ALG_COLLECT_EVERY") != NULL) return 0;
+
+    alg_tick_every = 0;
+
+    return 1;
+}
 int32_t alg_collect(void) {
     static bool asked = false;
 
