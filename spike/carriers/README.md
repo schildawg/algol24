@@ -300,6 +300,47 @@ foreign calls and coroutines. But it is not an optimization switch, because
 there is nothing measurable to switch off -- which also means the
 configuration matrix need not double for performance's sake.
 
+### Handover, which corrects the "no barrier needed" finding above
+
+A carrier that computes something and hands it back is the ORDINARY pattern --
+`prism`'s mesher building a chunk and giving it to the main carrier is exactly
+this shape -- and under per-carrier collection it corrupts silently.
+
+`handover.c`: a carrier allocates a two-element List, publishes it, then does
+ordinary work that reaches its own safe points.
+
+| | |
+| --- | --- |
+| no churn, so no collection | `[11, 22]` — correct |
+| 2M rounds, the carrier collects | **`[1999999, 2000000]`** — someone else's data |
+| the same under `ALG_POISON=1` | `Subscript target should be an ordinal.` |
+
+Those values are the churn's last iteration: the handed-back body was swept,
+recycled, and handed to a later allocation while the main execution still held
+it. A **silent wrong answer** in the ordinary configuration, caught only by
+poisoning.
+
+⚠️ **SO "THE BARRIER IS NOT NEEDED FOR A PER-CARRIER HEAP" WAS TRUE ONLY OF A
+TEST WITH NO CROSS-CARRIER REFERENCES, and that was my own conclusion an hour
+before this one.** The earlier runs were correct about what they measured:
+carriers that share nothing can collect independently. Nothing in them shared
+anything.
+
+⚠️ **THE RESOLUTION IS THAT THE MARK NEEDS THE BARRIER AND THE SWEEP DOES NOT.**
+A carrier's collection must mark from EVERY carrier's roots, because any of
+them may hold the only reference to one of its objects -- and reading another
+carrier's roots while it runs is exactly what the barrier is for. The sweep
+afterwards is per registry and parallel. So the stop-the-world is proportional
+to live data rather than to garbage, and the part that scales stays scaled:
+mark under the barrier, sweep on your own.
+
+⚠️ **AND THE OWNERSHIP CHECK DOES NOT COVER THIS, which is worth separating.**
+Go's answer makes a carrier TOUCHING another's collection fatal; this is the
+main execution touching a collection the carrier INTENDED to give it. Making
+handover fatal would forbid the pattern carriers exist for, so the answer is
+either marking from all roots, an explicit transfer of ownership, or a copy at
+the boundary -- a language-level decision rather than a runtime one.
+
 ## What it does NOT measure
 
 The scaling row's workload is **allocation-free on purpose**, so the free
@@ -356,6 +397,7 @@ collected nothing cannot read as a success.
 | `allocate-thin.a24` | the same count of one-element Lists, for the payload probe |
 | `driver.c` | runs one guest subprogram on N operating-system threads |
 | `demo.c` | exercises a stop and a race rather than timing them |
+| `handover.c` | a carrier hands a value back, then collects -- the last design question |
 | `alloc.c` | runs an allocating subprogram on N carriers and checks every answer |
 | `world.c` | the ownership check and the stop-the-world barrier |
 | `own.awk`, `tick.awk`, `heap.awk`, `percarrier.awk`, `exec.awk` | the runtime patches, kept as files so they can be read |
