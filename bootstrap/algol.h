@@ -825,9 +825,66 @@ typedef struct {
     int32_t         count;
 } AlgRoots;
 
-extern AlgRoots *alg_root_stack;
-extern int32_t   alg_root_top;
-extern int32_t   alg_root_room;
+/* The stacks an execution owns, reached through one pointer.
+ *
+ * ⚠️ ONE POINTER RATHER THAN SIX THREAD-LOCAL VARIABLES, which is the whole
+ * difference between carriers costing nothing and costing 16%.  A variable
+ * qualified `_Thread_local` costs a descriptor access per variable per use,
+ * and generated code touches `alg_root_top` at every block boundary -- about
+ * four and a half thousand sites in this compiler alone.  One pointer costs a
+ * descriptor lookup per FUNCTION, which the compiler hoists unasked, and a
+ * load from a slot in L1 after it.  Measured in `spike/carriers/`: the first
+ * is +16%, the second is nothing.
+ *
+ * ⚠️ AND WITH `ALG_CARRIERS` OFF IT IS THE SAME CODE AS A PLAIN GLOBAL.
+ * `alg_stacks` answers the address of the one execution, the struct offset
+ * folds into the addressing mode, and the instruction sequence is identical --
+ * same opcodes, same registers, same count, only the symbol differs.  So the
+ * emitted C never changes: one program, both configurations.
+ *
+ * The other eight members of `AlgExecution` belong here too and have not moved
+ * yet, because the scratch buffers want two text-heap constants in this
+ * header with them. */
+typedef struct {
+    AlgRoots *root_stack;
+    int32_t   root_top;
+    int32_t   root_room;
+
+    Value    *holds;
+    int32_t   hold_top;
+    int32_t   hold_room;
+} AlgStacks;
+
+#ifdef ALG_CARRIERS
+extern _Thread_local AlgStacks *alg_stacks_of_carrier;
+extern _Thread_local AlgStacks  alg_stacks_of_its_own;
+
+/* A carrier that has not been given a record uses its own, which is what
+   makes a carrier build RUN rather than merely compile: every thread
+   starts with a null pointer, and the main execution is a thread like
+   any other.  The test costs a predictable branch on a hot path and
+   goes away once carriers are created explicitly. */
+
+static inline AlgStacks *alg_stacks(void) {
+    if (alg_stacks_of_carrier == NULL) alg_stacks_of_carrier = &alg_stacks_of_its_own;
+
+    return alg_stacks_of_carrier;
+}
+#else
+extern AlgStacks alg_the_only_stacks;
+
+static inline AlgStacks *alg_stacks(void) { return &alg_the_only_stacks; }
+#endif
+
+/* The names the runtime and the emitted C already use, so neither changes a
+   character.  Defined AFTER the struct on purpose: a macro over a field name
+   would otherwise expand inside the member declarations above. */
+#define alg_root_stack (alg_stacks()->root_stack)
+#define alg_root_top   (alg_stacks()->root_top)
+#define alg_root_room  (alg_stacks()->root_room)
+#define alg_holds      (alg_stacks()->holds)
+#define alg_hold_top   (alg_stacks()->hold_top)
+#define alg_hold_room  (alg_stacks()->hold_room)
 
 void alg_root_grow(void);
 
@@ -869,9 +926,6 @@ static inline void alg_root(volatile Value *slots, int32_t count) {
 
    A Value that cannot reference the heap is not pushed, which is what keeps
    arithmetic free. */
-extern Value  *alg_holds;
-extern int32_t alg_hold_top;
-extern int32_t alg_hold_room;
 
 void alg_hold_grow(void);
 
