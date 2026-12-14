@@ -809,6 +809,43 @@ collection running**, which needs the registry-of-registries below, so the
 ceiling is an open question rather than a settled limit.
 
 
+⚠️ **AND `prism` PROFILED THE WORK THAT JUSTIFIES ALL OF THIS: 89% compute, 10%
+collecting, 1% allocating.** Five thousand samples at 1 ms during the world
+build, sorted by top of stack, on the fast machine. So it sits near the
+compute row above rather than the allocation row, and the expected payoff is
+better than the allocation ceiling suggests. Composed against the measured
+scaling of the parallel part rather than against a linear assumption:
+
+| | |
+| --- | --- |
+| 4 carriers | 1 / (0.10 + 0.90/3.90) = **3.0x** |
+| 8 carriers | 1 / (0.10 + 0.90/4.50) = **3.3x** |
+
+So about **22 s to 7 s**, with four carriers buying nearly all of it and the
+second four buying a tenth.
+
+⚠️ **DO NOT COMPOSE AMDAHL WITH AN ASSUMED-LINEAR PARALLEL PART, which is how
+that estimate first came out at 4.7x.** Amdahl's law takes the serial fraction
+and assumes the rest scales perfectly; the rest does not, reaching 3.90x at
+four carriers and 4.50x at eight on this hardware with no collection in it at
+all. Using the measured figure for the parallel part is the whole difference
+between 4.7x and 3.3x.
+
+⚠️ **THE 1% ALLOCATING IS A FLOOR AND NOT A MEASUREMENT, which `prism` said
+first.** Top-of-stack sampling charges a cold cache line to whoever touches it,
+so memory traffic from a fresh allocation lands in a dispatch arm or a field
+store rather than in `obj_alloc`. That is exactly the surviving candidate for
+the allocation ceiling above, and neither a sampling profile nor the probes
+here can see it.
+
+⚠️ **AND THE 10% SERIAL FRACTION IS A DESIGN LEVER RATHER THAN A CONSTANT.**
+Stop-the-world makes collection serial by definition, and at 10% it caps the
+whole scheme at 10x however many carriers exist. Per-carrier collection -- each
+carrier sweeping the registry that is already its own -- would take most of
+that out of the serial part, at the cost of handling cross-carrier references.
+That is a design question to settle before building rather than a tuning one,
+and `prism`'s profile is the first evidence it is worth asking.
+
 ⚠️ **THE RECORD MUST ALSO BE A STRUCT BEHIND A POINTER RATHER THAN LOOSE
 THREAD-LOCALS, for a reason that has nothing to do with speed.** Thread-local
 variables cannot be enumerated, so a collector cannot walk every carrier's
