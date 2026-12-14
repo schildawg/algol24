@@ -751,6 +751,42 @@ carriers' separate root stacks nor the sweep -- and it is what hid the
 fall-through above, which is the same lesson as a green run at one collection
 schedule closing `DEF-42`.
 
+### Allocation, measured
+
+⚠️ **THE ARENA GENUINELY NEEDS SAFETY AND A LOCK ON IT ANTI-SCALES**, so this
+plan's rejection of *"a lock on every allocation"* is now measured rather than
+assumed. An allocating workload on carriers, with the record per carrier and
+the park rule above in force:
+
+| | |
+| --- | --- |
+| nothing protecting the heap | **1 carrier correct, 2 and 4 fault** |
+| one recursive lock on the heap | correct at 1, 2, 4 and 8 |
+| 2 / 4 / 8 carriers under it | **0.53x / 0.30x / 0.36x** the throughput of one |
+| the tax on a program that never makes a carrier | **+84%** on allocation-heavy code |
+
+Two carriers do twice the work in nearly four times the time. Both figures are
+upper bounds -- the mutex is recursive, because `obj_alloc` calls `obj_spare`
+and `arena_alloc`, and the workload allocates on every iteration -- but the
+direction is not in doubt. **A per-carrier allocation buffer is required rather
+than preferable.**
+
+⚠️ **AND A PER-CARRIER ARENA IS NOT SUFFICIENT, because `obj_register` RUNS ON
+EVERY ALLOCATION.** The table above lists allocation and the registry triple as
+separate rows; they are on the same per-allocation path, so a carrier with its
+own arena block still takes a shared lock once per object. Per-carrier
+allocation means the arena, the free lists AND the registry, with the sweep
+walking every one of them. That is the row to re-price: it is a larger piece of
+work than a buffer, and it is where the remaining risk in level 3 sits.
+
+⚠️ **THE RECORD MUST ALSO BE A STRUCT BEHIND A POINTER RATHER THAN LOOSE
+THREAD-LOCALS, for a reason that has nothing to do with speed.** Thread-local
+variables cannot be enumerated, so a collector cannot walk every carrier's
+roots if the record is fourteen of them; it needs a registry of records and a
+thread-local pointer into it. That is the same scheme the measurement above
+prefers at 0%, so the fast option and the only workable one are one option --
+which is worth knowing before anyone implements the cheap-looking one.
+
 **What is still unmeasured** is the audit column: the free lists, the registry
 triple, the four content-keyed caches, `all_files`, the two intern tables, and
 a per-carrier allocation buffer so the arena is not a lock on every allocation.

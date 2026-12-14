@@ -51,6 +51,46 @@ Both are cheap -- the park-and-return is the branch already measured as free --
 and both are the difference between a design that works and one that faults as
 soon as there is anything to free.
 
+## Allocation, which was the next experiment and is now run
+
+| | |
+| --- | --- |
+| carriers that allocate, nothing protecting the heap | **1 correct, 2 and 4 fault** |
+| the same with one recursive lock on the heap | correct at 1, 2, 4 and 8 |
+| 2 / 4 / 8 carriers under that lock | **0.53x / 0.30x / 0.36x** the throughput of one |
+| the tax on a program that never makes a carrier | **+84%** on allocation-heavy code |
+
+⚠️ **THE ARENA GENUINELY NEEDS SAFETY, which was assumed before this.** Two
+carriers allocating is an immediate fault, so the audit column is not a
+precaution.
+
+⚠️ **AND A SINGLE HEAP LOCK ANTI-SCALES, which is worse than failing to help.**
+Two carriers do twice the work in nearly four times the time. So
+`PLAN-THREADS.md`'s rejection of *"a lock on every allocation"* is right, and a
+per-carrier allocation buffer is REQUIRED rather than preferable. Both figures
+are upper bounds: the mutex is recursive, because `obj_alloc` calls `obj_spare`
+and `arena_alloc`, and the workload allocates on every iteration.
+
+⚠️ **A PER-CARRIER ARENA IS NOT SUFFICIENT, because `obj_register` RUNS ON
+EVERY ALLOCATION.** The plan's audit column lists the arena and the registry
+triple as separate items; they are on the same per-allocation path, so a
+carrier with its own arena block still takes a shared lock once per object.
+Per-carrier allocation means the arena, the free lists AND the registry, with
+the sweep walking all of them -- which is a larger piece of work than a buffer.
+
+⚠️ **THE LOCK IS APPLIED BY RENAMING AND WRAPPING, and the first attempt was
+wrong in a way worth keeping.** Inserting the acquire at the top of each body
+and rewriting every `return` to release it missed the returns nested deeper
+than the pattern matched -- four of the seven functions have one -- so the lock
+would have been held for ever and the next carrier would have blocked on it.
+A wrapper cannot miss an exit however the body is written.
+
+⚠️ **AND EACH EXPERIMENT MUST STAND ON THE LAST ONE'S CONCLUSIONS.** This was
+first measured on builds without `tick.awk`, so the carriers were still
+collecting at their own safe points and the fault observed was section 4's,
+re-found. A lock that does not fix a fault is evidence about the fault, not
+about the lock.
+
 ## What it does NOT measure
 
 The scaling row's workload is **allocation-free on purpose**, so the free
@@ -103,7 +143,9 @@ collected nothing cannot read as a success.
 | `fib.a24` | allocation-free compute, recursive, for the scaling ceiling |
 | `collections.a24` | subscript-heavy, for what an ownership check costs |
 | `churn.a24` | a loop inside the called body, so carriers reach safe points |
+| `allocate.a24` | builds and abandons a List every pass, for the allocation question |
 | `driver.c` | runs one guest subprogram on N operating-system threads |
 | `demo.c` | exercises a stop and a race rather than timing them |
+| `alloc.c` | runs an allocating subprogram on N carriers and checks every answer |
 | `world.c` | the ownership check and the stop-the-world barrier |
-| `own.awk`, `tick.awk` | the runtime patches, kept as files so they can be read |
+| `own.awk`, `tick.awk`, `heap.awk` | the runtime patches, kept as files so they can be read |

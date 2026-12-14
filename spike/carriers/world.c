@@ -123,3 +123,36 @@ void world_go(void) {
 }
 
 int32_t world_stop_count(void) { return world_stops; }
+
+/* ---- One lock on the heap ----------------------------------------------- */
+
+/* The arena, the object registry and the four free lists are one copy for the
+ * process, so carriers that allocate reach them at the same time.  This is the
+ * cheap answer PLAN-THREADS.md names in order to reject it -- "a per-carrier
+ * buffer, so the arena is not a lock on every allocation" -- and measuring the
+ * lock is how that rejection gets a number rather than an assumption.
+ *
+ * ⚠️ RECURSIVE, AND THAT MAKES THE FIGURE PESSIMISTIC.  `obj_alloc` calls
+ * `obj_spare` and then `arena_alloc`, so a plain mutex would deadlock on the
+ * nesting unless every site were rearranged to take it exactly once.  A
+ * recursive mutex costs more than a plain one, so the cost reported here is an
+ * upper bound on what a carefully-placed single lock would cost.
+ */
+static pthread_mutex_t heap_lock;
+static int             heap_lock_ready = 0;
+
+void heap_enter(void) {
+    if (!heap_lock_ready) {
+        pthread_mutexattr_t attr;
+
+        pthread_mutexattr_init(&attr);
+        pthread_mutexattr_settype(&attr, PTHREAD_MUTEX_RECURSIVE);
+        pthread_mutex_init(&heap_lock, &attr);
+
+        heap_lock_ready = 1;
+    }
+
+    pthread_mutex_lock(&heap_lock);
+}
+
+void heap_leave(void) { pthread_mutex_unlock(&heap_lock); }
