@@ -1,0 +1,54 @@
+// The carrier's entry point is GUEST code. It resumes the work itself, so the
+// machine's own `Resume` runs and exchanges the machine's own state -- which a
+// C-side resume went around.
+function Deep (N : Integer) : String;
+begin
+    var Held := 'deep-' + Str (N);
+    var Bag  := [N, N + 1, N + 2];
+
+    Yield (N);
+
+    Exit Held + '/' + Str (Bag.Length) + '/' + Str (N * 2);
+end
+
+function Middle (N : Integer) : String;
+begin
+    var Mine := 'mid-' + Str (N);
+
+    Exit Mine + '|' + Deep (N);
+end
+
+procedure Work ();
+begin
+    for var K : Integer := 0; K < 150000; K := K + 1 do
+    begin
+        var Junk := 'row-' + Str (K) + '-of-many';
+    end
+
+    WriteLn ('  work answered: ', Middle (7));
+end
+
+var Shared := Coroutine (Work);
+
+procedure CarrierLoop ();
+begin
+    // Resumed IN GUEST CODE, which is the whole of the redesign.
+    while not Shared.Done do Shared.Resume ();
+end
+
+function RunOnCarrier (Handle : Integer) : Integer; external 'carrier_run_handle' in 'libhandoffshim.so';
+
+procedure MainHolds ();
+begin
+    var Mine := ['main-holds-this', 'and-this'];
+    var Text := 'main' + '-' + 'text';
+    var H    := Handoff (CarrierLoop);
+
+    var How := RunOnCarrier (H);
+
+    WriteLn ('carrier answered: ', How);
+    WriteLn ('main list       : ', Mine);
+    WriteLn ('main text       : ', Text);
+end
+
+MainHolds ();

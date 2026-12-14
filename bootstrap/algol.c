@@ -4227,6 +4227,37 @@ void alg_set_arguments(int argc, char **argv) {
        right one to measure from. */
     fault_install();
 
+    /* ⚠️ AND THE MAIN EXECUTION IS A CARRIER LIKE ANY OTHER, which it was not
+       until a carrier collected while main held something.  The roster is the
+       set of executions the collector must walk, and main was in none of it:
+       `mark_roots` marks the RUNNING execution's roots plus every REGISTERED
+       carrier's, so a collection on a carrier's thread reached neither of
+       main's.  A local of main's came back holding another value's bytes --
+       a wrong answer, not a crash, and `ALG_POISON=1` does not name it.
+
+       A top-level `var` hid this completely: it is a global, and globals live
+       in `alg_roots`, which is process-wide and marked whichever thread
+       collects.  Only a FRAME's locals are in an execution's own record, so
+       the test that finds this has to put main's values in a subprogram.
+
+       The same omission is why a carrier's collection did not stop the world:
+       `carriers_running()` counted one where there were two, so a stop waited
+       for nobody and an undeclared blocking call could not hang.  One missing
+       registration, two symptoms, and the second is what made the first hard
+       to see -- the harness built to catch it could not go red.
+
+       ⚠️ AND IT IS GUARDED, because `alg_carrier_enter` RAISES in a build
+       without carriers -- deliberately, so that a program asking for one is
+       told rather than given a slot that shares everything.  Calling it
+       unguarded here made every plainly-built program die at `main`:
+       `Uncaught: Carriers are not available in this build.` before a statement
+       ran, which took eleven collector cases, eleven defect cases and the fixed
+       point with it.  The refusal is for a program that ASKS; registering the
+       main execution is not asking. */
+#ifdef ALG_CARRIERS
+    alg_carrier_enter();
+#endif
+
 #if defined(_WIN32)
     argv = wide_arguments(argc, argv);
 #endif
@@ -5723,6 +5754,124 @@ void alg_tick_over(void) {
    the tick off and no interval stated, nothing collects at all: it is a
    hand-over and not an off switch. */
 
+/* ── Handing guest work to a carrier ──────────────────────────────────────
+ *
+ * A carrier is made by a shim and registers itself; what it cannot do is hold
+ * the work.  The values that cross the foreign boundary are numbers, text,
+ * Buffers and Pointers [FUN-014], and a coroutine is none of them -- so a shim
+ * has no legal way to receive a body, and `alg_invoke` being reachable would
+ * not have helped, because what is missing is a REPRESENTATION rather than a
+ * symbol.
+ *
+ * ⚠️ NO BUILT-IN REACHES THIS YET, AND THAT IS A MEASUREMENT RATHER THAN AN
+ * OVERSIGHT.  Parking needs a guest-side name, because the work is a callable
+ * and no `external` can take one -- and a built-in that WORKED compiled while
+ * REFUSING under the machine and the tree walker is the divergence this corpus
+ * exists to refuse: `conform.sh` reads a back end that cannot answer a case as a
+ * compiler gap, which is a failure and not a report.
+ *
+ * What blocks the other two is state of their own, one set per process: the
+ * machine's ten arrays, exchanged in `Vm.a24`'s `Resume`, and the tree walker's
+ * environment, exchanged in `Switching`/`Switched`.  Guest code on a second
+ * carrier would use the first's.  When each owns a set per carrier the built-in
+ * can be added and all three will answer it alike; until then this half is
+ * measured, correct for compiled work, and deliberately unreachable.
+ * `spike/carriers/HANDOFF.md` has the measurements.
+ *
+ * So the work is parked here and named by an opaque integer.  `Handoff` puts a
+ * coroutine in this table and answers its handle; a carrier's thread calls
+ * `alg_carrier_call` with that handle and the work runs on that thread.
+ * Nothing about `Value` crosses, which is the point: giving C a stable name to
+ * call froze the `Value **cells, Value *args, int32_t count` convention once
+ * already, and the representation itself has to stay movable.
+ *
+ * ⚠️ THE TABLE IS A COLLECTOR ROOT, AND THAT IS THE HALF NOBODY ELSE CAN DO.  A
+ * parked coroutine is named by an integer a shim holds and by nothing a guest
+ * variable can reach, so without marking it the sweep takes the work out from
+ * under the queue waiting to run it.
+ *
+ * ⚠️ AND A RAISE OUT OF A PARKED BODY CANNOT BE RE-RAISED.  `alg_coroutine_
+ * resume` carries an escaped raise into its resumer's guest context; a
+ * carrier's resume has no such context, so it REPORTS that the body raised and
+ * leaves the value on the coroutine, where `Failure` reads it afterwards -- on
+ * whichever carrier later asks, which is what a `WaitFor` running elsewhere
+ * needs. */
+
+#define HANDOFF_MOST 4096
+
+static Value   handoff_work[HANDOFF_MOST];
+static bool    handoff_live[HANDOFF_MOST];
+static int32_t handoff_known = 0;
+
+#ifdef ALG_CARRIERS
+static pthread_mutex_t handoff_lock = PTHREAD_MUTEX_INITIALIZER;
+#  define handoff_enter() pthread_mutex_lock (&handoff_lock)
+#  define handoff_leave() pthread_mutex_unlock (&handoff_lock)
+#else
+#  define handoff_enter() ((void)0)
+#  define handoff_leave() ((void)0)
+#endif
+
+/* Parks `work` and answers its handle, raising where the table is full.
+ *
+ * ⚠️ IT ANSWERS A `Value` AND NOT AN `int64_t`, because every built-in's call is
+ * wrapped in `alg_hold` by the emitter and that takes a Value -- a raw integer
+ * here is a compile error in the GENERATED file rather than in the emitter,
+ * which is the same shape as `CEmitter.VoidCall`'s list. */
+Value alg_handoff (Value work) {
+    /* Any callable [FUN-011], not a coroutine: the work a carrier runs is the
+       library's own loop, which pulls from its queue and resumes coroutines IN
+       GUEST CODE.  Nothing is checked here -- `alg_call` answers
+       `Can only call functions and classes.` where the value is not one, which
+       is the right sentence and saves this from keeping a second opinion. */
+
+    handoff_enter ();
+
+    int32_t slot = -1;
+
+    for (int32_t i = 0; i < handoff_known; i++) {
+        if (!handoff_live[i]) { slot = i; break; }
+    }
+
+    if (slot < 0 && handoff_known < HANDOFF_MOST) slot = handoff_known++;
+
+    if (slot >= 0) {
+        handoff_work[slot] = work;
+        handoff_live[slot] = true;
+    }
+
+    handoff_leave ();
+
+    if (slot < 0) alg_error ("Too many coroutines are handed off at once.");
+
+    /* One past the index, so 0 is never a handle and a zeroed cell cannot name
+       the first parked body. */
+    return alg_int ((int64_t)slot + 1);
+}
+
+/* Forgets a parked coroutine, by VALUE rather than by handle.
+ *
+ * ⚠️ CALLED FROM `alg_coroutine_close` AND NOT BY THE PROGRAM, which is a rule
+ * rather than a fourth primitive, and the reason is a raise.  A cleanup may
+ * raise during a close [STM-025] and that raise REPLACES the close, so a
+ * release the program had to make separately would be jumped past in exactly
+ * the case where the program is already in trouble -- leaking a root and
+ * leaving a closed coroutine resumable, which is the shape of the defect this
+ * runtime spent three releases on.  A release that happens only on the happy
+ * path is not a release. */
+static void handoff_forget (Value work) {
+    handoff_enter ();
+
+    for (int32_t i = 0; i < handoff_known; i++) {
+        if (handoff_live[i] && handoff_work[i].obj == work.obj) {
+            handoff_live[i] = false;
+            break;
+        }
+    }
+
+    handoff_leave ();
+}
+
 #ifdef ALG_CARRIERS
 
 /* ── Stopping the world ───────────────────────────────────────────────────
@@ -5951,6 +6100,18 @@ ALG_EXPORTED int32_t alg_carrier_enter(void) {
        refill already takes -- which does not exist yet", and then the lock
        arrived and this was not revisited.  A note about a missing dependency
        is worth nothing if nothing rereads it when the dependency lands. */
+    /* ⚠️ IDEMPOTENT PER THREAD, and it was not until the main execution started
+       registering itself.  A thread already on the roster answers the slot it
+       has rather than taking a second: `alg_set_arguments` registers main, so a
+       program that ALSO enters explicitly -- which `carriers.sh`'s own probe
+       does, and a library's shim reasonably might -- counted one carrier more
+       than exists.  `carriers_running()` then waited for a carrier that was
+       never going to park, and the gate HUNG where it had passed.
+
+       Leaving is not symmetric with this and does not need to be: one `leave`
+       frees the slot, and a thread that entered twice asked for one thing. */
+    if (carrier_slot >= 0) return carrier_slot;
+
     heap_enter();
 
     if (carriers_known == CARRIERS_MOST) { heap_leave(); return -1; }
@@ -6107,6 +6268,16 @@ int32_t alg_collect(void) {
         if (carriers[c].stacks == NULL || carriers[c].stacks == alg_stacks()) continue;
 
         mark_execution(carriers[c].stacks);
+    }
+
+    /* ⚠️ AND FROM THE HANDED-OFF WORK, WHICH NOTHING ELSE CAN REACH.  A parked
+       coroutine is named by an integer a shim holds, so it is in no guest
+       variable, on no stack and in no carrier's record until the moment a
+       carrier resumes it -- and a coroutine that is RUNNING is reached through
+       its carrier's record instead.  Marking it here is what makes a queue of
+       pending work safe to hold across a collection. */
+    for (int32_t i = 0; i < handoff_known; i++) {
+        if (handoff_live[i]) mark_value (handoff_work[i]);
     }
 
     for (int32_t i = 0; i < FOLD_CACHE; i++) {
@@ -8260,6 +8431,8 @@ bool alg_coroutine_close(Value v) {
     /* Never entered, so there is nothing on its stack to unwind and no
        cleanup it could have opened.  Freeing the mapping is the whole of it. */
     if (co->state == CO_FRESH) {
+        handoff_forget (v);
+
         co->state = CO_DONE;
 #ifdef ALG_COROUTINES
         coroutine_stack_free(co);
@@ -8277,6 +8450,12 @@ bool alg_coroutine_close(Value v) {
        Saved and restored rather than merely cleared, because a cleanup this
        close runs may itself close a THIRD coroutine, and the inner one
        finishing must not tell this one it is no longer closing. */
+    /* Forgotten BEFORE the unwind, because a cleanup may raise and that raise
+       replaces the close [STM-025] -- so anything after the resume below is on
+       the happy path only.  `handoff_forget` is idempotent and a coroutine that
+       was never parked is simply not found. */
+    handoff_forget (v);
+
     ObjCoroutine *was = closing_co;
 
     closing_co = (ObjCoroutine *)v.obj;
@@ -8286,6 +8465,75 @@ bool alg_coroutine_close(Value v) {
     closing_co = was;
 
     return true;
+}
+
+/* Runs a parked callable ON THE CALLING CARRIER, and says what happened.
+ *
+ *   0  returned   it came back
+ *   2  raised     a raise escaped it; reported, and the carrier is free again
+ *
+ * ⚠️ IT CALLS RATHER THAN RESUMING, AND THE FIRST DESIGN RESUMED A COROUTINE
+ * FROM C.  That was measured wrong: `alg_coroutine_resume` exchanges the HOST's
+ * execution record -- roots, holds, frames, renders -- but the machine keeps
+ * TEN ARRAYS of its own per execution and exchanges them in `Vm.a24`'s own
+ * `Resume`, and the tree walker keeps its environment and exchanges that in
+ * `Switching`/`Switched`.  A C-side resume goes around both, so the work ran on
+ * the carrier using the RESUMER's slots and overwrote them: a local of main's
+ * came back holding another value's bytes, under the machine, silently.
+ *
+ * This runtime's own rule, one layer along -- three processors, three
+ * currencies, one defect, so ask what each keeps outside the C stack before
+ * trusting a switch.  A carrier therefore starts GUEST code, and whatever
+ * resuming happens is the guest's own, in the processor's own terms.
+ *
+ * ⚠️ AND A RAISE MUST NOT CROSS BACK INTO C.  `alg_call` unwinds by longjmp, so
+ * the frame below is what stops it at the shim rather than at a `setjmp` that
+ * does not exist above a shim's thread.  A carrier's entry point should guard
+ * itself; this reports what escaped rather than swallowing it. */
+ALG_EXPORTED int32_t alg_carrier_call (int64_t handle) {
+    int32_t slot = (int32_t)handle - 1;
+
+    if (slot < 0 || slot >= handoff_known || !handoff_live[slot])
+        alg_error ("That handle names no handed-off work.");
+
+    Value work = handoff_work[slot];
+
+    AlgFrame frame;
+
+    alg_push_frame (&frame);
+
+    if (ALG_SETJMP (frame.jump) == 0) {
+        alg_call (work, NULL, 0);
+
+        alg_pop_frame ();
+
+        handoff_live[slot] = false;
+
+        return 0;
+    }
+
+    /* The raising arm does not pop: the raise did that on its way here, which
+       is the shape every emitted `try` has. */
+    handoff_live[slot] = false;
+
+    if (alg_closing (frame.raised)) alg_raise (frame.raised);
+
+    alg_stderr_line (alg_add (alg_string ("Uncaught on a carrier: "),
+                              alg_str (frame.raised)));
+
+    return 2;
+}
+
+/* Which carrier the caller is, or -1 where it is not one.
+ *
+ * ⚠️ IT EXISTS SO THAT A PROCESSOR KEEPING STATE OF ITS OWN CAN REFUSE RATHER
+ * THAN CORRUPT.  The machine's ten arrays are module-level variables, which are
+ * one set for the process -- so guest bytecode running on a second carrier
+ * would use the first's slots.  `Vm.a24` records the carrier that owns its
+ * stacks and compares, which turns a silent wrong answer into a named refusal
+ * until the machine owns a set per carrier. */
+ALG_EXPORTED int32_t alg_carrier_slot (void) {
+    return carrier_slot;
 }
 
 Value alg_yield(Value value) { return gave_way(value); }

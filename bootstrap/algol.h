@@ -927,6 +927,23 @@ extern int32_t alg_tick_every;
 
 void alg_tick_over(void);
 
+/* Parks a coroutine for a carrier to run and answers its handle.  The
+ * table it goes in is a collector root, which is why this cannot live in a
+ * shim: a parked body is reachable from no guest variable. */
+Value alg_handoff(Value work);
+
+/* Runs parked work on the CALLING carrier: 0 returned, 2 raised.
+ *
+ * ⚠️ IT CALLS RATHER THAN RESUMING.  A C-side resume of a coroutine exchanges
+ * this runtime's execution record and NOT the machine's ten arrays or the tree
+ * walker's environment, so the work ran on the resumer's slots and overwrote
+ * them.  A carrier starts guest code; the resuming is the guest's own. */
+ALG_EXPORTED int32_t alg_carrier_call(int64_t handle);
+
+/* Which carrier the caller is, or -1 where it is not one.  A processor keeping
+ * state of its own compares this so it can refuse rather than corrupt. */
+ALG_EXPORTED int32_t alg_carrier_slot(void);
+
 #ifdef ALG_CARRIERS
 extern volatile int32_t alg_carrier_stop;
 
