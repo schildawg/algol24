@@ -3844,6 +3844,7 @@ All of them must pass. They are the definition of done.
 ./collector.sh     # the collector keeps what a program holds, both ways
 ./installed.sh     # a program reaches an installed unit by name
 ./defects.sh       # every defect a project using the language reported
+./carriers.sh      # the switch switches, and several carriers answer correctly
 ```
 
 And the machine's, which `test.sh`'s default root does not reach:
