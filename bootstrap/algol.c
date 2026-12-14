@@ -7692,8 +7692,20 @@ void alg_execution_swap(AlgExecution *with) {
  * by code outside, so they stay out.  A build without a switch has nothing on
  * any stack but the main execution, and leaving this out there is the
  * difference between a clean build and `-Wunused-variable`. */
+/* ⚠️ THE COROUTINE BOOKKEEPING IS PER CARRIER, AND WAS PROCESS-WIDE UNTIL THE
+ * HANDOVER NEEDED IT NOT TO BE.  Each of the four below is a statement about
+ * ONE execution -- which coroutine is running on it, which one it is closing,
+ * whether that close was answered, which one it is about to start -- and
+ * `closing_co`'s own comment already said "THIS execution's Yield" while the
+ * storage said otherwise.  One carrier's `Yield` would have walked another's
+ * resumer chain, which is a wrong answer rather than a crash.
+ *
+ * It was reachable the moment two carriers could each resume a coroutine, so it
+ * is a prerequisite for the handover rather than a consequence of it.  The cost
+ * is nothing by this subsystem's own measurement: a qualifier read once per
+ * function is free where six separate lookups cost +16%. */
 #ifdef ALG_COROUTINES
-static ObjCoroutine *running = NULL;
+static ALG_PER_CARRIER ObjCoroutine *running = NULL;
 #endif
 
 /* WHICH execution a `Close` is now asking to unwind, or NULL.
@@ -7708,7 +7720,7 @@ static ObjCoroutine *running = NULL;
  * decline for the duration of a close, including the ones the tree walker uses
  * as ordinary control flow.  This says only "the next thing THIS execution's
  * Yield does is unwind rather than answer", and is read at exactly one place. */
-static ObjCoroutine *closing_co = NULL;
+static ALG_PER_CARRIER ObjCoroutine *closing_co = NULL;
 
 static void coroutine_forget(const Obj *obj) {
     if ((const Obj *)closing_co == obj) closing_co = NULL;
@@ -7732,7 +7744,7 @@ static void coroutine_forget(const Obj *obj) {
  * machine is the processor running guest code here or it is not, and
  * nothing else in its binary yields.  `alg_answer_close` is how it says so,
  * and it is the same shape `UseCDispatch` already has one layer up. */
-static bool close_answered = false;
+static ALG_PER_CARRIER bool close_answered = false;
 
 ALG_EXPORTED void alg_answer_close(void) {
     close_answered = true;
@@ -7785,7 +7797,7 @@ static ObjCoroutine *as_coroutine(Value v, const char *what) {
  * being written by C and popped by assembly.  So the one being started is left
  * here and taken by the trampoline on its own stack.  Safe for the same reason
  * `running` is, and set immediately before the switch that consumes it. */
-static ObjCoroutine *starting = NULL;
+static ALG_PER_CARRIER ObjCoroutine *starting = NULL;
 
 static void coroutine_trampoline(void);
 
