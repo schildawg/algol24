@@ -2102,6 +2102,69 @@ Uncaught: Expected Integer, found Double.
 exit: 70
 ```
 
+**[VAR-019]**  A top-level variable may be written `carrier var X`, and then
+**each carrier holds its own copy** of it. `carrier` is a context-sensitive
+identifier recognized by the `var` that follows it [LEX-011], so `var carrier :=
+8;` declares a variable of that name and both spellings may appear in one file.
+It applies to a variable alone — not to a `const`, which never changes, and not
+to any other declaration — and only at the top level: one inside a subprogram's
+body is refused.
+
+The copy belongs to the **carrier** and **not to a thread**, which is the whole
+of what a program must know before reaching for it. Nothing a thread owns
+belongs in one: a virtual thread moved to another carrier reads a different
+copy, and the copy it left behind is the one the next thread on that carrier
+finds. It exists for state belonging to an execution ENGINE — the bytecode
+machine keeps eighteen such variables — rather than for anything belonging to the
+work the engine runs.
+
+A processor that cannot run two carriers treats it as an ordinary global, which
+is why the same program answers alike under all three.
+
+##### conformance/0267-a-carrier-var-is-a-variable-like-any-other.a24
+
+```algol24
+// VAR-019: the copy belongs to the carrier, and everything else about the
+// variable is unchanged -- it initializes, it assigns, it holds any type.  And
+// 'carrier' stays an ordinary identifier, so a variable may be called that in
+// the same file that declares a per-carrier one.
+carrier var Mine  := ['a', 'b'];
+carrier var Depth := 0;
+
+var carrier := 8;
+
+Depth := Depth + 1;
+
+WriteLn (Mine, ' ', Depth, ' ', carrier);
+```
+
+```console
+$ algc conformance/0267-a-carrier-var-is-a-variable-like-any-other.a24
+[a, b] 1 8
+```
+
+##### refusals/0205-carrier-is-top-level-only.a24
+
+```algol24
+// VAR-019: a per-carrier variable is a statement about a module-level
+// variable, so there is nothing for it to mean inside a body.
+procedure P ();
+begin
+    carrier var X := 1;
+end
+
+P ();
+```
+
+```console
+$ algc refusals/0205-carrier-is-top-level-only.a24
+[ERROR] refusals/0205-carrier-is-top-level-only.a24: 'carrier' applies only to a top-level variable.
+[ERROR] 5 |     carrier var X := 1;
+[ERROR]   |     ^^^^^^^
+Uncaught: 'carrier' applies only to a top-level variable.
+exit: 70
+```
+
 **[VAR-005]**  `nil` satisfies every declared type, so `var X : Integer := nil;`
 is accepted.
 

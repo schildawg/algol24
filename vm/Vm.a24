@@ -185,7 +185,7 @@ const FRAME_ROOM := 4096;
 const FRAMES_FIRST := 16;
 
 /// How many are allocated right now.  SlotsMade's note is the whole of why.
-var FramesMade : Integer := FRAMES_FIRST;
+carrier var FramesMade : Integer := FRAMES_FIRST;
 
 /// How deep the value stack is: enough for every frame to fill its slots.
 ///
@@ -225,7 +225,7 @@ const STACK_ROOM := FRAME_ROOM * 256;
 /// first few calls and never notices.
 const SLOTS_FIRST := 256;
 
-var Slots := Array (SLOTS_FIRST);
+carrier var Slots := Array (SLOTS_FIRST);
 
 /// How many slots are allocated right now, which is not the ceiling.
 ///
@@ -242,7 +242,7 @@ var Slots := Array (SLOTS_FIRST);
 /// `alg_array_slots (Slots)` per instruction and holds it across none -- which
 /// the fast arm has always done, for the different reason that a frame may
 /// swap the chunk.
-var SlotsMade : Integer := SLOTS_FIRST;
+carrier var SlotsMade : Integer := SLOTS_FIRST;
 
 /// How many values are on the stack.
 ///
@@ -251,7 +251,7 @@ var SlotsMade : Integer := SLOTS_FIRST;
 /// two bytes early still computes the right answer when the answer is read
 /// from a LOCAL SLOT, and leaks a value per iteration while doing it.  Asking
 /// only for the answer passed twenty-five tests over exactly that bug.
-var SP : Integer := 0;
+carrier var SP : Integer := 0;
 
 /// Where the next instruction will be read from.
 var IP : Integer := 0;
@@ -427,7 +427,7 @@ var PENDING_VALUE : Any := Nil;
 var PENDING_SET : Boolean := False;
 
 /// How deep the handler stack is.
-var TryDepth : Integer := 0;
+carrier var TryDepth : Integer := 0;
 
 /// How many protected regions may nest.
 ///
@@ -454,25 +454,25 @@ const TRY_ROOM := FRAME_ROOM * 2;
 const TRIES_FIRST := 32;
 
 /// How many are allocated right now.  SlotsMade's note is the whole of why.
-var TriesMade : Integer := TRIES_FIRST;
+carrier var TriesMade : Integer := TRIES_FIRST;
 
 /// Where each protected region's handlers begin, indexed by depth.
-var TryIP : Array := Array (TRIES_FIRST);
+carrier var TryIP : Array := Array (TRIES_FIRST);
 
 /// The chunk each region's handlers live in.
-var TryOf : Array := Array (TRIES_FIRST);
+carrier var TryOf : Array := Array (TRIES_FIRST);
 
 /// The call depth each region was opened at.
 ///
 /// Recorded so a raise from several frames down can discard them: unwinding is
 /// what makes a handler several calls above the raise still run.
-var TryFrame : Array := Array (TRIES_FIRST);
+carrier var TryFrame : Array := Array (TRIES_FIRST);
 
 /// The cells each frame captured, indexed by depth.
-var FrameCells : Array := Array (FRAMES_FIRST);
+carrier var FrameCells : Array := Array (FRAMES_FIRST);
 
 /// The frame base each region was opened at.
-var TryBase : Array := Array (TRIES_FIRST);
+carrier var TryBase : Array := Array (TRIES_FIRST);
 
 /// The captured cells each region was opened with.
 ///
@@ -496,17 +496,17 @@ var TryBase : Array := Array (TRIES_FIRST);
 /// where a frame CALLS, so a raise in the same frame as its own `try` --
 /// which never called -- would read whatever a previous frame at that depth
 /// left there, turning a correct `Cells` into a wrong one.
-var TryCells : Array := Array (TRIES_FIRST);
+carrier var TryCells : Array := Array (TRIES_FIRST);
 
 /// The value-stack depth each region was opened at.
 ///
 /// Whatever the protected region pushed is discarded on the way out, so the
 /// handler starts from the stack the `try` started from -- which is what keeps
 /// a raise out of a half-evaluated expression from leaving rubbish behind.
-var TrySP : Array := Array (TRIES_FIRST);
+carrier var TrySP : Array := Array (TRIES_FIRST);
 
 /// How deep the call stack is.  Zero means the outermost chunk is running.
-var FrameDepth : Integer := 0;
+carrier var FrameDepth : Integer := 0;
 
 /// The frame depth at which a return STOPS the loop rather than resuming its
 /// caller.
@@ -517,19 +517,19 @@ var FrameDepth : Integer := 0;
 /// every class protocol needs, because `ToString`, `Elements`, `Compare` and an
 /// operator method are all a host operation asking an instance for a member and
 /// waiting for the answer.
-var StopDepth : Integer := 0;
+carrier var StopDepth : Integer := 0;
 
 /// The callable each frame is running, indexed by depth.
-var FrameOf : Array := Array (FRAMES_FIRST);
+carrier var FrameOf : Array := Array (FRAMES_FIRST);
 
 /// Where each frame resumes when the one above it returns.
-var FrameResume : Array := Array (FRAMES_FIRST);
+carrier var FrameResume : Array := Array (FRAMES_FIRST);
 
 /// The stack index each frame's locals start at, indexed by depth.
 ///
 /// Slot 0 of a frame is Slots[Base], so OP_GET_LOCAL adds this -- which is the
 /// whole of what a frame costs the hot path: one addition.
-var FrameBase : Array := Array (FRAMES_FIRST);
+carrier var FrameBase : Array := Array (FRAMES_FIRST);
 
 /// Copies an Array's first Held entries into a new one of Room entries.
 ///

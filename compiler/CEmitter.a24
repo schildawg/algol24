@@ -156,6 +156,14 @@ var
     /// static, so its address is knowable here and nowhere else.
     RootSymbols : List := [];
 
+    /// The symbols of this unit's 'carrier var' globals [VAR-019].
+    ///
+    /// Separate from RootSymbols because a per-carrier variable CANNOT go in
+    /// the static table alg_roots takes: its address is not a compile-time
+    /// constant once it is per-thread, which the C compiler says outright.
+    /// Each carrier registers its own as it enters instead.
+    CarrierSymbols : List := [];
+
     /// Fresh names for the saved shadow-stack depths, one per block that
     /// declares anything.
     RootMarks : Integer := 0;
@@ -1034,21 +1042,53 @@ begin
     /// C file when it is not.
     procedure DeclareValue (Symbol : String, Name : String);
     begin
-        RootSymbols.Add (Symbol);
+        DeclareValue (Symbol, Name, False);
+    end
+
+    /// Declares a file-scope value, per carrier where the declaration said so.
+    ///
+    /// # Satisfies
+    ///
+    /// [VAR-019]
+    procedure DeclareValue (Symbol : String, Name : String, PerCarrier : Boolean);
+    var
+        Qualifier : String;
+    begin
+        // An argument rather than a flag, for the reason ResolveBare takes one:
+        // a flag left set across a declaration is a rediscovery waiting to
+        // happen.
+        if PerCarrier then
+        begin
+            CarrierSymbols.Add (Symbol);
+        end
+        else
+        begin
+            RootSymbols.Add (Symbol);
+        end
+
+        Qualifier := '';
+
+        if PerCarrier then Qualifier := 'ALG_PER_CARRIER ';
 
         if Exported (Name) then
         begin
-            Declarations.Append ('Value ' + Symbol + ';' + #10);
-            Header := Header + 'extern Value ' + Symbol + ';' + #10;
+            Declarations.Append (Qualifier + 'Value ' + Symbol + ';' + #10);
+            Header := Header + 'extern ' + Qualifier + 'Value ' + Symbol + ';' + #10;
         end
-        else Declarations.Append ('static Value ' + Symbol + ';' + #10);
+        else Declarations.Append ('static ' + Qualifier + 'Value ' + Symbol + ';' + #10);
     end
 
     /// Declares a file-scope variable and the flag that says whether it has been
     /// initialized.
     procedure DeclareVariable (Symbol : String, Name : String);
     begin
-        DeclareValue (Symbol, Name);
+        DeclareVariable (Symbol, Name, False);
+    end
+
+    /// Declares a file-scope variable, per carrier where the declaration said so.
+    procedure DeclareVariable (Symbol : String, Name : String, PerCarrier : Boolean);
+    begin
+        DeclareValue (Symbol, Name, PerCarrier);
 
         if Exported (Name) then
         begin
@@ -1356,6 +1396,7 @@ begin
 
             Declarations := Buffer();
             RootSymbols  := List();
+            CarrierSymbols := List();
             Functions := Buffer();
             Setup := Buffer();
             Shells := Buffer();
@@ -1709,6 +1750,34 @@ begin
             Text := Text + '};' + #10 + #10;
         end
 
+        // ⚠️ THE PER-CARRIER TABLE IS ITSELF PER CARRIER, because it holds this
+        // thread's addresses. One table and one filler per unit: the runtime
+        // calls every unit's filler on each carrier as it enters, which is what
+        // makes a carrier created later get the same roots as the first.
+        if CarrierSymbols.Length > 0 then
+        begin
+            Text := Text + 'static ALG_PER_CARRIER Value *carrier_roots_'
+                  + Str (Unit.Name) + '[' + Str (CarrierSymbols.Length) + '];' + #10 + #10;
+
+            Text := Text + 'static void fill_carrier_roots_' + Str (Unit.Name)
+                  + '(void) {' + #10;
+
+            var At := 0;
+
+            for var Each in CarrierSymbols do
+            begin
+                Text := Text + '    carrier_roots_' + Str (Unit.Name) + '['
+                      + Str (At) + '] = &' + Str (Each) + ';' + #10;
+
+                At := At + 1;
+            end
+
+            Text := Text + '    alg_carrier_roots(carrier_roots_' + Str (Unit.Name)
+                  + ', ' + Str (CarrierSymbols.Length) + ');' + #10;
+
+            Text := Text + '}' + #10 + #10;
+        end
+
         Text := Text + 'void init_' + Str (Unit.Name) + '(void) {' + #10;
         Text := Text + OrderTempDeclaration (MainOrderTemps);
 
@@ -1717,6 +1786,16 @@ begin
         if RootSymbols.Length > 0 then
             Text := Text + '    alg_roots(roots_' + Str (Unit.Name) + ', '
                   + Str (RootSymbols.Length) + ');' + #10;
+
+        // Registered here and REPLAYED per carrier, which is why it is a filler
+        // rather than a call: the roots are known now and the carriers are not.
+        if CarrierSymbols.Length > 0 then
+        begin
+            Text := Text + '    alg_carrier_roots_filler(fill_carrier_roots_'
+                  + Str (Unit.Name) + ');' + #10;
+
+            Text := Text + '    fill_carrier_roots_' + Str (Unit.Name) + '();' + #10;
+        end
 
         Text := Text + Shells.Text;
         Text := Text + Setup.Text;
@@ -3381,7 +3460,8 @@ begin
         if AtTopLevel then
         begin
             DeclareVariable (VariableName (Str (TheStmt.Name.Lexeme)),
-                             Str (TheStmt.Name.Lexeme));
+                             Str (TheStmt.Name.Lexeme),
+                             TheStmt.PerCarrier);
 
             Line (VariableName (Str (TheStmt.Name.Lexeme)) + ' = ' + Value + ';');
 
@@ -6408,7 +6488,7 @@ begin
 
             if AtTopLevel then
             begin
-                DeclareVariable (VariableName (Name), Name);
+                DeclareVariable (VariableName (Name), Name, TheStmt.PerCarrier);
 
                 Line (VariableName (Name) + ' = ' + Shared + ';');
                 Line (DeclaredFlag (Name) + ' = true;');

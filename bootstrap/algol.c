@@ -229,11 +229,7 @@ static bool text_poisoning = false;
    record and these are not.  `spike/carriers/` measured SIX separate
    thread-locals at +16% and one record at nothing -- the cost is the number
    of lookups a function needs, not the qualifier. */
-#ifdef ALG_CARRIERS
-#  define ALG_PER_CARRIER _Thread_local
-#else
-#  define ALG_PER_CARRIER
-#endif
+/* ALG_PER_CARRIER is defined in algol.h, because generated code needs it. */
 
 static ALG_PER_CARRIER TextChunk *text_chunks = NULL;
 
@@ -1036,9 +1032,28 @@ static inline AlgHeap *alg_heap(void) { return &alg_the_only_heap; }
  */
 #define CARRIERS_MOST 64
 
+/* How many units may declare per-carrier globals.  One span each. */
+#define FILLERS_MOST 64
+
+typedef struct {
+    Value  **table;
+    int32_t  count;
+} RootSpan;
+
 typedef struct {
     AlgExecution *stacks;
     AlgHeap      *heap;
+
+    /* This carrier's own copies of every unit's per-carrier globals, filled as
+       it enters.  One table per carrier rather than one for the process,
+       because the ADDRESSES differ per thread.
+
+       ⚠️ ONE SPAN PER UNIT AND NOT ONE TABLE PER CARRIER.  Each unit emits its
+       own table, so a single slot would have the second unit's filler overwrite
+       the first's -- a latent wrong answer the moment a second unit declares a
+       `carrier var`, which nothing today would have caught. */
+    RootSpan      spans[FILLERS_MOST];
+    int32_t       span_count;
 } AlgCarrier;
 
 static AlgCarrier carriers[CARRIERS_MOST];
@@ -5754,6 +5769,45 @@ void alg_tick_over(void) {
    the tick off and no interval stated, nothing collects at all: it is a
    hand-over and not an off switch. */
 
+/* Records the calling carrier's own copies, for the collector to walk.
+ *
+ * Answering nothing where the caller is not a carrier is deliberate: a program
+ * built without carriers still runs `init_<Unit>`, which still registers a
+ * filler, and the filler still runs -- it simply has nowhere to put a table and
+ * needs none, the variables being ordinary globals already in `alg_roots`. */
+void alg_carrier_roots(Value **table, int32_t count) {
+#ifdef ALG_CARRIERS
+    if (carrier_slot < 0) return;
+
+    AlgCarrier *mine = &carriers[carrier_slot];
+
+    if (mine->span_count == FILLERS_MOST) return;
+
+    mine->spans[mine->span_count].table = table;
+    mine->spans[mine->span_count].count = count;
+
+    mine->span_count++;
+#else
+    (void)table;
+    (void)count;
+#endif
+}
+
+/* The per-unit fillers, each registering one unit's per-carrier globals for
+ * whichever carrier is calling.
+ *
+ * ⚠️ A LIST RATHER THAN ONE CALL, because a carrier may enter long after the
+ * units initialized: the roots are known at start-up and the carrier is not, so
+ * the registration has to be replayable per carrier. */
+static void  (*root_fillers[FILLERS_MOST])(void);
+static int32_t root_fillers_known = 0;
+
+void alg_carrier_roots_filler(void (*fill)(void)) {
+    if (fill == NULL || root_fillers_known == FILLERS_MOST) return;
+
+    root_fillers[root_fillers_known++] = fill;
+}
+
 /* ── Handing guest work to a carrier ──────────────────────────────────────
  *
  * A carrier is made by a shim and registers itself; what it cannot do is hold
@@ -6072,6 +6126,7 @@ ALG_EXPORTED int32_t alg_interlocked_swap(void *cell, int64_t expect, int64_t wa
 
 #ifdef ALG_CARRIERS
 
+
 /* ── Entering and leaving a carrier ───────────────────────────────────────
  *
  * The library makes the thread; the core accepts it.  That division is
@@ -6100,6 +6155,8 @@ ALG_EXPORTED int32_t alg_carrier_enter(void) {
        refill already takes -- which does not exist yet", and then the lock
        arrived and this was not revisited.  A note about a missing dependency
        is worth nothing if nothing rereads it when the dependency lands. */
+    /* Fillers run on the way OUT, below, once the slot is this thread's. */
+
     /* ⚠️ IDEMPOTENT PER THREAD, and it was not until the main execution started
        registering itself.  A thread already on the roster answers the slot it
        has rather than taking a second: `alg_set_arguments` registers main, so a
@@ -6120,12 +6177,19 @@ ALG_EXPORTED int32_t alg_carrier_enter(void) {
 
     carrier_slot = mine;
 
-    carriers[mine].stacks = alg_stacks();
-    carriers[mine].heap   = alg_heap();
+    carriers[mine].stacks     = alg_stacks();
+    carriers[mine].heap       = alg_heap();
+    carriers[mine].span_count = 0;
 
     carriers_known = mine + 1;
 
     heap_leave();
+
+    /* ⚠️ AFTER THE LOCK, because a filler calls `alg_carrier_roots`, which
+       writes this carrier's own record -- and because a filler is generated
+       code that may allocate.  Holding the heap lock across it would deadlock
+       against its own arena refill. */
+    for (int32_t f = 0; f < root_fillers_known; f++) root_fillers[f]();
 
     return mine;
 }
@@ -6268,6 +6332,21 @@ int32_t alg_collect(void) {
         if (carriers[c].stacks == NULL || carriers[c].stacks == alg_stacks()) continue;
 
         mark_execution(carriers[c].stacks);
+    }
+
+    /* ⚠️ AND FROM EVERY CARRIER'S OWN COPIES OF THE PER-CARRIER GLOBALS.  A
+       `carrier var` has one address per thread [VAR-019], so it cannot be in
+       the static table `alg_roots` takes -- each carrier registers its own as
+       it enters and the walk below is what marks them.  Without this a second
+       carrier's machine state is swept while it is running on it. */
+    for (int32_t cc = 0; cc < carriers_known; cc++) {
+        for (int32_t sp = 0; sp < carriers[cc].span_count; sp++) {
+            RootSpan *span = &carriers[cc].spans[sp];
+
+            for (int32_t i = 0; i < span->count; i++) {
+                if (span->table[i] != NULL) mark_value (*span->table[i]);
+            }
+        }
     }
 
     /* ⚠️ AND FROM THE HANDED-OFF WORK, WHICH NOTHING ELSE CAN REACH.  A parked

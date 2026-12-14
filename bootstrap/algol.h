@@ -930,6 +930,35 @@ void alg_tick_over(void);
 /* Parks a coroutine for a carrier to run and answers its handle.  The
  * table it goes in is a collector root, which is why this cannot live in a
  * shim: a parked body is reachable from no guest variable. */
+/* ⚠️ A MODULE-LEVEL VARIABLE EACH CARRIER HOLDS ITS OWN COPY OF, written
+ * `carrier var X` [VAR-019].  It is HERE rather than in algol.c because
+ * generated code declares such variables, which is the whole point of the
+ * marking: the machine keeps eighteen of them per execution, and one set for
+ * the process is right for a coroutine and wrong for a carrier.  Measured at
+ * +4.4% on the machine's own Fib (27) -- the cost is the number of lookups a
+ * function needs rather than the qualifier, so eighteen cost a quarter of what
+ * six separate thread-locals cost elsewhere in this runtime. */
+#ifdef ALG_CARRIERS
+#  define ALG_PER_CARRIER _Thread_local
+#else
+#  define ALG_PER_CARRIER
+#endif
+
+/* Registers the calling carrier's own copies of a unit's per-carrier globals.
+ *
+ * ⚠️ THEY CANNOT GO IN THE STATIC TABLE `alg_roots` TAKES, and the compiler says
+ * so outright: `&v_slots` is not a compile-time constant once the variable is
+ * per-thread.  So each carrier registers its own addresses as it enters, and the
+ * collector walks every carrier's table rather than one table for the process. */
+void alg_carrier_roots(Value **table, int32_t count);
+
+/* Registers a function that fills one unit's per-carrier root table.
+ *
+ * Called once per unit at start-up; the runtime then calls every filler on each
+ * carrier as it enters, which is what makes a carrier created later get the same
+ * roots as the first. */
+void alg_carrier_roots_filler(void (*fill)(void));
+
 Value alg_handoff(Value work);
 
 /* Runs parked work on the CALLING carrier: 0 returned, 2 raised.

@@ -391,6 +391,7 @@ begin
         if Match (TOKEN_TYPE) then Exit EnumDeclaration ();
         if Match (TOKEN_CLASS) then Exit ClassDeclaration ();
         if Match (TOKEN_OBJECT) then Exit ClassDeclaration ('object');
+        if IsCarrierDeclaration () then Exit CarrierDeclaration ();
         if IsExtensionDeclaration () then Exit ExtensionDeclaration ();
         if Match (TOKEN_FUNCTION) then Exit ParseFunction ('function', False);
         if Match (TOKEN_PROCEDURE) then Exit ParseFunction ('procedure', False);
@@ -1609,6 +1610,52 @@ begin
         Consume(TOKEN_SEMICOLON, 'Expect '';'' after expression.');
 
         Exit ExpressionStmt (TheExpr);
+    end
+
+    /// Whether what follows is a per-carrier variable declaration.
+    ///
+    /// 'carrier' is not a keyword.  It is an ordinary identifier the grammar
+    /// recognizes by its position before 'var' [LEX-011], and deciding on the
+    /// NEXT token is what keeps it one: 'var carrier := 8;' declares a variable
+    /// called carrier, and 'carrier var Slots : Array;' declares one each
+    /// carrier holds its own copy of, in the same file if a program likes.
+    function IsCarrierDeclaration () : Boolean;
+    begin
+        if not CheckWord ('carrier') then Exit False;
+
+        Exit PeekNext ().TypeOfToken = TOKEN_VAR;
+    end
+
+    /// Parses 'carrier var ...'.
+    ///
+    /// The word is consumed and the rest is an ordinary declaration, which is
+    /// the whole of what this is: a statement about where the variable lives.
+    ///
+    /// # Raises
+    ///
+    /// '''carrier'' applies only to a top-level variable.' anywhere else.
+    ///
+    /// # Satisfies
+    ///
+    /// [VAR-019]
+    function CarrierDeclaration () : Stmt;
+    var
+        Word     : Token;
+        Declared : Stmt;
+    begin
+        Word := Advance ();
+
+        if SubprogramDepth > 0 then
+            raise Error (Word, '''carrier'' applies only to a top-level variable.');
+
+        Consume (TOKEN_VAR, 'Expect ''var'' after ''carrier''.');
+
+        Declared := VarDeclaration ();
+
+        if Declared is VarStmt      then (Declared as VarStmt).PerCarrier := True;
+        if Declared is VarGroupStmt then (Declared as VarGroupStmt).PerCarrier := True;
+
+        Exit Declared;
     end
 
     /// Whether what follows is an extension declaration.
