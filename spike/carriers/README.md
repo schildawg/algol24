@@ -142,6 +142,48 @@ speedup, it is a window too short to measure -- the third time in this
 experiment that a row measuring milliseconds produced a confident figure, and
 the lesson `vm/spike/measure.sh`'s own header already records.
 
+### Where the 2x ceiling comes from: two candidates ruled out
+
+| probe | scaling at 2 / 4 / 8 | verdict |
+| --- | --- | --- |
+| as measured, three-element lists | 1.89x / 2.02x / 1.57x | — |
+| `ARENA_CHUNK` 1 MB to 16 MB, sixteen times fewer refills | unchanged | **`malloc` is not the limit** |
+| one-element lists, a third the bytes, same count | 1.84x / 2.15x / 1.34x | **payload size is not the limit** |
+
+The thin workload is **22% faster at one carrier** — 0.1162 s against 0.1492 —
+and scales no better, so memory affects the absolute speed and not the ratio.
+
+⚠️ **WHAT SURVIVES IS PER-ALLOCATION MEMORY TRAFFIC**, which neither probe
+reaches: every allocation touches a fresh cache line and eventually a fresh
+page, whatever its size, and nothing here reuses memory because nothing
+collects. **The test is collection running**, so that the free lists hand back
+warm blocks instead of the arena handing out cold ones.
+
+⚠️ **AND THAT PROBE WAS WEAKER THAN INTENDED, which is worth saying rather than
+leaving for someone to notice.** A third the bytes is not a third the cache
+lines: 96 bytes and 48 bytes are one or two lines either way, so the probe cut
+the payload without cutting the fresh-line count much. It rules out payload
+size and does not separate cache lines from page faults.
+
+⚠️ **SO `prism` SHOULD PLAN FOR ABOUT 2x ON ALLOCATION-BOUND WORK**, and that
+figure is robust across both probes rather than a single reading. Whether
+collection lifts it is the open question, not a detail.
+
+### The next experiment, and why it is not here
+
+A collection with carriers running means `alg_collect` walking EVERY carrier's
+registry and roots, where today it walks the running thread's. That is the
+registry-of-registries this plan names, and it is implementation rather than
+pricing -- restructuring a mark-and-sweep into a loop over carriers is
+hand-written C, not an `awk` patch over the shipped runtime.
+
+⚠️ **THERE IS A NEAT WAY IN, worth recording before anyone designs a harder
+one.** A thread-local variable has a stable address within its thread, so each
+carrier can register `&obj_registry`, `&obj_count`, `&alg_root_stack` and
+`&alg_root_top` once when it starts, and the collector reads through those
+pointers. No publishing at a safe point, no swapping, and the existing
+`AlgExecution` swap stays what it is for coroutines.
+
 ## What it does NOT measure
 
 The scaling row's workload is **allocation-free on purpose**, so the free
@@ -195,6 +237,7 @@ collected nothing cannot read as a success.
 | `collections.a24` | subscript-heavy, for what an ownership check costs |
 | `churn.a24` | a loop inside the called body, so carriers reach safe points |
 | `allocate.a24` | builds and abandons a List every pass, for the allocation question |
+| `allocate-thin.a24` | the same count of one-element Lists, for the payload probe |
 | `driver.c` | runs one guest subprogram on N operating-system threads |
 | `demo.c` | exercises a stop and a race rather than timing them |
 | `alloc.c` | runs an allocating subprogram on N carriers and checks every answer |
