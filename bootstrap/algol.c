@@ -11,6 +11,10 @@ _Static_assert (ALG_RUNTIME_VERSION == 705,
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+#ifdef ALG_CARRIERS
+#  include <pthread.h>
+#endif
 #include <sys/stat.h>
 #include <sys/time.h>
 #include <unistd.h>
@@ -956,6 +960,12 @@ static bool coroutine_method(Value receiver, const char *name, Value *args,
 #define REGISTRY_ROOM 1024
 
 typedef struct RegistrySegment {
+    /* Which carrier fills this one.  A carrier must append only to a
+       segment of its own: the sweep runs on one carrier while the others
+       are parked, and a scan for room that ignored this would hand the
+       collector a segment another carrier is still filling -- two of them
+       writing one `count` and the same slots. */
+    int32_t                 owner;
     struct RegistrySegment *next;
     size_t                  count;
     Obj                    *objects[REGISTRY_ROOM];
@@ -1034,7 +1044,39 @@ typedef struct {
 static AlgCarrier carriers[CARRIERS_MOST];
 static int32_t    carriers_known = 0;
 
+/* Which slot this carrier took, or -1 for a thread that never entered --
+   one the library made for its own purposes and never gave guest code to. */
+static ALG_PER_CARRIER int32_t carrier_slot = -1;
+
 static RegistrySegment *obj_segments  = NULL;   /* every segment, for the walk */
+
+#ifdef ALG_CARRIERS
+
+/* The two places a carrier touches a SHARED list, and the only two locks on
+ * the allocation path.
+ *
+ * ⚠️ PER CARRIER IS NOT THE SAME AS UNSHARED, which is what faulted: the bump
+ * pointer and the registry segment are a carrier's own, but a refill links a
+ * new chunk into `arena_chunks` and a full segment links a new one into
+ * `obj_segments` -- both of them lists the collector walks.  The spike guarded
+ * these and this runtime did not, so four carriers allocating faulted on the
+ * first refill that raced.
+ *
+ * ⚠️ AND THEY ARE RARE BY CONSTRUCTION, which is why a lock is the right
+ * answer here and the wrong one per allocation: a refill happens once per
+ * ARENA_CHUNK and a segment once per REGISTRY_ROOM objects.
+ * `spike/carriers/` measured a lock on every allocation at 0.53x the
+ * throughput of one carrier; these two are off that path.
+ */
+static pthread_mutex_t heap_lock = PTHREAD_MUTEX_INITIALIZER;
+
+static void heap_enter(void) { pthread_mutex_lock(&heap_lock); }
+static void heap_leave(void) { pthread_mutex_unlock(&heap_lock); }
+#else
+/* No carriers: nothing to exclude, and the calls fold away. */
+static inline void heap_enter(void) { }
+static inline void heap_leave(void) { }
+#endif
 
 static void obj_register(Obj *obj) {
     if (obj_appending == NULL || obj_appending->count == REGISTRY_ROOM) {
@@ -1045,9 +1087,13 @@ static void obj_register(Obj *obj) {
            is the behaviour every object had before this existed. */
         if (fresh == NULL) return;
 
+        fresh->owner  = carrier_slot;
         fresh->count  = 0;
+        heap_enter();
         fresh->next   = obj_segments;
         obj_segments  = fresh;
+        heap_leave();
+
         obj_appending = fresh;
     }
 
@@ -1179,6 +1225,11 @@ static void *arena_alloc(size_t bytes) {
         char *block = malloc(ARENA_HEADER + body);
         if (block == NULL) alg_error("Out of memory.");
 
+        /* The shared chunk list, reached once per ARENA_CHUNK rather than
+           once per allocation. */
+        heap_enter();
+
+
         ((ArenaChunk *)block)->previous = arena_chunks;
         arena_chunks = (ArenaChunk *)block;
 
@@ -1186,6 +1237,7 @@ static void *arena_alloc(size_t bytes) {
         arena_left = body;
 
         arena_total += ARENA_HEADER + body;
+        heap_leave();
     }
 
     char *result = arena_next;
@@ -5629,7 +5681,6 @@ Value alg_collected(void) {
    than either, so this starts lower and is a measurement rather than a fact. */
 #define ALG_TICK_DEFAULT 100000
 
-int32_t alg_tick       = 0;
 int32_t alg_tick_every = ALG_TICK_DEFAULT;
 
 void alg_tick_over(void) {
@@ -5670,6 +5721,162 @@ void alg_tick_over(void) {
    the tick off and no interval stated, nothing collects at all: it is a
    hand-over and not an off switch. */
 
+#ifdef ALG_CARRIERS
+
+/* ── Stopping the world ───────────────────────────────────────────────────
+ *
+ * A collection must see every carrier's roots, and reading another carrier's
+ * record while it runs is what this exists to prevent.  The safe points are
+ * the ones that already exist -- the top of a compiled loop body, the
+ * machine's instruction boundary -- so nothing new has to be placed.
+ *
+ * ⚠️ A STOP IS A PARK AND NOT A COLLECTION, which is the rule the experiment
+ * produced by getting it wrong.  The safe point's whole purpose is to COLLECT,
+ * so adopting it for carriers means changing what it does: park and RETURN.
+ * A version that parked and then fell through to the collection faulted --
+ * several carriers swept the shared registry at once and one body was freed
+ * twice.
+ *
+ * ⚠️ AND ONLY THE REQUESTER COLLECTS.  That follows from the roots being per
+ * carrier: a thread that collects can see only its own unless the others are
+ * stopped, so a carrier reaching its own interval asks for a stop and the one
+ * that gets it does the work.
+ *
+ * ⚠️ A CARRIER THAT CANNOT REACH A SAFE POINT WOULD HANG THIS.  One inside a
+ * foreign call reaches none until the call returns, so `alg_carrier_blocking`
+ * is what makes that safe and is not written yet: until it is, a carrier must
+ * not block.  Said here rather than discovered, because the symptom is a stop
+ * that never completes.
+ */
+static pthread_mutex_t world_lock  = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t  world_wake  = PTHREAD_COND_INITIALIZER;
+static pthread_cond_t  world_still = PTHREAD_COND_INITIALIZER;
+
+static int32_t world_stopping = 0;   /* a stop has been asked for */
+static int32_t world_parked   = 0;   /* carriers waiting at a safe point */
+
+static int32_t world_blocking = 0;   /* carriers inside a call that cannot park */
+
+/* How many carriers are RUNNING -- slots with a record, which is not the same
+   as slots ever taken.
+ *
+ * ⚠️ `carriers_known` IS THE HIGH-WATER MARK AND NOT THE COUNT, which is the
+ * first way this deadlocked: a carrier that had left still counted toward the
+ * number a stop waited for, so every stop after the first carrier finished
+ * waited for a parker that no longer existed. */
+static int32_t carriers_running(void) {
+    int32_t running = 0;
+
+    for (int32_t i = 0; i < carriers_known; i++) {
+        if (carriers[i].stacks != NULL) running++;
+    }
+
+    return running;
+}
+
+/* Says this carrier is inside a call that will not reach a safe point, so a
+ * stop need not wait for it.
+ *
+ * ⚠️ WITHOUT THIS THE BARRIER DEADLOCKS ON ITS FIRST BLOCKING CALL, which is
+ * the second way this deadlocked and the more instructive: a carrier in a
+ * foreign call, or one the library has parked on a condition of its own,
+ * reaches no safe point until it returns -- so a stop waited for a carrier
+ * that was never going to arrive.  A thread in `pthread_join` is exactly such
+ * a carrier, which is how the probe for this found it.
+ *
+ * ⚠️ AND LEAVING THE CALL MUST WAIT OUT A STOP IN PROGRESS, or a carrier
+ * returning from one would touch objects while the collector is sweeping them.
+ * That is the half a flag alone would miss.
+ */
+ALG_EXPORTED void alg_carrier_blocking(int32_t entering) {
+    if (carrier_slot < 0) return;
+
+    pthread_mutex_lock(&world_lock);
+
+    if (entering) {
+        world_blocking++;
+
+        if (world_parked + world_blocking >= carriers_running() - 1) {
+            pthread_cond_signal(&world_still);
+        }
+    } else {
+        world_blocking--;
+
+        while (world_stopping) pthread_cond_wait(&world_wake, &world_lock);
+    }
+
+    pthread_mutex_unlock(&world_lock);
+}
+
+/* Which slot on the roster this carrier took, or -1 for a thread that has
+   never entered -- a thread the library made for its own purposes and never
+   gave guest code to. */
+
+volatile int32_t alg_carrier_stop = 0;
+
+/* Parks at a safe point until the stop is over.  Reached only when
+   `alg_carrier_stop` is set, so the fast path is the test in the caller. */
+ALG_EXPORTED void alg_carrier_park(void) {
+    if (carrier_slot < 0) return;   /* not a carrier: nothing to wait for */
+
+    pthread_mutex_lock(&world_lock);
+
+    world_parked++;
+
+    if (world_parked + world_blocking >= carriers_running() - 1) pthread_cond_signal(&world_still);
+
+    while (world_stopping) pthread_cond_wait(&world_wake, &world_lock);
+
+    world_parked--;
+
+    pthread_mutex_unlock(&world_lock);
+}
+
+/* Asks every other carrier to stop and returns once they all have.  One
+   collector at a time: a carrier arriving while another is collecting waits
+   for it rather than starting a second collection. */
+static void world_stop(void) {
+    pthread_mutex_lock(&world_lock);
+
+    /* ⚠️ A CARRIER QUEUED TO COLLECT IS A CARRIER THAT HAS STOPPED, and not
+       counting it here is a deadlock the thread states name exactly: with four
+       carriers, two waiting for their turn to collect were neither parked nor
+       blocking, so the one that got the turn waited for four and saw two.  A
+       carrier waiting here cannot touch the heap, which is the whole of what
+       being stopped means. */
+    while (world_stopping) {
+        world_parked++;
+
+        if (world_parked + world_blocking >= carriers_running() - 1) {
+            pthread_cond_signal(&world_still);
+        }
+
+        pthread_cond_wait(&world_wake, &world_lock);
+
+        world_parked--;
+    }
+
+    world_stopping   = 1;
+    alg_carrier_stop = 1;
+
+    while (world_parked + world_blocking < carriers_running() - 1) {
+        pthread_cond_wait(&world_still, &world_lock);
+    }
+
+    pthread_mutex_unlock(&world_lock);
+}
+
+static void world_go(void) {
+    pthread_mutex_lock(&world_lock);
+
+    world_stopping   = 0;
+    alg_carrier_stop = 0;
+
+    pthread_cond_broadcast(&world_wake);
+    pthread_mutex_unlock(&world_lock);
+}
+#endif
+
 /* ── Entering and leaving a carrier ───────────────────────────────────────
  *
  * The library makes the thread; the core accepts it.  That division is
@@ -5687,18 +5894,31 @@ void alg_tick_over(void) {
 ALG_EXPORTED int32_t alg_carrier_enter(void) {
     int32_t mine;
 
-    /* The roster is written by carriers arriving and read by whichever one is
-       collecting, so it wants the heap lock the arena refill already takes --
-       which does not exist yet.  Until it does, this is correct for the one
-       execution that calls it before any other carrier runs. */
-    if (carriers_known == CARRIERS_MOST) return -1;
+    /* ⚠️ UNDER THE HEAP LOCK, because four carriers arriving at once otherwise
+       take the SAME slot: each reads `carriers_known`, each writes its own
+       record over the last one's, and the carriers that lost are on no roster
+       at all -- so a collection never marks their roots and their objects are
+       swept while they hold them.  That is exactly how this faulted: a List
+       read NULL in `alg_subscript_get` on the third thread.
+
+       The note that stood here said the roster "wants the heap lock the arena
+       refill already takes -- which does not exist yet", and then the lock
+       arrived and this was not revisited.  A note about a missing dependency
+       is worth nothing if nothing rereads it when the dependency lands. */
+    heap_enter();
+
+    if (carriers_known == CARRIERS_MOST) { heap_leave(); return -1; }
 
     mine = carriers_known;
+
+    carrier_slot = mine;
 
     carriers[mine].stacks = alg_stacks();
     carriers[mine].heap   = alg_heap();
 
     carriers_known = mine + 1;
+
+    heap_leave();
 
     return mine;
 }
@@ -5708,10 +5928,16 @@ ALG_EXPORTED int32_t alg_carrier_enter(void) {
    fault: the memory is reachable by the collector and reclaimable, just not
    reusable by a later carrier until that is written. */
 ALG_EXPORTED void alg_carrier_leave(int32_t which) {
-    if (which < 0 || which >= carriers_known) return;
+    heap_enter();
+
+    if (which < 0 || which >= carriers_known) { heap_leave(); return; }
+
+    if (which == carrier_slot) carrier_slot = -1;
 
     carriers[which].stacks = NULL;
     carriers[which].heap   = NULL;
+
+    heap_leave();
 }
 
 ALG_EXPORTED int32_t alg_own_collection(void) {
@@ -5731,6 +5957,16 @@ int32_t alg_collect(void) {
     }
 
     if (collect_disabled) return 0;
+
+#ifdef ALG_CARRIERS
+    /* Every other carrier is parked at a safe point from here to `world_go`,
+       which is what makes reading their records below sound.  With one
+       carrier there is nobody to stop, and the test costs an integer
+       compare. */
+    int32_t stopped = carriers_known > 1;
+
+    if (stopped) world_stop();
+#endif
 
     /* ⚠️ A PROGRAM WITH NO OBJECTS STILL HAS TEXT, and gating the whole
        collection on the object registry meant it kept all of it.  Two million
@@ -5857,6 +6093,8 @@ int32_t alg_collect(void) {
     obj_appending = NULL;
 
     for (RegistrySegment *seg = obj_segments; seg != NULL; seg = seg->next) {
+        if (seg->owner != carrier_slot) continue;   /* another carrier fills it */
+
         if (seg->count < REGISTRY_ROOM) { obj_appending = seg; break; }
     }
 
@@ -5867,6 +6105,10 @@ int32_t alg_collect(void) {
        marked much of it. */
     renders_forget();
     text_sweep();
+
+#ifdef ALG_CARRIERS
+    if (stopped) world_go();
+#endif
 
     return freed;
 }
