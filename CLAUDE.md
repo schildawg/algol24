@@ -16,13 +16,51 @@ an old thing, when the old-looking surface is the deliberate part and the
 capability behind it is the point. Pascal may be named as the *syntax's*
 lineage, never as the language's identity.
 
-**v0.7.4.** The language is **stable, not closed**: it changes only on measured
+**v0.7.5.** The language is **stable, not closed**: it changes only on measured
 demand from a project using it, and the measurement goes in the proposal. That
 is the whole policy, and it replaces the sentence this file used to carry about
 the language being done — which had to be rewritten at every release that
 disproved it.
 
-v0.7.4 is **a pointer the runtime had stopped owning**, and nothing in the
+v0.7.5 is **the machine collects on its own policy**, and nothing in the
+language changed. It stated one — `--collect N`, 2,000,000 instructions — and
+ran a SECOND underneath it: `algvm` is a compiled Algol-24 program, so the
+emitter's safe points fired inside it at `ALG_COLLECT_EVERY`'s 100,000 loop
+iterations, four fifths of the machine's collections coming from the knob that
+was not its own. `alg_own_collection` hands it over. `prism`'s world build goes
+from 87.3 s to **57.7**, 14.4 fps to **19.7**, for 18% more peak.
+
+⚠️ **`--collect 0` TURNS COLLECTION OFF NOW, AND HAD NOT FOR SEVERAL
+RELEASES.** The note elsewhere in this file saying it *does not turn off the
+collector that matters* was right and is now stale: the loop tick kept
+collecting whatever the flag said. That is worth more than its documentation,
+because `--collect 0` is the obvious way to ask whether the collector is
+involved in a defect at all, and answering the wrong question cost exactly that
+during the `DEF-42` hunt.
+
+⚠️ **A KNOB WHOSE WHOLE RANGE MOVES THE NUMBER BY 7% IS A KNOB CONNECTED TO
+NOTHING, and that should have been read as a finding.** `vm/run.a24`'s knee
+table recorded 780 MB at 5,000,000 against 658 at 200,000 — a 25-fold change in
+the interval — and was quoted for releases as the measurement that put the
+default where it is. It measured the OTHER driver. One driver reads 242 MB
+against 90 over the same range.
+
+⚠️ **WHAT THE KNOB BUYS DEPENDS ON THE WORKLOAD, and a compile is the
+favourable case.** It discards its ASTs and its strings; a program whose peak is
+LIVE data does not answer the knob at all — the world build reads 319 MB at
+2,000,000 and 358 at 500,000, flat to noisy while the time climbs 19%. An
+instruction count cannot control a heap whose size is what the program holds,
+which is `prism`'s argument for a rule measured against the live set and the
+next thing to price.
+
+⚠️ **THE TWO DRIVERS COVERED DIFFERENT WORK, which is why the hand-over is said
+at the run rather than at start-up.** The loop tick is what collects while a
+program is COMPILED, where the machine's instruction interval does not apply:
+compiling `prism`'s engine peaks at 86 MB with it and 185 without. An explicit
+`ALG_COLLECT_EVERY` still overrides everything, which keeps the interval sweep
+working and the old profile one variable away.
+
+v0.7.4 was **a pointer the runtime had stopped owning**, and nothing in the
 language changed. `DEF-42` is fixed and **v0.7.3 named its cause wrong**: that
 release closed it on a green run at one collection schedule, and the library
 swept the schedule and found the fault intact with the default merely clear of
@@ -53,41 +91,39 @@ GREEN RUN AT ONE SCHEDULE.** The sweep that finds it is the sweep that has to
 confirm it. That is the whole of why v0.7.3 was wrong, and it is a rule about
 every timing-sensitive defect rather than about this one.
 
-v0.7.3 was **the C dispatch loop collects where the machine says it is safe to**,
-and nothing in the language changed. `DEF-42` was a collection firing somewhere
-the machine never promised was safe, and the cause was an absence: **the C
-dispatch loop had no safe point at all.**
+v0.7.3 was **the machine's two dispatch loops collect in the same places**, and
+nothing in the language changed. It was reported as `DEF-42`'s fix and was not
+one — v0.7.4 names the cause — and **this file's account of it was wrong on a
+point of fact**, which v0.7.5 is what finally untangled.
 
-⚠️ **THE EMITTER GIVES A LOOP BODY ONE AND THIS LOOP REPLACED THE BODY.**
-`Vm.a24`'s `RunLoop` is a loop in compiled Algol-24, so `CEmitter` puts
-`alg_safe_point ()` at the top of it; `vm/dispatch.c` is that body rewritten in
-C and never had it. Collections then fired only where a handler happened to
-contain a loop of its own, which is never the top-of-instruction boundary this
-file documents as safe — *every live guest value is on `Slots` or in a
-module-level variable* is a claim about THERE and says nothing about the middle
-of a handler. A guest `List` read EMPTY while a program still held it.
+⚠️ **THE C LOOP HAD A SAFE POINT ALL ALONG, and the sentence saying it had
+none was false.** v0.7.2's `vm/dispatch.c` carries the machine's own
+`COLLECT_EVERY` check at the instruction boundary. What it lacked was
+`alg_safe_point ()` — the HOST's loop tick, which `CEmitter` puts at the top of
+any compiled loop body and therefore in `Vm.a24`'s `RunLoop` but not in the C
+rewrite of it. Those are two different drivers on two different schedules, and
+confusing them is what made every account of this period hard to hold still.
 
-⚠️ **THAT ONE ABSENCE EXPLAINS EVERY ODDITY IT HAD.** `--collect 0` changed
-nothing, the machine's own interval living in the Algol-24 body the C loop
-replaces; `ALG_COLLECT_EVERY` controlled it, those being the emitted safe
-points inside handlers; and ANY added top-level declaration moved it, a
-declaration shifting which instruction the tick lands on.
+⚠️ **SO `--collect 0` CHANGING NOTHING HAD A DIFFERENT REASON THAN THE ONE
+RECORDED.** It was not that the machine's interval lived in a body the C loop
+replaced — the C loop had it. It was that turning the machine's own driver off
+left the HOST tick collecting, which is the same confusion one step along, and
+v0.7.5 is where `--collect 0` finally means what it says.
 
-⚠️ **WHAT FOUND IT WAS NEITHER INSTRUMENT BUT A QUESTION: WHICH LOOP FAILS?**
-It moved under observation — an `fprintf` in the release path changed which test
+⚠️ **WHAT FOUND THE PLACEMENT PROBLEM WAS A QUESTION: WHICH LOOP FAILS?** It
+moved under observation — an `fprintf` in the release path changed which test
 failed — and it resisted reduction, because cutting anything out changed the
-schedule and the schedule was the trigger. `--algol-loop` passed and the C loop
-did not, and the difference was one line. **Ask which of the two loops fails
-before instrumenting either**, because the machine is the one program here with
-two implementations of the same thing.
+schedule. `--algol-loop` passed and the C loop did not, and the difference was
+one line. **Ask which of the two loops fails before instrumenting either**,
+because the machine is the one program here with two implementations of the
+same thing. That the answer pointed at a real difference and NOT at the defect
+is the lesson: a true difference between two implementations is not thereby the
+cause of the bug in front of you.
 
 ⚠️ **AND NOTHING HOLDS THE TWO LOOPS TO EACH OTHER, still.** `vm/conform.sh`
 runs the corpus under the C loop alone, so this defect was the only thing that
-ever compared them. `vm/dispatch.sh` now fails if the generated loop has no
-safe point, which catches the regression that happened and not the class.
-
-Measured at **1.4%** — Fib (27) 0.72 s against 0.73, three interleaved pairs —
-beside the 2.5% the trace test already costs in that loop.
+ever compared them. `vm/dispatch.sh` fails if the generated loop has no safe
+point, which catches the regression that happened and not the class.
 
 v0.7.2 was **the defects annex is empty**, and nothing in the language changed.
 Four were open and all four are closed: `Val` read `strtod`'s numbers rather
@@ -2206,13 +2242,16 @@ shared table surfaced in a case about an unrelated feature: run `conform.sh`
   — that exact shape, with the call last. `defects.sh` runs it over the
   machine's own sources now.
 
-  ⚠️ **`--collect 0` DOES NOT TURN OFF THE COLLECTOR THAT MATTERS HERE**, and
-  reading it as though it did ruled the collector out of R-19 wrongly.
-  `--collect` is the guest machine's interval; `algvm` is itself a compiled
-  Algol-24 program, so its own safe points answer to `ALG_COLLECT_EVERY`.
-  Rule the collector out with `ALG_COLLECT_EVERY=0`, and name it with
-  `ALG_POISON=1` — which said *The collector released a List that a collection
-  still needs* on the first run.
+  ⚠️ **`--collect 0` TURNS THE COLLECTOR OFF SINCE v0.7.5, AND DID NOT BEFORE
+  IT** — reading it as though it did ruled the collector out of R-19 wrongly,
+  and the same reading cost a wrong conclusion in the `DEF-42` hunt two
+  releases later. `--collect` is the machine's own interval; `algvm` is itself
+  a compiled Algol-24 program, so its emitted safe points answered to
+  `ALG_COLLECT_EVERY` as well, and four fifths of the collections came from
+  there. The machine hands that driver over now, so `--collect 0` is a
+  sufficient way to ask whether the collector is involved. `ALG_COLLECT_EVERY=0`
+  still answers it on any build, and `ALG_POISON=1` is what NAMES it — *The
+  collector released a List that a collection still needs* on the first run.
 
   ⚠️ **An expression that answers VOID in C must not be held**, which is a
   compile error in the GENERATED file rather than in the emitter.
@@ -3261,14 +3300,34 @@ instructions, and `--collect 0` is how to turn it off.** `Vm.a24` collects at a
 safe point: the top of the dispatch loop, after an instruction has finished,
 where every live guest value is on `Slots` or in a module-level variable.
 
-⚠️ **The interval is a MEASUREMENT and the knee is sharp.** Compiling the
-compiler on the machine: off is 30.59 s and 2952 MB; 5,000,000 is 32.03 s and
-780 MB; **2,000,000 is 32.38 s and 707 MB**; 1,000,000 is 33.27 s and 674 MB;
-200,000 is 39.59 s and 658 MB. So below the knee the time climbs while the
-memory does not — 200,000 costs five times as much time as 2,000,000 to save
-7% more memory. About **4x less memory for about 6% of the time**, and a
-program that allocates almost nothing pays the same 5% because the counter is
-tested per instruction either way (Fib (27) is 1.29 s off, 1.35 s on).
+⚠️ **AND SINCE v0.7.5 THAT IS THE ONLY DRIVER, where it used to be the
+minority one.** `algvm` is itself a compiled Algol-24 program, so the emitter's
+own safe points fired inside it at `ALG_COLLECT_EVERY`'s 100,000 iterations —
+four fifths of the machine's collections, on a schedule chosen for compiled
+programs rather than for a machine with an instruction boundary of its own.
+`alg_own_collection` hands that over at the run. The loop tick is kept for the
+COMPILE, where the machine's interval does not apply at all: compiling
+`prism`'s engine peaks at 86 MB with it and 185 without.
+
+⚠️ **The interval is a MEASUREMENT, and the figures this replaces measured the
+OTHER driver.** Compiling the compiler on the machine, one driver: off is
+38.78 s and 2256 MB; 5,000,000 is 39.21 s and 242 MB; **2,000,000 is 39.91 s
+and 150 MB**; 1,000,000 is 40.85 s and 112 MB; 200,000 is 46.90 s and 90 MB.
+Below the knee the time climbs faster than the memory falls — 1,000,000 costs
+2% more time for 25% less memory and 200,000 costs 17% for 40%.
+
+⚠️ **A KNOB WHOSE WHOLE RANGE MOVES THE NUMBER BY 7% IS A KNOB CONNECTED TO
+NOTHING.** The old figures read 780 MB at 5,000,000 against 658 at 200,000 and
+were quoted for releases as the measurement that put the default where it is.
+One driver spans 242 MB against 90 over the same range. Read a flat response as
+evidence about the instrument.
+
+⚠️ **AND WHAT IT BUYS DEPENDS ON THE WORKLOAD, a compile being the favourable
+case.** It discards its ASTs and its strings; a program whose peak is LIVE data
+does not answer the knob at all — `prism`'s world build reads 319 MB at
+2,000,000 and 358 at 500,000, flat to noisy while the time climbs 19%. An
+instruction count cannot control a heap whose size is what the program is
+holding, which is `prism`'s argument for a rule measured against the live set.
 
 ⚠️ **The DEFAULT is the machine's, not the driver's — and the split is
 deliberate.** `COLLECT_EVERY` stays 0 in `Vm.a24`, so an embedder that sets
