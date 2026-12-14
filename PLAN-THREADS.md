@@ -11,7 +11,9 @@ proposal is the older text.
 **Decided:** all three levels are wanted — coroutines, virtual threads for
 scalability, and operating-system carriers to divide the work between cores.
 Levels 1 and 2 are built now. Level 3 is not built here and its primitives are
-named so that nothing in 1 or 2 forecloses it.
+named so that nothing in 1 or 2 forecloses it — and the experiment that
+document asks for before any of it is built has now been **run**, in
+`spike/carriers/`, with its findings at the end of level 3's section.
 
 ---
 
@@ -695,15 +697,73 @@ correction, which is the kind of thing five notifications about a working tree
 could not show — and the concrete argument for committing a document before
 relying on it.
 
-**The cost that decides it** is the proposal's +15% on a call-heavy compiled
-`Fib (27)` with the per-execution record made thread-local. That figure is
-macOS/AArch64, where a thread-local goes through a descriptor call; Linux's
-initial-exec TLS is typically far cheaper, so **re-measuring it on Linux is the
-first thing to do** and may halve it. The cheaper scheme to try after that is
-one thread-local read per subprogram into a local pointer, the generated code
-using the pointer from there. Races get Go's answer — detected and fatal, the
-message naming the collection — and that is unmeasured, so it is measured in
-the same experiment.
+**The cost that decides it has been measured**, and the experiment is
+`spike/carriers/`, whose README carries the figures and
+`./spike/carriers/measure.sh` reproduces them. What it found:
+
+| | |
+| --- | --- |
+| the per-execution record, every field `_Thread_local` | **+15%**, reproducing the proposal's figure |
+| allocation-free guest compute on 2 / 4 / 8 carriers | **2.00x / 3.90x / 4.50x**, on ten cores |
+| an ownership check on every collection access | **+7.1%** |
+| the same check skipped while one carrier exists | **+1.3%** |
+| stopping the world at the safe points that exist | free, and free by construction when folded into the tick |
+
+⚠️ **THE +15% IS THE FREQUENCY OF THE READ AND NOT ITS EXISTENCE, which is what
+unblocks this.** The proposal priced the record thread-local and the figure
+reproduces exactly -- but generated code touches `alg_root_top` directly at
+every block boundary, so that scheme pays a TLS access *there*. Read once per
+frame into a local pointer it measures **0%**, as does reaching the record
+through a pointer with no thread-local at all. So the sentence above about
+re-measuring on Linux is answered without needing Linux: the cheap scheme is
+the cheaper one it already named, and what it costs is an emitter change rather
+than a tax.
+
+⚠️ **AND THE RECORD ALREADY EXISTS, which was read rather than measured.**
+`AlgExecution` in `bootstrap/algol.c` holds fourteen fields and one swap, built
+for the coroutines of v0.7.0, and the comment on `running` says it outright: *it
+becomes per-carrier when carriers do, which is the same change and the same
+bill.* So level 3 does not invent the record; it decides how a carrier reaches
+one. The harness reads those fourteen fields out of `alg_execution_swap` rather
+than listing them, so a field added there and forgotten cannot quietly stay
+shared.
+
+### Two rules the experiment produced, which this plan did not have
+
+⚠️ **A STOP IS A PARK AND NOT A COLLECTION.** The collection row above says to
+stop the world at the safe points that already exist, which is right -- and the
+whole purpose of that safe point is to COLLECT, so adopting it means changing
+what it does rather than adding a check to it. A patch that parked and then
+fell through to the collection **faulted**: several carriers swept the shared
+registry at once and the same body was freed twice.
+
+⚠️ **A CARRIER ASKS FOR A COLLECTION RATHER THAN PERFORMING ONE.** Only one
+collector may run, under the barrier, and that follows from the roots being
+per-carrier: a thread that collects can see only its own, so a carrier
+collecting while the others run would sweep what they are holding.
+
+⚠️ **AND NEITHER SURFACED UNTIL A COLLECTION ACTUALLY FREED SOMETHING.** The
+demonstration reported twenty successful stops while freeing **zero** objects,
+because the warm-up call that computes the expected answer contains a loop and
+its own safe points had swept the garbage before a carrier started. A
+collection that frees nothing exercises neither the mark walk across the
+carriers' separate root stacks nor the sweep -- and it is what hid the
+fall-through above, which is the same lesson as a green run at one collection
+schedule closing `DEF-42`.
+
+**What is still unmeasured** is the audit column: the free lists, the registry
+triple, the four content-keyed caches, `all_files`, the two intern tables, and
+a per-carrier allocation buffer so the arena is not a lock on every allocation.
+The experiment's workloads are allocation-free on purpose and only the
+requesting thread allocates in the stop demonstration, so none of it is
+exercised there. That is the next experiment, and the scaling figure above is a
+**ceiling** until it is done.
+
+⚠️ **`collect_disabled` IS SHARED, and a per-carrier record makes that
+sharper.** `alg_root_grow` sets it where a carrier's own root stack cannot
+grow, and it then declines collection for the whole process -- which is
+[RT-029] working as written, an implementation that cannot see all of its roots
+having to decline, and worth naming before it is met rather than after.
 
 ---
 
