@@ -3,7 +3,7 @@
 /* The header this body was written against.  See ALG_RUNTIME_VERSION there for
    why a mismatched pair is worth one line of diagnostic rather than twenty of
    symptom. */
-_Static_assert (ALG_RUNTIME_VERSION == 706,
+_Static_assert (ALG_RUNTIME_VERSION == 707,
                 "algol.c and algol.h are from different releases");
 
 #include <float.h>
@@ -5921,6 +5921,8 @@ ALG_EXPORTED int32_t alg_interlocked_swap(void *cell, int64_t expect, int64_t wa
                                        __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST) ? 1 : 0;
 }
 
+#ifdef ALG_CARRIERS
+
 /* ── Entering and leaving a carrier ───────────────────────────────────────
  *
  * The library makes the thread; the core accepts it.  That division is
@@ -5983,6 +5985,36 @@ ALG_EXPORTED void alg_carrier_leave(int32_t which) {
 
     heap_leave();
 }
+
+#else
+
+/* ⚠️ THE API IS PRESENT AND HONEST IN A BUILD WITHOUT CARRIERS, which is the
+ * shape v0.7.6 got wrong.  There, `alg_carrier_enter` sat outside the guard and
+ * SUCCEEDED: it handed out slots while `ALG_PER_CARRIER` expanded to nothing, so
+ * every carrier shared one record, one arena bump, one registry segment and one
+ * set of caches -- an API reporting success and silently sharing state, which is
+ * worse than one that is missing.
+ *
+ * It raises for the reason a coroutine does in a build without a stack switch
+ * [INI-008]: a program asking for something this binary cannot do is told so by
+ * name rather than left to find out.  `./bootstrap/build.sh` and `./vm/build.sh`
+ * both define ALG_CARRIERS, so only a hand-built program reaches this -- and an
+ * emitted program wanting carriers adds `-DALG_CARRIERS -lpthread`, exactly as
+ * one wanting foreign calls adds `-DALG_FFI -lffi -lm`.
+ */
+ALG_EXPORTED int32_t alg_carrier_enter(void) {
+    alg_error("Carriers are not available in this build.");
+
+    return -1;
+}
+
+ALG_EXPORTED void alg_carrier_leave(int32_t which) { (void)which; }
+
+ALG_EXPORTED void alg_carrier_blocking(int32_t entering) { (void)entering; }
+
+ALG_EXPORTED void alg_carrier_park(void) { }
+
+#endif
 
 ALG_EXPORTED int32_t alg_own_collection(void) {
     if (getenv("ALG_COLLECT_EVERY") != NULL) return 0;
