@@ -226,6 +226,41 @@ A consumer whose carriers mostly compute is nearer the compute row, and the
 composed estimate of about 3x at four carriers stands. What this rules out is
 collection-dominated work scaling at all.
 
+### Where the one-carrier tax comes from, and how much of it is real
+
+`PROPOSAL-THREADS.md`'s central constraint is that carriers cost nothing to a
+program that never makes one, so the tax is the figure that decides whether any
+of this ships. Four builds, each adding one thing, one carrier, median of seven:
+
+| | | |
+| --- | --- | --- |
+| A | today, unchanged | 0.3860 s |
+| B | + an `owner` field on every object | 0.3817 s — **-1.1%** |
+| C | + the heap per carrier, refill unlocked | 0.4414 s — **+15.6%** |
+| D | + the refill lock, the real scheme | 0.4496 s — **+1.9%** |
+
+⚠️ **THE OWNER FIELD IS FREE AND THE REFILL LOCK IS NEGLIGIBLE, so essentially
+all of it is the THREAD-LOCAL ACCESS on the allocation path.** That matters
+because it is the component most likely to be reducible: a record reached
+through a pointer measured 0% for generated code's block boundaries. Race
+detection's storage costs nothing, which leaves gating the check as the whole
+question there.
+
+⚠️ **BUT THE 0% WAS MEASURED ON A DIFFERENT PATH, so this is a direction and not
+a promise.** That figure was generated code reading `alg_root_top` once per
+frame; the allocator reads `arena_next` and `arena_left` once per ALLOCATION,
+inside the runtime rather than in emitted code. Removing it there is a change to
+how `arena_alloc` is reached, not the emitter change already priced, and nothing
+here measures it.
+
+⚠️ **AND THE EARLIER +34% AND THIS +16.5% ARE BOTH REAL, DESCRIBING DIFFERENT
+REGIMES.** The earlier pair had carriers not collecting, so every allocation was
+fresh from the arena; these collect, so most come from warm spares -- which is
+`prism`'s 99% case and the realistic one. Two builds differing in more than the
+thing being priced is the mistake, and the lesson is the one the null variant
+already taught one section up: compare against a build that differs in exactly
+one way.
+
 ## What it does NOT measure
 
 The scaling row's workload is **allocation-free on purpose**, so the free
