@@ -640,6 +640,8 @@ static inline void alg_safe_point(void) {
  * Answers 0 and changes nothing where ALG_COLLECT_EVERY was set, so a swept
  * interval still reaches a processor that would otherwise own it. */
 ALG_EXPORTED int32_t alg_own_collection(void);
+ALG_EXPORTED int32_t alg_carrier_enter(void);
+ALG_EXPORTED void    alg_carrier_leave(int32_t which);
 
 Value alg_is(Value v, const char *name);
 
