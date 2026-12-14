@@ -436,6 +436,41 @@ if ! grep -q 'alg_safe_point();' "$WORK/dispatch.c"; then
     exit 1
 fi
 
+
+# EVERY NO-LIBRARY `external` THE MACHINE DECLARES MUST BE EXPORTED BY NAME,
+# and a linker flag is not enough.  A bare `external` resolves against the
+# running binary [FUN-014], and on MinGW `-flto` plus `--export-all-symbols`
+# disagree about the ADDRESS: the symbol is found, the pointer is not the
+# function, and the call lands in the middle of nowhere.  `foreign_resolve`
+# cannot catch it, because it checks for NULL and the answer is not NULL.
+#
+# So the annotation is the contract -- ALG_EXPORTED in the runtime,
+# ALG_VM_EXPORTED in the generated loop -- and this is what holds every one of
+# them to it.  Checked here because `vm/build.sh` runs it before compiling, so
+# a new external fails on every platform rather than on the one CI that links
+# with LTO.  It was added after a third external shipped without the
+# annotation and segfaulted in Windows CI.
+MISSING=''
+
+for sym in $(grep -ohE "external '(alg_[a-z0-9_]+)'" "$ROOT"/vm/*.a24 | sed "s/.*external '//;s/'.*//" | sort -u); do
+    if grep -qE "^ALG_EXPORTED[^;]*[^a-z0-9_]$sym\(" "$ROOT/bootstrap/algol.h" "$ROOT/bootstrap/algol.c"; then
+        continue
+    fi
+
+    if grep -qE "ALG_VM_EXPORTED[^;]*[^a-z0-9_]$sym\(" "$ROOT/vm/dispatch.c" 2>/dev/null; then
+        continue
+    fi
+
+    MISSING="$MISSING $sym"
+done
+
+if [ -n "$MISSING" ]; then
+    echo "FAIL: a no-library external the machine calls is not exported by name:$MISSING" >&2
+    echo "      annotate it ALG_EXPORTED (runtime) or ALG_VM_EXPORTED (dispatch.c)." >&2
+    echo "      Without it, -flto on MinGW resolves the name to the wrong address." >&2
+    exit 1
+fi
+
 if [ "$CHECK" -eq 1 ]; then
     if same_file "$WORK/dispatch.c" "$OUT" >"$WORK/why" 2>&1; then
         echo "OK: $OUT is what vm/dispatch.sh writes."

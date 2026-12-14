@@ -5599,7 +5599,7 @@ void alg_tick_over(void) {
    ⚠️ AND THE CALLER MUST HAVE A POLICY OF ITS OWN BEFORE SAYING THIS.  With
    the tick off and no interval stated, nothing collects at all: it is a
    hand-over and not an off switch. */
-int32_t alg_own_collection(void) {
+ALG_EXPORTED int32_t alg_own_collection(void) {
     if (getenv("ALG_COLLECT_EVERY") != NULL) return 0;
 
     alg_tick_every = 0;
