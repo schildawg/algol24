@@ -845,6 +845,14 @@ typedef struct {
  * The other eight members of `AlgExecution` belong here too and have not moved
  * yet, because the scratch buffers want two text-heap constants in this
  * header with them. */
+/* The scratch buffers a number renders into.  In the contract because the
+   per-execution record is, and the record holds a pointer to a row of
+   them -- the emitted C never names either constant. */
+#define TEXT_SCRATCH      4
+#define TEXT_SCRATCH_ROOM 64
+
+struct AlgFrame;
+
 typedef struct {
     AlgRoots *root_stack;
     int32_t   root_top;
@@ -853,7 +861,33 @@ typedef struct {
     Value    *holds;
     int32_t   hold_top;
     int32_t   hold_room;
+
+    /* The frame stack, for `try`.  A pointer, so an incomplete type is all the
+       record needs and `AlgFrame` can stay where it reads best. */
+    struct AlgFrame *frames;
+
+    /* Renders: text no Value owns, released at the next safe point. */
+    char           **renders;
+    size_t           render_count;
+    size_t           render_room;
+
+    /* The tail of the last concatenation, so repeated `+` extends in place
+       rather than copying.  Per execution because two of them each building a
+       string would ping-pong the slot and every `+` would allocate afresh --
+       the quadratic cliff the doubling exists to prevent. */
+    const char      *text_tail_text;
+    int32_t          text_tail_len;
+
+    /* The four buffers a number renders into; see `next_scratch`.  Held by
+       pointer so that exchanging an execution moves one word rather than
+       copying 256 bytes. */
+    char           (*text_scratch)[TEXT_SCRATCH_ROOM];
+    int              text_scratch_at;
 } AlgStacks;
+
+/* The name the coroutines already use for this record: one execution`s state,
+   which is what a carrier owns too. */
+typedef AlgStacks AlgExecution;
 
 #ifdef ALG_CARRIERS
 extern _Thread_local AlgStacks *alg_stacks_of_carrier;

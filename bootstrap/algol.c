@@ -238,8 +238,6 @@ static size_t text_sweeps = 0;
 /* The last text `concat` wrote, so repeated `+` can extend it in place.  A
    collection must forget it: the block may be swept, and a fresh one could
    land at the same address with different contents. */
-static const char *text_tail_text = NULL;
-static int32_t     text_tail_len  = 0;
 
 static TextHead *text_head(const char *payload) {
     return (TextHead *)(void *)((char *)payload - sizeof(TextHead));
@@ -423,31 +421,28 @@ static void text_release(char *payload) {
    expression -- so no render is live across the point that releases it.
    What it bounds is the cost: a program rendering in a loop holds at most
    one safe-point interval's worth rather than the whole run's. */
-static char  **renders      = NULL;
-static size_t   render_count = 0;
-static size_t   render_room  = 0;
 
 static char *render_alloc(size_t bytes) {
-    if (render_count == render_room) {
-        size_t room  = render_room < 32 ? 32 : render_room * 2;
-        char **moved = realloc(renders, room * sizeof(char *));
+    if (alg_stacks()->render_count == alg_stacks()->render_room) {
+        size_t room  = alg_stacks()->render_room < 32 ? 32 : alg_stacks()->render_room * 2;
+        char **moved = realloc(alg_stacks()->renders, room * sizeof(char *));
 
         if (moved == NULL) alg_error("Out of memory for text.");
 
-        renders     = moved;
-        render_room = room;
+        alg_stacks()->renders     = moved;
+        alg_stacks()->render_room = room;
     }
 
     char *payload = text_take((int32_t)bytes, 0);
 
-    renders[render_count++] = payload;
+    alg_stacks()->renders[alg_stacks()->render_count++] = payload;
     return payload;
 }
 
 static void renders_forget(void) {
-    for (size_t at = 0; at < render_count; at++) text_release(renders[at]);
+    for (size_t at = 0; at < alg_stacks()->render_count; at++) text_release(alg_stacks()->renders[at]);
 
-    render_count = 0;
+    alg_stacks()->render_count = 0;
 }
 
 /* The fold cache's table, up here rather than beside `folded` because the
@@ -476,7 +471,7 @@ static void text_mark(const char *payload) {
 static void text_sweep(void) {
     text_sweeps++;
     text_live_bytes = 0;
-    text_tail_text  = NULL;
+    alg_stacks()->text_tail_text  = NULL;
 
     for (TextChunk *chunk = text_chunks; chunk != NULL; chunk = chunk->previous) {
         size_t at = 0;
@@ -598,7 +593,7 @@ void alg_hold_grow(void) {
  * now sprung twice.  No test block on any platform makes a coroutine, so the
  * Windows arm went green on the run that first carried it -- green meaning
  * only that the assembly ASSEMBLED.  The step that resumes one, yields two
- * frames down, closes it and raises out of it segfaulted immediately
+ * alg_stacks()->frames down, closes it and raises out of it segfaulted immediately
  * afterwards; see ALG_SWITCH_FRAME below for what it found.  The run before
  * that had caught `as_coroutine` sitting on the wrong side of this `#if`,
  * which every machine here compiles straight past.
@@ -779,8 +774,6 @@ ALG_SYM(alg_stack_switch) ":         \n"
 
 /* ---- What an execution owns ----------------------------------------- */
 
-#define TEXT_SCRATCH 4
-#define TEXT_SCRATCH_ROOM 64
 
 /* What an execution OWNS rather than shares, gathered so that a switch
    exchanges all of it with one call.
@@ -808,56 +801,6 @@ ALG_SYM(alg_stack_switch) ":         \n"
    this file found to be per-execution.  The arena, the object registry, the
    free lists, the four content-keyed caches and the intern tables are shared,
    and safely so while one execution runs at a time. */
-typedef struct {
-    /* The shadow stack of roots, where generated code registers its locals. */
-    AlgRoots   *root_stack;
-    int32_t     root_top;
-    int32_t     root_room;
-
-    /* Temporaries held for the length of a statement. */
-    Value      *holds;
-    int32_t     hold_top;
-    int32_t     hold_room;
-
-    /* The chain of `try` frames this execution has open. */
-    AlgFrame   *frames;
-
-    /* Renders owned by nobody, released at the next safe point.  ⚠️ These are
-       per-execution for a reason the proposal got wrong: the release is sound
-       because "a render is produced and consumed inside one expression", which
-       a coroutine suspended mid-expression breaks -- it would hold one across
-       another execution's safe point, and `release_renders` calls
-       `text_release` on it.  That is a use-after-free in heap text, silent
-       without ALG_POISON=1. */
-    char      **renders;
-    size_t      render_count;
-    size_t      render_room;
-
-    /* The block `concat` last wrote, which lets repeated `+` extend in place.
-       Sharing it is not a wrong ANSWER -- a Value carries its own length, so
-       extending never changes what an existing one reads -- but two executions
-       each building a string would ping-pong the slot so neither ever matched,
-       and every `+` would allocate afresh: the quadratic cliff the doubling
-       exists to prevent. */
-    const char *text_tail_text;
-    int32_t     text_tail_len;
-
-    /* The four buffers a number renders into, by pointer; see next_scratch.
-       ⚠️ SWITCHED FOR ITS COST RATHER THAN FOR A DEFECT, and that is the
-       reason on purpose.  Its invariant is that no caller keeps a scratch
-       pointer, and that is still true: every renderer copies or writes what it
-       rendered before anything else runs, and the one place rendering runs
-       GUEST code -- `as_text` on an instance with `ToString` -- calls out
-       first and renders after.  It was probed: with this pair left out of the
-       exchange, a coroutine suspended inside a `ToString` while the resumer
-       renders four numbers and collects answers IDENTICALLY, where leaving
-       `renders` out answers an empty render and leaving the concat tail out
-       costs a thousand megabytes.  So this is 256 bytes inside the object
-       against having to re-derive that call-graph argument every time a
-       renderer is added, which is the trade taken. */
-    char      (*text_scratch)[TEXT_SCRATCH_ROOM];
-    int         text_scratch_at;
-} AlgExecution;
 
 /* How much stack an execution of its own gets, and what guards it.
  *
@@ -874,7 +817,7 @@ typedef struct {
  *
  * ⚠️ IT MATCHES THE PROCESS STACK ON POSIX, so moving a recursion inside a
  * coroutine does not change how deep it may go.  At a megabyte it did: a
- * recursive walk measured 738 frames on the main stack and 90 inside a
+ * recursive walk measured 738 alg_stacks()->frames on the main stack and 90 inside a
  * coroutine, interpreted, and the 8x was this figure against the 8 MB the
  * operating system gives the main thread.  Reported by `algol24-library` as
  * H-4, whose own sweep is the proof that the two are independent -- the
@@ -940,7 +883,7 @@ typedef struct ObjCoroutine {
     void   *stack_high;
     void   *stack_low;
 
-    /* Its own roots, holds, frames, renders and scratch.  Held here while it
+    /* Its own roots, holds, alg_stacks()->frames, alg_stacks()->renders and scratch.  Held here while it
        is suspended, exchanged into the globals while it runs.
        ⚠️ WHILE THIS COROUTINE RUNS, `own` HOLDS ITS RESUMER'S STATE, the
        exchange having put this one's into the globals.  That is what makes
@@ -949,7 +892,7 @@ typedef struct ObjCoroutine {
        live, and neither is reachable by any other path. */
     AlgExecution own;
 
-    /* The four buffers this execution renders numbers into, inside the object
+    /* The four buffers this execution alg_stacks()->renders numbers into, inside the object
        so that making a coroutine is one allocation and a switch is one word
        rather than 256 bytes copied each way. */
     char scratch[TEXT_SCRATCH][TEXT_SCRATCH_ROOM];
@@ -5193,7 +5136,7 @@ static void mark_obj(Obj *obj) {
 
         for (int32_t i = 0; i < co->own.hold_top; i++) mark_value(co->own.holds[i]);
 
-        /* And the values its open `try` frames are carrying, which a raise in
+        /* And the values its open `try` alg_stacks()->frames are carrying, which a raise in
            flight across a yield would otherwise lose. */
         for (AlgFrame *at = co->own.frames; at != NULL; at = at->previous)
             mark_value(at->raised);
@@ -5201,7 +5144,7 @@ static void mark_obj(Obj *obj) {
         /* ⚠️ AND ITS UNFINISHED RENDERS, which EXCHANGING them was not enough
            to protect.  A render is text no Value owns, so nothing marks it and
            `text_sweep` frees every block it does not reach: the one execution
-           whose renders are safe is the running one, whose `renders_forget`
+           whose alg_stacks()->renders are safe is the running one, whose `renders_forget`
            releases them a line before the sweep.  A suspended execution's
            were simply swept.  `Str` of a collection whose element's
            `ToString` gives way holds a PARTIAL render across the resumer's
@@ -5459,7 +5402,7 @@ static void obj_release(Obj *obj) {
        execution's stack is simply unmapped.  A program that wants its cleanups
        run closes it, which is what `Close` is for.
        The mapping is the whole cost of a coroutine and comes back here; the
-       arrays beside it are its own roots, holds and renders, which no other
+       arrays beside it are its own roots, holds and alg_stacks()->renders, which no other
        execution can reach once this object is gone. */
     case OBJ_COROUTINE: {
         ObjCoroutine *co = (ObjCoroutine *)obj;
@@ -5669,7 +5612,7 @@ int32_t alg_collect(void) {
        ⚠️ Keeping dead objects registered made every collection cost O(all
        objects ever allocated) rather than O(live): clearing marks and sweeping
        both walked the whole history, so collection grew steadily slower and
-       the Dew Drop Inn could not finish 120 frames.  Compacting is what makes
+       the Dew Drop Inn could not finish 120 alg_stacks()->frames.  Compacting is what makes
        the cost proportional to what is alive. */
     int32_t freed = 0;
     size_t  kept  = 0;
@@ -5921,18 +5864,17 @@ Value alg_new_named(Value klass, Value *args, int32_t count, const char **names)
     no_match(NULL, ((ObjClass *)klass.obj)->name, 0, -1, count);
 }
 
-static AlgFrame *frames = NULL;
 
 void alg_push_frame(AlgFrame *frame) {
-    frame->previous = frames;
+    frame->previous = alg_stacks()->frames;
     frame->raised   = alg_nil();
     frame->roots    = alg_root_top;
     frame->holds    = alg_hold_top;
-    frames          = frame;
+    alg_stacks()->frames          = frame;
 }
 
 void alg_pop_frame(void) {
-    if (frames != NULL) frames = frames->previous;
+    if (alg_stacks()->frames != NULL) alg_stacks()->frames = alg_stacks()->frames->previous;
 }
 
 /* Reports an uncaught raise and stops, with status 70 [ERR-009].
@@ -5962,7 +5904,7 @@ _Noreturn static void report_uncaught(const char *message) {
 }
 
 _Noreturn void alg_raise(Value value) {
-    if (frames == NULL) {
+    if (alg_stacks()->frames == NULL) {
         /* Rendered BEFORE the flush, because a guest ToString [CLS-009] may
            print on its way to answering -- and what it printed belongs before
            the diagnostic like any other output of the program. */
@@ -5971,14 +5913,14 @@ _Noreturn void alg_raise(Value value) {
         report_uncaught(text);
     }
 
-    AlgFrame *frame = frames;
-    frames = frame->previous;
+    AlgFrame *frame = alg_stacks()->frames;
+    alg_stacks()->frames = frame->previous;
 
     frame->raised = value;
 
     /* Truncated before the jump, because every block between the raise and
        this handler is about to be skipped past and would otherwise leave the
-       stack pointing at locals whose frames no longer exist. */
+       stack pointing at locals whose alg_stacks()->frames no longer exist. */
     alg_root_top = frame->roots;
     alg_hold_top = frame->holds;
 
@@ -5987,7 +5929,7 @@ _Noreturn void alg_raise(Value value) {
 
 _Noreturn void alg_error(const char *message) {
 
-    if (frames != NULL) {
+    if (alg_stacks()->frames != NULL) {
 
         alg_raise(alg_string(message));
     }
@@ -6453,8 +6395,8 @@ static Value concat(Value a, Value b) {
        slack and the first answer would silently change under the second.
        Being the last text written is what rules that out. */
     if (is_text(a) && left_len > 0
-        && a.string == text_tail_text
-        && a.length == text_tail_len
+        && a.string == alg_stacks()->text_tail_text
+        && a.length == alg_stacks()->text_tail_len
         && (uint32_t)(need + 1) <= text_size_of(a.string)) {
 
         char *end = (char *)a.string + left_len;
@@ -6462,7 +6404,7 @@ static Value concat(Value a, Value b) {
         memcpy(end, right, (size_t)right_len);
         end[right_len] = '\0';
 
-        text_tail_len = need;
+        alg_stacks()->text_tail_len = need;
         return text_value(a.string, need, VAL_STRING);
     }
 
@@ -6475,8 +6417,8 @@ static Value concat(Value a, Value b) {
     memcpy(result + left_len, right, (size_t)right_len);
     result[need] = '\0';
 
-    text_tail_text = result;
-    text_tail_len  = need;
+    alg_stacks()->text_tail_text = result;
+    alg_stacks()->text_tail_len  = need;
 
     return text_value(result, need, VAL_STRING);
 }
@@ -7162,9 +7104,9 @@ static const char *collection_text(Value v) {
    once and is guarded by `is_text` for the same reason.
 
    ⚠️ SO A CALLER MUST NOT KEEP ONE.  `alg_str` copies before answering a
-   Value, because the Value outlives the next four renders. */
+   Value, because the Value outlives the next four alg_stacks()->renders. */
 
-/* The four buffers a number renders into, held through a POINTER so that an
+/* The four buffers a number alg_stacks()->renders into, held through a POINTER so that an
    execution can be given its own set by exchanging one word.
 
    Holding the array directly would make `alg_execution_swap` copy
@@ -7177,13 +7119,13 @@ static const char *collection_text(Value v) {
    makes a coroutine allocates nothing extra and the pointer is settled before
    `main` runs. */
 static char   text_scratch_main[TEXT_SCRATCH][TEXT_SCRATCH_ROOM];
-static char (*text_scratch)[TEXT_SCRATCH_ROOM] = text_scratch_main;
-static int    text_scratch_at = 0;
 
 static char *next_scratch(void) {
-    char *buffer = text_scratch[text_scratch_at];
+    if (alg_stacks()->text_scratch == NULL) alg_stacks()->text_scratch = text_scratch_main;
 
-    text_scratch_at = (text_scratch_at + 1) % TEXT_SCRATCH;
+    char *buffer = alg_stacks()->text_scratch[alg_stacks()->text_scratch_at];
+
+    alg_stacks()->text_scratch_at = (alg_stacks()->text_scratch_at + 1) % TEXT_SCRATCH;
 
     return buffer;
 }
@@ -7201,35 +7143,8 @@ static char *next_scratch(void) {
 void alg_execution_swap(AlgExecution *with) {
     AlgExecution held = *with;
 
-    with->root_stack      = alg_root_stack;
-    with->root_top        = alg_root_top;
-    with->root_room       = alg_root_room;
-    with->holds           = alg_holds;
-    with->hold_top        = alg_hold_top;
-    with->hold_room       = alg_hold_room;
-    with->frames          = frames;
-    with->renders         = renders;
-    with->render_count    = render_count;
-    with->render_room     = render_room;
-    with->text_tail_text  = text_tail_text;
-    with->text_tail_len   = text_tail_len;
-    with->text_scratch    = text_scratch;
-    with->text_scratch_at = text_scratch_at;
-
-    alg_root_stack  = held.root_stack;
-    alg_root_top    = held.root_top;
-    alg_root_room   = held.root_room;
-    alg_holds       = held.holds;
-    alg_hold_top    = held.hold_top;
-    alg_hold_room   = held.hold_room;
-    frames          = held.frames;
-    renders         = held.renders;
-    render_count    = held.render_count;
-    render_room     = held.render_room;
-    text_tail_text  = held.text_tail_text;
-    text_tail_len   = held.text_tail_len;
-    text_scratch    = held.text_scratch;
-    text_scratch_at = held.text_scratch_at;
+    *with            = *alg_stacks();
+    *alg_stacks()    = held;
 }
 
 /* ---- Coroutines -------------------------------------------------------- */
@@ -7275,7 +7190,7 @@ static void coroutine_forget(const Obj *obj) {
  * processors and the wrong one for the third.  The tree walker evaluates
  * recursively and compiled code IS C, so a guest's `finally` is a C frame
  * between the `Yield` and the body and a `longjmp` runs every one of them.
- * The bytecode machine's guest frames are its own arrays and its `finally`
+ * The bytecode machine's guest alg_stacks()->frames are its own arrays and its `finally`
  * blocks are bytecode, so the same `longjmp` leaves the dispatch loop
  * entirely and skips all of them -- `Close` reported success having run
  * nothing.  So the runtime says what happened and each back end unwinds the
@@ -7350,7 +7265,7 @@ static void coroutine_trampoline(void);
  * and the unwinder validates each frame it walks against the TEB's
  * `StackBase` and `StackLimit`.  This runtime raises with `setjmp`/`longjmp`
  * and the trampoline installs a floor frame on the coroutine's own stack, so
- * every raise inside a coroutine jumps between frames the TEB does not
+ * every raise inside a coroutine jumps between alg_stacks()->frames the TEB does not
  * describe unless it is told.  Telling it is what `CreateFiber` does for you,
  * and it is three stores.
  *
@@ -7527,7 +7442,7 @@ static void coroutine_trampoline(void) {
        it would land in belongs to another stack -- so an uncaught raise is
        caught HERE, recorded on the object, and raised again by Resume on the
        resumer's own stack.  The frame this installs is the floor of this
-       execution's chain, which is also what makes `frames` per-execution
+       execution's chain, which is also what makes `alg_stacks()->frames` per-execution
        meaningful: a raise inside a coroutine cannot see its resumer's
        handlers, because they are not on this chain. */
     AlgFrame floor;
@@ -7569,7 +7484,7 @@ bool alg_coroutine_resume(Value v) {
     running     = co;
     co->state   = CO_RUNNING;
 
-    /* The execution's own roots, holds and frames go into the globals BEFORE
+    /* The execution's own roots, holds and alg_stacks()->frames go into the globals BEFORE
        the stack switch, and come back after it, because generated code on
        either stack reads them as plain globals.  The exchange is its own
        inverse, which is why one call serves both directions.
@@ -7707,7 +7622,7 @@ Value alg_coroutine(Value body) {
 
     /* A fresh execution owns nothing yet: its roots and holds grow on first
        use exactly as the main execution's did, and its scratch is the block
-       inside this object -- which is why `text_scratch` is a pointer and why
+       inside this object -- which is why `alg_stacks()->text_scratch` is a pointer and why
        a switch costs a word rather than 256 bytes. */
     co->own.root_stack      = NULL;
     co->own.root_top        = 0;
@@ -9273,7 +9188,7 @@ void alg_halt(Value status) {
 
    ⚠️ snprintf RATHER THAN ARITHMETIC, and that is the whole correctness
    argument.  '%.*f' converts from the binary value, so 2.675 -- which is held
-   as 2.6749999999999998 -- renders as 2.67 because the midpoint is above it.
+   as 2.6749999999999998 -- alg_stacks()->renders as 2.67 because the midpoint is above it.
    Rounding the value first ('Round (X * 100) / 100') answers 2.68, because the
    product is 267.50000000000006; surgery on Str's own output cannot do it at
    all, because the digit that decides has already been discarded.
