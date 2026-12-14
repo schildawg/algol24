@@ -14,6 +14,62 @@ go stale.
 
 ---
 
+## v0.7.6 — the primitives a carrier needs, and nothing a program sees
+
+**Nothing in the language changed**, and no program behaves differently. This is
+the core half of `PROPOSAL-THREADS.md`'s level 3: the runtime can now give an
+operating-system thread everything it needs to run guest code, and
+`algol24-library` builds `Carrier` over it the way it already builds `Thread`
+over coroutines.
+
+**What a carrier owns** is a record reached through one pointer — its roots, its
+held temporaries, its frames, its renders, its scratch and its collection tick —
+plus its own arena block, its own registry segment, its own free lists, its own
+text heap and its own four caches. What stays shared is the arena's chunk list
+and the registry's segment list, so the collector still walks every object once.
+
+**What the library calls**, all exported by name and reached by a no-library
+`external`:
+
+| | |
+| --- | --- |
+| `alg_carrier_enter`, `alg_carrier_leave` | join and leave the roster |
+| `alg_carrier_blocking` | a call that will reach no safe point |
+| `alg_interlocked_add`, `_read`, `_swap` | the three operations the language cannot express |
+
+⚠️ **THE LIBRARY MAKES A CARRIER AND THE CORE ACCEPTS ONE.** `alg_carrier_enter`
+takes no thread: it registers the caller. Creating an operating-system thread is
+something a shim can do, so by the rule that divides this work the core must not
+— and giving that thread a record the collector can reach is something nobody
+else can, so the core must.
+
+⚠️ **AND IT COSTS A PROGRAM WITHOUT CARRIERS NOTHING, which was measured rather
+than hoped.** `ALG_CARRIERS` is off by default and the record folds back to a
+plain global: 322 thread-local accesses with it, none without, and the emitted C
+is byte-identical. A per-field thread-local scheme measured +16% on the same
+workload; one record measured nothing, because the cost is the number of
+descriptor lookups a function needs rather than the qualifier.
+
+⚠️ **`./carriers.sh` IS THE FOURTEENTH GATE, and it exists because six defects
+did.** The increment that added the barrier produced six where the five
+structural increments before it produced none between them — a carrier count
+that was a high-water mark, a carrier that could never park, per-carrier bump
+pointers still linking into shared lists, an unbalanced unlock, an
+unsynchronised roster, and a carrier queued to collect counted as neither parked
+nor blocked. Both of the gate's checks were seen red before being trusted.
+
+⚠️ **PARALLEL MARKING IS NOT IN THIS RELEASE AND IS NOT NEEDED FOR IT.** A
+collection stops every carrier and marks on one of them, so its serial fraction
+is the whole mark rather than the mark divided by the carriers. On `prism`'s own
+profile that is the difference between about 3.3x and 3.9x at four carriers. It
+changes how fast a collection finishes and never what it computes, so it needs
+no language change and no library change, and lands when it is built.
+
+⚠️ **NO CARRIER HAS YET RUN A LINE OF GUEST ALGOL-24.** Everything here was
+exercised by C probes calling the runtime directly, because making a carrier is
+the library's to do and the library has not done it yet. The first real test is
+theirs, and it is the one that matters.
+
 ## v0.7.5 — the machine collects on its own policy
 
 **Nothing in the language changed**, and one driver went away.
