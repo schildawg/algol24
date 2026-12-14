@@ -91,6 +91,57 @@ collecting at their own safe points and the fault observed was section 4's,
 re-found. A lock that does not fix a fault is evidence about the fault, not
 about the lock.
 
+### And per-carrier allocation, which is the scheme the plan chose
+
+Built far enough to measure: the arena's bump pointer, the four free lists and
+the object registry per carrier, with the lock taken once per `ARENA_CHUNK` on
+refill instead of once per allocation. `percarrier.awk` is the patch.
+
+| carriers | per-carrier | one lock | per-carrier throughput |
+| --- | --- | --- | --- |
+| 1 | 0.1492 s | 0.2264 s | 1.00x |
+| 2 | 0.1578 s | 0.8813 s | **1.89x** |
+| 4 | 0.2948 s | 3.0070 s | **2.02x** |
+| 8 | 0.7607 s | 5.0534 s | **1.57x** |
+
+At eight carriers it is **6.6x** faster than the lock, and every answer is
+correct in both. The tax at one carrier, against an unprotected build measured
+the same way:
+
+| | |
+| --- | --- |
+| unprotected | 0.1114 s |
+| per-carrier | 0.1492 s — **+34%** |
+| one lock | 0.2264 s — **+103%** |
+
+⚠️ **SO THE SCHEME WORKS AND STILL TAXES A PROGRAM THAT NEVER MAKES A
+CARRIER.** A third of allocation-heavy time is the class of cost
+`PROPOSAL-THREADS.md` set out to avoid, and some of it is this spike's
+crudeness -- the refill takes a RECURSIVE mutex and the bump pointer is reached
+through thread-local storage where today it is a plain static. Reducing it is
+work, and pretending it is zero is not.
+
+⚠️ **ALLOCATION-BOUND WORK SCALES TO ABOUT 2x WHERE COMPUTE-BOUND WORK SCALES
+TO 3.9x, on the same ten cores.** That is the comparison to keep, because it is
+the one a consumer needs: a program whose carriers mostly allocate will not see
+what `fib.a24` sees.
+
+⚠️ **AND IT IS NOT `malloc` AND NOT OUR LOCKS, which was measured rather than
+assumed.** Sixteen-megabyte arena chunks instead of one-megabyte -- sixteen
+times fewer refills, so sixteen times fewer `malloc` calls under the lock --
+read 0.1412 / 0.1558 / 0.2962 / 0.7740 against 0.1492 / 0.1578 / 0.2948 /
+0.7607. Identical. What remains is first-touch page faults and memory
+bandwidth, from each carrier walking fresh arena pages, and no amount of lock
+work reaches it. Collection running would reuse pages instead of touching new
+ones, which is the next thing to try and needs the stop-the-world design from
+the first experiment.
+
+⚠️ **THE FIRST MEASUREMENT OF THIS WAS 26 MILLISECONDS A ROW AND SHOWED TWO
+CARRIERS BEATING ONE IN ABSOLUTE TIME.** Twice the work in less time is not a
+speedup, it is a window too short to measure -- the third time in this
+experiment that a row measuring milliseconds produced a confident figure, and
+the lesson `vm/spike/measure.sh`'s own header already records.
+
 ## What it does NOT measure
 
 The scaling row's workload is **allocation-free on purpose**, so the free
@@ -148,4 +199,4 @@ collected nothing cannot read as a success.
 | `demo.c` | exercises a stop and a race rather than timing them |
 | `alloc.c` | runs an allocating subprogram on N carriers and checks every answer |
 | `world.c` | the ownership check and the stop-the-world barrier |
-| `own.awk`, `tick.awk`, `heap.awk` | the runtime patches, kept as files so they can be read |
+| `own.awk`, `tick.awk`, `heap.awk`, `percarrier.awk` | the runtime patches, kept as files so they can be read |
