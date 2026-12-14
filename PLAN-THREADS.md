@@ -779,6 +779,26 @@ allocation means the arena, the free lists AND the registry, with the sweep
 walking every one of them. That is the row to re-price: it is a larger piece of
 work than a buffer, and it is where the remaining risk in level 3 sits.
 
+⚠️ **AND THE SCHEME THIS PLAN CHOSE WORKS: 6.6x THE LOCK AT EIGHT CARRIERS.**
+Per-carrier arena, free lists and registry, with the lock taken once per
+`ARENA_CHUNK` on refill, reads 0.1492 / 0.1578 / 0.2948 / 0.7607 s at 1 / 2 / 4
+/ 8 against the lock's 0.2264 / 0.8813 / 3.0070 / 5.0534, every answer correct.
+The tax at one carrier falls from **+103%** to **+34%** against an unprotected
+build — still a cost every program pays, part of it this spike's recursive
+mutex and thread-local bump pointer, and reducing it is work rather than a
+detail.
+
+⚠️ **BUT ALLOCATION-BOUND WORK SCALES TO ABOUT 2x WHERE COMPUTE-BOUND WORK
+SCALES TO 3.9x, on the same cores — and that is not our locks.** Sixteen times
+fewer refills, by raising `ARENA_CHUNK` from 1 MB to 16 MB, changed nothing:
+0.1412 / 0.1558 / 0.2962 / 0.7740. So `malloc` is not the next bottleneck
+either; what remains is first-touch page faults and memory bandwidth from each
+carrier walking fresh arena pages. **A consumer whose carriers mostly allocate
+should expect about 2x, not 4x**, which is worth saying to `prism` before its
+world build is restructured around a larger number. Collection running would
+reuse pages rather than touch new ones, and measuring that needs the
+stop-the-world design — so it is the next experiment rather than a conclusion.
+
 ⚠️ **THE RECORD MUST ALSO BE A STRUCT BEHIND A POINTER RATHER THAN LOOSE
 THREAD-LOCALS, for a reason that has nothing to do with speed.** Thread-local
 variables cannot be enumerated, so a collector cannot walk every carrier's
