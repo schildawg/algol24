@@ -167,8 +167,6 @@ typedef struct ArenaChunk {
 #define ARENA_HEADER ((sizeof(ArenaChunk) + 7u) & ~(size_t)7u)
 
 static ArenaChunk *arena_chunks = NULL;
-static char       *arena_next   = NULL;
-static size_t      arena_left   = 0;
 static size_t      arena_total  = 0;
 
 /* ── The text heap ────────────────────────────────────────────────────────
@@ -220,7 +218,20 @@ static void text_forget_info(const char *payload);
 
 static bool text_poisoning = false;
 
-static TextChunk *text_chunks = NULL;
+/* What a carrier owns one of, where the record above is for what it touches
+   TOGETHER.  A free list or a chunk list is read once in a function, so the
+   compiler hoists its one descriptor lookup and the cost is a load; the bump
+   pair is read several times per allocation, which is why that pair is a
+   record and these are not.  `spike/carriers/` measured SIX separate
+   thread-locals at +16% and one record at nothing -- the cost is the number
+   of lookups a function needs, not the qualifier. */
+#ifdef ALG_CARRIERS
+#  define ALG_PER_CARRIER _Thread_local
+#else
+#  define ALG_PER_CARRIER
+#endif
+
+static ALG_PER_CARRIER TextChunk *text_chunks = NULL;
 
 /* Two sets of free lists.  Small sizes band in steps of TEXT_STEP, which
    wastes at most seven bytes; above TEXT_DIRECT a size bands to the next
@@ -228,8 +239,8 @@ static TextChunk *text_chunks = NULL;
    REUSABLE.  Exact sizing above the small bands would be tidier and would
    mean a long string released is never handed out again -- a leak for any
    program that reads a file line by line. */
-static char *text_spares[TEXT_CLASSES + 1];
-static char *text_big_spares[TEXT_BANDS];
+static ALG_PER_CARRIER char *text_spares[TEXT_CLASSES + 1];
+static ALG_PER_CARRIER char *text_big_spares[TEXT_BANDS];
 
 static size_t text_live_bytes = 0;
 
@@ -949,8 +960,53 @@ typedef struct RegistrySegment {
     Obj                    *objects[REGISTRY_ROOM];
 } RegistrySegment;
 
+/* The heap state a CARRIER owns, reached through one pointer.
+
+   ⚠️ ONE RECORD AND NOT THREE THREAD-LOCAL VARIABLES, for the reason
+   `alg_stacks` gives in algol.h: a variable qualified `_Thread_local`
+   costs a descriptor access per variable per use, and the bump pair is
+   touched on EVERY allocation.  `spike/carriers/` measured the per-variable
+   form at +16% and the record at nothing.
+
+   ⚠️ THE CHUNK LIST AND THE SEGMENT LIST STAY SHARED, which is the whole
+   design: a carrier bumps its own block and fills its own segment, while
+   `arena_chunks` and `obj_segments` remain one list each so that the
+   collector walks every object and the arena is freed once.  Segmented,
+   not partitioned.
+
+   Nothing creates a carrier yet, so with `ALG_CARRIERS` off this is the
+   one heap and the generated code is what it was. */
+typedef struct {
+    char            *arena_next;   /* the bump pointer into its own block */
+    size_t           arena_left;
+    RegistrySegment *appending;    /* the registry segment it fills */
+} AlgHeap;
+
+#ifdef ALG_CARRIERS
+static _Thread_local AlgHeap *alg_heap_of_carrier;
+static _Thread_local AlgHeap  alg_heap_of_its_own;
+
+/* A carrier that has not been given one uses its own, so that a carrier
+   build RUNS rather than merely compiles -- every thread starts with a null
+   pointer, the main execution included. */
+static inline AlgHeap *alg_heap(void) {
+    if (alg_heap_of_carrier == NULL) alg_heap_of_carrier = &alg_heap_of_its_own;
+
+    return alg_heap_of_carrier;
+}
+#else
+static AlgHeap alg_the_only_heap;
+
+static inline AlgHeap *alg_heap(void) { return &alg_the_only_heap; }
+#endif
+
+/* Defined after the struct, or a macro over a field name expands inside the
+   member declarations above. */
+#define arena_next    (alg_heap()->arena_next)
+#define arena_left    (alg_heap()->arena_left)
+#define obj_appending (alg_heap()->appending)
+
 static RegistrySegment *obj_segments  = NULL;   /* every segment, for the walk */
-static RegistrySegment *obj_appending = NULL;   /* where the next object goes */
 
 static void obj_register(Obj *obj) {
     if (obj_appending == NULL || obj_appending->count == REGISTRY_ROOM) {
@@ -1665,7 +1721,7 @@ static ObjSeq *as_sequence(Value v, const char *what) {
    just how many times. */
 #define SEQ_CLASSES 28
 
-static Value *seq_spares[SEQ_CLASSES];
+static ALG_PER_CARRIER Value *seq_spares[SEQ_CLASSES];
 
 static int seq_class(int32_t capacity) {
     int     band = 0;
@@ -5246,7 +5302,7 @@ static void mark_value(Value v) {
    out quietly. */
 #define OBJ_CLASSES 64
 
-static Obj *obj_spares[OBJ_CLASSES];
+static ALG_PER_CARRIER Obj *obj_spares[OBJ_CLASSES];
 
 static int obj_class_of(size_t bytes) {
     size_t step = (bytes + 7u) / 8u;
