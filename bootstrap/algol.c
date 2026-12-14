@@ -6010,6 +6010,16 @@ ALG_EXPORTED int32_t alg_carrier_enter(void) {
 
 ALG_EXPORTED void alg_carrier_leave(int32_t which) { (void)which; }
 
+/* ⚠️ AND THE OTHERS ARE SILENT NO-OPS RATHER THAN RAISING, WHICH IS THE
+ * ASYMMETRY ON PURPOSE.  `alg_carrier_blocking` is mandatory for a carrier --
+ * skipping it is a HANG and not an error -- so it goes into a library's shims
+ * unconditionally, with no ifdef and no cached dlsym.  Were it to raise here,
+ * every shim wrapping a blocking call would have to ask first whether this
+ * build has carriers, and a library's C would break a consumer's hand-built
+ * program.  Only `enter` can lie about what it did, so only `enter` refuses.
+ *
+ * `algol24-library` depends on this: the wrapper is unconditional in five of
+ * its shims.  Do not symmetrise it. */
 ALG_EXPORTED void alg_carrier_blocking(int32_t entering) { (void)entering; }
 
 ALG_EXPORTED void alg_carrier_park(void) { }
