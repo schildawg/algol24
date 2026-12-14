@@ -261,6 +261,45 @@ thing being priced is the mistake, and the lesson is the one the null variant
 already taught one section up: compare against a build that differs in exactly
 one way.
 
+### The record behind a pointer: the tax was the implementation, not the design
+
+`exec.awk` is the production shape -- one struct for what a carrier owns, one
+thread-local POINTER to it, and macros so that neither the runtime's own code
+nor the emitted C changes a character.
+
+| | | |
+| --- | --- | --- |
+| today, unchanged | 0.3862 s | — |
+| the record, carriers **off** | 0.3859 s | **-0.1%** |
+| the record, carriers **on** | 0.3807 s | **-1.4%** |
+| per-field `_Thread_local` | 0.4489 s | **+16.2%** |
+
+⚠️ **SO THE TAX WAS THE NAIVE SCHEME AND NOT THE FEATURE.** Qualifying each of
+the fields `_Thread_local` costs a descriptor access per FIELD per use;
+qualifying one POINTER costs a descriptor lookup per function, which the
+compiler hoists on its own, and an L1 load per access thereafter. The first is
++16%, the second is nothing. Every earlier figure in this file for the
+one-carrier tax -- +34%, then +16.5% -- was measuring the first.
+
+⚠️ **AND NO EMITTER CHANGE IS NEEDED, which the assembly settles rather than the
+clock.** Generated code writes `alg_root_top = r;` at every block boundary --
+4,612 sites across `bootstrap/*.c` -- and a macro expanding to
+`alg_exec()->root_top` emits the same opcodes in the same registers, the struct
+offset folding into the addressing mode. With carriers OFF it is a plain global
+access again, identical but for the symbol. One emitted program, both
+configurations, selected by one `-D`.
+
+⚠️ **THE SWITCH WAS SEEN TO SWITCH, which output alone could not show.** The ON
+build carries **170** TLS descriptor loads and the OFF build **none**, so the
+two are genuinely different programs rather than one compiled twice -- the rule
+this repository already applies to a fast dispatch arm.
+
+⚠️ **SO `ALG_CARRIERS` IS WANTED FOR PORTABILITY AND NOT FOR SPEED.** A platform
+without threads still needs the gate, in the shape [INI-008] already uses for
+foreign calls and coroutines. But it is not an optimization switch, because
+there is nothing measurable to switch off -- which also means the
+configuration matrix need not double for performance's sake.
+
 ## What it does NOT measure
 
 The scaling row's workload is **allocation-free on purpose**, so the free
@@ -319,4 +358,4 @@ collected nothing cannot read as a success.
 | `demo.c` | exercises a stop and a race rather than timing them |
 | `alloc.c` | runs an allocating subprogram on N carriers and checks every answer |
 | `world.c` | the ownership check and the stop-the-world barrier |
-| `own.awk`, `tick.awk`, `heap.awk`, `percarrier.awk` | the runtime patches, kept as files so they can be read |
+| `own.awk`, `tick.awk`, `heap.awk`, `percarrier.awk`, `exec.awk` | the runtime patches, kept as files so they can be read |

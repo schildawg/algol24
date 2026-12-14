@@ -751,6 +751,40 @@ carriers' separate root stacks nor the sweep -- and it is what hid the
 fall-through above, which is the same lesson as a green run at one collection
 schedule closing `DEF-42`.
 
+### The record costs nothing, which decides the shape
+
+⚠️ **ONE STRUCT BEHIND ONE THREAD-LOCAL POINTER, NOT FOURTEEN THREAD-LOCAL
+FIELDS.** The difference is the whole of the tax this plan was worried about:
+
+| | | |
+| --- | --- | --- |
+| today, unchanged | 0.3862 s | — |
+| the record, carriers off | 0.3859 s | **-0.1%** |
+| the record, carriers on | 0.3807 s | **-1.4%** |
+| per-field `_Thread_local` | 0.4489 s | **+16.2%** |
+
+A field qualified `_Thread_local` costs a descriptor access per field per use; a
+single pointer costs one descriptor lookup per function, hoisted by the compiler
+unasked, and an L1 load per access after it. So the +15% this plan quotes from
+the proposal, and every later figure for the one-carrier tax, was measuring the
+naive scheme.
+
+⚠️ **AND NO EMITTER CHANGE IS NEEDED, settled by reading the assembly rather
+than the clock.** Generated code writes `alg_root_top = r;` at every block
+boundary, 4,612 sites across `bootstrap/*.c`, and a macro expanding to
+`alg_exec()->root_top` emits the same opcodes in the same registers -- the
+struct offset folds into the addressing mode. With carriers off it is a plain
+global access again, identical but for the symbol. **One emitted program serves
+both configurations**, which keeps `--compile` output buildable anywhere.
+
+⚠️ **SO `ALG_CARRIERS` IS A PORTABILITY GATE AND NOT AN OPTIMIZATION SWITCH.** A
+platform without threads needs it, in the shape [INI-008] already uses for
+foreign calls and coroutines; nobody needs it for speed, because there is
+nothing measurable to switch off. That matters for the maintenance bill: this
+repository's rule is that a configuration nobody compiles is a configuration
+that is broken, and the matrix need not double to buy performance that is
+already there.
+
 ### Allocation, measured
 
 ⚠️ **THE ARENA GENUINELY NEEDS SAFETY AND A LOCK ON IT ANTI-SCALES**, so this
