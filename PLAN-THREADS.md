@@ -872,6 +872,30 @@ store rather than in `obj_alloc`. That is exactly the surviving candidate for
 the allocation ceiling above, and neither a sampling profile nor the probes
 here can see it.
 
+⚠️ **THE MARK NEEDS THE BARRIER AND THE SWEEP DOES NOT, which is the answer to
+the collection row.** A carrier's collection must mark from EVERY carrier's
+roots, because any of them may hold the only reference to one of its objects;
+reading another carrier's roots while it runs is what the barrier is for. The
+sweep afterwards is per registry and parallel. So stop-the-world is
+proportional to LIVE DATA rather than to garbage, and the part that scales
+stays scaled.
+
+⚠️ **HANDOVER IS WHAT FORCES THAT, and it corrupts SILENTLY without it.** A
+carrier that computes something and hands it back is the ordinary pattern --
+`prism`'s mesher giving a chunk to the main carrier is exactly this shape. With
+per-carrier collection and no barrier, a carrier handing back a two-element
+List and then doing ordinary work reads `[1999999, 2000000]` where `[11, 22]`
+is right: the body was swept, recycled, and handed to a later allocation while
+the main execution still held it. `ALG_POISON=1` turns it into
+`Subscript target should be an ordinal.`, and nothing else catches it.
+
+⚠️ **AND THE OWNERSHIP CHECK DOES NOT COVER IT.** Go's answer makes a carrier
+TOUCHING another's collection fatal; this is the main execution touching a
+collection the carrier INTENDED to give it. Making handover fatal would forbid
+the pattern carriers exist for, so the answer is marking from all roots, an
+explicit transfer of ownership, or a copy at the boundary -- a language-level
+decision rather than a runtime one, and the thing to settle before building.
+
 ⚠️ **AND THE 10% SERIAL FRACTION CAN BE REMOVED, BUT NOT FOR FREE — MEASURED.**
 Stop-the-world makes collection serial by definition, and at 10% it caps the
 scheme at 10x however many carriers exist. With a per-carrier heap the barrier
