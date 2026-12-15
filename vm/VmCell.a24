@@ -72,7 +72,7 @@ begin
     /// How it reads in a message, which is the subprogram's name.
     function Describe () : String;
     begin
-        Exit this.Body.Describe ();
+        Exit this.Body.Describe () as String;
     end
 
     /// How a closure reads: as the subprogram it closes over.

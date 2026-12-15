@@ -431,7 +431,7 @@ begin
 
     IMAGE_AT := IMAGE_AT + 8;
 
-    Exit X;
+    Exit X as Double;
 end
 
 /// Reads a counted String and steps over it.
@@ -446,7 +446,7 @@ begin
 
     IMAGE_AT := IMAGE_AT + Bytes;
 
-    Exit Said;
+    Exit Said as String;
 end
 
 /// Rebuilds an Integer from its decimal text, at any magnitude.

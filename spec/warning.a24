@@ -96,3 +96,36 @@ begin
 end
 
 Diary ().Note ();
+
+// The seventh: a written type the value given to it does not establish
+// [VAL-001].  A declared return type and a field are assignment contexts like a
+// declaration and an assignment, and those two REFUSE an untyped expression --
+// these two adopted it, so the written type stopped meaning anything.  A
+// warning rather than a refusal because every site refusing would forbid was an
+// untyped expression and not a wrong type: a known mismatch is refused already.
+//
+// ⚠️ NOTHING ABOVE THIS MAY MOVE, for the reason the five before it give.
+function Anything (Given);
+begin
+    Exit Given;
+end
+
+function Promises () : Integer;
+begin
+    Exit Anything ('not an Integer');
+end
+
+class Ledger;
+var
+    Total : Integer;
+
+begin
+end
+
+var Kept := Promises ();
+var Book := Ledger ();
+
+Book.Total := Anything ('not an Integer either');
+
+WriteLn ('answered ', Kept, ', is Integer: ', Kept is Integer);
+WriteLn ('field is ', Book.Total, ', is Integer: ', Book.Total is Integer);

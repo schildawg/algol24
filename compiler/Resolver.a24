@@ -1582,9 +1582,9 @@ begin
         Lexeme := Str (Name.Lexeme);
 
         for var I := Constants.Length - 1; I >= 0; I := I - 1 do
-            if Constants[I].Contains (FoldCase (Lexeme)) then Exit Constants[I].Get (FoldCase (Lexeme));
+            if Constants[I].Contains (FoldCase (Lexeme)) then Exit Constants[I].Get (FoldCase (Lexeme)) as Boolean;
 
-        if GlobalConstants.Contains (FoldCase (Lexeme)) then Exit GlobalConstants.Get (FoldCase (Lexeme));
+        if GlobalConstants.Contains (FoldCase (Lexeme)) then Exit GlobalConstants.Get (FoldCase (Lexeme)) as Boolean;
 
         Exit False;
     end

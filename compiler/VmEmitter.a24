@@ -597,7 +597,7 @@ begin
     if CanonicalType (TheStmt.ParamTypes[Last]) <> 'List' then Exit -1;
     if Str (TheStmt.ParamGenerics[Last]) = ''             then Exit -1;
 
-    Exit Last;
+    Exit Last as Integer;
 end
 
 /// Whether the declarations recorded under this key answer a call of a count.
@@ -4279,7 +4279,7 @@ begin
     var Kind := KindOf (TheStmt);
 
     if Kind = 'VarStmt' then Exit 1;
-    if Kind = 'VarGroupStmt' then Exit TheStmt.Names.Length;
+    if Kind = 'VarGroupStmt' then Exit TheStmt.Names.Length as Integer;
     if Kind = 'FunctionStmt' then Exit 1;
 
     Exit 0;

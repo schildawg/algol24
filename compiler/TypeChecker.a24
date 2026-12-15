@@ -198,6 +198,11 @@ var
     /// measured against it.  '' outside one, which makes every Exit acceptable.
     CurrentReturn : String := '';
 
+    /// The name of that subprogram, so [ERR-010]'s seventh warning can name it.
+    /// Carried beside the type rather than looked up, because an Exit knows
+    /// only its own keyword and a subprogram may be declared inside another.
+    CurrentReturnName : String := '';
+
     /// Class name to the list of members a 'private:' section covered.
     PrivateMembers : Map := [:];
 
@@ -1156,6 +1161,29 @@ begin
 
                 if not Assignable (CurrentReturn, Actual) then
                     raise Mismatch (TheStmt.Keyword, CurrentReturn, Actual);
+
+                // A declared return type is an assignment context [VAL-001] and
+                // was the one that adopted an UNTYPED expression rather than
+                // refusing it: `function Lie () : Integer` could Exit a String
+                // through an untyped call, and every caller then read
+                // `N is Integer` as false. algol24-library's L-7.
+                //
+                // ⚠️ It WARNS where a declaration refuses, and the measurement
+                // is the reason. Making this refuse was tried and reported 88
+                // sites across three projects -- 25 here, 55 in
+                // algol24-library, 8 in prism -- and EVERY ONE of them was an
+                // untyped expression rather than a wrong type, because a known
+                // mismatch is already refused by the raise above. So the
+                // strict form forbids working code and catches no fault; the
+                // warning makes the unchecked declaration visible instead
+                // [ERR-010].
+                //
+                // Guarded on a type being WRITTEN, since CurrentReturn is ''
+                // for a subprogram that declares none.
+                if CurrentReturn <> '' and CurrentReturn <> 'Any'
+                   and (Actual = '' or Actual = 'Any') then
+                    WarnUnchecked (TheStmt.Keyword, CurrentReturnName, CurrentReturn,
+                                   'answers');
             end
             Exit;
         end
@@ -1245,7 +1273,7 @@ begin
         if Kind = 'ObjectStmt' or Kind = 'ClassStmt' then
         begin
             var Enclosing := Lookup.CurrentClassName;
-            Lookup.CurrentClassName := TheStmt.Name.Lexeme;
+            Lookup.CurrentClassName := TheStmt.Name.Lexeme as String;
 
             Lookup.BeginScope();
 
@@ -1273,11 +1301,15 @@ begin
     /// subprogram may be declared inside another.
     procedure CheckFunction (TheFunction : Any);
     var
-        Enclosing : String;
+        Enclosing     : String;
+        EnclosingName : String;
 
     begin
-        Enclosing := CurrentReturn;
-        CurrentReturn := TheFunction.ReturnType as String;
+        Enclosing     := CurrentReturn;
+        EnclosingName := CurrentReturnName;
+
+        CurrentReturn     := TheFunction.ReturnType as String;
+        CurrentReturnName := Str (TheFunction.Name.Lexeme);
 
         Lookup.BeginScope();
 
@@ -1299,7 +1331,9 @@ begin
             Check (Statement);
 
         Lookup.EndScope();
-        CurrentReturn := Enclosing;
+
+        CurrentReturn     := Enclosing;
+        CurrentReturnName := EnclosingName;
     end
 
     /// Records how many arguments one declaration of an overloaded name takes.
@@ -1609,6 +1643,48 @@ begin
                     + 'are the bitwise operators.');
     end
 
+    /// Reports a written type that the value given to it does not establish.
+    ///
+    /// A declared return type and a field are assignment contexts [VAL-001]
+    /// like a declaration and an assignment, and those two REFUSE an untyped
+    /// expression.  These two adopted it, so the written type stopped meaning
+    /// anything: a function declared to answer Integer could hand back a
+    /// String through an untyped call, and every caller read `N is Integer` as
+    /// false.  algol24-library's L-7.
+    ///
+    /// A warning rather than a refusal, measured rather than chosen: making
+    /// these refuse reported 88 sites across three projects and every one of
+    /// them was an untyped expression rather than a wrong type, a known
+    /// mismatch being refused already.  So refusing would forbid working code
+    /// and catch no fault, which is the fourth and fifth warnings' reason in a
+    /// different costume.
+    ///
+    /// The remedy is the cast the declaration contexts have always wanted:
+    /// `Exit X as Integer` establishes the type the signature promises.
+    ///
+    /// Keyed per line and kind like the others, so one line cannot narrate.
+    ///
+    /// # Satisfies
+    ///
+    /// [ERR-010]
+    procedure WarnUnchecked (Where : Token, Named : String, Declared : String,
+                             Said : String);
+    var
+        Key : String;
+
+    begin
+        if Named = '' then Exit;
+
+        Key := Str (Where.LineNumber) + ':unchecked:' + FoldCase (Named);
+
+        if Warned.Contains (Key) then Exit;
+        Warned.Add (Key);
+
+        Console.Warn (SourceCode.Named (Str (Where.File)) + ':'
+                    + Str (Where.LineNumber) + ': ''' + Named + ''' ' + Said + ' '
+                    + Declared + ', so an untyped expression here is not checked against it.');
+    end
+
     /// Warns where a member hides a visible extension of its name.
     ///
     /// [EXP-022] gives the member the call, which is what keeps every program
@@ -1674,7 +1750,7 @@ begin
     begin
         if TheExpr = Nil then Exit '';
 
-        if TheExpr.Cast <> '' then Exit TheExpr.Cast;
+        if TheExpr.Cast <> '' then Exit TheExpr.Cast as String;
 
         Kind := ClassNameOf (TheExpr);
 
@@ -1856,6 +1932,18 @@ begin
                     if Actual = 'Any' or not Assignable (Declared, Actual) then
                         raise Mismatch (TheExpr.Name, Declared, Actual);
 
+                // ⚠️ AND A FIELD IS THE OTHER HALF OF L-7, which no report
+                // mentioned. `and Actual <> ''` above excludes the untyped
+                // case exactly as the return did, so `H.Count := Untyped ('s')`
+                // passed where `var N : Integer := Untyped ('s')` is refused.
+                // Two of the four written assignment contexts adopted a value
+                // the other two refuse, and only the return was reported --
+                // measure the whole surface, not the cell.
+                if Declared <> '' and Declared <> 'Any'
+                   and (Actual = '' or Actual = 'Any') then
+                    WarnUnchecked (TheExpr.Name, Str (TheExpr.Name.Lexeme), Declared,
+                                   'is declared');
+
                 TheExpr.Declared := Declared;
                 TheExpr.Actual   := Actual;
             end
@@ -1969,7 +2057,7 @@ begin
     function ClassNameOf (Obj : Any) : String;
     begin
         try
-            Exit Obj.ClassName;
+            Exit Obj.ClassName as String;
         except
             on e : String do Exit '';
         end

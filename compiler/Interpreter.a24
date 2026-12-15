@@ -1659,7 +1659,7 @@ begin
 
         if Right = 0 then raise 'Division by zero.';
 
-        Exit Left div Right;
+        Exit (Left div Right) as Integer;
     end
 
     /// Answers the remainder of two integers, its sign following the dividend.
@@ -1678,7 +1678,7 @@ begin
 
         if Right = 0 then raise 'Division by zero.';
 
-        Exit Left mod Right;
+        Exit (Left mod Right) as Integer;
     end
 
     /// Whether an operator token is a bitwise one.
@@ -1803,7 +1803,7 @@ begin
                 raise 'No matching signature for '
                     + Str (Callee.Declaration.Name.Lexeme) + '.';
 
-            Exit Fitted;
+            Exit Fitted as List;
         end
 
         if Callee is ObjOverloads then
@@ -1812,7 +1812,7 @@ begin
             begin
                 var Fitted := Candidate.Arrange (Arguments, Names);
 
-                if Fitted <> Nil then Exit Fitted;
+                if Fitted <> Nil then Exit Fitted as List;
             end
 
             raise 'No matching signature for ' + Str (Callee.Name) + '.';
@@ -1826,7 +1826,7 @@ begin
             begin
                 var Fitted := Init.Arrange (Arguments, Names);
 
-                if Fitted <> Nil then Exit Fitted;
+                if Fitted <> Nil then Exit Fitted as List;
             end
 
             raise 'No matching signature for ' + Str (Callee.Name) + '.';
@@ -2327,7 +2327,7 @@ begin
     function ClassNameOf (Obj : Any) : String;
     begin
         try
-            Exit Obj.ClassName;
+            Exit Obj.ClassName as String;
         except
             on e : String do Exit '';
         end
@@ -2764,9 +2764,9 @@ begin
     /// Whether a collection holds a value, for the 'in' operator.
     function Contains (Collection : Any, Value : Any) : Boolean;
     begin
-        if Collection is ObjCollection then Exit Collection.Invoke ('contains', [Value]);
+        if Collection is ObjCollection then Exit Collection.Invoke ('contains', [Value]) as Boolean;
 
-        if Collection is ObjEnumType then Exit Collection.Members.Values().Contains (Value);
+        if Collection is ObjEnumType then Exit Collection.Members.Values().Contains (Value) as Boolean;
 
         if Collection is ObjInstance then
         begin
@@ -2898,7 +2898,7 @@ begin
 
         if Target is ObjCollection then
         begin
-            if Target.Kind = 'Map' then Exit Target.Pairs.Keys();
+            if Target.Kind = 'Map' then Exit Target.Pairs.Keys() as List;
 
             for var Item in Target.Items do
                 Result.Add (Item);
@@ -2906,7 +2906,7 @@ begin
             Exit Result;
         end
 
-        if Target is ObjEnumType then Exit Target.Members.Values();
+        if Target is ObjEnumType then Exit Target.Members.Values() as List;
 
         if Target is ObjInstance then
         begin

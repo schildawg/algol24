@@ -3264,7 +3264,7 @@ static Value m_interpreter_integerdivide_2(Value v_this, Value *args, int32_t co
         alg_raise(alg_literal("Division by zero."));
     }
     alg_hold_top = rh_1041;
-    Value ret_175 = alg_hold(alg_div_int(v_left, v_right));
+    Value ret_175 = alg_cast_kind((alg_hold(alg_div_int(v_left, v_right))), ALG_KIND_INTEGER, "Integer");
     alg_root_top = rt_base;
     return ret_175;
     alg_hold_top = rh_1041;
@@ -3293,7 +3293,7 @@ static Value m_interpreter_remainder_2(Value v_this, Value *args, int32_t count)
         alg_raise(alg_literal("Division by zero."));
     }
     alg_hold_top = rh_1042;
-    Value ret_177 = alg_hold(alg_mod(v_left, v_right));
+    Value ret_177 = alg_cast_kind((alg_hold(alg_mod(v_left, v_right))), ALG_KIND_INTEGER, "Integer");
     alg_root_top = rt_base;
     return ret_177;
     alg_hold_top = rh_1042;
@@ -3568,7 +3568,7 @@ static Value m_interpreter_arranged_3_list_list(Value v_this, Value *args, int32
                 alg_raise(alg_hold(alg_add(alg_hold(alg_add(alg_literal("No matching signature for "), alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(alg_hold(alg_property(v_callee, "Declaration")), "Name")), "Lexeme")))))), alg_char_value(46))));
             }
             alg_hold_top = rh_1054;
-            Value ret_206 = v_fitted;
+            Value ret_206 = alg_cast_kind(v_fitted, ALG_KIND_LIST, "List");
             alg_root_top = rt_base;
             return ret_206;
             alg_hold_top = rh_1054;
@@ -3598,7 +3598,7 @@ static Value m_interpreter_arranged_3_list_list(Value v_this, Value *args, int32
                         alg_root(&v_fitted, 1);
                         alg_hold_top = rh_1059;
                         if (alg_truthy(alg_hold(alg_not_equal(v_fitted, alg_nil())))) {
-                            Value ret_208 = v_fitted;
+                            Value ret_208 = alg_cast_kind(v_fitted, ALG_KIND_LIST, "List");
                             alg_root_top = rt_base;
                             return ret_208;
                         }
@@ -3632,7 +3632,7 @@ static Value m_interpreter_arranged_3_list_list(Value v_this, Value *args, int32
                     alg_root(&v_fitted, 1);
                     alg_hold_top = rh_1063;
                     if (alg_truthy(alg_hold(alg_not_equal(v_fitted, alg_nil())))) {
-                        Value ret_209 = v_fitted;
+                        Value ret_209 = alg_cast_kind(v_fitted, ALG_KIND_LIST, "List");
                         alg_root_top = rt_base;
                         return ret_209;
                     }
@@ -4451,7 +4451,7 @@ static Value m_interpreter_classnameof_1(Value v_this, Value *args, int32_t coun
         if (ALG_SETJMP(frame_253.jump) == 0) {
             {
                 int32_t rh_1116 = alg_hold_top;
-                volatile Value ret_254 = alg_hold(alg_property(v_obj, "ClassName"));
+                volatile Value ret_254 = alg_hold(alg_cast_kind(alg_property(v_obj, "ClassName"), ALG_KIND_STRING, "String"));
                 alg_pop_frame();
                 alg_root_top = rt_base;
                 return ret_254;
@@ -5421,13 +5421,13 @@ static Value m_interpreter_contains_2(Value v_this, Value *args, int32_t count) 
     alg_root(&v_value, 1);
     int32_t rh_1183 = alg_hold_top;
     if (alg_truthy(alg_is_class(v_collection, k_objcollection))) {
-        Value ret_298 = alg_hold((q_0 = alg_hold(v_collection), alg_invoke(q_0, "Invoke", (Value[]){alg_literal("contains"), alg_hold(alg_list_keep(alg_hold(alg_list()), v_value))}, 2)));
+        Value ret_298 = alg_hold(alg_cast_kind((q_0 = alg_hold(v_collection), alg_invoke(q_0, "Invoke", (Value[]){alg_literal("contains"), alg_hold(alg_list_keep(alg_hold(alg_list()), v_value))}, 2)), ALG_KIND_BOOLEAN, "Boolean"));
         alg_root_top = rt_base;
         return ret_298;
     }
     alg_hold_top = rh_1183;
     if (alg_truthy(alg_is_class(v_collection, k_objenumtype))) {
-        Value ret_299 = alg_hold((q_1 = alg_hold(alg_invoke(alg_hold(alg_property(v_collection, "Members")), "Values", NULL, 0)), alg_invoke(q_1, "Contains", (Value[]){v_value}, 1)));
+        Value ret_299 = alg_hold(alg_cast_kind((q_1 = alg_hold(alg_invoke(alg_hold(alg_property(v_collection, "Members")), "Values", NULL, 0)), alg_invoke(q_1, "Contains", (Value[]){v_value}, 1)), ALG_KIND_BOOLEAN, "Boolean"));
         alg_root_top = rt_base;
         return ret_299;
     }
@@ -5706,7 +5706,7 @@ static Value m_interpreter_elementsof_2_token(Value v_this, Value *args, int32_t
         {
             int32_t rh_1200 = alg_hold_top;
             if (alg_truthy(alg_hold(alg_equal(alg_hold(alg_property(v_target, "Kind")), alg_literal("Map"))))) {
-                Value ret_318 = alg_hold(alg_invoke(alg_hold(alg_property(v_target, "Pairs")), "Keys", NULL, 0));
+                Value ret_318 = alg_hold(alg_cast_kind(alg_invoke(alg_hold(alg_property(v_target, "Pairs")), "Keys", NULL, 0), ALG_KIND_LIST, "List"));
                 alg_root_top = rt_base;
                 return ret_318;
             }
@@ -5736,7 +5736,7 @@ static Value m_interpreter_elementsof_2_token(Value v_this, Value *args, int32_t
     }
     alg_hold_top = rh_1199;
     if (alg_truthy(alg_is_class(v_target, k_objenumtype))) {
-        Value ret_321 = alg_hold(alg_invoke(alg_hold(alg_property(v_target, "Members")), "Values", NULL, 0));
+        Value ret_321 = alg_hold(alg_cast_kind(alg_invoke(alg_hold(alg_property(v_target, "Members")), "Values", NULL, 0), ALG_KIND_LIST, "List"));
         alg_root_top = rt_base;
         return ret_321;
     }

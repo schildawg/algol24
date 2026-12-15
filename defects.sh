@@ -72,6 +72,33 @@ report () {
 # Compiles a program and runs it, answering its output.  Answers the cc errors
 # instead when the emitted C does not build, since that IS the symptom for four
 # of these.
+# Drops a [WARN] line, and the color around it, from a capture that is about to
+# be COMPARED between processors.
+#
+# ⚠️ `conform.sh`'s `render` already carries the reason and this harness did not:
+# a warning is a diagnostic ABOUT a program rather than output OF it, and the
+# front end being shared is exactly why the three processors raise one at
+# different moments -- interpreted when the program runs, compiled when it is
+# EMITTED, which `compiled` captures into a log of its own and never returns.
+# So a warning present in two captures and absent from the third is AGREEMENT,
+# and comparing it reports a divergence where there is none.  [ERR-010]'s
+# seventh warning is the one that found this: R-9's own fixture returns
+# `Exit this.W * 2` from a method declared Integer, which is an untyped
+# expression to the checker, so two of the three captures grew a line.
+#
+# The checks that are ABOUT a warning read `emit.log` directly and are
+# deliberately untouched by this.
+#
+# ⚠️ Color is STRIPPED here where `conform.sh` transliterates it, and the reason
+# the two differ is what they compare.  That harness measures live output
+# against a RECORDED fixture, where stripping is not injective and a wrong color
+# would compare equal to a right one.  This one compares three live processors
+# whose diagnostics all come from the same `Console`, so there is no second
+# opinion about color for a comparison to catch.
+spoken () {
+    sed -e "s/$(printf '\033')\[[0-9;]*m//g" | { grep -av '^\[WARN\]' || true; }
+}
+
 compiled () {
     dir=$1; prog=$2
     rm -rf "$dir/out"; mkdir -p "$dir/out"
@@ -102,9 +129,9 @@ var Spinning := false;
 Spinning := true;
 WriteLn (Spinning);
 EOF
-I=$("$ALGC" "$D/r6.a24" 2>&1 || true)
-V=$("$ALGVM" "$D/r6.a24" 2>&1 || true)
-C=$(compiled "$D" "$D/r6.a24")
+I=$("$ALGC" "$D/r6.a24" 2>&1 | spoken || true)
+V=$("$ALGVM" "$D/r6.a24" 2>&1 | spoken || true)
+C=$(compiled "$D" "$D/r6.a24" | spoken)
 if [ "$I" = "$V" ] && [ "$I" = "$C" ]; then
     report R-6 "a program var named after an imported enum member" fixed ''
 else
@@ -115,9 +142,9 @@ fi
 D=$WORK/r7; mkdir -p "$D"
 printf "unit purse;\nfunction Money (N : Integer) : String;\nbegin\n    Exit Str (N);\nend\n" > "$D/purse.a24"
 printf 'uses purse;\nvar Money := 5;\nWriteLn (Money);\n' > "$D/r7.a24"
-I=$("$ALGC" "$D/r7.a24" 2>&1 || true)
-V=$("$ALGVM" "$D/r7.a24" 2>&1 || true)
-C=$(compiled "$D" "$D/r7.a24")
+I=$("$ALGC" "$D/r7.a24" 2>&1 | spoken || true)
+V=$("$ALGVM" "$D/r7.a24" 2>&1 | spoken || true)
+C=$(compiled "$D" "$D/r7.a24" | spoken)
 if [ "$I" = "$V" ] && [ "$I" = "$C" ]; then
     report R-7 "a program var named after an imported function" fixed ''
 else
@@ -148,9 +175,9 @@ end
 EOF
 printf 'unit namer;\nfunction Size (N : Integer) : Integer;\nbegin\n    Exit N;\nend\n' > "$D/namer.a24"
 printf 'uses boxlib;\nuses namer;\nvar B := Box (10);\nWriteLn (B.Report ());\n' > "$D/r9.a24"
-I=$("$ALGC" "$D/r9.a24" 2>&1 || true)
-V=$("$ALGVM" "$D/r9.a24" 2>&1 || true)
-C=$(compiled "$D" "$D/r9.a24")
+I=$("$ALGC" "$D/r9.a24" 2>&1 | spoken || true)
+V=$("$ALGVM" "$D/r9.a24" 2>&1 | spoken || true)
+C=$(compiled "$D" "$D/r9.a24" | spoken)
 if [ "$I" = "$V" ] && [ "$I" = "$C" ]; then
     report R-9 "a unit's own method, broken by a name in another unit" fixed ''
 else
@@ -172,9 +199,9 @@ begin
 end
 EOF
 printf "uses shelf;\nuses mid;\nWriteLn (Run (100));\n" > "$D/r11.a24"
-I=$("$ALGC" "$D/r11.a24" 2>&1 || true)
-V=$("$ALGVM" "$D/r11.a24" 2>&1 || true)
-C=$(compiled "$D" "$D/r11.a24")
+I=$("$ALGC" "$D/r11.a24" 2>&1 | spoken || true)
+V=$("$ALGVM" "$D/r11.a24" 2>&1 | spoken || true)
+C=$(compiled "$D" "$D/r11.a24" | spoken)
 if [ "$I" = "$V" ] && [ "$I" = "$C" ]; then
     report R-11 "a unit's own const named after an imported subprogram" fixed ''
 else
@@ -216,9 +243,9 @@ end
 var T := Thing ();
 WriteLn (Str (T.BareField ()) + ' ' + Str (T.ControlCase ()));
 EOF
-I=$("$ALGC" "$D/r1.a24" 2>&1 || true)
-V=$("$ALGVM" "$D/r1.a24" 2>&1 || true)
-C=$(compiled "$D" "$D/r1.a24")
+I=$("$ALGC" "$D/r1.a24" 2>&1 | spoken || true)
+V=$("$ALGVM" "$D/r1.a24" 2>&1 | spoken || true)
+C=$(compiled "$D" "$D/r1.a24" | spoken)
 if [ "$I" = "$V" ] && [ "$I" = "$C" ]; then
     report R-1 "a class field named after a built-in, read bare inside the class" fixed ''
 else
@@ -454,7 +481,7 @@ begin
 end
 WriteLn (Collect () > 0);
 EOF
-I=$("$ALGC" "$WORK/r13.a24" 2>&1 || true)
+I=$("$ALGC" "$WORK/r13.a24" 2>&1 | spoken || true)
 if [ "$I" = "true" ]; then
     report R-13 "the interpreter declines to collect" fixed ''
 else
@@ -471,10 +498,10 @@ var F := Length;
 WriteLn (F ('abc'));
 WriteLn (Str (Length = Length));
 EOF
-I=$("$ALGC" "$WORK/b11.a24" 2>&1 || true)
-V=$("$ALGVM" "$WORK/b11.a24" 2>&1 || true)
+I=$("$ALGC" "$WORK/b11.a24" 2>&1 | spoken || true)
+V=$("$ALGVM" "$WORK/b11.a24" 2>&1 | spoken || true)
 D=$WORK/b11; mkdir -p "$D"
-C=$(compiled "$D" "$WORK/b11.a24")
+C=$(compiled "$D" "$WORK/b11.a24" | spoken)
 if [ "$I" = "$V" ] && [ "$I" = "$C" ]; then
     report BI-1 "a built-in held as a value" fixed ''
 else
@@ -547,10 +574,10 @@ end
 
 WriteLn ('miscounted: ' + Str (Bad));
 EOF
-I=$("$ALGC" "$WORK/b12.a24" 2>&1 || true)
-V=$("$ALGVM" "$WORK/b12.a24" 2>&1 || true)
+I=$("$ALGC" "$WORK/b12.a24" 2>&1 | spoken || true)
+V=$("$ALGVM" "$WORK/b12.a24" 2>&1 | spoken || true)
 D=$WORK/b12; mkdir -p "$D"
-C=$(compiled "$D" "$WORK/b12.a24")
+C=$(compiled "$D" "$WORK/b12.a24" | spoken)
 
 # The ANSWER, not just agreement: all three share the runtime, so a stale cache
 # is stale identically everywhere and comparing them catches nothing.

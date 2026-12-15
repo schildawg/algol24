@@ -18631,7 +18631,7 @@ version — able to narrate into the output of a program that had done nothing
 wrong. Standard output is flushed first [RT-030], so a warning never appears
 ahead of output already written.
 
-**Six warnings are raised.** The first: a call that will select among
+**Seven warnings are raised.** The first: a call that will select among
 overloads **at run time** [FUN-013] says so.
 
 ```
@@ -18748,7 +18748,42 @@ enter the question at all, and reporting one would describe a call that is
 reaching the member perfectly well. A **local** or a parameter of the name takes
 the call ahead of both, so nothing is lost and nothing is said.
 
-**The sixth: a name that cannot be reached from where it is written**, raised
+**The sixth: a written type that the value given to it does not establish**
+[VAL-001].
+
+```
+[WARN] spec/warning.a24:115: 'Promises' answers Integer, so an untyped expression here is not checked against it.
+[WARN] spec/warning.a24:128: 'Total' is declared Integer, so an untyped expression here is not checked against it.
+```
+
+**It reports the two assignment contexts that adopted an untyped expression
+where the other two refuse one.** A declaration and an assignment answer
+`Expected Integer, found an untyped expression.`; a declared **return type** and
+a **field** took the value and kept the written type, so the type stopped
+meaning anything about it. `function Promises () : Integer` handed back a String
+and every caller read `Kept is Integer` as **false** — the same value
+`var N : Integer := …` refuses by name. `algol24-library`'s L-7, open since
+v0.6.0, and the **field** half of it was in no report.
+
+**A warning rather than a refusal, measured rather than chosen.** Making these
+two refuse was built and run over three projects, and it reported **88 sites** —
+every single one of them an untyped expression rather than a wrong type, because
+a **known** mismatch is refused already by the check that was there. So the
+strict form forbids working code and catches no fault, which is the fourth and
+fifth warnings' argument arriving at the same place from a different direction.
+
+**The remedy is the cast the other two contexts have always wanted.**
+`Exit X as Integer` establishes the type the signature promises, and fails where
+it is not true — which is what makes the warning actionable rather than noise.
+Every one of this implementation's own sites was given one, so nothing in
+`compiler/*.a24` or `vm/*.a24` raises it.
+
+**Only where a type is WRITTEN**, since a subprogram declaring no return type
+accepts anything by construction, and only for an untyped or `Any` value: a type
+that is known and fits is silent, and one that is known and does not is an
+error rather than a warning.
+
+**The seventh: a name that cannot be reached from where it is written**, raised
 while **emitting C**.
 
 ```

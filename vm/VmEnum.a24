@@ -74,7 +74,7 @@ begin
         var Made := VmEnum (this.Name, Str (MemberName), this.Count);
 
         this.Members.Put (ToLower (Str (MemberName)), Made);
-        this.Count := this.Count + 1;
+        this.Count := (this.Count + 1) as Integer;
 
         Exit Made;
     end

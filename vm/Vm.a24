@@ -2113,7 +2113,7 @@ begin
     while Where <> Nil do
     begin
         if Where.Methods.Contains (Folded) then
-            Exit (Where.Methods.Get (Folded) as List)[0].Arity;
+            Exit (Where.Methods.Get (Folded) as List)[0].Arity as Integer;
 
         Where := Where.Parent;
     end
@@ -3596,7 +3596,7 @@ begin
 
     if (Over.Fields as Map).Contains ('current') then Exit True;
 
-    Exit Over.Klass.HasPropertyFolded ('current');
+    Exit Over.Klass.HasPropertyFolded ('current') as Boolean;
 end
 
 /// Replaces a cursor and an index with whether the walk has another element.

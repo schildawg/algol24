@@ -295,7 +295,7 @@ static Value m_token_tostring_0(Value v_this, Value *args, int32_t count) {
     alg_root(&v_this, 1);
     alg_root(args, count);
     int32_t rh_12 = alg_hold_top;
-    Value ret_21 = alg_hold((q_1 = alg_hold(alg_add(alg_hold((q_0 = alg_hold(alg_add(alg_hold(alg_str(alg_property(v_this, "TypeOfToken"))), alg_char_value(32))), alg_add(q_0, alg_property(v_this, "Lexeme")))), alg_char_value(32))), alg_add(q_1, alg_property(v_this, "Literal"))));
+    Value ret_21 = alg_cast_kind((alg_hold((q_1 = alg_hold(alg_add(alg_hold((q_0 = alg_hold(alg_add(alg_hold(alg_str(alg_property(v_this, "TypeOfToken"))), alg_char_value(32))), alg_add(q_0, alg_property(v_this, "Lexeme")))), alg_char_value(32))), alg_add(q_1, alg_property(v_this, "Literal"))))), ALG_KIND_STRING, "String");
     alg_root_top = rt_base;
     return ret_21;
     alg_hold_top = rh_12;

@@ -103,7 +103,7 @@ begin
     begin
         if this.Name = '' then Exit '<script>';
 
-        Exit this.Name;
+        Exit this.Name as String;
     end
 
     /// How a subprogram reads when written or converted to text.
@@ -160,7 +160,7 @@ begin
     /// How it reads in a message.
     function Describe () : String;
     begin
-        Exit this.Name;
+        Exit this.Name as String;
     end
 
     /// How an overload set reads: the shared name, as any one of its

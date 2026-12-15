@@ -122,13 +122,13 @@ Value f_typenameof(Value *cells, Value *args, int32_t count) {
     }
     alg_hold_top = rh_1297;
     if (alg_truthy(alg_is_class(v_value, k_objcollection))) {
-        Value ret_7 = alg_hold(alg_property(v_value, "Kind"));
+        Value ret_7 = alg_hold(alg_cast_kind(alg_property(v_value, "Kind"), ALG_KIND_STRING, "String"));
         alg_root_top = rt_base;
         return ret_7;
     }
     alg_hold_top = rh_1297;
     if (alg_truthy(alg_is(v_value, "ObjEnum"))) {
-        Value ret_8 = alg_hold(alg_property(v_value, "TypeName"));
+        Value ret_8 = alg_hold(alg_cast_kind(alg_property(v_value, "TypeName"), ALG_KIND_STRING, "String"));
         alg_root_top = rt_base;
         return ret_8;
     }
@@ -181,7 +181,7 @@ Value f_nameofclass(Value *cells, Value *args, int32_t count) {
         if (ALG_SETJMP(frame_15.jump) == 0) {
             {
                 int32_t rh_1299 = alg_hold_top;
-                volatile Value ret_16 = alg_hold(alg_property(v_obj, "ClassName"));
+                volatile Value ret_16 = alg_hold(alg_cast_kind(alg_property(v_obj, "ClassName"), ALG_KIND_STRING, "String"));
                 alg_pop_frame();
                 alg_root_top = rt_base;
                 return ret_16;
@@ -573,7 +573,7 @@ static Value m_objextension_arity_0(Value v_this, Value *args, int32_t count) {
         return ret_45;
     }
     alg_hold_top = rh_1321;
-    Value ret_46 = alg_hold(alg_subtract(alg_hold(alg_invoke(alg_property(v_this, "Target"), "Arity", NULL, 0)), alg_int(1)));
+    Value ret_46 = alg_cast_kind((alg_hold(alg_subtract(alg_hold(alg_invoke(alg_property(v_this, "Target"), "Arity", NULL, 0)), alg_int(1)))), ALG_KIND_INTEGER, "Integer");
     alg_root_top = rt_base;
     return ret_46;
     alg_hold_top = rh_1321;
@@ -634,7 +634,7 @@ static Value m_objextension_tostring_0(Value v_this, Value *args, int32_t count)
     alg_root(&v_this, 1);
     alg_root(args, count);
     int32_t rh_1325 = alg_hold_top;
-    Value ret_51 = alg_hold(alg_invoke(alg_property(v_this, "Target"), "ToString", NULL, 0));
+    Value ret_51 = alg_hold(alg_cast_kind(alg_invoke(alg_property(v_this, "Target"), "ToString", NULL, 0), ALG_KIND_STRING, "String"));
     alg_root_top = rt_base;
     return ret_51;
     alg_hold_top = rh_1325;

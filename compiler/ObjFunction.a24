@@ -40,8 +40,8 @@ begin
     if Value is Char    then Exit 'Char';
 
     if Value is ObjInstance   then Exit Str (Value.Klass.Name);
-    if Value is ObjCollection then Exit Value.Kind;
-    if Value is ObjEnum       then Exit Value.TypeName;
+    if Value is ObjCollection then Exit Value.Kind as String;
+    if Value is ObjEnum       then Exit Value.TypeName as String;
 
     if Value is ObjFile       then Exit 'TextFile';
     if Value is ObjBuffer     then Exit 'Buffer';
@@ -61,7 +61,7 @@ end
 function NameOfClass (Obj : Any) : String;
 begin
     try
-        Exit Obj.ClassName;
+        Exit Obj.ClassName as String;
     except
         on e : String do Exit '';
     end
@@ -273,7 +273,7 @@ begin
     begin
         if Target.Arity () < 0 then Exit -1;
 
-        Exit Target.Arity () - 1;
+        Exit (Target.Arity () - 1) as Integer;
     end
 
     /// Calls the subprogram with the receiver in front.
@@ -298,7 +298,7 @@ begin
     /// Prints it as the subprogram it is.
     function ToString () : String;
     begin
-        Exit Target.ToString ();
+        Exit Target.ToString () as String;
     end
 end
 

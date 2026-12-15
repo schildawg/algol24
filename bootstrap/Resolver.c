@@ -2783,7 +2783,7 @@ static Value m_resolver_isconstant_1_token(Value v_this, Value *args, int32_t co
             for (; (alg_hold_top = rh_824, alg_truthy(alg_hold(alg_greater_equal(v_i, alg_int(0))))); (alg_hold_top = rh_824, (v_i = alg_hold(alg_subtract(v_i, alg_int(1)))))) {
                 alg_safe_point();
                 if (alg_truthy(alg_hold((q_0 = alg_hold(alg_subscript_get(alg_property(v_this, "Constants"), v_i)), alg_invoke(q_0, "Contains", (Value[]){alg_hold(f_foldcase(NULL, (Value[]){v_lexeme}, 1))}, 1))))) {
-                    Value ret_110 = alg_hold((q_1 = alg_hold(alg_subscript_get(alg_property(v_this, "Constants"), v_i)), alg_invoke(q_1, "Get", (Value[]){alg_hold(f_foldcase(NULL, (Value[]){v_lexeme}, 1))}, 1)));
+                    Value ret_110 = alg_hold(alg_cast_kind((q_1 = alg_hold(alg_subscript_get(alg_property(v_this, "Constants"), v_i)), alg_invoke(q_1, "Get", (Value[]){alg_hold(f_foldcase(NULL, (Value[]){v_lexeme}, 1))}, 1)), ALG_KIND_BOOLEAN, "Boolean"));
                     alg_root_top = rt_base;
                     return ret_110;
                 }
@@ -2794,7 +2794,7 @@ static Value m_resolver_isconstant_1_token(Value v_this, Value *args, int32_t co
     }
     alg_hold_top = rh_821;
     if (alg_truthy(alg_hold((q_2 = alg_hold(alg_property(v_this, "GlobalConstants")), alg_invoke(q_2, "Contains", (Value[]){alg_hold(f_foldcase(NULL, (Value[]){v_lexeme}, 1))}, 1))))) {
-        Value ret_111 = alg_hold((q_3 = alg_hold(alg_property(v_this, "GlobalConstants")), alg_invoke(q_3, "Get", (Value[]){alg_hold(f_foldcase(NULL, (Value[]){v_lexeme}, 1))}, 1)));
+        Value ret_111 = alg_hold(alg_cast_kind((q_3 = alg_hold(alg_property(v_this, "GlobalConstants")), alg_invoke(q_3, "Get", (Value[]){alg_hold(f_foldcase(NULL, (Value[]){v_lexeme}, 1))}, 1)), ALG_KIND_BOOLEAN, "Boolean"));
         alg_root_top = rt_base;
         return ret_111;
     }

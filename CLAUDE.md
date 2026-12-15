@@ -22,9 +22,10 @@ is the whole policy, and it replaces the sentence this file used to carry about
 the language being done — which had to be rewritten at every release that
 disproved it.
 
-v0.8.4 is **a slot that was never given back**, and nothing in the language
-changed. `alg_carrier_enter` took the next slot and never looked for one a
-carrier had RETURNED, so a process got **64 registrations and no more, ever** --
+v0.8.4 is **a slot that was never given back**, and the language gains one
+more [ERR-010] warning and nothing else. `alg_carrier_enter` took the next slot
+and never looked for one a carrier had RETURNED, so a process got
+**64 registrations and no more, ever** --
 matched pairs of `enter` and `leave` exhausted the roster exactly as unmatched
 ones would, and the 65th answered -1 while the roster held nothing at all. A
 pool starting ten carriers a phase refused at its seventh, after which handed
@@ -71,6 +72,40 @@ FEW.** Every stop asked for `carriers_running() - 1` parkers, right only where
 the collector is itself on the roster -- and `alg_collect` is reachable from a
 thread the library never registered, one refused a slot, or one between a
 `leave` and its next `enter`. Found by reading.
+
+v0.8.4 also gives **[ERR-010]'s newest warning**: a declared RETURN TYPE and a
+FIELD are assignment contexts [VAL-001] like a declaration and an assignment,
+and those two REFUSE an untyped expression where these two ADOPTED it. So
+`function Promises () : Integer` handed back a String through an untyped call
+and every caller read `Kept is Integer` as false -- the same value
+`var N : Integer := …` refuses by name. `algol24-library`'s L-7, open since
+v0.6.0 on all three processors, and **the FIELD half was in no report**: two of
+the four written contexts adopted what the other two refuse, and writing the
+reproduction is what found the second.
+
+⚠️ **A WARNING RATHER THAN A REFUSAL, AND THE STRICT VERSION WAS BUILT AND
+THROWN AWAY TO FIND OUT.** Refusing reported **88 sites across three projects**
+-- 25 here, 55 in `algol24-library`, 8 in `prism` -- and EVERY ONE was an
+untyped expression rather than a wrong type, a KNOWN mismatch having always
+been refused by the check already there. So the strict form forbids working
+code and catches no fault. **Measure what a tightening would refuse before
+tightening**, because "the implementation disagrees with the rule" says nothing
+about which of the two should move.
+
+⚠️ **AND ALL FORTY-THREE OF OUR OWN SITES TOOK THE CAST**, which is what keeps
+this file's claim that nothing in `compiler/*.a24` or `vm/*.a24` raises a
+warning -- `Exit X as T`, the remedy the declaration contexts have always
+wanted. Measured at nothing: `algc --compile compiler/Main.a24` reads 4.47-4.56 s
+against the 4.40-4.62 band before, and `algvm`'s `Fib (27)` is unchanged.
+
+⚠️ **AND THE WARNING FIRES ON `Exit this.W * 2`, which is the shape to expect.**
+A field read through `this` is untyped to the checker, so a method returning an
+expression over its own fields warns -- which is most of the 88 and is why
+`./defects.sh` went red: R-9's fixture is exactly that, so two of its three
+captures grew a line and the compiled one did not, its warning going to an emit
+log the harness keeps apart. `conform.sh` has dropped `[WARN]` from both sides
+for releases with the reason written beside it; **defects.sh had never adopted
+the rule**, and a harness that compares processors has to.
 
 ⚠️ **THE CARRIER PATHS ARE ThreadSanitizer-CLEAN, and that is the instrument to
 reach for here.** Three faults in this release were found by probe and the
@@ -700,7 +735,7 @@ the expression that provoked it. `conformance/0250`–`0254` are the cases,
 `PLAN-THREADS.md` is the design both consumers signed off.
 
 v0.5.7 is **a name is asked at a scope, and a shift is a shift**, and the
-language gains [ERR-010]'s **sixth warning** and nothing else. Eight reports
+language gains **one more [ERR-010] warning** and nothing else. Eight reports
 from `prism`, nine defects behind them, and the one report that was not a
 defect is the one the warning exists for. A field lost to a visible UNIT's name
 where a local and a file-scope `var` of that name already won [CLS-019]; a
@@ -833,13 +868,13 @@ every later pass treats it as one: a member of the name always wins at a call
 [MOD-015], and `extension` is a context-sensitive identifier rather than a
 keyword [LEX-011].
 
-⚠️ **There are six `[WARN]`s**, all in `ERR-010` and all checked against what
+⚠️ **THE `[WARN]`s ARE ALL IN `ERR-010`** and all checked against what
 `algc` prints by `spec/spec.sh` — the lines compared **in order**. A warning
 raised and not quoted there fails the run, so adding one means editing the
 rule, a fixture and nothing else. Nothing in `compiler/*.a24` or `vm/*.a24`
 raises any of them, which is checked by compiling both.
 
-⚠️ **THE SIXTH FOUND A LIVE ONE IN OUR OWN SOURCES ON ITS FIRST RUN, which is
+⚠️ **THE BARE-CALL ONE FOUND A LIVE ONE IN OUR OWN SOURCES ON ITS FIRST RUN, which is
 the argument for it.** It reports a bare call inside a class reaching a visible
 top-level subprogram where the class declares a member of that name [MOD-017] —
 the rule's silent half, which `prism` met twice in two days. Compiling
@@ -855,9 +890,9 @@ changed.** It used to say visibility was "a per-file question this pass does not
 answer"; the checker has had `VisibleSubprograms` since 0.5.5, so it can. What
 it still cannot do is MEASURE a member against `Overloads`, which holds
 top-level names alone — so it leaves a name the class declares alone, and the
-sixth warning is what speaks about those calls instead.
+bare-call warning is what speaks about those calls instead.
 
-⚠️ **TWO FIXTURES, because the sixth is raised while EMITTING C.** An
+⚠️ **TWO FIXTURES, because the LAST one is raised while EMITTING C.** An
 interpreted run never reaches the C back end, so `spec/warning.a24` cannot
 provoke it however it is written — `spec/warning-emitted.a24` is **compiled**
 for that one, and `spec.sh` appends its warnings after the first fixture's.
@@ -4472,7 +4507,7 @@ another unit fell past every arm into `Unsupported` — a gap in the back end
 reported about something the back end implements perfectly well, sending a
 reader to the wrong project. The arm above it already had the right answer for
 a subprogram (`Declared` and not `ShadowNames`), so the fix was to ask it of
-every kind. The emitted program then carries the stub and the sixth `[WARN]`,
+every kind. The emitted program then carries the stub and that `[WARN]`,
 and fails when the line runs, as [DCL-007] says. **Fifth site** of the
 `Classes.Contains` correction 0.5.4 made at four. `prism`'s P-14,
 `conformance/0248`.

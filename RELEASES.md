@@ -14,7 +14,7 @@ go stale.
 
 ---
 
-## v0.8.4 — a slot that was never given back
+## v0.8.4 — a slot that was never given back, and a type that meant nothing
 
 Nothing in the language changed. `alg_carrier_enter` took the next slot on the
 roster and never looked for one a carrier had given back, so **a process got 64
@@ -92,6 +92,47 @@ is nothing: `algc --compile compiler/Main.a24` reads 4.62/4.42/4.43 s before and
 `./carriers.sh` gained two checks, both seen red against v0.8.3 before being
 trusted — the roster refusing at round 8, which is the consumer's own
 arithmetic, and the churn probe killed outright.
+
+### And a written type that the value given to it does not establish
+
+The language gains **one more [ERR-010] warning** and nothing else. A declared
+**return type** and a **field** are assignment contexts [VAL-001] like a
+declaration and an assignment — and those two *refuse* an untyped expression
+where these two adopted it, so the written type stopped meaning anything about
+the value. `function Promises () : Integer` handed back a String through an
+untyped call and every caller read `Kept is Integer` as **false**, the same
+value `var N : Integer := …` refuses by name. `algol24-library`'s **L-7**, open
+since v0.6.0 on all three processors.
+
+⚠️ **AND THE FIELD HALF WAS IN NO REPORT.** Two of the four written contexts
+adopted what the other two refuse, and only the return was ever filed. Writing
+the reproduction is what found the other — which is the lesson this project
+keeps relearning about a report being a sample of its class rather than the
+whole of it.
+
+⚠️ **A WARNING RATHER THAN A REFUSAL, AND THE MEASUREMENT IS WHY.** Making the
+two contexts refuse was built and run over three projects first: it reported
+**88 sites**, and every single one of them was an *untyped* expression rather
+than a wrong type, because a **known** mismatch was already refused by the check
+that was there. So the strict form forbids working code and catches no fault.
+That is the fourth and fifth warnings' argument arriving from a different
+direction, and it is what the measurement was for — the strict version was
+written, run, and thrown away.
+
+⚠️ **EVERY ONE OF THIS IMPLEMENTATION'S OWN SITES WAS GIVEN THE CAST**, which
+is what keeps the claim that nothing in `compiler/*.a24` or `vm/*.a24` raises a
+warning. Forty-three of them, each `Exit X as T` or `F := X as T` — the remedy
+the declaration contexts have always wanted, and the thing that makes the
+warning actionable rather than noise. Measured at nothing: `algc --compile
+compiler/Main.a24` reads 4.47–4.56 s against the 4.40–4.62 s band before, and
+`algvm`'s `Fib (27)` is unchanged.
+
+⚠️ **AND `./defects.sh` WAS COMPARING A WARNING BETWEEN PROCESSORS.** R-9's
+own fixture returns `Exit this.W * 2` from a method declared `Integer`, so two
+of its three captures grew a line and the third — the compiled one, whose
+warning goes to an emit log the harness keeps separately — did not.
+`conform.sh` has dropped `[WARN]` from both sides for releases, with the reason
+written out beside it; this harness never adopted the rule. It has it now.
 
 ---
 

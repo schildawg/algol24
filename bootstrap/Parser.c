@@ -582,13 +582,13 @@ static Value m_parser_statementbody_0(Value v_this, Value *args, int32_t count) 
     }
     alg_hold_top = rh_394;
     if (alg_truthy(alg_hold(alg_invoke(v_this, "Match", (Value[]){e_tokentype_tokenVclass}, 1)))) {
-        Value ret_24 = alg_hold(alg_invoke(v_this, "ClassDeclaration", NULL, 0));
+        Value ret_24 = alg_hold(alg_cast_class(alg_invoke(v_this, "ClassDeclaration", NULL, 0), k_stmt, "Stmt"));
         alg_root_top = rt_base;
         return ret_24;
     }
     alg_hold_top = rh_394;
     if (alg_truthy(alg_hold(alg_invoke(v_this, "Match", (Value[]){e_tokentype_tokenVobject}, 1)))) {
-        Value ret_25 = alg_hold(alg_invoke(v_this, "ClassDeclaration", (Value[]){alg_literal("object")}, 1));
+        Value ret_25 = alg_hold(alg_cast_class(alg_invoke(v_this, "ClassDeclaration", (Value[]){alg_literal("object")}, 1), k_stmt, "Stmt"));
         alg_root_top = rt_base;
         return ret_25;
     }
@@ -3709,9 +3709,9 @@ static Value m_parser_classdeclaration_1_string(Value v_this, Value *args, int32
                                     (void)v_field;
                                     alg_root(&v_field, 1);
                                     alg_hold_top = rh_559;
-                                    (void)(alg_hold((q_3 = alg_hold(v_field), alg_set_property(q_3, "TypeName", alg_widen(alg_hold(alg_property(v_each, "TypeName")), "String")))));
+                                    (void)(alg_hold((q_3 = alg_hold(v_field), alg_set_property(q_3, "TypeName", alg_hold(alg_cast_kind(alg_property(v_each, "TypeName"), ALG_KIND_STRING, "String"))))));
                                     alg_hold_top = rh_559;
-                                    (void)(alg_hold((q_4 = alg_hold(v_field), alg_set_property(q_4, "Generic", alg_widen(alg_hold(alg_property(v_each, "Generic")), "String")))));
+                                    (void)(alg_hold((q_4 = alg_hold(v_field), alg_set_property(q_4, "Generic", alg_hold(alg_cast_kind(alg_property(v_each, "Generic"), ALG_KIND_STRING, "String"))))));
                                     alg_hold_top = rh_559;
                                     (void)(alg_hold(alg_invoke(v_fields, "Add", (Value[]){v_field}, 1)));
                                     alg_hold_top = rh_559;

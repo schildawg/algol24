@@ -389,8 +389,8 @@ begin
     function StatementBody () : Stmt;
     begin
         if Match (TOKEN_TYPE) then Exit EnumDeclaration ();
-        if Match (TOKEN_CLASS) then Exit ClassDeclaration ();
-        if Match (TOKEN_OBJECT) then Exit ClassDeclaration ('object');
+        if Match (TOKEN_CLASS) then Exit ClassDeclaration () as Stmt;
+        if Match (TOKEN_OBJECT) then Exit ClassDeclaration ('object') as Stmt;
         if IsCarrierDeclaration () then Exit CarrierDeclaration ();
         if IsExtensionDeclaration () then Exit ExtensionDeclaration ();
         if Match (TOKEN_FUNCTION) then Exit ParseFunction ('function', False);
@@ -2211,8 +2211,8 @@ begin
                 for var TheName in Each.Names do
                 begin
                     var Field := VarStmt (TheName, Each.Initializer);
-                    Field.TypeName := Each.TypeName;
-                    Field.Generic := Each.Generic;
+                    Field.TypeName := Each.TypeName as String;
+                    Field.Generic := Each.Generic as String;
 
                     Fields.Add (Field);
                 end

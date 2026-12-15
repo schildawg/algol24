@@ -104,7 +104,7 @@ begin
     /// unit's name of the same spelling distinct keys.
     function KeyFor (Unit : Any, Name : Any) : String;
     begin
-        Exit ToLower (Str (Unit)) + ':' + ToLower (Str (Name));
+        Exit (ToLower (Str (Unit)) + ':' + ToLower (Str (Name))) as String;
     end
 
     /// Whether a global name already has a slot.
@@ -116,7 +116,7 @@ begin
     /// a refusal was wanted.
     function KnownGlobal (Name : Any) : Boolean;
     begin
-        Exit this.KnownQualified ('', Name);
+        Exit this.KnownQualified ('', Name) as Boolean;
     end
 
     /// Whether a name declared in a unit already has a slot.
@@ -152,7 +152,7 @@ begin
     /// See test 'A Global Name Keeps Its Slot'.
     function GlobalSlot (Name : Any) : Integer;
     begin
-        Exit this.QualifiedSlot ('', Name);
+        Exit this.QualifiedSlot ('', Name) as Integer;
     end
 
     /// The slot a name declared in a unit has, assigning one if it has none.
@@ -182,7 +182,7 @@ begin
         this.GlobalNames.Add (Str (Name));
         this.GlobalKeys.Add (Wanted);
 
-        Exit this.GlobalKeys.Length - 1;
+        Exit (this.GlobalKeys.Length - 1) as Integer;
     end
 
     /// Appends one byte of code.
@@ -202,7 +202,7 @@ begin
             this.Code.Resize (this.Code.Length * 2);
 
         this.Code[this.Count] := B;
-        this.Count := this.Count + 1;
+        this.Count := (this.Count + 1) as Integer;
     end
 
     /// Reads the byte at an offset.
@@ -233,7 +233,7 @@ begin
 
         this.Constants.Add (V);
 
-        Exit this.Constants.Length - 1;
+        Exit (this.Constants.Length - 1) as Integer;
     end
 
     /// Whether a value is one of the five primitive types [TYP-001].
@@ -337,7 +337,7 @@ begin
         this.Write (255);
         this.Write (255);
 
-        Exit this.Count - 2;
+        Exit (this.Count - 2) as Integer;
     end
 
     /// Fills in a jump emitted earlier so that it lands here.

@@ -190,7 +190,7 @@ begin
     /// Whether this class, or one above it, declares a name as a property.
     function HasProperty (Wanted : Any) : Boolean;
     begin
-        Exit this.HasPropertyFolded (ToLower (Str (Wanted)));
+        Exit this.HasPropertyFolded (ToLower (Str (Wanted))) as Boolean;
     end
 
     /// Whether one is declared under a name the caller has ALREADY folded.

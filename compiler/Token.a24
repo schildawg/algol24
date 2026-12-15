@@ -268,7 +268,7 @@ begin
     /// See test 'Token ToString'.
     function ToString() : String;
     begin
-       Exit Str(TypeOfToken) +  ' ' + Lexeme + ' ' + Literal;
+       Exit (Str(TypeOfToken) +  ' ' + Lexeme + ' ' + Literal) as String;
     end
 end
 
