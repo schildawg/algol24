@@ -126,6 +126,34 @@ un-publish and nothing `brew upgrade` can move. A consumer runs one in place and
 takes **all four from the one directory**. `--compile` works from there
 unchanged, because `RuntimeFolder` looks beside the binary first.
 
+⚠️ **`algc` MUST BE BUILT `--ffi`, which the first staged build was not.**
+`./bootstrap/build.sh` with no argument produces a compiler with no foreign
+calls — the default configuration [INI-008] — and `algol24-library` has eleven
+of fourteen units that call C, so such a compiler cannot run its suite at all.
+The formula ships `./bootstrap/build.sh --ffi` for exactly this reason and says
+so; the staged artifact has to match it. `algvm` always has them, so only
+`algc` is at risk.
+
+⚠️ **AND THE CHECK HAS TO MAKE A FOREIGN CALL, because nothing else notices.**
+Staging was verified with `--version`, a program interpreted, and `--compile`
+plus `cc` — **none of which touches an `external`**, so all three passed a
+compiler that could not make one, and the consumer found it at the first test
+of its first unit. The check is now a bare `external 'atan'` answering
+3.141592653589793 for `atan (1.0) * 4`, which is the narrowest program that can
+tell the two builds apart.
+
+⚠️ **A STAGED `algc` THEREFORE FAILS THREE CONFORMANCE CASES, by design.**
+0174, 0210 and 0225 record a build WITHOUT libffi, so an `--ffi` compiler
+answers them differently — which CLAUDE.md already says about `--ffi` builds
+generally. Do not run `./conform.sh` against a staged binary and read those
+three as a regression.
+
+⚠️ **AND STAGE THE REAL BINARY, NOT THE INSTALLED WRAPPER.** `bin/algc` in a
+keg is a shell wrapper that exec's `libexec/algc` so that `argv[0]` stays in
+`libexec`, which is what lets the compiler find `libexec/lib` beside it
+[MOD-002]. Copying that wrapper somewhere else under another name breaks both,
+and the failure does not say so.
+
 ⚠️ **AND IT IS A DIRECTORY RATHER THAN A `--HEAD` INSTALL OR A REF TO BUILD,
 WHICH THE CONSUMER DECIDED AND NOT THIS PROJECT.** `brew install --HEAD` moves
 the installed keg, so the tap version and the build under test cannot sit side
