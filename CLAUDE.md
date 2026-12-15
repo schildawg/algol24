@@ -64,6 +64,17 @@ lesson again: a figure without its workload is worthless. The sentence saying
 *locked once and never again* was written from the WRITE path and never checked
 against the read one.
 
+⚠️ **AND A NEGATIVE RETURN IS WHAT MAKES A WRONG-WIDTH DECLARATION BITE, which a
+consumer met within the hour.** The carrier primitives answer `int32_t`; declared
+`int64_t` in a hand-written `extern`, -2 arrives zero-extended as 4294967294,
+which is `>= 0` -- so a shim's own test for *this build has no carriers* PASSES
+and it starts threads anyway. While `alg_carrier_enter` RAISED there, the upper
+half was zero either way and the mismatch was invisible. `algol24-library` had
+four of them declared wide for a day. Nothing in the runtime can detect it, so
+`algol.h` now says so beside the declaration -- that header is copied beside
+every emitted program, which is what makes it the authority over any description
+of it, this file included.
+
 v0.8.3 also makes **`alg_carrier_enter` answer -2 rather than raise**. Without
 carriers the stacks record is one shared struct, so a raise from a thread a shim
 created longjmps onto main's `jmp_buf`: the program CONTINUES ON THAT THREAD with

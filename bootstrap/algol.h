@@ -626,7 +626,18 @@ ALG_EXPORTED int32_t alg_own_collection(void);
  * place this is called from is the one place a raise cannot be delivered.
  *
  * Both failures are negative, so a caller testing `>= 0` needs no change; and it
- * could never be tested for truth, main being slot 0. */
+ * could never be tested for truth, main being slot 0.
+ *
+ * ⚠️ A SHIM MUST DECLARE THIS AT ITS OWN WIDTH, AND A NEGATIVE IS WHAT MAKES THAT
+ * MATTER.  It answers `int32_t`.  Declared `int64_t` by a hand-written `extern`,
+ * -2 arrives zero-extended as 4294967294 -- which is `>= 0`, so the very test a
+ * shim writes to refuse starting a carrier in a build that has none PASSES, and
+ * threads are created anyway.  While this raised instead, the upper half was
+ * zero either way and a wrong width was harmless; the negative is what made the
+ * mismatch observable, and it will present as a fault arbitrarily later.
+ * `algol24-library` met exactly that within an hour of v0.8.3 and found it only
+ * because it was deterministic.  The signatures here are the authority -- this
+ * header is copied beside every emitted program for that reason. */
 ALG_EXPORTED int32_t alg_carrier_enter(void);
 ALG_EXPORTED void    alg_carrier_leave(int32_t which);
 
