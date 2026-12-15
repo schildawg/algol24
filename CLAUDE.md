@@ -16,11 +16,31 @@ an old thing, when the old-looking surface is the deliberate part and the
 capability behind it is the point. Pascal may be named as the *syntax's*
 lineage, never as the language's identity.
 
-**v0.8.1.** The language is **stable, not closed**: it changes only on measured
+**v0.8.2.** The language is **stable, not closed**: it changes only on measured
 demand from a project using it, and the measurement goes in the proposal. That
 is the whole policy, and it replaces the sentence this file used to carry about
 the language being done — which had to be rewritten at every release that
 disproved it.
+
+v0.8.2 is **a processor that will not run handed work answers**, and nothing in
+the language changed. `alg_carrier_call` answers 3 where the processor does not
+run handed work, where it RAISED -- the same shape 0.8.1 closed one door along,
+on the processor someone trying carriers first will point a loop at. The tree
+walker refuses by decision and `alg_carrier_enter` SUCCEEDS there, so a first
+loop registers a carrier and then abandons the registration.
+
+⚠️ **3 RATHER THAN A NEGATIVE, AND THE CALLER IS WHY.** A caller testing the
+answer for truth reads any non-zero as *raised*, which is survivable; a negative
+reads as *runnable* to one testing `!= 0`, which starts a carrier on a processor
+that cannot run one. `algol24-library` had written that exact line against the
+encoding as shipped -- this language's own `and`/`or` hazard in C clothing.
+
+⚠️ **AND A HANDLE-FREE PREDICATE WANTS A FORTY-SIXTH BUILT-IN, established by
+trying.** The runtime cannot tell `algc` interpreting from a compiled program,
+BOTH BEING COMPILED PROGRAMS, so the distinction is the kind of value the guest
+parks; the tree walker would have to declare itself, and a no-library `external`
+is unreachable in a default build [INI-008]. Parking a do-nothing and calling it
+asks the same question now that calling is safe.
 
 v0.8.1 is **a raise out of carrier work is answered**, and nothing in the
 language changed. `alg_carrier_call` answers 2 where the work raised, and on the

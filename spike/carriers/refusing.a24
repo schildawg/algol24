@@ -1,0 +1,15 @@
+procedure DoNothing ();
+begin
+end
+
+function RunOnCarrier (H : Integer) : Integer; external 'carrier_run_handle' in 'libhandoffshim.so';
+
+var H := Handoff (DoNothing);
+
+try
+    var How := RunOnCarrier (H);
+
+    WriteLn ('answered ', How, '  (3 = this processor does not run handed work)');
+except
+    WriteLn ('STILL RAISES through the foreign frame');
+end
