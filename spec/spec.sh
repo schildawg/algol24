@@ -1137,17 +1137,40 @@ elif [ -z "$BDY" ]; then
     echo "  FAIL: bootstrap/algol.c does not assert ALG_RUNTIME_VERSION"
     FAILED=1
 else
-    # major * 10000 + minor * 100 + patch, from the dotted release.
-    WANT=$(echo "$REL" | awk -F. '{ printf "%d", $1 * 10000 + $2 * 100 + $3 }')
+    # ⚠️ A STAGED BUILD CARRIES A `-dev.N` SUFFIX AND A NUMBER NO RELEASE HOLDS.
+    # The tap carries milestones; everything between two of them is a staged
+    # build handed straight to a consumer, and the runtime pair still has to
+    # move or a mismatched pair is twenty `call to undeclared function` errors
+    # instead of one line.  A release is `major * 10000 + minor * 100 + patch`
+    # and so is under five digits until major 10; a staged build is that
+    # number times 1000 plus its own count, so `0.9.0-dev.1` is 900001 and
+    # reads as "900, dev 1".  `packaging/README.md` has the scheme.
+    DEV=$(echo "$REL" | sed -n 's/^.*-dev\.\([0-9][0-9]*\)$/\1/p')
+    BASE=${REL%%-dev.*}
 
-    if [ "$HDR" != "$WANT" ]; then
+    WANT=$(echo "$BASE" | awk -F. '{ printf "%d", $1 * 10000 + $2 * 100 + $3 }')
+
+    if [ -n "$DEV" ]; then
+        WANT=$((WANT * 1000 + DEV))
+        KIND="staged build"
+    elif [ "$BASE" != "$REL" ]; then
+        echo "  FAIL: Release.a24 is $REL -- a suffix other than '-dev.N'"
+        FAILED=1
+        KIND=""
+    else
+        KIND="release"
+    fi
+
+    if [ -z "$KIND" ]; then
+        :
+    elif [ "$HDR" != "$WANT" ]; then
         echo "  FAIL: Release.a24 is $REL (= $WANT) and algol.h says $HDR"
         FAILED=1
     elif [ "$BDY" != "$WANT" ]; then
         echo "  FAIL: algol.h says $HDR and algol.c asserts $BDY"
         FAILED=1
     else
-        echo "  the release is $REL, and the runtime pair both say $WANT"
+        echo "  the $KIND is $REL, and the runtime pair both say $WANT"
     fi
 fi
 

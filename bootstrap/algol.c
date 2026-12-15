@@ -3,7 +3,7 @@
 /* The header this body was written against.  See ALG_RUNTIME_VERSION there for
    why a mismatched pair is worth one line of diagnostic rather than twenty of
    symptom. */
-_Static_assert (ALG_RUNTIME_VERSION == 804,
+_Static_assert (ALG_RUNTIME_VERSION == 900001,
                 "algol.c and algol.h are from different releases");
 
 #include <float.h>
@@ -1123,6 +1123,30 @@ static inline void carrier_publish(int32_t which, AlgExecution *what) {
 /* Which slot this carrier took, or -1 for a thread that never entered --
    one the library made for its own purposes and never gave guest code to. */
 static ALG_PER_CARRIER int32_t carrier_slot = -1;
+
+/* How many times this thread has entered without leaving.
+ *
+ * ⚠️ ENTER AND LEAVE ARE A PAIR NOW, AND THE ASYMMETRY THEY HAD WAS A TRAP A
+ * CONSUMER FELL INTO IMMEDIATELY.  The note that stood where this is used said
+ * *"leaving is not symmetric with this and does not need to be: one `leave`
+ * frees the slot, and a thread that entered twice asked for one thing"* --
+ * which is true of the roster and false of the CALLER, because `enter` answers
+ * the same slot whether it acquired one or found the thread already had one.
+ * So the obvious shape, `enter` / use / `leave`, EVICTS a thread that was
+ * already registered -- and on main, which `alg_set_arguments` registers,
+ * that evicts carrier 0: the program runs on with its own roots unmarked and
+ * the collector sweeps what main is holding.
+ *
+ * `algol24-library` wrote exactly that pair and shipped it: every program of
+ * theirs that reached a carrier at all had main off the roster from its first
+ * `Offload`, because the answer is cached per process.  Counting makes the
+ * obvious shape correct instead of making it a documented hazard.
+ *
+ * ⚠️ AND `which != carrier_slot` IS NOT THE GUARD, which was offered as one
+ * and measured before being believed.  The evicting call passes the caller's
+ * OWN slot -- `which == carrier_slot == 0` -- so a test for leaving someone
+ * else's would never have fired.  The fault is the pairing, not the argument. */
+static ALG_PER_CARRIER int32_t carrier_depth = 0;
 
 /* How many declared blocking spans this carrier is inside.
  *
@@ -6442,7 +6466,7 @@ ALG_EXPORTED int32_t alg_carrier_enter(void) {
 
        Leaving is not symmetric with this and does not need to be: one `leave`
        frees the slot, and a thread that entered twice asked for one thing. */
-    if (carrier_slot >= 0) return carrier_slot;
+    if (carrier_slot >= 0) { carrier_depth++; return carrier_slot; }
 
     heap_enter();
 
@@ -6476,7 +6500,8 @@ ALG_EXPORTED int32_t alg_carrier_enter(void) {
         mine = carriers_count();
     }
 
-    carrier_slot = mine;
+    carrier_slot  = mine;
+    carrier_depth = 1;
 
     /* ⚠️ `stacks` IS WRITTEN LAST, because it is what PUBLISHES the slot.
        `carriers_running` tests exactly that field and reads it under
@@ -6578,7 +6603,13 @@ ALG_EXPORTED void alg_carrier_leave(int32_t which) {
     if (which < 0 || which >= carriers_count()) { heap_leave(); return; }
 
     if (which == carrier_slot) {
-        carrier_slot = -1;
+        /* One `leave` per `enter`: the slot comes back when the last one does.
+           A thread that entered twice and leaves once still holds its slot,
+           which is the half of the pairing that keeps main registered. */
+        if (carrier_depth > 1) { carrier_depth--; heap_leave(); return; }
+
+        carrier_depth = 0;
+        carrier_slot  = -1;
 
         /* ⚠️ AND IT GIVES UP THE SEGMENT IT WAS FILLING, which only became
            necessary when the slot started coming back.  A segment records the

@@ -529,6 +529,62 @@ case "$state" in
     *) no "carriers come and go while another collects" "$(tail -1 "$WORK/out")" ;;
 esac
 
+# 12. ENTER AND LEAVE ARE A PAIR, so the obvious shape does not evict a thread
+#     that was already registered -- main most of all.
+#
+# ⚠️ A GUARD ON THE ARGUMENT WOULD NOT CATCH THIS, which is why the check asks
+#    about main's slot rather than about the call. The evicting call passes the
+#    caller's OWN slot, `enter` having answered it idempotently, so
+#    `which != carrier_slot` is false and a test for leaving someone else's
+#    slot stays green while main goes off the roster. `algol24-library` shipped
+#    exactly this pair, and every program of theirs that reached a carrier ran
+#    with main's roots unmarked.
+cat > "$WORK/on/paired.c" <<'EOF'
+#include <pthread.h>
+#include <stdio.h>
+#include "algol.h"
+static int32_t fresh_slot = -99;
+static void *fresh(void *ignored) {
+    (void)ignored;
+    fresh_slot = alg_carrier_enter();
+    if (fresh_slot >= 0) alg_carrier_leave(fresh_slot);
+    return NULL;
+}
+int main(int argc, char **argv) {
+    pthread_t f;
+    alg_set_arguments(argc, argv);
+    if (alg_carrier_slot() != 0) { printf("main is not carrier 0\n"); return 1; }
+    /* The shape a shim writes: enter, use, leave -- ten times, on main. */
+    for (int i = 0; i < 10; i++) {
+        int32_t mine = alg_carrier_enter();
+        if (mine != 0) { printf("enter answered %d, not main's own 0\n", (int)mine); return 1; }
+        alg_carrier_leave(mine);
+        if (alg_carrier_slot() != 0) {
+            printf("main evicted itself on paired call %d\n", i + 1);
+            return 1;
+        }
+    }
+    /* And main still holds 0, so a new carrier must NOT be given it. */
+    pthread_create(&f, NULL, fresh, NULL);
+    alg_carrier_blocking(1);
+    pthread_join(f, NULL);
+    alg_carrier_blocking(0);
+    if (fresh_slot == 0) { printf("a fresh carrier was given main's slot 0\n"); return 1; }
+    printf("main kept slot 0 across 10 paired calls; a fresh carrier got %d\n", (int)fresh_slot);
+    return 0;
+}
+EOF
+
+( cd "$WORK/on" && $CC $CFLAGS -DALG_CARRIERS -o paired paired.c algol.c -lpthread 2>/dev/null )
+
+bounded "$WORK/on/paired" && state=0 || state=$?
+
+case "$state" in
+    0) ok "entering and leaving are a pair ($(tail -1 "$WORK/out"))" ;;
+    2) no "entering and leaving are a pair" "HUNG" ;;
+    *) no "entering and leaving are a pair" "$(tail -1 "$WORK/out")" ;;
+esac
+
 echo
 
 [ "$failed" -eq 0 ]
