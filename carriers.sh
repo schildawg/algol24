@@ -208,6 +208,34 @@ fi
 
 echo
 
+# 5. Work that RAISES is ANSWERED rather than unwinding through the C frame.
+#
+# ⚠️ IT IS A HANG AND NOT A WRONG ANSWER, which is why it is its own check: the
+#    natural carrier loop is enter, call, leave, and a raise that unwinds past
+#    the call loses the leave -- the carrier stays on the roster and the next
+#    collection waits on a thread that will never park.  `algol24-library`
+#    measured the C wrapper entered 1 and left 0, with 2 never answered.
+if [ -f "$ROOT/spike/carriers/raising.a24" ] && [ -x "$ROOT/vm/algvm" ]; then
+    if $CC $CFLAGS -dynamiclib -undefined dynamic_lookup \
+         -o "$WORK/libhandoffshim.so" "$ROOT/spike/carriers/handoff-shim.c" 2>/dev/null \
+       || $CC $CFLAGS -shared -fPIC \
+         -o "$WORK/libhandoffshim.so" "$ROOT/spike/carriers/handoff-shim.c" 2>/dev/null
+    then
+        sed "s|'libhandoffshim.so'|'$WORK/libhandoffshim.so'|" \
+            "$ROOT/spike/carriers/raising.a24" > "$WORK/raising.a24"
+
+        answered=$("$ROOT/vm/algvm" "$WORK/raising.a24" 2>&1 | head -1)
+
+        case "$answered" in
+            "answered: 2") ok "a raise out of carrier work is answered, not unwound" ;;
+            *)             no "a raise out of carrier work is answered, not unwound" \
+                              "$(printf '%s' "$answered" | cut -c1-44)" ;;
+        esac
+    fi
+fi
+
+echo
+
 # 3. The binaries that SHIP have to carry, which is a different question from
 #    whether the source does.  v0.7.6 was released with ALG_CARRIERS off in both
 #    builds: `alg_carrier_blocking` was absent from every installed binary,

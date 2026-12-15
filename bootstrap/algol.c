@@ -3,7 +3,7 @@
 /* The header this body was written against.  See ALG_RUNTIME_VERSION there for
    why a mismatched pair is worth one line of diagnostic rather than twenty of
    symptom. */
-_Static_assert (ALG_RUNTIME_VERSION == 800,
+_Static_assert (ALG_RUNTIME_VERSION == 801,
                 "algol.c and algol.h are from different releases");
 
 #include <float.h>
@@ -5991,6 +5991,26 @@ Value alg_handoff (Value work) {
 static int32_t (*vm_enters_handoff)(int64_t) = NULL;
 
 void alg_vm_handoff_entry(int32_t (*enters)(int64_t)) { vm_enters_handoff = enters; }
+
+/* Forgets parked work that will never be run, by handle.
+ *
+ * ⚠️ IT EXISTS BECAUSE PARKING IS A ROOT.  A handle parked and never called is a
+ * permanent entry in a collector root, which is EVERY handle on a processor that
+ * cannot run work -- including a test that parks only in order to ask
+ * `alg_carrier_runnable` and then skip.  `algol24-library` measured that and
+ * asked; it is bounded and small, and it is also avoidable.
+ *
+ * No built-in is needed: a handle is an Integer, so a shim or a program reaches
+ * this as an ordinary no-library `external`. */
+ALG_EXPORTED void alg_handoff_discard(int64_t handle) {
+    int32_t slot = (int32_t)handle - 1;
+
+    handoff_enter ();
+
+    if (slot >= 0 && slot < handoff_known) handoff_live[slot] = false;
+
+    handoff_leave ();
+}
 
 /* Whether parked work can be RUN on this processor, asked before running it.
  *

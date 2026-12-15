@@ -1,0 +1,22 @@
+// Work that RAISES, run on a carrier.
+//
+// `alg_carrier_call` answers 2 where the work raised, and the whole point is
+// that it ANSWERS rather than letting the raise unwind through the C frame: the
+// natural carrier loop is enter, call, leave, and a raise that unwinds loses the
+// LEAVE -- so the carrier stays on the roster and the next collection waits on a
+// thread that will never park. No diagnostic, no exit code, no partial output.
+//
+// It was machine-only, and the cause is a rule this repository documents: the
+// handler read `on E : Any`, and `Any` is the absence of a written type rather
+// than a type a value can be tested against, so the arm never selected
+// [VAL-005]. A handler without `on` is the catch-all [STM-019].
+procedure Boom ();
+begin
+    raise 'boom';
+end
+
+function RunOnCarrier (Handle : Integer) : Integer; external 'carrier_run_handle' in 'libhandoffshim.so';
+
+var H := Handoff (Boom);
+
+WriteLn ('answered: ', RunOnCarrier (H));

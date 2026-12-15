@@ -1209,12 +1209,25 @@ begin
 
     Live := True;
 
+    // ⚠️ THE CATCH-ALL IS A HANDLER WITHOUT `on` [STM-019], and `on E : Any` is
+    // NOT one: `Any` is the absence of a written type rather than a type a value
+    // can be tested against, so `X is Any` is false for everything [VAL-005] and
+    // the arm never selects.  This file cites that rule elsewhere and the arm
+    // here was written anyway -- so a raise out of parked work flew past it,
+    // out of `f_runhandoff`, out of `alg_vm_run_handoff` and into whatever guest
+    // `try` surrounded the foreign call.  `algol24-library` measured it: the C
+    // wrapper was entered 1 and left 0, and 2 was never answered.
+    //
+    // That is a HANG rather than a wrong answer, which is why it matters: the
+    // natural carrier loop is enter, call, leave, and a raise that unwinds
+    // through the call loses the LEAVE -- so the carrier stays on the roster and
+    // the next collection waits on a thread that will never park.
     try
         NestedRun (Work, Nil, []);
 
         Exit 0;
     except
-        on E : Any do Exit 2;
+        Exit 2;
     end
 end
 

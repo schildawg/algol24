@@ -16,13 +16,36 @@ an old thing, when the old-looking surface is the deliberate part and the
 capability behind it is the point. Pascal may be named as the *syntax's*
 lineage, never as the language's identity.
 
-**v0.8.0.** The language is **stable, not closed**: it changes only on measured
+**v0.8.1.** The language is **stable, not closed**: it changes only on measured
 demand from a project using it, and the measurement goes in the proposal. That
 is the whole policy, and it replaces the sentence this file used to carry about
 the language being done — which had to be rewritten at every release that
 disproved it.
 
-v0.8.0 is **a carrier can be handed work**, and the minor version moves twice
+v0.8.1 is **a raise out of carrier work is answered**, and nothing in the
+language changed. `alg_carrier_call` answers 2 where the work raised, and on the
+machine it did not -- the raise unwound through the C frame into whatever guest
+`try` surrounded the foreign call. `algol24-library` found it within hours of
+0.8.0, by counting either side of the call: entered 1, left 0.
+
+⚠️ **IT IS A HANG RATHER THAN A WRONG ANSWER.** The natural carrier loop is
+`enter`, `call`, `leave`, and a raise that unwinds past the call LOSES THE LEAVE
+-- the carrier stays on the roster and the next collection waits on a thread
+that will never park. The assurance that a span is left on every way out was
+about `AlgFrame` and the blocking depth; REGISTRATION IS A DIFFERENT STACK.
+
+⚠️ **AND THE CAUSE IS A RULE THIS FILE ALREADY CARRIES.** The handler read
+`on E : Any`, which matches NOTHING [VAL-005] -- the note is a few hundred lines
+below and `vm/Vm.a24` cites it elsewhere. A handler without `on` is the catch-all
+[STM-019]. Reading a rule and writing its counterexample in the same file is the
+failure mode no gate catches, which is why `carriers.sh` now has a seventh check
+rather than a comment.
+
+`alg_handoff_discard` forgets parked work that will never be run, because parking
+is a collector ROOT -- every handle on a processor that cannot run one would
+otherwise be permanent.
+
+v0.8.0 was **a carrier can be handed work**, and the minor version moved twice
 over: `carrier var` is a context-sensitive keyword [VAR-019] and `Handoff` is a
 built-in [RT-040]. `algol24-library` asked for both and measured what their
 absence costs.
