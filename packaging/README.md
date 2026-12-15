@@ -81,6 +81,37 @@ fix is in the packaging.
 It also made the notes worse: four entries each describing one defect, where
 the honest artifact is one entry describing a capability.
 
+### Who decides what, and why the library is held at arm's length
+
+`algol24-library` **is part of the language** — a library written in Algol-24
+is the whole of what *alpha* means here — and it is nonetheless addressed as a
+**user** of the language on purpose. That framing is what keeps it from
+reaching into the core for changes, and `PLAN-THREADS.md` already states the
+rule it serves: *a language change is the core's; something the core itself
+uses is the core's; anything else that can be done in the library should be.*
+
+⚠️ **EVIDENCE IS THEIRS; AUTHORITY IS NOT — AND CONFLATING THE TWO IS THE EASY
+MISTAKE.** This project's policy is that the language changes on measured
+demand from a project using it, so a consumer's measurement is what a change
+rests on and a consumer's suite going green is what says a capability works.
+None of that makes the consumer the one who decides. Proposing the milestone
+test *in terms of* their surface is right; saying the milestone is theirs to
+call is not, and it was said once in a message before being corrected here.
+
+So, explicitly:
+
+| theirs | the core's |
+| --- | --- |
+| how they consume a staged build | what the language is, and every rule in it |
+| what their own surface is called and how it reads | the runtime contract, `algol.h`, and the version sites |
+| what they measure, and what they report | whether a report is a defect, and what the fix is |
+| the order they build their own work in | whether a release happens, and what goes in it |
+
+A report is a sample of its class and not a verdict on the cause: three times in
+recent memory a report named the wrong processor, the wrong feature or the wrong
+mechanism while its data was sound. Reading one as a diagnosis rather than as
+evidence is the same boundary failure pointed inward.
+
 ### A staged build
 
 Built binaries handed to a consumer directly, one directory per ref, never
@@ -130,6 +161,14 @@ so the guard has to be structural first.
 
 `spec/spec.sh` holds the three to each other; it learns to read the `-dev.N`
 suffix against the number when the first staged build is cut, and not before.
+
+⚠️ **AND THE ENCODING IS THE CORE'S, taken from a consumer's requirement rather
+than handed to them.** What the library asked for was a property — that a number
+tell you which build and never silently match a different one — which is the
+right thing for a consumer to ask. Choosing `<release> * 1000 + N` to satisfy
+it is this project's, because `ALG_RUNTIME_VERSION` is part of the runtime
+contract. Asking *them* to pick between that and a colliding bump, as one
+message did, was the boundary slipping.
 
 ## Releasing
 
