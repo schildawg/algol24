@@ -1143,7 +1143,7 @@ else
     # move or a mismatched pair is twenty `call to undeclared function` errors
     # instead of one line.  A release is `major * 10000 + minor * 100 + patch`
     # and so is under five digits until major 10; a staged build is that
-    # number times 1000 plus its own count, so `0.9.0-dev.1` is 900001 and
+    # number times 1000 plus its own count, so `0.8.5-dev.1` is 805001 and
     # reads as "900, dev 1".  `packaging/README.md` has the scheme.
     DEV=$(echo "$REL" | sed -n 's/^.*-dev\.\([0-9][0-9]*\)$/\1/p')
     BASE=${REL%%-dev.*}

@@ -175,8 +175,24 @@ The three places still have to move, because `ALG_RUNTIME_VERSION`'s assertion
 is what turns a mismatched runtime pair into one line instead of twenty
 `call to undeclared function` errors. A staged build gets a number **no release
 can hold**: the milestone's number followed by the dev count, as
-`<release> * 1000 + N`, so `0.9.0-dev.1` is **900001** where every release to
-date is three digits. `VERSION` reads `0.9.0-dev.1` to match.
+`<release> * 1000 + N`, so `0.8.5-dev.1` is **805001** where every release to
+date is three digits. `VERSION` reads `0.8.5-dev.1` to match.
+
+⚠️ **AND THE MILESTONE IS NOT THE VERSION, which is how the first staged build
+came to be numbered `0.9.0-dev.1` by mistake.** A tap release being reserved for
+a capability says nothing about which NUMBER that release carries: every minor
+bump this project has made moved for a **language change** and said so in its own
+words — `finally`, a keyword (0.6.0); what `for … in` means (0.7.0); `carrier var`
+and `Handoff` (0.8.0); a comparison that was false becoming true (0.3.0). Even
+language *surface* below that is a patch: v0.5.7 added an [ERR-010] warning and
+was one, as v0.8.4 was for the same reason.
+
+Carriers moved the minor at **0.8.0**, when the keyword and the built-in landed.
+Finishing them adds C primitives reached by `external` and a library's own
+`Offload` — no keyword, no built-in, no rule — so the milestone is **0.8.5**.
+The two axes were merged in a proposal, nobody questioned it, and it stood until
+Joel asked what had decided it. **Pick the number from what the language gained;
+pick the release from what a user would upgrade for.**
 
 ⚠️ **THE ASSERTION IS THE SECOND GUARD AND NOT THE FIRST.** What makes a mixed
 pair impossible to *construct* is taking all four files from one directory; the
