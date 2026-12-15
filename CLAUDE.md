@@ -73,6 +73,45 @@ the collector is itself on the roster -- and `alg_collect` is reachable from a
 thread the library never registered, one refused a slot, or one between a
 `leave` and its next `enter`. Found by reading.
 
+**0.8.5-dev.3 is the handoff table, locked by half of its callers.**
+`alg_handoff` and `handoff_forget` took `handoff_lock`; `alg_carrier_call`,
+`alg_carrier_runnable` and `alg_handed` read the table and cleared slots with
+NO LOCK AT ALL -- so a carrier clearing a slot raced the scan in `alg_handoff`
+looking for a free one, and two carriers could be handed the same slot.
+`algol24-library`'s L-16, sent as seven TSan reports with no diagnosis
+attached, which is what made them cheap to act on: the **mutex column** was the
+finding, one side showing a lock and the other showing none.
+
+⚠️ **AND MY OWN "TSan-CLEAN" CLAIM WAS TOO BROAD, which is how it survived.** I
+had exercised enter, leave, the churn and collection, and said the carrier
+paths were clean. The handoff path I had never run. A claim about an instrument
+is only as wide as what was put through it, and stating the wider version is
+what let a consumer find this rather than me.
+
+⚠️ **THE FIX IS A PAIR OF HELPERS RATHER THAN A LOCK AROUND THE EXISTING
+SHAPE**, because the slot must stay LIVE across the run: the machine's entry
+asks `alg_handed` for the work by the same handle, so releasing first answered
+`That handle names no handed-off work` about work that was sitting there.
+`handoff_claimed` copies the work out under the lock and leaves the slot live;
+`handoff_release` gives it back. Every access to the table now goes through
+those two, `alg_handoff`, `alg_handoff_discard` or `handoff_forget`, and
+`alg_error` stays OUTSIDE the lock -- a raise longjmps and would leave the
+mutex held for the life of the process.
+
+⚠️ **`handoff_lock` IS A LEAF, and that is the rule that keeps it safe.**
+Nothing is taken while holding it, and it is taken while holding neither
+`heap_lock` nor `world_lock`. The collector's marking walk takes it too, even
+though the world is stopped, because *nobody touches the table during a stop* is
+a reasoned invariant across two locks -- and reasoning of exactly that shape
+produced every carrier defect this release closed.
+
+⚠️ **AND `carriers.sh`'s FOURTEENTH CHECK WOULD NOT HAVE FOUND IT, which the
+check says in its own comment.** A torn read of a bool misbehaves too rarely for
+any behavioural probe; six races before the lock and none after is a
+ThreadSanitizer result, not a test result. What the check guards is what a
+BROKEN table does -- a slot handed twice, or never given back -- and it was seen
+red by making the release a no-op, which exhausts the table in under a second.
+
 **0.8.5-dev.2 is a short-circuit operand that two carriers shared**, and it is
 the first finding to arrive from a SANITIZER rather than from a wrong answer
 somebody saw. `and` and `or` yield an operand [EXP-010] and `CEmitter`

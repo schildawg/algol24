@@ -688,6 +688,113 @@ else
     no "a short-circuit operand is per carrier" "could not compile the program"
 fi
 
+# 14. The HANDOFF TABLE is parked into and run out of by several carriers at
+#     once, and every handle answers.
+#
+# ⚠️ THIS CHECK WOULD NOT HAVE FOUND THE RACE IT WAS WRITTEN FOR, and saying so
+#    is the point. `alg_carrier_call` read `handoff_live`/`handoff_work` and
+#    cleared a slot with no lock where `alg_handoff` took one -- a torn read of
+#    a bool on this hardware misbehaves rarely enough that no behavioural check
+#    sees it. ThreadSanitizer found it, in algol24-library's build, and that
+#    remains the instrument: `TSAN_OPTIONS=halt_on_error=0` over a probe like
+#    this one reported six races before the lock and none after.
+#
+#    What this guards is the behaviour a BROKEN table shows: a slot handed to
+#    two carriers, or one never given back. Seen red by making the release a
+#    no-op, which exhausts the table and refuses.
+cat > "$WORK/handoff.a24" <<'A24'
+procedure Work ();
+begin
+end
+
+WriteLn ('ready');
+A24
+
+mkdir -p "$WORK/on/handoff"
+
+if [ -x "$ROOT/bootstrap/algc" ] \
+   && "$ROOT/bootstrap/algc" --compile --out="$WORK/on/handoff" "$WORK/handoff.a24" >/dev/null 2>&1
+then
+    cat >> "$WORK/on/handoff/handoff.c" <<'EOF'
+#include <pthread.h>
+#include <stdio.h>
+#include <stdatomic.h>
+#include <time.h>
+#define QUEUE 8
+static atomic_long pending[QUEUE];
+static atomic_int going = 1;
+static atomic_long ran = 0, refused = 0;
+static void *parker(void *ignored) {
+    (void)ignored;
+    int32_t me = alg_carrier_enter();
+    if (me < 0) return NULL;
+    while (atomic_load(&going)) {
+        for (int i = 0; i < QUEUE; i++) {
+            long empty = 0;
+            if (atomic_load(&pending[i]) != 0) continue;
+            Value h = alg_handoff(fn_work);
+            /* CAS, or two parkers claim one ring slot and the loser is a
+               LEAKED handle -- a table slot comes back only when its work is
+               CALLED, so a lost handle exhausts it. */
+            if (!atomic_compare_exchange_strong(&pending[i], &empty, (long)h.integer))
+                alg_handoff_discard(h.integer);
+        }
+        alg_safe_point();
+    }
+    alg_carrier_leave(me);
+    return NULL;
+}
+static void *runner(void *ignored) {
+    (void)ignored;
+    int32_t me = alg_carrier_enter();
+    if (me < 0) return NULL;
+    while (atomic_load(&going)) {
+        for (int i = 0; i < QUEUE; i++) {
+            long h = atomic_exchange(&pending[i], 0);
+            if (h == 0) continue;
+            if (alg_carrier_call((int64_t)h) == 0) atomic_fetch_add(&ran, 1);
+            else atomic_fetch_add(&refused, 1);
+        }
+        alg_safe_point();
+    }
+    alg_carrier_leave(me);
+    return NULL;
+}
+int probe_main(void) {
+    pthread_t p[2], r[3];
+    struct timespec w = { 2, 0 };
+    for (int i = 0; i < 2; i++) pthread_create(&p[i], NULL, parker, NULL);
+    for (int i = 0; i < 3; i++) pthread_create(&r[i], NULL, runner, NULL);
+    alg_carrier_blocking(1);
+    nanosleep(&w, NULL);
+    atomic_store(&going, 0);
+    for (int i = 0; i < 2; i++) pthread_join(p[i], NULL);
+    for (int i = 0; i < 3; i++) pthread_join(r[i], NULL);
+    alg_carrier_blocking(0);
+    printf("%ld handoffs ran, %ld refused\n", atomic_load(&ran), atomic_load(&refused));
+    return (atomic_load(&refused) > 0 || atomic_load(&ran) < 1000) ? 1 : 0;
+}
+EOF
+    sed -i.bak -e 's/^int main(int argc/int probe_main(void);\
+int main(int argc/' -e 's/^    init_handoff();$/    init_handoff();\
+    return probe_main();/' "$WORK/on/handoff/handoff.c"
+
+    if ( cd "$WORK/on/handoff" && $CC $CFLAGS -DALG_CARRIERS -o handoff *.c -lpthread 2>/dev/null )
+    then
+        bounded "$WORK/on/handoff/handoff" && state=0 || state=$?
+
+        case "$state" in
+            0) ok "several carriers park and run handed work ($(tail -1 "$WORK/out"))" ;;
+            2) no "several carriers park and run handed work" "HUNG" ;;
+            *) no "several carriers park and run handed work" "$(tail -1 "$WORK/out")" ;;
+        esac
+    else
+        no "several carriers park and run handed work" "the probe did not build"
+    fi
+else
+    no "several carriers park and run handed work" "could not compile the program"
+fi
+
 echo
 
 [ "$failed" -eq 0 ]

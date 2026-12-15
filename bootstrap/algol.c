@@ -3,7 +3,7 @@
 /* The header this body was written against.  See ALG_RUNTIME_VERSION there for
    why a mismatched pair is worth one line of diagnostic rather than twenty of
    symptom. */
-_Static_assert (ALG_RUNTIME_VERSION == 805002,
+_Static_assert (ALG_RUNTIME_VERSION == 805003,
                 "algol.c and algol.h are from different releases");
 
 #include <float.h>
@@ -6058,6 +6058,49 @@ static pthread_mutex_t handoff_lock = PTHREAD_MUTEX_INITIALIZER;
 #  define handoff_leave() ((void)0)
 #endif
 
+/* ⚠️ `handoff_lock` IS A LEAF: nothing is taken while holding it, and it is
+ * taken while holding neither `heap_lock` nor `world_lock`.  Every holder
+ * below releases it before running guest code or raising, which is what keeps
+ * that true -- and `alg_error` must stay OUTSIDE it, since a raise longjmps and
+ * would leave the mutex held for the life of the process.
+ *
+ * ⚠️ AND IT WAS TAKEN BY HALF OF THEM.  `alg_handoff` and `handoff_forget`
+ * locked; `alg_carrier_call`, `alg_carrier_runnable` and `alg_handed` read the
+ * table and cleared slots with no lock at all -- so a carrier clearing a slot
+ * raced the scan in `alg_handoff` looking for a free one, and two carriers
+ * could be handed the same slot.  ThreadSanitizer named it as `alg_handoff`
+ * against `alg_carrier_call` on seven reports, and `algol24-library` sent them
+ * as data without diagnosing them; the mutex column in their output is the
+ * finding, one side showing a lock and the other showing none.
+ *
+ * The pair below is the whole of the table's access, so the sites cannot drift
+ * apart again. */
+
+/* Copies out the work a handle names, leaving the slot LIVE.  Answers false
+   where the handle names nothing, and raises nowhere: the caller reports that
+   once the lock is back. */
+static bool handoff_claimed (int32_t slot, Value *work) {
+    bool live;
+
+    handoff_enter ();
+
+    live = slot >= 0 && slot < handoff_known && handoff_live[slot];
+    if (live) *work = handoff_work[slot];
+
+    handoff_leave ();
+
+    return live;
+}
+
+/* Gives a slot back once its work is over, so `alg_handoff` may reuse it. */
+static void handoff_release (int32_t slot) {
+    handoff_enter ();
+
+    if (slot >= 0 && slot < handoff_known) handoff_live[slot] = false;
+
+    handoff_leave ();
+}
+
 /* Parks `work` and answers its handle, raising where the table is full.
  *
  * ⚠️ IT ANSWERS A `Value` AND NOT AN `int64_t`, because every built-in's call is
@@ -6136,11 +6179,13 @@ ALG_EXPORTED void alg_handoff_discard(int64_t handle) {
 ALG_EXPORTED int32_t alg_carrier_runnable(int64_t handle) {
     int32_t slot = (int32_t)handle - 1;
 
-    if (slot < 0 || slot >= handoff_known || !handoff_live[slot]) return 0;
+    Value work;
+
+    if (!handoff_claimed (slot, &work)) return 0;
 
     /* Compiled work the host can call needs no processor of its own; anything
        else needs the processor that owns it to have offered a way in. */
-    if (!is_obj (handoff_work[slot], OBJ_INSTANCE)) return 1;
+    if (!is_obj (work, OBJ_INSTANCE)) return 1;
 
     return vm_enters_handoff != NULL ? 1 : 0;
 }
@@ -6155,11 +6200,13 @@ ALG_EXPORTED int32_t alg_carrier_runnable(int64_t handle) {
  * handler. */
 Value alg_handed(int64_t handle) {
     int32_t slot = (int32_t)handle - 1;
+    Value   work;
 
-    if (slot < 0 || slot >= handoff_known || !handoff_live[slot])
+    /* Outside the lock, because `alg_error` longjmps. */
+    if (!handoff_claimed (slot, &work))
         alg_error("That handle names no handed-off work.");
 
-    return handoff_work[slot];
+    return work;
 }
 
 /* Forgets a parked coroutine, by VALUE rather than by handle.
@@ -6832,9 +6879,17 @@ int32_t alg_collect(void) {
        carrier resumes it -- and a coroutine that is RUNNING is reached through
        its carrier's record instead.  Marking it here is what makes a queue of
        pending work safe to hold across a collection. */
+    /* ⚠️ UNDER THE LOCK EVEN THOUGH THE WORLD IS STOPPED, because "nobody
+       touches the table during a stop" is a reasoned invariant across two
+       locks, and reasoning like that is what produced every carrier defect
+       this release closed. One uncontended mutex per collection. */
+    handoff_enter ();
+
     for (int32_t i = 0; i < handoff_known; i++) {
         if (handoff_live[i]) mark_value (handoff_work[i]);
     }
+
+    handoff_leave ();
 
     for (int32_t i = 0; i < FOLD_CACHE; i++) {
         if (fold_cache[i].answer == NULL) continue;
@@ -9099,10 +9154,13 @@ bool alg_coroutine_close(Value v) {
 ALG_EXPORTED int32_t alg_carrier_call (int64_t handle) {
     int32_t slot = (int32_t)handle - 1;
 
-    if (slot < 0 || slot >= handoff_known || !handoff_live[slot])
-        alg_error ("That handle names no handed-off work.");
+    Value work;
 
-    Value work = handoff_work[slot];
+    /* ⚠️ CLAIMED UNDER THE LOCK AND REPORTED OUTSIDE IT.  The slot stays LIVE
+       across the run, which the machine's entry depends on -- see below -- so
+       this copies the work out rather than taking the slot. */
+    if (!handoff_claimed (slot, &work))
+        alg_error ("That handle names no handed-off work.");
 
     /* ⚠️ ONLY COMPILED WORK CAN BE RUN FROM HERE, and the reason is narrower
      * than "per-carrier state".  `alg_call` runs what the HOST can call, which
@@ -9136,7 +9194,7 @@ ALG_EXPORTED int32_t alg_carrier_call (int64_t handle) {
                work that was sitting right there. */
             int32_t how = vm_enters_handoff (handle);
 
-            handoff_live[slot] = false;
+            handoff_release (slot);
 
             return how;
         }
@@ -9168,14 +9226,14 @@ ALG_EXPORTED int32_t alg_carrier_call (int64_t handle) {
 
         alg_pop_frame ();
 
-        handoff_live[slot] = false;
+        handoff_release (slot);
 
         return 0;
     }
 
     /* The raising arm does not pop: the raise did that on its way here, which
        is the shape every emitted `try` has. */
-    handoff_live[slot] = false;
+    handoff_release (slot);
 
     if (alg_closing (frame.raised)) alg_raise (frame.raised);
 
