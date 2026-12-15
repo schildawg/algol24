@@ -16,13 +16,74 @@ an old thing, when the old-looking surface is the deliberate part and the
 capability behind it is the point. Pascal may be named as the *syntax's*
 lineage, never as the language's identity.
 
-**v0.7.7.** The language is **stable, not closed**: it changes only on measured
+**v0.8.0.** The language is **stable, not closed**: it changes only on measured
 demand from a project using it, and the measurement goes in the proposal. That
 is the whole policy, and it replaces the sentence this file used to carry about
 the language being done — which had to be rewritten at every release that
 disproved it.
 
-v0.7.7 is **the binaries that ship can carry**, and nothing in the language
+v0.8.0 is **a carrier can be handed work**, and the minor version moves twice
+over: `carrier var` is a context-sensitive keyword [VAR-019] and `Handoff` is a
+built-in [RT-040]. `algol24-library` asked for both and measured what their
+absence costs.
+
+⚠️ **PARKING IS UNIFORM AND RUNNING IS NOT, which is what makes it language
+rather than a divergence.** All three processors answer `Handoff` alike; whether
+a carrier can RUN the work is the runtime's business, and no program can provoke
+the difference from inside the language, a carrier having to come from outside
+it. That is why it is a built-in where an earlier reading withheld it.
+
+⚠️ **THE BARRIER WAS NOT PER-CARRIER STATE BUT WHO CAN CALL THE CALLABLE, and I
+had it wrong until a program asked.** `alg_call` runs what the HOST can call;
+the machine's callable is a `VmClosure` and the tree walker's an `ObjFunction`,
+both guest instances of those processors' own classes, so each needs ITSELF to
+run its own work. The machine offers `alg_vm_offer_handoff` at start-up —
+registered rather than looked up, because `dlfcn.h` is included under ALG_FFI
+alone and the runtime every compiled program links must not depend on the
+machine existing. `vm/entry.c` is hand-written and always compiled, where
+`vm/dispatch.c` is generated and conditional.
+
+⚠️ **THE PER-CARRIER SET IS NOT THE ONE `Stacks`/`Standing` EXCHANGE.** Eighteen
+was the coroutine list; the machine's REGISTERS — `Running`, `CodeBytes`,
+`Constants`, `IP`, `Base`, `Cells`, `Answer`, `Live` — are a second set that
+`NestedRun` saves, invisible while only one execution runs at a time. With
+eighteen marked and eight shared, main's List came back reading
+`<fn MainHolds>`. Twenty-six now, about +7% on `Fib (27)`.
+
+⚠️ **AN INITIALIZER RUNS ON ONE CARRIER, which is the hazard in the feature
+rather than in a program.** `carrier var Live := True;` is nil on every carrier
+but the one that loaded the unit, so a loop guarded by it runs no iterations and
+REPORTS SUCCESS — the machine ran the work, printed nothing and answered 0.
+[VAR-019] says so outright.
+
+⚠️ **THE TREE WALKER REFUSES RATHER THAN CARRYING, by decision.** It keeps one
+environment per `Interpreter`, and its own test blocks construct an Interpreter
+INSIDE a running one, so module-level per-carrier state would have the inner
+constructor clobber the outer's. Per-instance AND per-carrier is about
+eighty-five sites in `LookupVariable` and the visitors, in the processor
+everything else is measured against.
+
+v0.8.0 also makes **the runtime declare its own blocking I/O** — eleven spans,
+since a carrier inside `fgetc` reaches no safe point and a collector waiting for
+it to park waits for ever. Four are deliberately not declared: `fault_report` is
+a signal handler where a mutex is the deadlock `fflush` is already guarded
+against, and three are program-ending paths.
+
+⚠️ **AND `alg_carrier_blocking` HAD A DEADLOCK FROM THE DAY IT WAS WRITTEN.**
+Leaving a span decrements `world_blocking` and then waits, without counting
+itself as parked while waiting — so a collector already waiting on
+`parked + blocking` waits for a thread that is itself waiting for it. Nothing
+reached it because the only declarations were in a library's shims, whose
+carrier never collects. A span is left on every way out, a raise included:
+`AlgFrame` records the depth and `alg_raise` unwinds to it.
+
+⚠️ **AND THE FIRST PROBE PASSED WITH THE DECLARATION SABOTAGED.** A 200-line file
+never depends on it: the emitter puts a safe point at the top of every loop body,
+so a program reading short lines parks there constantly. `carriers.sh` reads from
+a FIFO whose writer sleeps three seconds, and a SECOND check covers the deadlock
+because the first stays green with the unwind reverted.
+
+v0.7.7 was **the binaries that ship can carry**, and nothing in the language
 changed. v0.7.6 added the primitives and shipped binaries that could not use
 them: `ALG_CARRIERS` was off in both builds, so `alg_carrier_blocking` was
 absent from every installed `algc` and `algvm`. Both builds define it now and

@@ -2121,6 +2121,15 @@ work the engine runs.
 A processor that cannot run two carriers treats it as an ordinary global, which
 is why the same program answers alike under all three.
 
+**An initializer runs on one carrier.** `carrier var Depth := 0;` sets the copy
+belonging to whichever carrier evaluated the declaration — the one that loaded
+the unit — and **every other carrier's copy is nil** until something assigns it.
+That follows from the copies being separate, and it is the first thing to check
+where a carrier answers nothing: a `carrier var Live := True;` read from another
+carrier is nil, which is falsey, so a loop guarded by it runs no iterations and
+reports success. A program that gives a carrier work of its own therefore gives
+it the state to do it with, on that carrier, before the work begins.
+
 ##### conformance/0267-a-carrier-var-is-a-variable-like-any-other.a24
 
 ```algol24

@@ -3,7 +3,7 @@
 /* The header this body was written against.  See ALG_RUNTIME_VERSION there for
    why a mismatched pair is worth one line of diagnostic rather than twenty of
    symptom. */
-_Static_assert (ALG_RUNTIME_VERSION == 707,
+_Static_assert (ALG_RUNTIME_VERSION == 800,
                 "algol.c and algol.h are from different releases");
 
 #include <float.h>
@@ -70,6 +70,24 @@ _Static_assert (ALG_RUNTIME_VERSION == 707,
  * MultiByteToWideChar and calls the W form; elsewhere it is the plain call.
  * Text that is not valid UTF-8 fails as an unopenable path would.
  */
+
+/* ⚠️ ABOVE THE PLATFORM SPLIT, because these are platform-INDEPENDENT and sat
+ * in the `#else` arm -- so MinGW had neither and every use was an implicit
+ * declaration.  The six configurations this repository compiles are all macOS,
+ * which always takes that arm, so nothing here could have said so: the Windows
+ * job did, which is the same lesson `as_coroutine` taught one gate along.
+ */
+/* ⚠️ A SPAN OF C THAT MAY BLOCK WITHOUT REACHING A SAFE POINT, declared so a
+ * carrier waiting to collect does not wait for a thread sitting in `fread`.
+ * Skipping one is a HANG rather than an error -- no diagnostic, no exit code,
+ * and no partial output either, since what the program printed dies buffered
+ * when the process is killed.
+ *
+ * A span is left on every way out, a raise included: `AlgFrame` records the
+ * depth and `alg_raise` unwinds to it, because `file_error` out of a wrapped
+ * read is the ordinary case rather than the exotic one. */
+static void blocking_enter(void) { alg_carrier_blocking(1); }
+static void blocking_leave(void) { alg_carrier_blocking(0); }
 
 #if defined(_WIN32)
 
@@ -151,18 +169,6 @@ static char *host_getcwd(char *into, size_t size) {
 }
 
 #else
-
-/* ⚠️ A SPAN OF C THAT MAY BLOCK WITHOUT REACHING A SAFE POINT, declared so a
- * carrier waiting to collect does not wait for a thread sitting in `fread`.
- * Skipping one is a HANG rather than an error -- no diagnostic, no exit code,
- * and no partial output either, since what the program printed dies buffered
- * when the process is killed.
- *
- * A span is left on every way out, a raise included: `AlgFrame` records the
- * depth and `alg_raise` unwinds to it, because `file_error` out of a wrapped
- * read is the ordinary case rather than the exotic one. */
-static void blocking_enter(void) { alg_carrier_blocking(1); }
-static void blocking_leave(void) { alg_carrier_blocking(0); }
 
 /* Opens a file, which can block on a slow or remote filesystem. */
 static FILE *host_fopen(const char *path, const char *mode) {
@@ -5980,6 +5986,53 @@ Value alg_handoff (Value work) {
     return alg_int ((int64_t)slot + 1);
 }
 
+/* A processor's own way in, offered at start-up.  NULL where none was offered,
+ * which is every compiled program. */
+static int32_t (*vm_enters_handoff)(int64_t) = NULL;
+
+void alg_vm_handoff_entry(int32_t (*enters)(int64_t)) { vm_enters_handoff = enters; }
+
+/* Whether parked work can be RUN on this processor, asked before running it.
+ *
+ * ⚠️ A PREDICATE AND NOT A THIRD STATUS CODE, which `algol24-library` asked for
+ * and argued better than I would have.  A status is read AFTER the call, and a
+ * test that has already called has no honest verdict left: it cannot separate
+ * "this processor declined" from "the work did not run", which is the thing it
+ * was asserting.  The three shapes without this are a suite that goes red for
+ * something that is not a fault, a `try` that passes on either branch -- a green
+ * that cannot fail -- or no test at all.
+ *
+ * With it a test branches and SAYS IT SKIPPED, which is a measurement where a
+ * pass on either branch is not. */
+ALG_EXPORTED int32_t alg_carrier_runnable(int64_t handle) {
+    int32_t slot = (int32_t)handle - 1;
+
+    if (slot < 0 || slot >= handoff_known || !handoff_live[slot]) return 0;
+
+    /* Compiled work the host can call needs no processor of its own; anything
+       else needs the processor that owns it to have offered a way in. */
+    if (!is_obj (handoff_work[slot], OBJ_INSTANCE)) return 1;
+
+    return vm_enters_handoff != NULL ? 1 : 0;
+}
+
+/* The work a handle names, for a processor that must run it itself.
+ *
+ * ⚠️ IT IS C AND NOT A BUILT-IN, deliberately.  The machine needs the parked
+ * value in order to enter it, and a built-in would be language surface added for
+ * one processor's plumbing -- where the value never has to reach a program at
+ * all.  It crosses from this table to the machine's own entry point through the
+ * emitted calling convention, which is already how `vm/dispatch.c` reaches every
+ * handler. */
+Value alg_handed(int64_t handle) {
+    int32_t slot = (int32_t)handle - 1;
+
+    if (slot < 0 || slot >= handoff_known || !handoff_live[slot])
+        alg_error("That handle names no handed-off work.");
+
+    return handoff_work[slot];
+}
+
 /* Forgets a parked coroutine, by VALUE rather than by handle.
  *
  * ⚠️ CALLED FROM `alg_coroutine_close` AND NOT BY THE PROGRAM, which is a rule
@@ -8708,9 +8761,29 @@ ALG_EXPORTED int32_t alg_carrier_call (int64_t handle) {
      * Recognised by the work being a guest instance, because `alg_call` would
      * otherwise answer `Can only call functions and classes.` and send a reader
      * looking for a bad callable rather than a processor that cannot oblige. */
-    if (is_obj (work, OBJ_INSTANCE))
+    if (is_obj (work, OBJ_INSTANCE)) {
+        /* ⚠️ OFFERED RATHER THAN LOOKED UP, because `dlfcn.h` is included under
+         * ALG_FFI alone: this runtime cannot resolve a symbol by name in a
+         * default build, and must not depend on the machine existing at all,
+         * being what every compiled program links.  So the machine offers its
+         * entry at start-up and this remembers it -- and a compiled program,
+         * which offers none, falls through to the refusal below with the work
+         * it cannot run. */
+        if (vm_enters_handoff != NULL) {
+            /* ⚠️ FREED AFTER THE ENTRY RETURNS, not before.  The entry asks
+               `alg_handed` for the work by the same handle, so releasing the
+               slot first answered `That handle names no handed-off work.` about
+               work that was sitting right there. */
+            int32_t how = vm_enters_handoff (handle);
+
+            handoff_live[slot] = false;
+
+            return how;
+        }
+
         alg_error ("A carrier can run only compiled work; "
                    "compile the program.");
+    }
 
     AlgFrame frame;
 

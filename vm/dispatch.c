@@ -8,15 +8,21 @@
 
    IP, Tick, COLLECT_EVERY and TRACE_ROOM are Integers and stay VAL_INT for
    a whole run, so writing .integer keeps the tag it already has.  Live is a
-   Boolean. */
-extern Value v_ip;
-extern Value v_live;
+   Boolean.
+
+   AND THE QUALIFIER MUST MATCH the definition in Vm.c, or MinGW with -flto
+   refuses the link, reporting that v_live is defined with tls model none.
+   A `carrier var` [VAR-019] is _Thread_local there, so an extern here that
+   says otherwise is a different variable as far as LTO is concerned -- and
+   no gate on a Unix can see it, the error being the linker own words. */
+extern ALG_PER_CARRIER Value v_ip;
+extern ALG_PER_CARRIER Value v_live;
 extern Value v_tick;
 extern Value v_collectVevery;
 extern Value v_traceVroom;
-extern Value v_codebytes;
-extern Value v_slots;
-extern Value v_sp;
+extern ALG_PER_CARRIER Value v_codebytes;
+extern ALG_PER_CARRIER Value v_slots;
+extern ALG_PER_CARRIER Value v_sp;
 
 /* The two names this file offers to the guest, which are looked up BY
    NAME at run time and referenced statically by nothing.

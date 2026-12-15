@@ -24,7 +24,7 @@
    three to each other instead, so bumping the release bumps this too or the
    gate goes red -- which is the whole point, since a version in two places
    with nothing comparing them is what Release.a24 was created to end. */
-#define ALG_RUNTIME_VERSION 707
+#define ALG_RUNTIME_VERSION 800
 
 /* glibc hides POSIX behind a feature test, and -std=c11 asks for it to: the
    flag defines __STRICT_ANSI__, which suppresses the _DEFAULT_SOURCE glibc
@@ -968,6 +968,21 @@ Value alg_handoff(Value work);
  * walker's environment, so the work ran on the resumer's slots and overwrote
  * them.  A carrier starts guest code; the resuming is the guest's own. */
 ALG_EXPORTED int32_t alg_carrier_call(int64_t handle);
+
+/* The work a handle names, for a processor that must run it itself.  The
+ * machine's callable is a guest instance of one of its own classes, so only the
+ * machine can enter it; this is how it gets the value. */
+Value alg_handed(int64_t handle);
+
+/* A processor offers its own way into parked work.  The machine calls this at
+ * start-up, as it calls `UseCDispatch ()`; a compiled program offers nothing
+ * and `alg_carrier_call` runs the work itself. */
+void alg_vm_handoff_entry(int32_t (*enters)(int64_t));
+
+/* Whether parked work can be RUN on this processor, asked BEFORE running it so
+ * that a test can branch and say it skipped.  A status code answered after the
+ * call cannot separate a processor declining from the work not running. */
+ALG_EXPORTED int32_t alg_carrier_runnable(int64_t handle);
 
 /* Which carrier the caller is, or -1 where it is not one.  A processor keeping
  * state of its own compares this so it can refuse rather than corrupt. */

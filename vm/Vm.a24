@@ -254,10 +254,10 @@ carrier var SlotsMade : Integer := SLOTS_FIRST;
 carrier var SP : Integer := 0;
 
 /// Where the next instruction will be read from.
-var IP : Integer := 0;
+carrier var IP : Integer := 0;
 
 /// The chunk being run, which is the current frame's.
-var Running : Chunk := Nil;
+carrier var Running : Chunk := Nil;
 
 /// How many instructions the trace remembers, or 0 when it is off.
 ///
@@ -598,14 +598,14 @@ end
 ///
 /// Held out of FrameCells for the reason CodeBytes is held out of the chunk: a
 /// subscript on every captured read is what a method call cost, and cost 3x.
-var Cells : List := List ();
+carrier var Cells : List := List ();
 
 /// Where the running frame's locals start.
 ///
 /// Held out of FrameBase for the same reason CodeBytes is held out of the
 /// chunk: a subscript on every local access is what a method call cost, and
 /// cost 3x.
-var Base : Integer := 0;
+carrier var Base : Integer := 0;
 
 /// The chunk's code, lifted out of it for the duration of the run.
 ///
@@ -615,10 +615,10 @@ var Base : Integer := 0;
 /// against 20 M for the same loop reading a module-level Buffer.  The chunk is
 /// not modified while it runs, so lifting its parts out is safe for exactly as
 /// long as that stays true.
-var CodeBytes : Buffer := Nil;
+carrier var CodeBytes : Buffer := Nil;
 
 /// The chunk's constant table, lifted out for the same reason as CodeBytes.
-var Constants : List := Nil;
+carrier var Constants : List := Nil;
 
 /// The arguments the running PROGRAM sees, element 0 being its own name.
 ///
@@ -661,10 +661,10 @@ var GlobalCells : Array := Nil;
 var WasDefined : Array := Nil;
 
 /// Whether the loop should keep going.
-var Live : Boolean := False;
+carrier var Live : Boolean := False;
 
 /// What OP_RETURN left behind, which is what RunChunk answers.
-var Answer : Any := Nil;
+carrier var Answer : Any := Nil;
 
 /// Doubles the value stack, or refuses at the ceiling.
 ///
@@ -822,6 +822,19 @@ end
 ///
 /// A no-library `external` like the dispatch loop's, and for the same reason:
 /// it is a question about this binary rather than about the program.
+/// Offers this machine's way into parked work, so a carrier's thread can run
+/// it [RT-040].
+///
+/// Called by the driver at start-up, as `UseCDispatch` is, and offered whatever
+/// the dispatch loop is: running guest work on a carrier has nothing to do with
+/// which loop runs the instructions, and `CDISPATCH=0` must not take it away.
+///
+/// The runtime cannot look the entry up instead -- `dlfcn.h` is included under
+/// ALG_FFI alone, so a default build resolves no symbol by name, and the
+/// runtime every compiled program links must not depend on this machine
+/// existing.
+procedure OfferHandoffEntry (); external 'alg_vm_offer_handoff';
+
 procedure AnswerClose (); external 'alg_answer_close';
 
 /// Whether the runtime has been told, so it is told once.
@@ -1164,6 +1177,47 @@ begin
 end
 
 /// Calls a member by name from inside a handler.
+/// Runs work a carrier was handed, on the carrier's own thread [RT-040].
+///
+/// This is what `alg_carrier_call` reaches for where the machine is the
+/// processor. The runtime cannot run the work itself: `alg_call` runs what the
+/// HOST can call, and this machine's callable is a `VmClosure` -- a guest
+/// instance of one of its own classes -- so only the machine can enter it.
+///
+/// The carrier gets stacks of its own on first entry, exactly as a coroutine
+/// does. Every register `NestedRun` saves is a `carrier var` [VAR-019], so a
+/// second carrier running here has its own value stack, frames and try records
+/// rather than sharing the first's.
+///
+/// # Raises
+///
+/// Nothing. A raise out of the work is reported as 2 rather than carried, there
+/// being no guest context above a carrier's thread to carry it to.
+///
+/// # Satisfies
+///
+/// [RT-040]
+function RunHandoff (Work : Any) : Integer;
+begin
+    // ⚠️ A `carrier var`'s INITIALIZER RUNS ON ONE CARRIER, which is the trap in
+    // the feature: the unit's initializers ran on whichever carrier loaded it,
+    // so every other carrier's copies are nil until something sets them.  That
+    // is what `Slots = Nil` tests, and it is why `Live` is set below -- the
+    // machine ran the work and printed nothing because `RunLoop` reads `Live`
+    // and found nil, which is False.
+    if Slots = Nil then OwnStacks ();
+
+    Live := True;
+
+    try
+        NestedRun (Work, Nil, []);
+
+        Exit 0;
+    except
+        on E : Any do Exit 2;
+    end
+end
+
 function CallNested (Receiver : Any, Name : Any, Args : List) : Any;
 begin
     Exit NestedRun (Receiver, Name, Args);
