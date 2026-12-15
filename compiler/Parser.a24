@@ -1851,10 +1851,10 @@ begin
     /// refusing it -- so the name is legal in an external declaration and
     /// nowhere else, and a Buffer's PutSingle is how a program writes the four
     /// bytes itself [RT-022].
-    function RefusedSingle (Where : Token) : Any;
+    function RefusedSingle (Where : Token, Named : String) : Any;
     begin
-        Exit Error (Where, '''Single'' may be written only in an external '
-                         + 'declaration.');
+        Exit Error (Where, '''' + ForeignOnlySpelled (Named) + ''' may be '
+                         + 'written only in an external declaration.');
     end
 
     /// Reads a collection's element type, refusing 'Single' there too.
@@ -1866,7 +1866,8 @@ begin
     begin
         var Named := Consume (TOKEN_IDENTIFIER, 'Expect generic type.');
 
-        if FoldCase (Named.Lexeme) = 'single' then raise RefusedSingle (Named);
+        if IsForeignOnlyType (Named.Lexeme) then
+            raise RefusedSingle (Named, Str (Named.Lexeme));
 
         Exit Str (Named.Lexeme);
     end
@@ -1881,7 +1882,8 @@ begin
     begin
         var Named := Consume (TOKEN_IDENTIFIER, What);
 
-        if FoldCase (Named.Lexeme) = 'single' then raise RefusedSingle (Named);
+        if IsForeignOnlyType (Named.Lexeme) then
+            raise RefusedSingle (Named, Str (Named.Lexeme));
 
         Exit CanonicalType (Named.Lexeme);
     end
@@ -1891,9 +1893,9 @@ begin
     procedure RefuseSingles (Where : Token, Written : List, Returns : String);
     begin
         for var Named in Written do
-            if FoldCase (Named) = 'single' then raise RefusedSingle (Where);
+            if IsForeignOnlyType (Named) then raise RefusedSingle (Where, Str (Named));
 
-        if FoldCase (Returns) = 'single' then raise RefusedSingle (Where);
+        if IsForeignOnlyType (Returns) then raise RefusedSingle (Where, Returns);
     end
 
     /// Reads a parameter's written type, leaving any element type in
@@ -2320,8 +2322,8 @@ begin
                 var Tested := Consume (TOKEN_IDENTIFIER,
                                        'Expect type name after ''is''.');
 
-                if FoldCase (Tested.Lexeme) = 'single' then
-                    raise RefusedSingle (Tested);
+                if IsForeignOnlyType (Tested.Lexeme) then
+                    raise RefusedSingle (Tested, Str (Tested.Lexeme));
 
                 TheExpr := IsExpr (TheExpr, Tested);
             end

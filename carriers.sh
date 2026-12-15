@@ -269,6 +269,57 @@ fi
 
 echo
 
+# 7. A pure computation answers the same on every carrier.
+#
+# ⚠️ IT RENDERED INTO A SHARED STATIC, which no corpus case can reach: a
+#    conformance run has one execution, and this needs two carriers rendering a
+#    number at the same moment.  `Str (I)` came back holding another carrier's
+#    digits, so a sum of String LENGTHS disagreed with itself in both
+#    directions.  `algol24-library`'s L-13, 10 to 16 wrong in 320 jobs.
+#
+# ⚠️ AND IT IS NOT THE COLLECTOR, which they swept before reporting:
+#    ALG_COLLECT_EVERY=0 reproduced as readily as 1.  So this check does not
+#    force collection -- a static is raced whether or not anything is swept.
+if [ -f "$ROOT/spike/carriers/rendering.a24" ] && [ -f "$ROOT/spike/carriers/pool-shim.c" ]; then
+    if $CC $CFLAGS -dynamiclib -undefined dynamic_lookup \
+         -o "$WORK/libpoolshim.so" "$ROOT/spike/carriers/pool-shim.c" 2>/dev/null \
+       || $CC $CFLAGS -shared -fPIC \
+         -o "$WORK/libpoolshim.so" "$ROOT/spike/carriers/pool-shim.c" 2>/dev/null
+    then
+        sed "s|'libpoolshim.so'|'$WORK/libpoolshim.so'|g" \
+            "$ROOT/spike/carriers/rendering.a24" > "$WORK/rendering.a24"
+
+        # Compiled rather than on the machine: the machine runs the work through
+        # one dispatch loop per carrier and showed 1 wrong where compiled code
+        # showed 10 to 16, so compiled is the sensitive one.
+        # ⚠️ THE SHIM CALLS BACK INTO THE PROGRAM, so the program must export its
+        #    own symbols -- on Linux alone, where `alg_carrier_enter` otherwise
+        #    does not resolve from a shared object [FUN-014].  The flag's
+        #    spelling cannot be assumed, so it is tried and dropped rather than
+        #    chosen by platform.
+        rm -rf "$WORK/render" && mkdir -p "$WORK/render"
+        if "$ROOT/bootstrap/algc" --compile --out="$WORK/render" \
+               "$WORK/rendering.a24" > "$WORK/render.log" 2>&1 \
+           && { $CC $CFLAGS -DALG_FFI -DALG_CARRIERS -o "$WORK/render/prog" \
+                  "$WORK"/render/*.c -lffi -lm -lpthread -rdynamic \
+                      >> "$WORK/render.log" 2>&1 \
+             || $CC $CFLAGS -DALG_FFI -DALG_CARRIERS -o "$WORK/render/prog" \
+                  "$WORK"/render/*.c -lffi -lm -lpthread \
+                      >> "$WORK/render.log" 2>&1; }
+        then
+            wrong=$("$WORK/render/prog" 2>&1 | tail -1)
+
+            case "$wrong" in
+                "wrong 0") ok "a pure computation answers the same on every carrier" ;;
+                *)         no "a pure computation answers the same on every carrier" \
+                              "$(printf '%s' "$wrong" | cut -c1-40)" ;;
+            esac
+        fi
+    fi
+fi
+
+echo
+
 # 3. The binaries that SHIP have to carry, which is a different question from
 #    whether the source does.  v0.7.6 was released with ALG_CARRIERS off in both
 #    builds: `alg_carrier_blocking` was absent from every installed binary,
@@ -290,11 +341,21 @@ procedure Leave (Which : Integer); external 'alg_carrier_leave';
 
 var Slot := Enter ();
 
-Blocking (1);
-Blocking (0);
-Leave (Slot);
+// ⚠️ THE SLOT IS REPORTED AND NOT MERELY TAKEN, because a build without
+// carriers answers -2 rather than raising -- so a probe that called these and
+// printed `reached` would read as success in exactly the build this check
+// exists to catch.  That was true of this probe until `alg_carrier_enter`
+// stopped raising, and the arm below had quietly become unreachable.
+if Slot >= 0 then
+begin
+    Blocking (1);
+    Blocking (0);
+    Leave (Slot);
 
-WriteLn ('reached');
+    WriteLn ('reached');
+end
+else
+    WriteLn ('no carriers in this build: ', Slot);
 A24
 
 if [ -x "$ROOT/vm/algvm" ]; then
@@ -317,8 +378,19 @@ if [ -x "$ROOT/bootstrap/algc" ]; then
 
     case "$answered" in
         reached*) ok "a program reaches them through algc as well" ;;
-        *"not available in this build"*)
-            ok "algc says so by name rather than answering wrongly" ;;
+        *"Foreign calls are not available"*)
+            # The DEFAULT build has no libffi, so no `external` of any kind
+            # resolves -- which is [INI-008] and not a carrier question at all.
+            #
+            # ⚠️ THIS ARM USED TO READ `*"not available in this build"*` AND WAS
+            #    A FALSE GREEN: that pattern matches the FOREIGN-CALL refusal
+            #    above as readily as the carrier one it was written for, so the
+            #    check reported that `algc says so by name` about carriers while
+            #    being satisfied by a message about libffi.  Narrowing it is what
+            #    exposed that, and the two messages are now told apart.
+            ok "the default algc says libffi is absent, which is not a carrier fault" ;;
+        *"no carriers in this build"*)
+            ok "a build without carriers answers rather than raising" ;;
         *) no "algc either reaches them or says so" "$answered" ;;
     esac
 fi

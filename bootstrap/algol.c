@@ -3,7 +3,7 @@
 /* The header this body was written against.  See ALG_RUNTIME_VERSION there for
    why a mismatched pair is worth one line of diagnostic rather than twenty of
    symptom. */
-_Static_assert (ALG_RUNTIME_VERSION == 802,
+_Static_assert (ALG_RUNTIME_VERSION == 803,
                 "algol.c and algol.h are from different releases");
 
 #include <float.h>
@@ -4337,14 +4337,15 @@ void alg_set_arguments(int argc, char **argv) {
        registration, two symptoms, and the second is what made the first hard
        to see -- the harness built to catch it could not go red.
 
-       ⚠️ AND IT IS GUARDED, because `alg_carrier_enter` RAISES in a build
-       without carriers -- deliberately, so that a program asking for one is
-       told rather than given a slot that shares everything.  Calling it
-       unguarded here made every plainly-built program die at `main`:
+       ⚠️ AND IT IS GUARDED, because `alg_carrier_enter` ANSWERS -2 in a build
+       without carriers and once RAISED there.  While it raised, calling it
+       unguarded here made every plainly-built program die at `main` --
        `Uncaught: Carriers are not available in this build.` before a statement
-       ran, which took eleven collector cases, eleven defect cases and the fixed
-       point with it.  The refusal is for a program that ASKS; registering the
-       main execution is not asking. */
+       ran -- which took eleven collector cases, eleven defect cases and the
+       fixed point with it.  It no longer raises, because the natural caller is
+       a thread a shim just created and a raise there longjmps onto MAIN's
+       jmp_buf; the guard stays because registering the main execution is not
+       the same as asking for a carrier, and -2 is not a slot. */
 #ifdef ALG_CARRIERS
     alg_carrier_enter();
 #endif
@@ -5274,17 +5275,58 @@ static struct {
 
 static int32_t builtin_value_count = 0;
 
+#ifdef ALG_CARRIERS
+static pthread_mutex_t builtin_lock = PTHREAD_MUTEX_INITIALIZER;
+#  define builtin_enter() pthread_mutex_lock (&builtin_lock)
+#  define builtin_leave() pthread_mutex_unlock (&builtin_lock)
+#else
+#  define builtin_enter() ((void)0)
+#  define builtin_leave() ((void)0)
+#endif
+
+/* Answers the ONE value a built-in's name holds, interning it on first ask.
+ *
+ * ⚠️ THE TABLE IS SHARED AND THE INSERTION IS DOUBLE-CHECKED, because two
+ * carriers reading a built-in as a value at once would otherwise append the same
+ * name twice or lose a count -- and a second value for one name makes
+ * `Length = Length` FALSE, these comparing by identity [VAL-011], which is the
+ * whole reason the table exists.  Found by sweeping for shared mutable statics
+ * after one of them -- the render scratch -- cost a wrong answer on carriers.
+ *
+ * ⚠️ AND THE CLOSURE IS MADE OUTSIDE THE LOCK, which is what keeps this free of
+ * a lock order.  `alg_closure` registers an object and so takes the heap lock;
+ * holding this one across it would be the only place in the runtime where two
+ * locks nest, and the second ask then discards its own closure and answers the
+ * winner's -- so identity holds and the loser's closure is ordinary garbage. */
 Value alg_builtin(const char *name, AlgFunction fn, int32_t arity, const char **types) {
+    builtin_enter();
     for (int32_t i = 0; i < builtin_value_count; i++)
-        if (alg_stricmp(builtin_values[i].name, name) == 0) return builtin_values[i].held;
+        if (alg_stricmp(builtin_values[i].name, name) == 0) {
+            Value found = builtin_values[i].held;
+
+            builtin_leave();
+            return found;
+        }
+    builtin_leave();
 
     Value held = alg_closure(name, fn, NULL, 0, arity, types);
+
+    builtin_enter();
+    for (int32_t i = 0; i < builtin_value_count; i++)
+        if (alg_stricmp(builtin_values[i].name, name) == 0) {
+            Value won = builtin_values[i].held;
+
+            builtin_leave();
+            return won;
+        }
 
     if (builtin_value_count < ALG_MAX_BUILTIN_VALUES) {
         builtin_values[builtin_value_count].name = name;
         builtin_values[builtin_value_count].held = held;
         builtin_value_count++;
     }
+    builtin_leave();
+
     return held;
 }
 
@@ -6404,9 +6446,26 @@ ALG_EXPORTED void alg_carrier_leave(int32_t which) {
  * one wanting foreign calls adds `-DALG_FFI -lffi -lm`.
  */
 ALG_EXPORTED int32_t alg_carrier_enter(void) {
-    alg_error("Carriers are not available in this build.");
-
-    return -1;
+    /* ⚠️ ANSWERED RATHER THAN RAISED, AND THIS IS THE ONE THAT CORRUPTS.  A raise
+     * here reads `alg_stacks()->frames` -- and without carriers that record is
+     * ONE SHARED STRUCT for the whole process, so a thread a shim created
+     * longjmps onto MAIN's jmp_buf: it resumes main's continuation on its own
+     * stack while main stays blocked in `pthread_join` for ever.  The program
+     * then runs to completion on a thread with an eighth of the stack
+     * (measured 524 KB against 8176), so it faults arbitrarily later wherever
+     * something recurses -- which is why a suite dies a few tests in and a
+     * minimal program survives.  `algol24-library` measured all three rows.
+     *
+     * And registering from a newly created thread is the NATURAL shape: the
+     * call exists to ask whether carriers are available, and the thread that
+     * wants one is the thread that asks.  So the one place this is called from
+     * is the one place a raise cannot be delivered.
+     *
+     * -2 rather than -1 so a caller can tell "not in this build" from "no room"
+     * [INI-008]; both are negative, so a caller testing `>= 0` needs no change,
+     * and `alg_carrier_enter` could never be tested for truth in any case --
+     * main is slot 0. */
+    return -2;
 }
 
 ALG_EXPORTED void alg_carrier_leave(int32_t which) { (void)which; }
@@ -7060,14 +7119,41 @@ static void text_literals_grow(void) {
     text_literal_room = room;
 }
 
+#ifdef ALG_CARRIERS
+static pthread_mutex_t literal_lock = PTHREAD_MUTEX_INITIALIZER;
+#  define literal_enter() pthread_mutex_lock (&literal_lock)
+#  define literal_leave() pthread_mutex_unlock (&literal_lock)
+#else
+#  define literal_enter() ((void)0)
+#  define literal_leave() ((void)0)
+#endif
+
+/* ⚠️ THE WHOLE LOOKUP IS UNDER A LOCK, because this table REALLOCS: two carriers
+ * meeting a literal neither has interned would otherwise have one grow the array
+ * while the other reads it, which is a use-after-free rather than a wrong
+ * answer.  The insertion writes three fields, so a reader could also see `.at`
+ * matched with `.payload` still NULL and answer a String pointing at nothing.
+ *
+ * The window is only a literal's FIRST encounter -- every later call matches and
+ * returns -- which is exactly the shape that survives ordinary testing and then
+ * fails when several carriers start at once.
+ *
+ * Holding it across `text_take` is safe and deliberate: the text heap is per
+ * carrier and takes no lock of its own, so nothing nests. */
 static const char *text_interned(const char *s, int32_t n) {
+    literal_enter();
+
     if (text_literal_count * 2 >= text_literal_room) text_literals_grow();
 
     size_t slot = text_literal_slot(s, text_literal_room);
 
     while (text_literals[slot].at != NULL) {
-        if (text_literals[slot].at == s && text_literals[slot].length == n)
-            return text_literals[slot].payload;
+        if (text_literals[slot].at == s && text_literals[slot].length == n) {
+            const char *found = text_literals[slot].payload;
+
+            literal_leave();
+            return found;
+        }
 
         slot = (slot + 1) & (text_literal_room - 1);
     }
@@ -7081,6 +7167,8 @@ static const char *text_interned(const char *s, int32_t n) {
     text_literals[slot].payload = payload;
     text_literals[slot].length  = n;
     text_literal_count++;
+
+    literal_leave();
 
     return payload;
 }
@@ -8085,8 +8173,22 @@ static const char *collection_text(Value v) {
 
    The main execution's set is a static of its own, so a program that never
    makes a coroutine allocates nothing extra and the pointer is settled before
-   `main` runs. */
-static char   text_scratch_main[TEXT_SCRATCH][TEXT_SCRATCH_ROOM];
+   `main` runs.
+
+   ⚠️ AND IT IS PER CARRIER, WHICH IT WAS NOT AND COST A WRONG ANSWER IN A PURE
+   COMPUTATION.  Every carrier's main execution begins with a null pointer and
+   took THIS set, so two carriers rendering a number at once wrote into the same
+   four buffers: `Str (I)` came back holding digits another carrier had just
+   put there, so `'pool ' + Str (I)` was a different LENGTH and a sum of lengths
+   disagreed with itself -- in both directions, since the digits may be shorter
+   or longer.  `algol24-library` measured it as L-13, 10 to 16 wrong in 320 jobs
+   on 8 carriers, and it is independent of collection because it is a plain race
+   on a static: ALG_COLLECT_EVERY=0 reproduces as readily as 1.
+
+   A carrier owning its own set is the same answer as its own text heap and its
+   own four caches, and costs TEXT_SCRATCH * TEXT_SCRATCH_ROOM -- 256 bytes --
+   per carrier.  A coroutine still gets a set of its own on top, as before. */
+static ALG_PER_CARRIER char text_scratch_main[TEXT_SCRATCH][TEXT_SCRATCH_ROOM];
 
 static char *next_scratch(void) {
     if (alg_stacks()->text_scratch == NULL) alg_stacks()->text_scratch = text_scratch_main;
@@ -9926,6 +10028,18 @@ static ffi_type *foreign_type(const char *declared) {
        default below and a float parameter was marshalled as a machine word,
        silently. */
     if (alg_stricmp(base, "Single") == 0)  return &ffi_type_float;
+
+    /* ⚠️ C's `int`, AND A RETURN TYPE MUST BE ABLE TO SAY SO.  libffi is told
+       the width, and a function returning a 32-bit integer leaves the upper half
+       of the return register unset -- so declaring every integer as 64 bits read
+       a negative answer as a huge positive: -2 came back as 4294967294, and
+       every POSIX -1 and every negative `SDL_Init` with it, so `if X () < 0`
+       could never fire.  Measured either way against libffi directly: declared
+       sint64 it reads 4294967294 and declared sint32 it reads -2 [DEF-43].
+
+       `Integer` stays 64-bit, which is right for a C `long` or `int64_t` and is
+       what an unbounded Integer narrows to at the boundary. */
+    if (alg_stricmp(base, "Int32") == 0)   return &ffi_type_sint32;
     if (alg_stricmp(base, "String") == 0)  return &ffi_type_pointer;
     if (alg_stricmp(base, "Pointer") == 0) return &ffi_type_pointer;
     if (alg_stricmp(base, "") == 0)        return &ffi_type_void;

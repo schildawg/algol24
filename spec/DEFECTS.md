@@ -19,7 +19,7 @@ share the fault says nothing about whether the interpreter still has it.
 ---
 ## There are none
 
-**This annex held thirty-seven defects and holds none.** Every one has been
+**This annex held thirty-eight defects and holds none.** Every one has been
 fixed and its reproduction removed. That is a statement about today and not a
 claim about the implementation being finished — and this file has already shown
 how short "today" can be: it said the same thing for about an hour after v0.7.2
@@ -35,6 +35,23 @@ each invisible to a different thing, and none of them to a gate here:
 | **DEF-40** boxed locals never reclaimed | output cannot see a leak, and the scale cases had been written to avoid this one |
 | **DEF-41** a class in a body stubbed when compiled | only the C back end, and only for a declaration no case had put in a body |
 | **DEF-42** a raw pointer compared after its object was reused | every instrument either hid it or moved it, and marking was complete the whole time |
+| **DEF-43** a negative `int` returned from C read as a huge positive | no conformance run has libffi, so no case in either corpus can make a foreign call at all |
+
+⚠️ **DEF-43 IS THE ONE THE CORPUS STRUCTURALLY CANNOT HOLD.** A C function
+returning `int32_t` or `int` answered **4294967294** for -2, because every
+integer foreign type was declared to libffi as 64 bits and a 32-bit return leaves
+the upper half of the register unset. Every POSIX `-1` and every negative
+`SDL_Init` arrived that way, so `if F () < 0` could never fire — and *nothing in
+either corpus could have found it*, because a conformance run is a build without
+libffi [INI-008] where no library is opened at all. `Int32` is the fix, as a name
+for that format in a foreign declaration and refused everywhere else, which is
+`Single`'s own treatment [TYP-014]. Found by a release's own choice of a negative
+return code, not by looking.
+
+⚠️ **AND IT WAS THE RETURN AND NOT THE ARGUMENT, which is why years of working
+foreign calls said nothing.** A 64-bit value passed where C declares an `int` is
+truncated by the callee exactly as C would truncate it, so every call that only
+*passed* integers was correct. Only a negative answer was ever wrong.
 
 ⚠️ **DEF-42 IS THE ONE TO REMEMBER THE SHAPE OF, AND v0.7.3 NAMED ITS CAUSE
 WRONG.** `closing_co` is a raw `ObjCoroutine *` compared by IDENTITY, and

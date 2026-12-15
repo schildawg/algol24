@@ -93,8 +93,37 @@ function UnderlyingType (Name : Any) : String;
 begin
     if IsSubrange (Name) then Exit 'Integer';
     if FoldCase (Name) = 'single' then Exit 'Double';
+    if FoldCase (Name) = 'int32'  then Exit 'Integer';
 
     Exit CanonicalType (Name);
+end
+
+/// The names that may be written only in an external declaration, keyed folded,
+/// answering the canonical spelling.
+///
+/// Each names a C FORMAT rather than a type of the language: no value is ever
+/// one, and nothing is narrowed merely because the name was written [FUN-014].
+/// 'Single' is C's single precision and 'Int32' its 32-bit signed integer --
+/// which a return type must be able to say, because libffi is told the width and
+/// a function returning C `int` leaves the upper half of the register unset:
+/// declared as a 64-bit return, -2 comes back as 4294967294 [DEF-43].
+///
+/// None of them is in TYPE_SPELLINGS, which is what keeps them working: the
+/// parser canonicalises a written type where it reads one, so an entry there
+/// would replace the name before the declaration could carry it to the foreign
+/// call -- and the written name is the whole of how a C format is asked for.
+var FOREIGN_ONLY_TYPES := ['single' : 'Single', 'int32' : 'Int32'];
+
+/// Whether a written type name may appear only in an external declaration.
+function IsForeignOnlyType (Name : Any) : Boolean;
+begin
+    Exit FOREIGN_ONLY_TYPES.Contains (FoldCase (Name));
+end
+
+/// The canonical spelling of a foreign-only type name, for a diagnostic.
+function ForeignOnlySpelled (Name : Any) : String;
+begin
+    Exit Str (FOREIGN_ONLY_TYPES.Get (FoldCase (Name)));
 end
 
 /// The canonical spelling of each built-in type name, keyed folded.
