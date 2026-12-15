@@ -585,6 +585,109 @@ case "$state" in
     *) no "entering and leaving are a pair" "$(tail -1 "$WORK/out")" ;;
 esac
 
+# 13. A SHORT-CIRCUIT OPERAND IS PER CARRIER, so two of them evaluating one
+#     `and` do not answer each other's operand.
+#
+# ⚠️ IT IS A WRONG ANSWER AND NOTHING ELSE, which is why this drives the real
+#    emitted expression rather than grepping for the declaration. `and` and `or`
+#    yield an operand [EXP-010] and the back end materialises it into a numbered
+#    slot; as a plain file-scope static, two carriers wrote one cell and the one
+#    that short-circuited read the other's operand. `100 < 10 and 1 < 10`
+#    answered TRUE about a hundred times in eighty million, silently, with no
+#    diagnostic. algol24-library's L-15, found by ThreadSanitizer naming the
+#    static while all 58 of their tests passed in the same run -- so no number
+#    of green runs finds it, and the check has to be the arithmetic itself.
+cat > "$WORK/short.a24" <<'A24'
+function Both (A : Integer, B : Integer) : Boolean;
+begin
+    Exit A < 10 and B < 10;
+end
+
+WriteLn (Both (1, 2));
+A24
+
+mkdir -p "$WORK/on/short"
+
+if [ -x "$ROOT/bootstrap/algc" ] \
+   && "$ROOT/bootstrap/algc" --compile --out="$WORK/on/short" "$WORK/short.a24" >/dev/null 2>&1
+then
+    # The driver is appended to the GENERATED file, so it calls the real
+    # emitted expression over the real slot.  One carrier short-circuits
+    # (left false) and one does not; only the short-circuiting side can read
+    # a slot the other wrote.
+    cat >> "$WORK/on/short/short.c" <<'EOF'
+#include <pthread.h>
+#include <stdio.h>
+#include <time.h>
+static volatile int running = 1;
+static long wrong = 0, rounds = 0;
+static void *shorting(void *ignored) {
+    (void)ignored;
+    int32_t me = alg_carrier_enter();
+    if (me < 0) return NULL;
+    while (running) {
+        if (alg_truthy(f_both(NULL, (Value[]){alg_int(100), alg_int(1)}, 2))) wrong++;
+        alg_safe_point();
+    }
+    alg_carrier_leave(me);
+    return NULL;
+}
+static void *lasting(void *ignored) {
+    (void)ignored;
+    int32_t me = alg_carrier_enter();
+    if (me < 0) return NULL;
+    while (running) {
+        if (!alg_truthy(f_both(NULL, (Value[]){alg_int(1), alg_int(1)}, 2))) wrong++;
+        rounds++;
+        alg_safe_point();
+    }
+    alg_carrier_leave(me);
+    return NULL;
+}
+int probe_main(void) {
+    pthread_t a, b;
+    struct timespec w = { 2, 0 };
+    pthread_create(&a, NULL, shorting, NULL);
+    pthread_create(&b, NULL, lasting, NULL);
+    alg_carrier_blocking(1);
+    nanosleep(&w, NULL);
+    running = 0;
+    pthread_join(a, NULL);
+    pthread_join(b, NULL);
+    alg_carrier_blocking(0);
+    printf("%ld rounds, %ld wrong\n", rounds, wrong);
+    return wrong ? 1 : 0;
+}
+EOF
+    # Run the probe AFTER the generated init, rather than instead of it.
+    #
+    # ⚠️ The prototype goes in too -- probe_main is defined at the END of the
+    #    file and C99 has no implicit declarations -- and the probe must NOT
+    #    itself call init_short, because a sed on that call replaces it in
+    #    EVERY function that makes it.  Doing so made probe_main call itself,
+    #    and an infinite recursion reads as a HUNG probe rather than as a
+    #    broken one.  Both cost a red run here.
+    sed -i.bak -e 's/^int main(int argc/int probe_main(void);\
+int main(int argc/' -e 's/^    init_short();$/    init_short();\
+    return probe_main();/' \
+        "$WORK/on/short/short.c"
+
+    if ( cd "$WORK/on/short" && $CC $CFLAGS -DALG_CARRIERS -o short *.c -lpthread 2>/dev/null )
+    then
+        bounded "$WORK/on/short/short" && state=0 || state=$?
+
+        case "$state" in
+            0) ok "a short-circuit operand is per carrier ($(tail -1 "$WORK/out"))" ;;
+            2) no "a short-circuit operand is per carrier" "HUNG" ;;
+            *) no "a short-circuit operand is per carrier" "$(tail -1 "$WORK/out")" ;;
+        esac
+    else
+        no "a short-circuit operand is per carrier" "the probe did not build"
+    fi
+else
+    no "a short-circuit operand is per carrier" "could not compile the program"
+fi
+
 echo
 
 [ "$failed" -eq 0 ]

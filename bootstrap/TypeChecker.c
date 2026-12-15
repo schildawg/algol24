@@ -8,6 +8,8 @@
 #include "Token.h"
 #include "TokenType.h"
 
+static ALG_PER_CARRIER Value or_slots[62];
+
 Value f_foldedbuiltins(Value *cells, Value *args, int32_t count);
 Value f_rejects(Value *cells, Value *args, int32_t count);
 Value f_candidates(Value *cells, Value *args, int32_t count);
@@ -19,68 +21,6 @@ Value fn_foldedbuiltins;
 Value v_builtinVnames;
 bool d_builtinVnames;
 Value k_typechecker;
-static Value or_0;
-static Value or_1;
-static Value or_2;
-static Value or_3;
-static Value or_4;
-static Value or_5;
-static Value or_6;
-static Value or_7;
-static Value or_8;
-static Value or_9;
-static Value or_10;
-static Value or_11;
-static Value or_12;
-static Value or_13;
-static Value or_14;
-static Value or_15;
-static Value or_16;
-static Value or_17;
-static Value or_18;
-static Value or_19;
-static Value or_20;
-static Value or_21;
-static Value or_22;
-static Value or_23;
-static Value or_24;
-static Value or_25;
-static Value or_26;
-static Value or_27;
-static Value or_28;
-static Value or_29;
-static Value or_30;
-static Value or_31;
-static Value or_32;
-static Value or_33;
-static Value or_34;
-static Value or_35;
-static Value or_36;
-static Value or_37;
-static Value or_38;
-static Value or_39;
-static Value or_40;
-static Value or_41;
-static Value or_42;
-static Value or_43;
-static Value or_44;
-static Value or_45;
-static Value or_46;
-static Value or_47;
-static Value or_48;
-static Value or_49;
-static Value or_50;
-static Value or_51;
-static Value or_52;
-static Value or_53;
-static Value or_54;
-static Value or_55;
-static Value or_56;
-static Value or_57;
-static Value or_58;
-static Value or_59;
-static Value or_60;
-static Value or_61;
 static const char *t_typechecker_hiddenby_2_string_string[] = { "TheType : String", "Member : String" };
 static const char *t_typechecker_typeofreceiver_1[] = { "Obj : Any" };
 static const char *t_typechecker_propertiesof_1[] = { "TheStmt : Any" };
@@ -548,7 +488,7 @@ static Value m_typechecker_hiddenby_2_string_string(Value v_this, Value *args, i
     alg_hold_top = rh_1411;
     {
         int32_t rh_1412 = alg_hold_top;
-        while ((alg_hold_top = rh_1412, alg_truthy(alg_hold((or_1 = alg_hold((or_0 = alg_hold(alg_not_equal(v_at, alg_literal(""))), !alg_truthy(or_0) ? or_0 : alg_hold(alg_not_equal(v_at, alg_literal("Any"))))), !alg_truthy(or_1) ? or_1 : alg_hold(alg_not(alg_hold(alg_invoke(v_seen, "Contains", (Value[]){v_at}, 1))))))))) {
+        while ((alg_hold_top = rh_1412, alg_truthy(alg_hold((or_slots[1] = alg_hold((or_slots[0] = alg_hold(alg_not_equal(v_at, alg_literal(""))), !alg_truthy(or_slots[0]) ? or_slots[0] : alg_hold(alg_not_equal(v_at, alg_literal("Any"))))), !alg_truthy(or_slots[1]) ? or_slots[1] : alg_hold(alg_not(alg_hold(alg_invoke(v_seen, "Contains", (Value[]){v_at}, 1))))))))) {
             alg_safe_point();
             {
                 int32_t rh_1413 = alg_hold_top;
@@ -597,7 +537,7 @@ static Value m_typechecker_typeofreceiver_1(Value v_this, Value *args, int32_t c
     alg_hold_top = rh_1414;
     (void)((v_thetype = alg_hold(alg_invoke(v_this, "Reduce", (Value[]){v_obj}, 1))));
     alg_hold_top = rh_1414;
-    if (alg_truthy(alg_hold((or_3 = (alg_hold((or_2 = alg_hold(alg_equal(v_thetype, alg_literal(""))), alg_truthy(or_2) ? or_2 : alg_hold(alg_equal(v_thetype, alg_literal("Any")))))), !alg_truthy(or_3) ? or_3 : alg_is(v_obj, "VariableExpr"))))) {
+    if (alg_truthy(alg_hold((or_slots[3] = (alg_hold((or_slots[2] = alg_hold(alg_equal(v_thetype, alg_literal(""))), alg_truthy(or_slots[2]) ? or_slots[2] : alg_hold(alg_equal(v_thetype, alg_literal("Any")))))), !alg_truthy(or_slots[3]) ? or_slots[3] : alg_is(v_obj, "VariableExpr"))))) {
         {
             int32_t rt_1415 = alg_root_top;
             int32_t rh_1416 = alg_hold_top;
@@ -762,7 +702,7 @@ static Value m_typechecker_declaresmember_2_string_string(Value v_this, Value *a
     alg_hold_top = rh_1427;
     {
         int32_t rh_1428 = alg_hold_top;
-        while ((alg_hold_top = rh_1428, alg_truthy(alg_hold((or_5 = alg_hold((or_4 = alg_hold(alg_not_equal(v_at, alg_literal(""))), !alg_truthy(or_4) ? or_4 : alg_hold(alg_not_equal(v_at, alg_literal("Any"))))), !alg_truthy(or_5) ? or_5 : alg_hold(alg_not(alg_hold(alg_invoke(v_seen, "Contains", (Value[]){v_at}, 1))))))))) {
+        while ((alg_hold_top = rh_1428, alg_truthy(alg_hold((or_slots[5] = alg_hold((or_slots[4] = alg_hold(alg_not_equal(v_at, alg_literal(""))), !alg_truthy(or_slots[4]) ? or_slots[4] : alg_hold(alg_not_equal(v_at, alg_literal("Any"))))), !alg_truthy(or_slots[5]) ? or_slots[5] : alg_hold(alg_not(alg_hold(alg_invoke(v_seen, "Contains", (Value[]){v_at}, 1))))))))) {
             alg_safe_point();
             {
                 int32_t rh_1429 = alg_hold_top;
@@ -845,7 +785,7 @@ static Value m_typechecker_declaresproperty_2_string_string(Value v_this, Value 
     alg_hold_top = rh_1434;
     {
         int32_t rh_1435 = alg_hold_top;
-        while ((alg_hold_top = rh_1435, alg_truthy(alg_hold((or_7 = alg_hold((or_6 = alg_hold(alg_not_equal(v_at, alg_literal(""))), !alg_truthy(or_6) ? or_6 : alg_hold(alg_not_equal(v_at, alg_literal("Any"))))), !alg_truthy(or_7) ? or_7 : alg_hold(alg_not(alg_hold(alg_invoke(v_seen, "Contains", (Value[]){v_at}, 1))))))))) {
+        while ((alg_hold_top = rh_1435, alg_truthy(alg_hold((or_slots[7] = alg_hold((or_slots[6] = alg_hold(alg_not_equal(v_at, alg_literal(""))), !alg_truthy(or_slots[6]) ? or_slots[6] : alg_hold(alg_not_equal(v_at, alg_literal("Any"))))), !alg_truthy(or_slots[7]) ? or_slots[7] : alg_hold(alg_not(alg_hold(alg_invoke(v_seen, "Contains", (Value[]){v_at}, 1))))))))) {
             alg_safe_point();
             {
                 int32_t rh_1436 = alg_hold_top;
@@ -918,13 +858,13 @@ static Value m_typechecker_checkelement_3_string_string_token(Value v_this, Valu
     (void)v_where;
     alg_root(&v_where, 1);
     int32_t rh_1438 = alg_hold_top;
-    if (alg_truthy(alg_hold((or_8 = alg_hold(alg_equal(v_element, alg_literal(""))), alg_truthy(or_8) ? or_8 : alg_hold(alg_equal(v_element, alg_literal("Any"))))))) {
+    if (alg_truthy(alg_hold((or_slots[8] = alg_hold(alg_equal(v_element, alg_literal(""))), alg_truthy(or_slots[8]) ? or_slots[8] : alg_hold(alg_equal(v_element, alg_literal("Any"))))))) {
         Value ret_40 = alg_nil();
         alg_root_top = rt_base;
         return ret_40;
     }
     alg_hold_top = rh_1438;
-    if (alg_truthy(alg_hold((or_9 = alg_hold(alg_equal(v_actual, alg_literal(""))), alg_truthy(or_9) ? or_9 : alg_hold(alg_equal(v_actual, alg_literal("Any"))))))) {
+    if (alg_truthy(alg_hold((or_slots[9] = alg_hold(alg_equal(v_actual, alg_literal(""))), alg_truthy(or_slots[9]) ? or_slots[9] : alg_hold(alg_equal(v_actual, alg_literal("Any"))))))) {
         Value ret_41 = alg_nil();
         alg_root_top = rt_base;
         return ret_41;
@@ -997,7 +937,7 @@ static Value m_typechecker_checkliteral_3_string_token(Value v_this, Value *args
     (void)v_where;
     alg_root(&v_where, 1);
     int32_t rh_1440 = alg_hold_top;
-    if (alg_truthy(alg_hold((or_10 = alg_hold(alg_equal(v_element, alg_literal(""))), alg_truthy(or_10) ? or_10 : alg_hold(alg_equal(v_element, alg_literal("Any"))))))) {
+    if (alg_truthy(alg_hold((or_slots[10] = alg_hold(alg_equal(v_element, alg_literal(""))), alg_truthy(or_slots[10]) ? or_slots[10] : alg_hold(alg_equal(v_element, alg_literal("Any"))))))) {
         Value ret_48 = alg_nil();
         alg_root_top = rt_base;
         return ret_48;
@@ -1060,7 +1000,7 @@ static Value m_typechecker_checkvisibility_2_token(Value v_this, Value *args, in
     (void)v_owner;
     alg_root(&v_owner, 1);
     alg_hold_top = rh_1443;
-    if (alg_truthy(alg_hold((or_11 = alg_hold(alg_equal(v_owner, alg_literal(""))), alg_truthy(or_11) ? or_11 : alg_hold((q_1 = alg_hold(v_owner), alg_equal(q_1, alg_hold(alg_property(alg_property(v_this, "Lookup"), "CurrentClassName"))))))))) {
+    if (alg_truthy(alg_hold((or_slots[11] = alg_hold(alg_equal(v_owner, alg_literal(""))), alg_truthy(or_slots[11]) ? or_slots[11] : alg_hold((q_1 = alg_hold(v_owner), alg_equal(q_1, alg_hold(alg_property(alg_property(v_this, "Lookup"), "CurrentClassName"))))))))) {
         Value ret_53 = alg_nil();
         alg_root_top = rt_base;
         return ret_53;
@@ -1094,13 +1034,13 @@ static Value m_typechecker_assignable_2_string_string(Value v_this, Value *args,
     alg_hold_top = rh_1444;
     (void)((v_actual = alg_hold(f_underlyingtype(NULL, (Value[]){v_actual}, 1))));
     alg_hold_top = rh_1444;
-    if (alg_truthy(alg_hold((or_12 = alg_hold(alg_equal(v_expected, alg_literal(""))), alg_truthy(or_12) ? or_12 : alg_hold(alg_equal(v_actual, alg_literal(""))))))) {
+    if (alg_truthy(alg_hold((or_slots[12] = alg_hold(alg_equal(v_expected, alg_literal(""))), alg_truthy(or_slots[12]) ? or_slots[12] : alg_hold(alg_equal(v_actual, alg_literal(""))))))) {
         Value ret_55 = alg_bool(true);
         alg_root_top = rt_base;
         return ret_55;
     }
     alg_hold_top = rh_1444;
-    if (alg_truthy(alg_hold((or_13 = alg_hold(alg_equal(v_expected, alg_literal("Any"))), alg_truthy(or_13) ? or_13 : alg_hold(alg_equal(v_actual, alg_literal("Any"))))))) {
+    if (alg_truthy(alg_hold((or_slots[13] = alg_hold(alg_equal(v_expected, alg_literal("Any"))), alg_truthy(or_slots[13]) ? or_slots[13] : alg_hold(alg_equal(v_actual, alg_literal("Any"))))))) {
         Value ret_56 = alg_bool(true);
         alg_root_top = rt_base;
         return ret_56;
@@ -1118,13 +1058,13 @@ static Value m_typechecker_assignable_2_string_string(Value v_this, Value *args,
         return ret_58;
     }
     alg_hold_top = rh_1444;
-    if (alg_truthy(alg_hold((or_14 = alg_hold(alg_equal(v_expected, alg_literal("Double"))), !alg_truthy(or_14) ? or_14 : alg_hold(alg_equal(v_actual, alg_literal("Integer"))))))) {
+    if (alg_truthy(alg_hold((or_slots[14] = alg_hold(alg_equal(v_expected, alg_literal("Double"))), !alg_truthy(or_slots[14]) ? or_slots[14] : alg_hold(alg_equal(v_actual, alg_literal("Integer"))))))) {
         Value ret_59 = alg_bool(true);
         alg_root_top = rt_base;
         return ret_59;
     }
     alg_hold_top = rh_1444;
-    if (alg_truthy(alg_hold((or_15 = alg_hold(alg_equal(v_expected, alg_literal("String"))), !alg_truthy(or_15) ? or_15 : alg_hold(alg_equal(v_actual, alg_literal("Char"))))))) {
+    if (alg_truthy(alg_hold((or_slots[15] = alg_hold(alg_equal(v_expected, alg_literal("String"))), !alg_truthy(or_slots[15]) ? or_slots[15] : alg_hold(alg_equal(v_actual, alg_literal("Char"))))))) {
         Value ret_60 = alg_bool(true);
         alg_root_top = rt_base;
         return ret_60;
@@ -1134,7 +1074,7 @@ static Value m_typechecker_assignable_2_string_string(Value v_this, Value *args,
     alg_hold_top = rh_1444;
     {
         int32_t rh_1445 = alg_hold_top;
-        while ((alg_hold_top = rh_1445, alg_truthy(alg_hold((or_16 = alg_hold(alg_not_equal(v_parent, alg_literal(""))), !alg_truthy(or_16) ? or_16 : alg_hold(alg_not_equal(v_parent, alg_literal("nil")))))))) {
+        while ((alg_hold_top = rh_1445, alg_truthy(alg_hold((or_slots[16] = alg_hold(alg_not_equal(v_parent, alg_literal(""))), !alg_truthy(or_slots[16]) ? or_slots[16] : alg_hold(alg_not_equal(v_parent, alg_literal("nil")))))))) {
             alg_safe_point();
             {
                 int32_t rh_1446 = alg_hold_top;
@@ -1293,7 +1233,7 @@ static Value m_typechecker_ownsubprogram_2_list_string(Value v_this, Value *args
             Value v_thestmt = alg_iterable_at(loop_70, at_70);
             (void)v_thestmt;
             alg_root(&v_thestmt, 1);
-            if (alg_truthy(alg_hold((or_17 = alg_hold(alg_equal(alg_hold(alg_invoke(v_this, "ClassNameOf", (Value[]){v_thestmt}, 1)), alg_literal("FunctionStmt"))), !alg_truthy(or_17) ? or_17 : alg_hold(alg_equal(alg_hold(alg_property(alg_hold(alg_property(v_thestmt, "Name")), "Literal")), alg_nil())))))) {
+            if (alg_truthy(alg_hold((or_slots[17] = alg_hold(alg_equal(alg_hold(alg_invoke(v_this, "ClassNameOf", (Value[]){v_thestmt}, 1)), alg_literal("FunctionStmt"))), !alg_truthy(or_slots[17]) ? or_slots[17] : alg_hold(alg_equal(alg_hold(alg_property(alg_hold(alg_property(v_thestmt, "Name")), "Literal")), alg_nil())))))) {
                 if (alg_truthy(alg_hold((q_0 = alg_hold(f_foldcase(NULL, (Value[]){alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(v_thestmt, "Name")), "Lexeme"))))}, 1)), alg_equal(q_0, v_folded))))) {
                     Value ret_71 = alg_bool(true);
                     alg_root_top = rt_base;
@@ -1348,7 +1288,7 @@ static Value m_typechecker_subprogramsvisiblein_1_list(Value v_this, Value *args
                 (void)v_kind;
                 alg_root(&v_kind, 1);
                 alg_hold_top = rh_1462;
-                if (alg_truthy(alg_hold((or_18 = alg_hold(alg_equal(v_kind, alg_literal("FunctionStmt"))), !alg_truthy(or_18) ? or_18 : alg_hold(alg_equal(alg_hold(alg_property(alg_hold(alg_property(v_thestmt, "Name")), "Literal")), alg_nil())))))) {
+                if (alg_truthy(alg_hold((or_slots[18] = alg_hold(alg_equal(v_kind, alg_literal("FunctionStmt"))), !alg_truthy(or_slots[18]) ? or_slots[18] : alg_hold(alg_equal(alg_hold(alg_property(alg_hold(alg_property(v_thestmt, "Name")), "Literal")), alg_nil())))))) {
                     (void)(alg_hold((q_0 = alg_hold(v_found), alg_invoke(q_0, "Add", (Value[]){alg_hold(f_foldcase(NULL, (Value[]){alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(v_thestmt, "Name")), "Lexeme"))))}, 1))}, 1))));
                 }
                 alg_hold_top = rh_1462;
@@ -1449,7 +1389,7 @@ static Value m_typechecker_claiminferred_1(Value v_this, Value *args, int32_t co
             Value v_inner = alg_iterable_at(loop_79, at_79);
             (void)v_inner;
             alg_root(&v_inner, 1);
-            if (alg_truthy(alg_hold((or_19 = alg_hold(alg_equal(alg_hold(alg_invoke(v_this, "ClassNameOf", (Value[]){v_inner}, 1)), alg_literal("VarStmt"))), !alg_truthy(or_19) ? or_19 : alg_hold(alg_equal(alg_hold(alg_property(v_inner, "TypeName")), alg_literal(""))))))) {
+            if (alg_truthy(alg_hold((or_slots[19] = alg_hold(alg_equal(alg_hold(alg_invoke(v_this, "ClassNameOf", (Value[]){v_inner}, 1)), alg_literal("VarStmt"))), !alg_truthy(or_slots[19]) ? or_slots[19] : alg_hold(alg_equal(alg_hold(alg_property(v_inner, "TypeName")), alg_literal(""))))))) {
                 {
                     int32_t rt_1472 = alg_root_top;
                     int32_t rh_1473 = alg_hold_top;
@@ -1461,7 +1401,7 @@ static Value m_typechecker_claiminferred_1(Value v_this, Value *args, int32_t co
                     (void)v_found;
                     alg_root(&v_found, 1);
                     alg_hold_top = rh_1473;
-                    if (alg_truthy(alg_hold((or_20 = alg_hold(alg_not_equal(v_found, alg_literal(""))), !alg_truthy(or_20) ? or_20 : alg_hold(alg_not(alg_hold((q_2 = alg_hold(v_hidden), alg_invoke(q_2, "Contains", (Value[]){alg_hold(f_foldcase(NULL, (Value[]){v_named}, 1))}, 1))))))))) {
+                    if (alg_truthy(alg_hold((or_slots[20] = alg_hold(alg_not_equal(v_found, alg_literal(""))), !alg_truthy(or_slots[20]) ? or_slots[20] : alg_hold(alg_not(alg_hold((q_2 = alg_hold(v_hidden), alg_invoke(q_2, "Contains", (Value[]){alg_hold(f_foldcase(NULL, (Value[]){v_named}, 1))}, 1))))))))) {
                         (void)(alg_hold(alg_invoke(v_shown, "Put", (Value[]){v_named, v_found}, 2)));
                     }
                     alg_hold_top = rh_1473;
@@ -1589,7 +1529,7 @@ static Value m_typechecker_mapinferred_1(Value v_this, Value *args, int32_t coun
         return ret_90;
     }
     alg_hold_top = rh_1478;
-    if (alg_truthy(alg_hold((or_21 = alg_hold(alg_not_equal(alg_hold(alg_property(v_thestmt, "Initializer")), alg_nil())), !alg_truthy(or_21) ? or_21 : alg_hold(alg_equal(alg_hold(alg_property(v_thestmt, "TypeName")), alg_literal(""))))))) {
+    if (alg_truthy(alg_hold((or_slots[21] = alg_hold(alg_not_equal(alg_hold(alg_property(v_thestmt, "Initializer")), alg_nil())), !alg_truthy(or_slots[21]) ? or_slots[21] : alg_hold(alg_equal(alg_hold(alg_property(v_thestmt, "TypeName")), alg_literal(""))))))) {
         (void)(alg_hold((q_0 = alg_hold(alg_property(alg_property(v_this, "Lookup"), "Inferred")), q_1 = alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(v_thestmt, "Name")), "Lexeme")))), alg_invoke(q_0, "SetType", (Value[]){q_1, alg_hold(alg_invoke(v_this, "Reduce", (Value[]){alg_hold(alg_property(v_thestmt, "Initializer"))}, 1))}, 2))));
     }
     alg_hold_top = rh_1478;
@@ -1908,7 +1848,7 @@ static Value m_typechecker_maptype_1(Value v_this, Value *args, int32_t count) {
                         Value v_inner = alg_iterable_at(loop_100, at_100);
                         (void)v_inner;
                         alg_root(&v_inner, 1);
-                        if (alg_truthy(alg_hold((or_22 = alg_hold(alg_equal(alg_hold(alg_invoke(v_this, "ClassNameOf", (Value[]){v_inner}, 1)), alg_literal("FunctionStmt"))), !alg_truthy(or_22) ? or_22 : alg_hold(alg_equal(alg_hold(alg_property(alg_hold(alg_property(v_inner, "Name")), "Literal")), alg_nil())))))) {
+                        if (alg_truthy(alg_hold((or_slots[22] = alg_hold(alg_equal(alg_hold(alg_invoke(v_this, "ClassNameOf", (Value[]){v_inner}, 1)), alg_literal("FunctionStmt"))), !alg_truthy(or_slots[22]) ? or_slots[22] : alg_hold(alg_equal(alg_hold(alg_property(alg_hold(alg_property(v_inner, "Name")), "Literal")), alg_nil())))))) {
                             {
                                 int32_t rt_1512 = alg_root_top;
                                 int32_t rh_1513 = alg_hold_top;
@@ -1980,13 +1920,13 @@ static Value m_typechecker_check_1(Value v_this, Value *args, int32_t count) {
             alg_hold_top = rh_1517;
             (void)(alg_hold((q_2 = alg_hold(alg_property(alg_property(v_this, "Lookup"), "Generics")), q_3 = alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(v_thestmt, "Name")), "Lexeme")))), alg_invoke(q_2, "SetType", (Value[]){q_3, alg_hold(alg_property(v_thestmt, "Generic"))}, 2))));
             alg_hold_top = rh_1517;
-            if (alg_truthy(alg_hold((or_23 = alg_hold(alg_not_equal(alg_hold(alg_property(v_thestmt, "Initializer")), alg_nil())), !alg_truthy(or_23) ? or_23 : alg_hold(alg_equal(alg_hold(alg_property(v_thestmt, "TypeName")), alg_literal(""))))))) {
+            if (alg_truthy(alg_hold((or_slots[23] = alg_hold(alg_not_equal(alg_hold(alg_property(v_thestmt, "Initializer")), alg_nil())), !alg_truthy(or_slots[23]) ? or_slots[23] : alg_hold(alg_equal(alg_hold(alg_property(v_thestmt, "TypeName")), alg_literal(""))))))) {
                 (void)(alg_hold((q_4 = alg_hold(alg_property(alg_property(v_this, "Lookup"), "Inferred")), q_5 = alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(v_thestmt, "Name")), "Lexeme")))), alg_invoke(q_4, "SetType", (Value[]){q_5, alg_hold(alg_invoke(v_this, "Reduce", (Value[]){alg_hold(alg_property(v_thestmt, "Initializer"))}, 1))}, 2))));
             }
             alg_hold_top = rh_1517;
             (void)(alg_hold((q_6 = alg_hold(alg_str(alg_hold(alg_property(v_thestmt, "Generic")))), q_7 = alg_hold(alg_property(v_thestmt, "Initializer")), alg_invoke(v_this, "CheckLiteral", (Value[]){q_6, q_7, alg_hold(alg_property(v_thestmt, "Name"))}, 3))));
             alg_hold_top = rh_1517;
-            if (alg_truthy(alg_hold((or_24 = alg_hold(alg_not_equal(alg_hold(alg_property(v_thestmt, "Initializer")), alg_nil())), !alg_truthy(or_24) ? or_24 : alg_hold(alg_not_equal(alg_hold(alg_property(v_thestmt, "TypeName")), alg_literal(""))))))) {
+            if (alg_truthy(alg_hold((or_slots[24] = alg_hold(alg_not_equal(alg_hold(alg_property(v_thestmt, "Initializer")), alg_nil())), !alg_truthy(or_slots[24]) ? or_slots[24] : alg_hold(alg_not_equal(alg_hold(alg_property(v_thestmt, "TypeName")), alg_literal(""))))))) {
                 {
                     int32_t rt_1518 = alg_root_top;
                     int32_t rh_1519 = alg_hold_top;
@@ -1995,7 +1935,7 @@ static Value m_typechecker_check_1(Value v_this, Value *args, int32_t count) {
                     alg_root(&v_actual, 1);
                     alg_hold_top = rh_1519;
                     if (alg_truthy(alg_hold(alg_not_equal(alg_hold(alg_property(v_thestmt, "TypeName")), alg_literal("Any"))))) {
-                        if (alg_truthy(alg_hold((or_26 = alg_hold((or_25 = alg_hold(alg_equal(v_actual, alg_literal(""))), alg_truthy(or_25) ? or_25 : alg_hold(alg_equal(v_actual, alg_literal("Any"))))), alg_truthy(or_26) ? or_26 : alg_hold(alg_not(alg_hold((q_8 = alg_hold(alg_property(v_thestmt, "TypeName")), alg_invoke(v_this, "Assignable", (Value[]){q_8, v_actual}, 2))))))))) {
+                        if (alg_truthy(alg_hold((or_slots[26] = alg_hold((or_slots[25] = alg_hold(alg_equal(v_actual, alg_literal(""))), alg_truthy(or_slots[25]) ? or_slots[25] : alg_hold(alg_equal(v_actual, alg_literal("Any"))))), alg_truthy(or_slots[26]) ? or_slots[26] : alg_hold(alg_not(alg_hold((q_8 = alg_hold(alg_property(v_thestmt, "TypeName")), alg_invoke(v_this, "Assignable", (Value[]){q_8, v_actual}, 2))))))))) {
                             alg_raise(alg_hold((q_9 = alg_hold(alg_property(v_thestmt, "Name")), q_10 = alg_hold(alg_property(v_thestmt, "TypeName")), alg_invoke(v_this, "Mismatch", (Value[]){q_9, q_10, v_actual}, 3))));
                         }
                     }
@@ -2039,7 +1979,7 @@ static Value m_typechecker_check_1(Value v_this, Value *args, int32_t count) {
                 alg_root_top = rt_1521;
             }
             alg_hold_top = rh_1520;
-            if (alg_truthy(alg_hold((or_27 = alg_hold(alg_not_equal(alg_hold(alg_property(v_thestmt, "Initializer")), alg_nil())), !alg_truthy(or_27) ? or_27 : alg_hold(alg_not_equal(alg_hold(alg_property(v_thestmt, "TypeName")), alg_literal(""))))))) {
+            if (alg_truthy(alg_hold((or_slots[27] = alg_hold(alg_not_equal(alg_hold(alg_property(v_thestmt, "Initializer")), alg_nil())), !alg_truthy(or_slots[27]) ? or_slots[27] : alg_hold(alg_not_equal(alg_hold(alg_property(v_thestmt, "TypeName")), alg_literal(""))))))) {
                 {
                     int32_t rt_1524 = alg_root_top;
                     int32_t rh_1525 = alg_hold_top;
@@ -2048,7 +1988,7 @@ static Value m_typechecker_check_1(Value v_this, Value *args, int32_t count) {
                     alg_root(&v_actual, 1);
                     alg_hold_top = rh_1525;
                     if (alg_truthy(alg_hold(alg_not_equal(alg_hold(alg_property(v_thestmt, "TypeName")), alg_literal("Any"))))) {
-                        if (alg_truthy(alg_hold((or_29 = alg_hold((or_28 = alg_hold(alg_equal(v_actual, alg_literal(""))), alg_truthy(or_28) ? or_28 : alg_hold(alg_equal(v_actual, alg_literal("Any"))))), alg_truthy(or_29) ? or_29 : alg_hold(alg_not(alg_hold((q_15 = alg_hold(alg_property(v_thestmt, "TypeName")), alg_invoke(v_this, "Assignable", (Value[]){q_15, v_actual}, 2))))))))) {
+                        if (alg_truthy(alg_hold((or_slots[29] = alg_hold((or_slots[28] = alg_hold(alg_equal(v_actual, alg_literal(""))), alg_truthy(or_slots[28]) ? or_slots[28] : alg_hold(alg_equal(v_actual, alg_literal("Any"))))), alg_truthy(or_slots[29]) ? or_slots[29] : alg_hold(alg_not(alg_hold((q_15 = alg_hold(alg_property(v_thestmt, "TypeName")), alg_invoke(v_this, "Assignable", (Value[]){q_15, v_actual}, 2))))))))) {
                             alg_raise(alg_hold((q_16 = alg_hold(alg_subscript_get(alg_hold(alg_property(v_thestmt, "Names")), alg_int(0))), q_17 = alg_hold(alg_property(v_thestmt, "TypeName")), alg_invoke(v_this, "Mismatch", (Value[]){q_16, q_17, v_actual}, 3))));
                         }
                     }
@@ -2202,7 +2142,7 @@ static Value m_typechecker_check_1(Value v_this, Value *args, int32_t count) {
                         alg_raise(alg_hold((q_21 = alg_hold(alg_property(v_thestmt, "Keyword")), q_22 = alg_hold(alg_property(v_this, "CurrentReturn")), alg_invoke(v_this, "Mismatch", (Value[]){q_21, q_22, v_actual}, 3))));
                     }
                     alg_hold_top = rh_1537;
-                    if (alg_truthy(alg_hold((or_32 = alg_hold((or_30 = alg_hold(alg_not_equal(alg_property(v_this, "CurrentReturn"), alg_literal(""))), !alg_truthy(or_30) ? or_30 : alg_hold(alg_not_equal(alg_property(v_this, "CurrentReturn"), alg_literal("Any"))))), !alg_truthy(or_32) ? or_32 : (alg_hold((or_31 = alg_hold(alg_equal(v_actual, alg_literal(""))), alg_truthy(or_31) ? or_31 : alg_hold(alg_equal(v_actual, alg_literal("Any")))))))))) {
+                    if (alg_truthy(alg_hold((or_slots[32] = alg_hold((or_slots[30] = alg_hold(alg_not_equal(alg_property(v_this, "CurrentReturn"), alg_literal(""))), !alg_truthy(or_slots[30]) ? or_slots[30] : alg_hold(alg_not_equal(alg_property(v_this, "CurrentReturn"), alg_literal("Any"))))), !alg_truthy(or_slots[32]) ? or_slots[32] : (alg_hold((or_slots[31] = alg_hold(alg_equal(v_actual, alg_literal(""))), alg_truthy(or_slots[31]) ? or_slots[31] : alg_hold(alg_equal(v_actual, alg_literal("Any")))))))))) {
                         (void)(alg_hold((q_23 = alg_hold(alg_property(v_thestmt, "Keyword")), q_24 = alg_hold(alg_property(v_this, "CurrentReturnName")), alg_invoke(v_this, "WarnUnchecked", (Value[]){q_23, q_24, alg_property(v_this, "CurrentReturn"), alg_literal("answers")}, 4))));
                     }
                     alg_hold_top = rh_1537;
@@ -2394,7 +2334,7 @@ static Value m_typechecker_check_1(Value v_this, Value *args, int32_t count) {
         }
     }
     alg_hold_top = rh_1516;
-    if (alg_truthy(alg_hold((or_33 = alg_hold(alg_equal(v_kind, alg_literal("ObjectStmt"))), alg_truthy(or_33) ? or_33 : alg_hold(alg_equal(v_kind, alg_literal("ClassStmt"))))))) {
+    if (alg_truthy(alg_hold((or_slots[33] = alg_hold(alg_equal(v_kind, alg_literal("ObjectStmt"))), alg_truthy(or_slots[33]) ? or_slots[33] : alg_hold(alg_equal(v_kind, alg_literal("ClassStmt"))))))) {
         {
             int32_t rt_1555 = alg_root_top;
             int32_t rh_1556 = alg_hold_top;
@@ -2586,7 +2526,7 @@ static Value m_typechecker_recordarity_2_string(Value v_this, Value *args, int32
     alg_root(&v_gathers, 1);
     alg_hold_top = rh_1571;
     if (alg_truthy(alg_hold(alg_greater(v_count, alg_int(0))))) {
-        (void)((v_gathers = alg_hold((or_34 = alg_hold(alg_equal(alg_hold(f_canonicaltype(NULL, (Value[]){alg_hold((q_0 = alg_hold(alg_property(v_thestmt, "ParamTypes")), alg_subscript_get(q_0, alg_hold(alg_subtract(v_count, alg_int(1))))))}, 1)), alg_literal("List"))), !alg_truthy(or_34) ? or_34 : alg_hold(alg_not_equal(alg_hold(alg_str(alg_hold((q_1 = alg_hold(alg_property(v_thestmt, "ParamGenerics")), alg_subscript_get(q_1, alg_hold(alg_subtract(v_count, alg_int(1)))))))), alg_literal("")))))));
+        (void)((v_gathers = alg_hold((or_slots[34] = alg_hold(alg_equal(alg_hold(f_canonicaltype(NULL, (Value[]){alg_hold((q_0 = alg_hold(alg_property(v_thestmt, "ParamTypes")), alg_subscript_get(q_0, alg_hold(alg_subtract(v_count, alg_int(1))))))}, 1)), alg_literal("List"))), !alg_truthy(or_slots[34]) ? or_slots[34] : alg_hold(alg_not_equal(alg_hold(alg_str(alg_hold((q_1 = alg_hold(alg_property(v_thestmt, "ParamGenerics")), alg_subscript_get(q_1, alg_hold(alg_subtract(v_count, alg_int(1)))))))), alg_literal("")))))));
     }
     alg_hold_top = rh_1571;
     if (alg_truthy(v_gathers)) {
@@ -3160,7 +3100,7 @@ static Value m_typechecker_reduce_1(Value v_this, Value *args, int32_t count) {
             (void)v_written;
             alg_root(&v_written, 1);
             alg_hold_top = rh_1589;
-            if (alg_truthy(alg_hold((or_35 = alg_hold(alg_not_equal(v_written, alg_literal(""))), !alg_truthy(or_35) ? or_35 : alg_hold(alg_invoke(v_this, "UnreachableSubprogram", (Value[]){alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(v_theexpr, "Name")), "Lexeme"))))}, 1)))))) {
+            if (alg_truthy(alg_hold((or_slots[35] = alg_hold(alg_not_equal(v_written, alg_literal(""))), !alg_truthy(or_slots[35]) ? or_slots[35] : alg_hold(alg_invoke(v_this, "UnreachableSubprogram", (Value[]){alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(v_theexpr, "Name")), "Lexeme"))))}, 1)))))) {
                 (void)((v_written = alg_literal("")));
             }
             alg_hold_top = rh_1589;
@@ -3312,8 +3252,8 @@ static Value m_typechecker_reduce_1(Value v_this, Value *args, int32_t count) {
             (void)v_actual;
             alg_root(&v_actual, 1);
             alg_hold_top = rh_1603;
-            if (alg_truthy(alg_hold((or_36 = alg_hold(alg_not_equal(v_declared, alg_literal(""))), !alg_truthy(or_36) ? or_36 : alg_hold(alg_not_equal(v_declared, alg_literal("Any"))))))) {
-                if (alg_truthy(alg_hold((or_38 = alg_hold((or_37 = alg_hold(alg_equal(v_actual, alg_literal(""))), alg_truthy(or_37) ? or_37 : alg_hold(alg_equal(v_actual, alg_literal("Any"))))), alg_truthy(or_38) ? or_38 : alg_hold(alg_not(alg_hold(alg_invoke(v_this, "Assignable", (Value[]){v_declared, v_actual}, 2)))))))) {
+            if (alg_truthy(alg_hold((or_slots[36] = alg_hold(alg_not_equal(v_declared, alg_literal(""))), !alg_truthy(or_slots[36]) ? or_slots[36] : alg_hold(alg_not_equal(v_declared, alg_literal("Any"))))))) {
+                if (alg_truthy(alg_hold((or_slots[38] = alg_hold((or_slots[37] = alg_hold(alg_equal(v_actual, alg_literal(""))), alg_truthy(or_slots[37]) ? or_slots[37] : alg_hold(alg_equal(v_actual, alg_literal("Any"))))), alg_truthy(or_slots[38]) ? or_slots[38] : alg_hold(alg_not(alg_hold(alg_invoke(v_this, "Assignable", (Value[]){v_declared, v_actual}, 2)))))))) {
                     alg_raise(alg_hold((q_16 = alg_hold(alg_property(v_theexpr, "Name")), q_17 = alg_hold(v_declared), alg_invoke(v_this, "Mismatch", (Value[]){q_16, q_17, v_actual}, 3))));
                 }
             }
@@ -3369,7 +3309,7 @@ static Value m_typechecker_reduce_1(Value v_this, Value *args, int32_t count) {
                     (void)v_at;
                     alg_root(&v_at, 1);
                     alg_hold_top = rh_1609;
-                    if (alg_truthy(alg_hold((or_39 = alg_hold(alg_greater_equal(v_at, alg_int(0))), !alg_truthy(or_39) ? or_39 : alg_hold((q_19 = alg_hold(v_at), alg_less(q_19, alg_hold(alg_property(v_argtypes, "Length"))))))))) {
+                    if (alg_truthy(alg_hold((or_slots[39] = alg_hold(alg_greater_equal(v_at, alg_int(0))), !alg_truthy(or_slots[39]) ? or_slots[39] : alg_hold((q_19 = alg_hold(v_at), alg_less(q_19, alg_hold(alg_property(v_argtypes, "Length"))))))))) {
                         (void)(alg_hold((q_20 = alg_hold(alg_invoke(v_this, "ElementOf", (Value[]){alg_hold(alg_property(alg_hold(alg_property(v_theexpr, "Callee")), "Obj"))}, 1)), q_21 = alg_hold(alg_str(alg_hold(alg_subscript_get(v_argtypes, v_at)))), alg_invoke(v_this, "CheckElement", (Value[]){q_20, q_21, alg_hold(alg_property(alg_hold(alg_property(v_theexpr, "Callee")), "Name"))}, 3))));
                     }
                     alg_hold_top = rh_1609;
@@ -3417,7 +3357,7 @@ static Value m_typechecker_reduce_1(Value v_this, Value *args, int32_t count) {
             (void)v_owner;
             alg_root(&v_owner, 1);
             alg_hold_top = rh_1611;
-            if (alg_truthy(alg_hold((or_40 = alg_hold(alg_equal(v_owner, alg_literal(""))), alg_truthy(or_40) ? or_40 : alg_hold(alg_equal(v_owner, alg_literal("Any"))))))) {
+            if (alg_truthy(alg_hold((or_slots[40] = alg_hold(alg_equal(v_owner, alg_literal(""))), alg_truthy(or_slots[40]) ? or_slots[40] : alg_hold(alg_equal(v_owner, alg_literal("Any"))))))) {
                 Value ret_193 = alg_literal("");
                 alg_root_top = rt_base;
                 return ret_193;
@@ -3453,11 +3393,11 @@ static Value m_typechecker_reduce_1(Value v_this, Value *args, int32_t count) {
             (void)v_actual;
             alg_root(&v_actual, 1);
             alg_hold_top = rh_1614;
-            if (alg_truthy(alg_hold((or_41 = alg_hold(alg_equal(v_owner, alg_literal(""))), !alg_truthy(or_41) ? or_41 : alg_is(alg_hold(alg_property(v_theexpr, "Obj")), "ThisExpr"))))) {
+            if (alg_truthy(alg_hold((or_slots[41] = alg_hold(alg_equal(v_owner, alg_literal(""))), !alg_truthy(or_slots[41]) ? or_slots[41] : alg_is(alg_hold(alg_property(v_theexpr, "Obj")), "ThisExpr"))))) {
                 (void)((v_owner = alg_hold(alg_str(alg_hold(alg_property(alg_property(v_this, "Lookup"), "CurrentClassName"))))));
             }
             alg_hold_top = rh_1614;
-            if (alg_truthy(alg_hold((or_42 = alg_hold(alg_not_equal(v_owner, alg_literal(""))), !alg_truthy(or_42) ? or_42 : alg_hold(alg_not_equal(v_owner, alg_literal("Any"))))))) {
+            if (alg_truthy(alg_hold((or_slots[42] = alg_hold(alg_not_equal(v_owner, alg_literal(""))), !alg_truthy(or_slots[42]) ? or_slots[42] : alg_hold(alg_not_equal(v_owner, alg_literal("Any"))))))) {
                 {
                     int32_t rt_1615 = alg_root_top;
                     int32_t rh_1616 = alg_hold_top;
@@ -3473,13 +3413,13 @@ static Value m_typechecker_reduce_1(Value v_this, Value *args, int32_t count) {
                     (void)v_declared;
                     alg_root(&v_declared, 1);
                     alg_hold_top = rh_1616;
-                    if (alg_truthy(alg_hold((or_44 = alg_hold((or_43 = alg_hold(alg_not_equal(v_declared, alg_literal(""))), !alg_truthy(or_43) ? or_43 : alg_hold(alg_not_equal(v_declared, alg_literal("Any"))))), !alg_truthy(or_44) ? or_44 : alg_hold(alg_not_equal(v_actual, alg_literal(""))))))) {
-                        if (alg_truthy(alg_hold((or_45 = alg_hold(alg_equal(v_actual, alg_literal("Any"))), alg_truthy(or_45) ? or_45 : alg_hold(alg_not(alg_hold(alg_invoke(v_this, "Assignable", (Value[]){v_declared, v_actual}, 2)))))))) {
+                    if (alg_truthy(alg_hold((or_slots[44] = alg_hold((or_slots[43] = alg_hold(alg_not_equal(v_declared, alg_literal(""))), !alg_truthy(or_slots[43]) ? or_slots[43] : alg_hold(alg_not_equal(v_declared, alg_literal("Any"))))), !alg_truthy(or_slots[44]) ? or_slots[44] : alg_hold(alg_not_equal(v_actual, alg_literal(""))))))) {
+                        if (alg_truthy(alg_hold((or_slots[45] = alg_hold(alg_equal(v_actual, alg_literal("Any"))), alg_truthy(or_slots[45]) ? or_slots[45] : alg_hold(alg_not(alg_hold(alg_invoke(v_this, "Assignable", (Value[]){v_declared, v_actual}, 2)))))))) {
                             alg_raise(alg_hold((q_33 = alg_hold(alg_property(v_theexpr, "Name")), q_34 = alg_hold(v_declared), alg_invoke(v_this, "Mismatch", (Value[]){q_33, q_34, v_actual}, 3))));
                         }
                     }
                     alg_hold_top = rh_1616;
-                    if (alg_truthy(alg_hold((or_48 = alg_hold((or_46 = alg_hold(alg_not_equal(v_declared, alg_literal(""))), !alg_truthy(or_46) ? or_46 : alg_hold(alg_not_equal(v_declared, alg_literal("Any"))))), !alg_truthy(or_48) ? or_48 : (alg_hold((or_47 = alg_hold(alg_equal(v_actual, alg_literal(""))), alg_truthy(or_47) ? or_47 : alg_hold(alg_equal(v_actual, alg_literal("Any")))))))))) {
+                    if (alg_truthy(alg_hold((or_slots[48] = alg_hold((or_slots[46] = alg_hold(alg_not_equal(v_declared, alg_literal(""))), !alg_truthy(or_slots[46]) ? or_slots[46] : alg_hold(alg_not_equal(v_declared, alg_literal("Any"))))), !alg_truthy(or_slots[48]) ? or_slots[48] : (alg_hold((or_slots[47] = alg_hold(alg_equal(v_actual, alg_literal(""))), alg_truthy(or_slots[47]) ? or_slots[47] : alg_hold(alg_equal(v_actual, alg_literal("Any")))))))))) {
                         (void)(alg_hold((q_35 = alg_hold(alg_property(v_theexpr, "Name")), q_36 = alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(v_theexpr, "Name")), "Lexeme")))), alg_invoke(v_this, "WarnUnchecked", (Value[]){q_35, q_36, v_declared, alg_literal("is declared")}, 4))));
                     }
                     alg_hold_top = rh_1616;
@@ -3620,7 +3560,7 @@ static Value m_typechecker_reducebinary_1(Value v_this, Value *args, int32_t cou
     (void)v_op;
     alg_root(&v_op, 1);
     alg_hold_top = rh_1624;
-    if (alg_truthy(alg_hold((or_53 = alg_hold((or_52 = alg_hold((or_51 = alg_hold((or_50 = alg_hold((or_49 = alg_hold(alg_equal(v_op, e_tokentype_tokenVgreater)), alg_truthy(or_49) ? or_49 : alg_hold(alg_equal(v_op, e_tokentype_tokenVgreaterVequal)))), alg_truthy(or_50) ? or_50 : alg_hold(alg_equal(v_op, e_tokentype_tokenVless)))), alg_truthy(or_51) ? or_51 : alg_hold(alg_equal(v_op, e_tokentype_tokenVlessVequal)))), alg_truthy(or_52) ? or_52 : alg_hold(alg_equal(v_op, e_tokentype_tokenVequal)))), alg_truthy(or_53) ? or_53 : alg_hold(alg_equal(v_op, e_tokentype_tokenVnotVequal)))))) {
+    if (alg_truthy(alg_hold((or_slots[53] = alg_hold((or_slots[52] = alg_hold((or_slots[51] = alg_hold((or_slots[50] = alg_hold((or_slots[49] = alg_hold(alg_equal(v_op, e_tokentype_tokenVgreater)), alg_truthy(or_slots[49]) ? or_slots[49] : alg_hold(alg_equal(v_op, e_tokentype_tokenVgreaterVequal)))), alg_truthy(or_slots[50]) ? or_slots[50] : alg_hold(alg_equal(v_op, e_tokentype_tokenVless)))), alg_truthy(or_slots[51]) ? or_slots[51] : alg_hold(alg_equal(v_op, e_tokentype_tokenVlessVequal)))), alg_truthy(or_slots[52]) ? or_slots[52] : alg_hold(alg_equal(v_op, e_tokentype_tokenVequal)))), alg_truthy(or_slots[53]) ? or_slots[53] : alg_hold(alg_equal(v_op, e_tokentype_tokenVnotVequal)))))) {
         {
             int32_t rh_1625 = alg_hold_top;
             (void)(alg_hold(alg_invoke(v_this, "Reduce", (Value[]){alg_hold(alg_property(v_theexpr, "Left"))}, 1)));
@@ -3638,7 +3578,7 @@ static Value m_typechecker_reducebinary_1(Value v_this, Value *args, int32_t cou
     alg_hold_top = rh_1624;
     (void)((v_right = alg_hold(alg_invoke(v_this, "Reduce", (Value[]){alg_hold(alg_property(v_theexpr, "Right"))}, 1))));
     alg_hold_top = rh_1624;
-    if (alg_truthy(alg_hold((or_56 = alg_hold((or_55 = alg_hold((or_54 = alg_hold(alg_equal(v_left, alg_literal(""))), alg_truthy(or_54) ? or_54 : alg_hold(alg_equal(v_right, alg_literal(""))))), alg_truthy(or_55) ? or_55 : alg_hold(alg_equal(v_left, alg_literal("Any"))))), alg_truthy(or_56) ? or_56 : alg_hold(alg_equal(v_right, alg_literal("Any"))))))) {
+    if (alg_truthy(alg_hold((or_slots[56] = alg_hold((or_slots[55] = alg_hold((or_slots[54] = alg_hold(alg_equal(v_left, alg_literal(""))), alg_truthy(or_slots[54]) ? or_slots[54] : alg_hold(alg_equal(v_right, alg_literal(""))))), alg_truthy(or_slots[55]) ? or_slots[55] : alg_hold(alg_equal(v_left, alg_literal("Any"))))), alg_truthy(or_slots[56]) ? or_slots[56] : alg_hold(alg_equal(v_right, alg_literal("Any"))))))) {
         Value ret_208 = alg_literal("");
         alg_root_top = rt_base;
         return ret_208;
@@ -3650,7 +3590,7 @@ static Value m_typechecker_reducebinary_1(Value v_this, Value *args, int32_t cou
         return ret_209;
     }
     alg_hold_top = rh_1624;
-    if (alg_truthy(alg_hold((or_58 = alg_hold(alg_equal(v_op, e_tokentype_tokenVplus)), !alg_truthy(or_58) ? or_58 : (alg_hold((or_57 = alg_hold(alg_invoke(v_this, "IsTextType", (Value[]){v_left}, 1)), alg_truthy(or_57) ? or_57 : alg_hold(alg_invoke(v_this, "IsTextType", (Value[]){v_right}, 1))))))))) {
+    if (alg_truthy(alg_hold((or_slots[58] = alg_hold(alg_equal(v_op, e_tokentype_tokenVplus)), !alg_truthy(or_slots[58]) ? or_slots[58] : (alg_hold((or_slots[57] = alg_hold(alg_invoke(v_this, "IsTextType", (Value[]){v_left}, 1)), alg_truthy(or_slots[57]) ? or_slots[57] : alg_hold(alg_invoke(v_this, "IsTextType", (Value[]){v_right}, 1))))))))) {
         Value ret_210 = alg_literal("String");
         alg_root_top = rt_base;
         return ret_210;
@@ -3662,13 +3602,13 @@ static Value m_typechecker_reducebinary_1(Value v_this, Value *args, int32_t cou
         return ret_211;
     }
     alg_hold_top = rh_1624;
-    if (alg_truthy(alg_hold((or_59 = alg_hold(alg_equal(v_op, e_tokentype_tokenVdiv)), alg_truthy(or_59) ? or_59 : alg_hold(alg_equal(v_op, e_tokentype_tokenVmod)))))) {
+    if (alg_truthy(alg_hold((or_slots[59] = alg_hold(alg_equal(v_op, e_tokentype_tokenVdiv)), alg_truthy(or_slots[59]) ? or_slots[59] : alg_hold(alg_equal(v_op, e_tokentype_tokenVmod)))))) {
         Value ret_212 = alg_literal("Integer");
         alg_root_top = rt_base;
         return ret_212;
     }
     alg_hold_top = rh_1624;
-    if (alg_truthy(alg_hold((or_60 = alg_hold(alg_equal(v_left, alg_literal("Double"))), alg_truthy(or_60) ? or_60 : alg_hold(alg_equal(v_right, alg_literal("Double"))))))) {
+    if (alg_truthy(alg_hold((or_slots[60] = alg_hold(alg_equal(v_left, alg_literal("Double"))), alg_truthy(or_slots[60]) ? or_slots[60] : alg_hold(alg_equal(v_right, alg_literal("Double"))))))) {
         Value ret_213 = alg_literal("Double");
         alg_root_top = rt_base;
         return ret_213;
@@ -3698,7 +3638,7 @@ static Value m_typechecker_istexttype_1_string(Value v_this, Value *args, int32_
     (void)v_thetype;
     alg_root(&v_thetype, 1);
     int32_t rh_1626 = alg_hold_top;
-    Value ret_217 = alg_hold((or_61 = alg_hold(alg_equal(v_thetype, alg_literal("String"))), alg_truthy(or_61) ? or_61 : alg_hold(alg_equal(v_thetype, alg_literal("Char")))));
+    Value ret_217 = alg_hold((or_slots[61] = alg_hold(alg_equal(v_thetype, alg_literal("String"))), alg_truthy(or_slots[61]) ? or_slots[61] : alg_hold(alg_equal(v_thetype, alg_literal("Char")))));
     alg_root_top = rt_base;
     return ret_217;
     alg_hold_top = rh_1626;

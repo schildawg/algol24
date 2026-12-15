@@ -4,6 +4,8 @@
 #include "Token.h"
 #include "TokenType.h"
 
+static ALG_PER_CARRIER Value or_slots[22];
+
 Value f_tointeger(Value *cells, Value *args, int32_t count);
 Value f_toradix(Value *cells, Value *args, int32_t count);
 Value v_digits;
@@ -23,28 +25,6 @@ bool d_haderror;
 Value v_lasterror;
 bool d_lasterror;
 Value k_scanner;
-static Value or_0;
-static Value or_1;
-static Value or_2;
-static Value or_3;
-static Value or_4;
-static Value or_5;
-static Value or_6;
-static Value or_7;
-static Value or_8;
-static Value or_9;
-static Value or_10;
-static Value or_11;
-static Value or_12;
-static Value or_13;
-static Value or_14;
-static Value or_15;
-static Value or_16;
-static Value or_17;
-static Value or_18;
-static Value or_19;
-static Value or_20;
-static Value or_21;
 static const char *t_scanner_init_1[] = { "Source : Any" };
 static const char *t_scanner_init_2_string[] = { "Source : Any", "FileName : String" };
 static const char *t_scanner_scanradix_1_string[] = { "Alphabet : String" };
@@ -356,7 +336,7 @@ static Value m_scanner_scantoken_0(Value v_this, Value *args, int32_t count) {
                                                                                 if (alg_truthy(alg_hold(alg_invoke(v_this, "Match", (Value[]){alg_char_value(47)}, 1)))) {
                                                                                     {
                                                                                         int32_t rh_142 = alg_hold_top;
-                                                                                        while ((alg_hold_top = rh_142, alg_truthy(alg_hold((or_0 = alg_hold(alg_not_equal(alg_hold(alg_invoke(v_this, "Peek", NULL, 0)), alg_char_value(10))), !alg_truthy(or_0) ? or_0 : alg_hold(alg_not(alg_hold(alg_invoke(v_this, "IsAtEnd", NULL, 0))))))))) {
+                                                                                        while ((alg_hold_top = rh_142, alg_truthy(alg_hold((or_slots[0] = alg_hold(alg_not_equal(alg_hold(alg_invoke(v_this, "Peek", NULL, 0)), alg_char_value(10))), !alg_truthy(or_slots[0]) ? or_slots[0] : alg_hold(alg_not(alg_hold(alg_invoke(v_this, "IsAtEnd", NULL, 0))))))))) {
                                                                                             alg_safe_point();
                                                                                             (void)(alg_hold(alg_invoke(v_this, "Advance", NULL, 0)));
                                                                                         }
@@ -365,7 +345,7 @@ static Value m_scanner_scantoken_0(Value v_this, Value *args, int32_t count) {
                                                                                     (void)(alg_hold(alg_invoke(v_this, "AddToken", (Value[]){e_tokentype_tokenVslash}, 1)));
                                                                                 }
                                                                             } else {
-                                                                                if (alg_truthy(alg_hold((or_2 = alg_hold((or_1 = alg_hold(alg_equal(v_c, alg_char_value(9))), alg_truthy(or_1) ? or_1 : alg_hold(alg_equal(v_c, alg_char_value(13))))), alg_truthy(or_2) ? or_2 : alg_hold(alg_equal(v_c, alg_char_value(32))))))) {
+                                                                                if (alg_truthy(alg_hold((or_slots[2] = alg_hold((or_slots[1] = alg_hold(alg_equal(v_c, alg_char_value(9))), alg_truthy(or_slots[1]) ? or_slots[1] : alg_hold(alg_equal(v_c, alg_char_value(13))))), alg_truthy(or_slots[2]) ? or_slots[2] : alg_hold(alg_equal(v_c, alg_char_value(32))))))) {
                                                                                     Value ret_8 = alg_nil();
                                                                                     alg_root_top = rt_base;
                                                                                     return ret_8;
@@ -496,7 +476,7 @@ static Value m_scanner_scannumber_0(Value v_this, Value *args, int32_t count) {
     (void)v_digits;
     alg_root(&v_digits, 1);
     alg_hold_top = rh_148;
-    if (alg_truthy(alg_hold((or_4 = alg_hold(alg_equal(alg_hold(alg_subscript_get(alg_property(v_this, "Source"), alg_property(v_this, "Start"))), alg_char_value(48))), !alg_truthy(or_4) ? or_4 : (alg_hold((or_3 = alg_hold(alg_equal(alg_hold(alg_invoke(v_this, "Peek", NULL, 0)), alg_char_value(120))), alg_truthy(or_3) ? or_3 : alg_hold(alg_equal(alg_hold(alg_invoke(v_this, "Peek", NULL, 0)), alg_char_value(88)))))))))) {
+    if (alg_truthy(alg_hold((or_slots[4] = alg_hold(alg_equal(alg_hold(alg_subscript_get(alg_property(v_this, "Source"), alg_property(v_this, "Start"))), alg_char_value(48))), !alg_truthy(or_slots[4]) ? or_slots[4] : (alg_hold((or_slots[3] = alg_hold(alg_equal(alg_hold(alg_invoke(v_this, "Peek", NULL, 0)), alg_char_value(120))), alg_truthy(or_slots[3]) ? or_slots[3] : alg_hold(alg_equal(alg_hold(alg_invoke(v_this, "Peek", NULL, 0)), alg_char_value(88)))))))))) {
         if (alg_truthy(alg_hold(alg_invoke(v_this, "IsHexDigit", (Value[]){alg_hold(alg_invoke(v_this, "PeekNext", NULL, 0))}, 1)))) {
             {
                 int32_t rh_149 = alg_hold_top;
@@ -512,8 +492,8 @@ static Value m_scanner_scannumber_0(Value v_this, Value *args, int32_t count) {
         }
     }
     alg_hold_top = rh_148;
-    if (alg_truthy(alg_hold((or_6 = alg_hold(alg_equal(alg_hold(alg_subscript_get(alg_property(v_this, "Source"), alg_property(v_this, "Start"))), alg_char_value(48))), !alg_truthy(or_6) ? or_6 : (alg_hold((or_5 = alg_hold(alg_equal(alg_hold(alg_invoke(v_this, "Peek", NULL, 0)), alg_char_value(98))), alg_truthy(or_5) ? or_5 : alg_hold(alg_equal(alg_hold(alg_invoke(v_this, "Peek", NULL, 0)), alg_char_value(66)))))))))) {
-        if (alg_truthy(alg_hold((or_7 = alg_hold(alg_equal(alg_hold(alg_invoke(v_this, "PeekNext", NULL, 0)), alg_char_value(48))), alg_truthy(or_7) ? or_7 : alg_hold(alg_equal(alg_hold(alg_invoke(v_this, "PeekNext", NULL, 0)), alg_char_value(49))))))) {
+    if (alg_truthy(alg_hold((or_slots[6] = alg_hold(alg_equal(alg_hold(alg_subscript_get(alg_property(v_this, "Source"), alg_property(v_this, "Start"))), alg_char_value(48))), !alg_truthy(or_slots[6]) ? or_slots[6] : (alg_hold((or_slots[5] = alg_hold(alg_equal(alg_hold(alg_invoke(v_this, "Peek", NULL, 0)), alg_char_value(98))), alg_truthy(or_slots[5]) ? or_slots[5] : alg_hold(alg_equal(alg_hold(alg_invoke(v_this, "Peek", NULL, 0)), alg_char_value(66)))))))))) {
+        if (alg_truthy(alg_hold((or_slots[7] = alg_hold(alg_equal(alg_hold(alg_invoke(v_this, "PeekNext", NULL, 0)), alg_char_value(48))), alg_truthy(or_slots[7]) ? or_slots[7] : alg_hold(alg_equal(alg_hold(alg_invoke(v_this, "PeekNext", NULL, 0)), alg_char_value(49))))))) {
             {
                 int32_t rh_150 = alg_hold_top;
                 (void)(alg_hold(alg_invoke(v_this, "Advance", NULL, 0)));
@@ -534,7 +514,7 @@ static Value m_scanner_scannumber_0(Value v_this, Value *args, int32_t count) {
     alg_hold_top = rh_148;
     (void)((v_digits = alg_hold((q_0 = alg_hold(v_digits), alg_add(q_0, alg_hold(alg_invoke(v_this, "ScanDigits", NULL, 0)))))));
     alg_hold_top = rh_148;
-    if (alg_truthy(alg_hold((or_8 = alg_hold(alg_equal(alg_hold(alg_invoke(v_this, "Peek", NULL, 0)), alg_char_value(46))), !alg_truthy(or_8) ? or_8 : alg_hold(alg_invoke(v_this, "IsDigit", (Value[]){alg_hold(alg_invoke(v_this, "PeekNext", NULL, 0))}, 1)))))) {
+    if (alg_truthy(alg_hold((or_slots[8] = alg_hold(alg_equal(alg_hold(alg_invoke(v_this, "Peek", NULL, 0)), alg_char_value(46))), !alg_truthy(or_slots[8]) ? or_slots[8] : alg_hold(alg_invoke(v_this, "IsDigit", (Value[]){alg_hold(alg_invoke(v_this, "PeekNext", NULL, 0))}, 1)))))) {
         {
             int32_t rh_151 = alg_hold_top;
             (void)((v_isinteger = alg_bool(false)));
@@ -546,7 +526,7 @@ static Value m_scanner_scannumber_0(Value v_this, Value *args, int32_t count) {
         }
     }
     alg_hold_top = rh_148;
-    if (alg_truthy(alg_hold((or_9 = alg_hold(alg_equal(alg_hold(alg_invoke(v_this, "Peek", NULL, 0)), alg_char_value(101))), alg_truthy(or_9) ? or_9 : alg_hold(alg_equal(alg_hold(alg_invoke(v_this, "Peek", NULL, 0)), alg_char_value(69))))))) {
+    if (alg_truthy(alg_hold((or_slots[9] = alg_hold(alg_equal(alg_hold(alg_invoke(v_this, "Peek", NULL, 0)), alg_char_value(101))), alg_truthy(or_slots[9]) ? or_slots[9] : alg_hold(alg_equal(alg_hold(alg_invoke(v_this, "Peek", NULL, 0)), alg_char_value(69))))))) {
         if (alg_truthy(alg_hold(alg_invoke(v_this, "IsExponent", NULL, 0)))) {
             {
                 int32_t rh_152 = alg_hold_top;
@@ -556,7 +536,7 @@ static Value m_scanner_scannumber_0(Value v_this, Value *args, int32_t count) {
                 alg_hold_top = rh_152;
                 (void)((v_digits = alg_hold(alg_add(v_digits, alg_char_value(101)))));
                 alg_hold_top = rh_152;
-                if (alg_truthy(alg_hold((or_10 = alg_hold(alg_equal(alg_hold(alg_invoke(v_this, "Peek", NULL, 0)), alg_char_value(43))), alg_truthy(or_10) ? or_10 : alg_hold(alg_equal(alg_hold(alg_invoke(v_this, "Peek", NULL, 0)), alg_char_value(45))))))) {
+                if (alg_truthy(alg_hold((or_slots[10] = alg_hold(alg_equal(alg_hold(alg_invoke(v_this, "Peek", NULL, 0)), alg_char_value(43))), alg_truthy(or_slots[10]) ? or_slots[10] : alg_hold(alg_equal(alg_hold(alg_invoke(v_this, "Peek", NULL, 0)), alg_char_value(45))))))) {
                     {
                         int32_t rh_153 = alg_hold_top;
                         (void)((v_digits = alg_hold((q_2 = alg_hold(v_digits), alg_add(q_2, alg_hold(alg_str(alg_hold(alg_invoke(v_this, "Peek", NULL, 0)))))))));
@@ -615,7 +595,7 @@ static Value m_scanner_scandigits_0(Value v_this, Value *args, int32_t count) {
                         alg_hold_top = rh_158;
                     }
                 } else {
-                    if (alg_truthy(alg_hold((or_11 = alg_hold(alg_equal(alg_hold(alg_invoke(v_this, "Peek", NULL, 0)), alg_char_value(95))), !alg_truthy(or_11) ? or_11 : alg_hold(alg_invoke(v_this, "IsDigit", (Value[]){alg_hold(alg_invoke(v_this, "PeekNext", NULL, 0))}, 1)))))) {
+                    if (alg_truthy(alg_hold((or_slots[11] = alg_hold(alg_equal(alg_hold(alg_invoke(v_this, "Peek", NULL, 0)), alg_char_value(95))), !alg_truthy(or_slots[11]) ? or_slots[11] : alg_hold(alg_invoke(v_this, "IsDigit", (Value[]){alg_hold(alg_invoke(v_this, "PeekNext", NULL, 0))}, 1)))))) {
                         (void)(alg_hold(alg_invoke(v_this, "Advance", NULL, 0)));
                     } else {
                         Value ret_15 = v_digits;
@@ -668,7 +648,7 @@ static Value m_scanner_scanradix_1_string(Value v_this, Value *args, int32_t cou
                         alg_hold_top = rh_162;
                     }
                 } else {
-                    if (alg_truthy(alg_hold((or_12 = alg_hold(alg_equal(alg_hold(alg_invoke(v_this, "Peek", NULL, 0)), alg_char_value(95))), !alg_truthy(or_12) ? or_12 : alg_hold((q_2 = alg_hold(v_alphabet), alg_invoke(v_this, "InAlphabet", (Value[]){q_2, alg_hold(alg_invoke(v_this, "PeekNext", NULL, 0))}, 2))))))) {
+                    if (alg_truthy(alg_hold((or_slots[12] = alg_hold(alg_equal(alg_hold(alg_invoke(v_this, "Peek", NULL, 0)), alg_char_value(95))), !alg_truthy(or_slots[12]) ? or_slots[12] : alg_hold((q_2 = alg_hold(v_alphabet), alg_invoke(v_this, "InAlphabet", (Value[]){q_2, alg_hold(alg_invoke(v_this, "PeekNext", NULL, 0))}, 2))))))) {
                         (void)(alg_hold(alg_invoke(v_this, "Advance", NULL, 0)));
                     } else {
                         {
@@ -746,7 +726,7 @@ static Value m_scanner_isexponent_0(Value v_this, Value *args, int32_t count) {
     (void)((v_at = alg_hold(alg_add(alg_property(v_this, "Current"), alg_int(1)))));
     alg_hold_top = rh_166;
     if (alg_truthy(alg_hold((q_0 = alg_hold(v_at), alg_less(q_0, alg_hold(alg_text_length(alg_property(v_this, "Source")))))))) {
-        if (alg_truthy(alg_hold((or_13 = alg_hold(alg_equal(alg_hold(alg_subscript_get(alg_property(v_this, "Source"), v_at)), alg_char_value(43))), alg_truthy(or_13) ? or_13 : alg_hold(alg_equal(alg_hold(alg_subscript_get(alg_property(v_this, "Source"), v_at)), alg_char_value(45))))))) {
+        if (alg_truthy(alg_hold((or_slots[13] = alg_hold(alg_equal(alg_hold(alg_subscript_get(alg_property(v_this, "Source"), v_at)), alg_char_value(43))), alg_truthy(or_slots[13]) ? or_slots[13] : alg_hold(alg_equal(alg_hold(alg_subscript_get(alg_property(v_this, "Source"), v_at)), alg_char_value(45))))))) {
             (void)((v_at = alg_hold(alg_add(v_at, alg_int(1)))));
         }
     }
@@ -887,7 +867,7 @@ static Value m_scanner_scanchar_0(Value v_this, Value *args, int32_t count) {
         }
     }
     alg_hold_top = rh_172;
-    if (alg_truthy(alg_hold((or_15 = alg_hold(alg_greater(v_code, alg_int(1114111))), alg_truthy(or_15) ? or_15 : (alg_hold((or_14 = alg_hold(alg_greater_equal(v_code, alg_int(55296))), !alg_truthy(or_14) ? or_14 : alg_hold(alg_less_equal(v_code, alg_int(57343)))))))))) {
+    if (alg_truthy(alg_hold((or_slots[15] = alg_hold(alg_greater(v_code, alg_int(1114111))), alg_truthy(or_slots[15]) ? or_slots[15] : (alg_hold((or_slots[14] = alg_hold(alg_greater_equal(v_code, alg_int(55296))), !alg_truthy(or_slots[14]) ? or_slots[14] : alg_hold(alg_less_equal(v_code, alg_int(57343)))))))))) {
         {
             int32_t rh_176 = alg_hold_top;
             (void)((alg_declared(d_haderror, "HadError"), (v_haderror = alg_bool(true))));
@@ -1084,13 +1064,13 @@ static Value m_scanner_isalpha_1_char(Value v_this, Value *args, int32_t count) 
     (void)v_c;
     alg_root(&v_c, 1);
     int32_t rh_184 = alg_hold_top;
-    if (alg_truthy(alg_hold((or_16 = alg_hold(alg_greater_equal(v_c, alg_char_value(97))), !alg_truthy(or_16) ? or_16 : alg_hold(alg_less_equal(v_c, alg_char_value(122))))))) {
+    if (alg_truthy(alg_hold((or_slots[16] = alg_hold(alg_greater_equal(v_c, alg_char_value(97))), !alg_truthy(or_slots[16]) ? or_slots[16] : alg_hold(alg_less_equal(v_c, alg_char_value(122))))))) {
         Value ret_49 = alg_bool(true);
         alg_root_top = rt_base;
         return ret_49;
     }
     alg_hold_top = rh_184;
-    if (alg_truthy(alg_hold((or_17 = alg_hold(alg_greater_equal(v_c, alg_char_value(65))), !alg_truthy(or_17) ? or_17 : alg_hold(alg_less_equal(v_c, alg_char_value(90))))))) {
+    if (alg_truthy(alg_hold((or_slots[17] = alg_hold(alg_greater_equal(v_c, alg_char_value(65))), !alg_truthy(or_slots[17]) ? or_slots[17] : alg_hold(alg_less_equal(v_c, alg_char_value(90))))))) {
         Value ret_50 = alg_bool(true);
         alg_root_top = rt_base;
         return ret_50;
@@ -1120,7 +1100,7 @@ static Value m_scanner_ismark_1_char(Value v_this, Value *args, int32_t count) {
     (void)v_c;
     alg_root(&v_c, 1);
     int32_t rh_185 = alg_hold_top;
-    Value ret_54 = alg_hold((or_18 = (alg_hold(alg_equal(v_c, alg_char_value(63)))), alg_truthy(or_18) ? or_18 : (alg_hold(alg_equal(v_c, alg_char_value(33))))));
+    Value ret_54 = alg_hold((or_slots[18] = (alg_hold(alg_equal(v_c, alg_char_value(63)))), alg_truthy(or_slots[18]) ? or_slots[18] : (alg_hold(alg_equal(v_c, alg_char_value(33))))));
     alg_root_top = rt_base;
     return ret_54;
     alg_hold_top = rh_185;
@@ -1138,7 +1118,7 @@ static Value m_scanner_isalphanumeric_1_char(Value v_this, Value *args, int32_t 
     (void)v_c;
     alg_root(&v_c, 1);
     int32_t rh_186 = alg_hold_top;
-    Value ret_56 = alg_hold((or_20 = alg_hold((or_19 = alg_hold(alg_invoke(v_this, "IsAlpha", (Value[]){v_c}, 1)), alg_truthy(or_19) ? or_19 : alg_hold(alg_invoke(v_this, "IsDigit", (Value[]){v_c}, 1)))), alg_truthy(or_20) ? or_20 : alg_hold(alg_invoke(v_this, "IsMark", (Value[]){v_c}, 1))));
+    Value ret_56 = alg_hold((or_slots[20] = alg_hold((or_slots[19] = alg_hold(alg_invoke(v_this, "IsAlpha", (Value[]){v_c}, 1)), alg_truthy(or_slots[19]) ? or_slots[19] : alg_hold(alg_invoke(v_this, "IsDigit", (Value[]){v_c}, 1)))), alg_truthy(or_slots[20]) ? or_slots[20] : alg_hold(alg_invoke(v_this, "IsMark", (Value[]){v_c}, 1))));
     alg_root_top = rt_base;
     return ret_56;
     alg_hold_top = rh_186;
@@ -1156,7 +1136,7 @@ static Value m_scanner_isdigit_1_char(Value v_this, Value *args, int32_t count) 
     (void)v_c;
     alg_root(&v_c, 1);
     int32_t rh_187 = alg_hold_top;
-    Value ret_58 = alg_hold((or_21 = alg_hold(alg_greater_equal(v_c, alg_char_value(48))), !alg_truthy(or_21) ? or_21 : alg_hold(alg_less_equal(v_c, alg_char_value(57)))));
+    Value ret_58 = alg_hold((or_slots[21] = alg_hold(alg_greater_equal(v_c, alg_char_value(48))), !alg_truthy(or_slots[21]) ? or_slots[21] : alg_hold(alg_less_equal(v_c, alg_char_value(57)))));
     alg_root_top = rt_base;
     return ret_58;
     alg_hold_top = rh_187;

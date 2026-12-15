@@ -3,8 +3,9 @@
 #include "Token.h"
 #include "TokenType.h"
 
+static ALG_PER_CARRIER Value or_slots[1];
+
 Value k_environment;
-static Value or_0;
 static const char *t_environment_markambiguous_2_string_string[] = { "Name : String", "Owners : String" };
 static const char *t_environment_raiseambiguousimport_2_string_string[] = { "Name : String", "Display : String" };
 static const char *t_environment_isexported_1_string[] = { "Name : String" };
@@ -221,7 +222,7 @@ static Value m_environment_ownerof_2_string_string(Value v_this, Value *args, in
                     if (alg_truthy(alg_hold(alg_invoke(v_themodule, "IsExported", (Value[]){v_name}, 1)))) {
                         {
                             int32_t rh_104 = alg_hold_top;
-                            if (alg_truthy(alg_hold((or_0 = alg_hold(alg_not_equal(v_found, alg_nil())), !alg_truthy(or_0) ? or_0 : alg_hold(alg_not_equal(v_themodule, v_found)))))) {
+                            if (alg_truthy(alg_hold((or_slots[0] = alg_hold(alg_not_equal(v_found, alg_nil())), !alg_truthy(or_slots[0]) ? or_slots[0] : alg_hold(alg_not_equal(v_themodule, v_found)))))) {
                                 (void)(alg_hold(alg_invoke(v_this, "RaiseAmbiguousImport", (Value[]){v_name, v_display}, 2)));
                             }
                             alg_hold_top = rh_104;

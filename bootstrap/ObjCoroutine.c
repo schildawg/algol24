@@ -2,14 +2,12 @@
 #include "ObjCoroutine.h"
 #include "Token.h"
 
+static ALG_PER_CARRIER Value or_slots[4];
+
 Value k_coroutinemethod;
 static const char *t_coroutinemethod_init_3_objcoroutine_token_integer[] = { "Receiver : ObjCoroutine", "Name : Token", "TheArity : Integer" };
 static const char *t_coroutinemethod_call_2[] = { "TheInterpreter : Any", "Arguments : Any" };
 Value k_objcoroutine;
-static Value or_0;
-static Value or_1;
-static Value or_2;
-static Value or_3;
 static const char *t_objcoroutine_init_2[] = { "Body : Any", "TheInterpreter : Any" };
 static const char *t_objcoroutine_get_1_token[] = { "TheName : Token" };
 static const char *t_objcoroutine_invoke_2_string_list[] = { "Member : String", "Arguments : List" };
@@ -219,7 +217,7 @@ static Value m_objcoroutine_invoke_2_string_list(Value v_this, Value *args, int3
     (void)v_arguments;
     alg_root(&v_arguments, 1);
     int32_t rh_229 = alg_hold_top;
-    if (alg_truthy(alg_hold((or_0 = alg_hold(alg_equal(v_member, alg_literal("resume"))), alg_truthy(or_0) ? or_0 : alg_hold(alg_equal(v_member, alg_literal("close"))))))) {
+    if (alg_truthy(alg_hold((or_slots[0] = alg_hold(alg_equal(v_member, alg_literal("resume"))), alg_truthy(or_slots[0]) ? or_slots[0] : alg_hold(alg_equal(v_member, alg_literal("close"))))))) {
         Value ret_14 = alg_hold(alg_invoke(alg_property(v_this, "Walker"), "Across", (Value[]){alg_property(v_this, "Handle"), v_member}, 2));
         alg_root_top = rt_base;
         return ret_14;
@@ -241,7 +239,7 @@ static Value m_objcoroutine_responds_1_string(Value v_this, Value *args, int32_t
     (void)v_member;
     alg_root(&v_member, 1);
     int32_t rh_230 = alg_hold_top;
-    Value ret_16 = alg_hold((or_3 = alg_hold((or_2 = alg_hold((or_1 = alg_hold(alg_equal(v_member, alg_literal("current"))), alg_truthy(or_1) ? or_1 : alg_hold(alg_equal(v_member, alg_literal("done"))))), alg_truthy(or_2) ? or_2 : alg_hold(alg_equal(v_member, alg_literal("resume"))))), alg_truthy(or_3) ? or_3 : alg_hold(alg_equal(v_member, alg_literal("close")))));
+    Value ret_16 = alg_hold((or_slots[3] = alg_hold((or_slots[2] = alg_hold((or_slots[1] = alg_hold(alg_equal(v_member, alg_literal("current"))), alg_truthy(or_slots[1]) ? or_slots[1] : alg_hold(alg_equal(v_member, alg_literal("done"))))), alg_truthy(or_slots[2]) ? or_slots[2] : alg_hold(alg_equal(v_member, alg_literal("resume"))))), alg_truthy(or_slots[3]) ? or_slots[3] : alg_hold(alg_equal(v_member, alg_literal("close")))));
     alg_root_top = rt_base;
     return ret_16;
     alg_hold_top = rh_230;

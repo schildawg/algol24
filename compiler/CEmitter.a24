@@ -1734,6 +1734,23 @@ begin
 
         Text := Text + #10;
 
+        // ⚠️ ONE ARRAY PER FILE RATHER THAN ONE THREAD-LOCAL PER OCCURRENCE,
+        // which is the difference between nothing and SIXTY PER CENT.  Each of
+        // these was `static ALG_PER_CARRIER Value or_N;` for about an hour, and
+        // a self-compile went from 4.47-4.56 s to 7.08-7.10 -- because the cost
+        // of a thread-local is the number of DESCRIPTOR LOOKUPS a function
+        // needs, and a function with six short-circuits was paying six.  One
+        // array is one lookup the C compiler hoists, which is the same finding
+        // `alg_stacks` is built on: six separate thread-locals measured +16%
+        // and one record measured nothing.
+        //
+        // Emitted here rather than beside its uses because `Logicals` is only
+        // final once the unit's functions are emitted, and it has to precede
+        // them in the file.
+        if Logicals > 0 then
+            Text := Text + 'static ALG_PER_CARRIER Value or_slots['
+                  + Str (Logicals) + '];' + #10 + #10;
+
         if Declarations.Length > 0 then Text := Text + Declarations.Text + #10;
         if Functions.Length > 0 then Text := Text + Functions.Text;
 
@@ -5667,7 +5684,28 @@ begin
     /// Emits 'and' and 'or', holding the left operand in a numbered slot so it is
     /// evaluated once.
     ///
-    /// Each occurrence gets its own slot, so nesting cannot make two share one.
+    /// Each occurrence gets its own slot, so nesting cannot make two share one,
+    /// and the slot is PER CARRIER so two of them evaluating the same occurrence
+    /// cannot. It was a plain file-scope static, which made every short-circuit
+    /// expression in compiled code a shared cell: two carriers write one slot,
+    /// and the one that short-circuits reads the other's operand and answers
+    /// it. `100 < 10 and 1 < 10` answered TRUE about a hundred times in eighty
+    /// million on two carriers -- a wrong answer from a pure comparison, with
+    /// no diagnostic and nothing observable going wrong. algol24-library's
+    /// L-15, found by ThreadSanitizer naming the static, with all 58 of their
+    /// tests passing in the same run.
+    ///
+    /// The slots are ONE PER-CARRIER ARRAY for the file rather than one
+    /// thread-local each, because a thread-local costs a descriptor lookup and
+    /// a function with six short-circuits would pay six: that form measured a
+    /// 60% regression on a self-compile and an array measures nothing.
+    ///
+    /// Per carrier is the whole of it, because the window holds no guest code:
+    /// the slot is written, read by `alg_truthy`, and read once more on the
+    /// short-circuit branch, with no call a `Yield` could reach and no safe
+    /// point -- the emitter puts those at the top of a loop BODY, which is a
+    /// statement position. So a coroutine cannot interleave here and only real
+    /// parallelism can, which is exactly what this qualifier is for.
     function VisitLogical (TheExpr : LogicalExpr) : String;
     var
         Slot : String;
@@ -5677,10 +5715,8 @@ begin
         var Left  := Evaluate (TheExpr.Left);
         var Right := Evaluate (TheExpr.Right);
 
-        Slot := 'or_' + Str (Logicals);
+        Slot := 'or_slots[' + Str (Logicals) + ']';
         Logicals := Logicals + 1;
-
-        Declarations.Append ('static Value ' + Slot + ';' + #10);
 
         Test := '!alg_truthy(';
         if TheExpr.Op.TypeOfToken = TOKEN_OR then Test := 'alg_truthy(';

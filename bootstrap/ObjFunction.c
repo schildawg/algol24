@@ -11,6 +11,8 @@
 #include "Stmt.h"
 #include "Token.h"
 
+static ALG_PER_CARRIER Value or_slots[11];
+
 Value f_typenameof(Value *cells, Value *args, int32_t count);
 Value f_nameofclass(Value *cells, Value *args, int32_t count);
 Value f_samesignature(Value *cells, Value *args, int32_t count);
@@ -22,9 +24,6 @@ static const char *t_f_typenameof[] = { "Value : Any" };
 Value fn_nameofclass;
 static const char *t_f_nameofclass[] = { "Obj : Any" };
 Value k_objoverloads;
-static Value or_0;
-static Value or_1;
-static Value or_2;
 static const char *t_objoverloads_init_1_string[] = { "Name : String" };
 static const char *t_objoverloads_add_1[] = { "TheFunction : Any" };
 static const char *t_objoverloads_declares_1_integer[] = { "Count : Integer" };
@@ -46,19 +45,11 @@ Value v_widening;
 bool d_widening;
 Value v_absorbing;
 bool d_absorbing;
-static Value or_3;
-static Value or_4;
 Value fn_widens;
 static const char *t_f_widens[] = { "Actual : String", "Declared : String" };
 Value fn_inheritsfrom;
 static const char *t_f_inheritsfrom[] = { "Value : Any", "TheName : String" };
 Value k_objfunction;
-static Value or_5;
-static Value or_6;
-static Value or_7;
-static Value or_8;
-static Value or_9;
-static Value or_10;
 static const char *t_objfunction_init_3_functionstmt_environment_boolean[] = { "Declaration : FunctionStmt", "Closure : Environment", "IsInitializer : Boolean" };
 static const char *t_objfunction_bind_1_objinstance[] = { "Instance : ObjInstance" };
 static const char *t_objfunction_fitsat_3_string_boolean[] = { "Argument : Any", "Declared : String", "Widening : Boolean" };
@@ -312,7 +303,7 @@ static Value m_objoverloads_declares_1_integer(Value v_this, Value *args, int32_
                     return ret_24;
                 }
                 alg_hold_top = rh_1307;
-                if (alg_truthy(alg_hold((or_0 = alg_hold(alg_invoke(v_thecandidate, "Variadic", NULL, 0)), !alg_truthy(or_0) ? or_0 : alg_hold((q_1 = alg_hold(v_count), alg_greater_equal(q_1, alg_hold(alg_subtract(alg_hold(alg_invoke(v_thecandidate, "Arity", NULL, 0)), alg_int(1)))))))))) {
+                if (alg_truthy(alg_hold((or_slots[0] = alg_hold(alg_invoke(v_thecandidate, "Variadic", NULL, 0)), !alg_truthy(or_slots[0]) ? or_slots[0] : alg_hold((q_1 = alg_hold(v_count), alg_greater_equal(q_1, alg_hold(alg_subtract(alg_hold(alg_invoke(v_thecandidate, "Arity", NULL, 0)), alg_int(1)))))))))) {
                     Value ret_25 = alg_bool(true);
                     alg_root_top = rt_base;
                     return ret_25;
@@ -380,8 +371,8 @@ static Value m_objoverloads_select_1_list(Value v_this, Value *args, int32_t cou
         alg_root_top = rt_1309;
     }
     alg_hold_top = rh_1308;
-    if (alg_truthy(alg_hold((or_1 = alg_hold(alg_not_equal(alg_property(v_this, "Fallback"), alg_nil())), !alg_truthy(or_1) ? or_1 : alg_hold(alg_not(alg_hold(alg_invoke(v_this, "Declares", (Value[]){alg_hold(alg_property(v_arguments, "Length"))}, 1)))))))) {
-        if (alg_truthy(alg_hold((or_2 = alg_hold((q_0 = alg_hold(alg_invoke(alg_property(v_this, "Fallback"), "Arity", NULL, 0)), alg_equal(q_0, alg_hold(alg_negate(alg_int(1)))))), alg_truthy(or_2) ? or_2 : alg_hold((q_1 = alg_hold(alg_invoke(alg_property(v_this, "Fallback"), "Arity", NULL, 0)), alg_equal(q_1, alg_hold(alg_property(v_arguments, "Length"))))))))) {
+    if (alg_truthy(alg_hold((or_slots[1] = alg_hold(alg_not_equal(alg_property(v_this, "Fallback"), alg_nil())), !alg_truthy(or_slots[1]) ? or_slots[1] : alg_hold(alg_not(alg_hold(alg_invoke(v_this, "Declares", (Value[]){alg_hold(alg_property(v_arguments, "Length"))}, 1)))))))) {
+        if (alg_truthy(alg_hold((or_slots[2] = alg_hold((q_0 = alg_hold(alg_invoke(alg_property(v_this, "Fallback"), "Arity", NULL, 0)), alg_equal(q_0, alg_hold(alg_negate(alg_int(1)))))), alg_truthy(or_slots[2]) ? or_slots[2] : alg_hold((q_1 = alg_hold(alg_invoke(alg_property(v_this, "Fallback"), "Arity", NULL, 0)), alg_equal(q_1, alg_hold(alg_property(v_arguments, "Length"))))))))) {
             Value ret_30 = alg_property(v_this, "Fallback");
             alg_root_top = rt_base;
             return ret_30;
@@ -744,13 +735,13 @@ Value f_widens(Value *cells, Value *args, int32_t count) {
     (void)v_declared;
     alg_root(&v_declared, 1);
     int32_t rh_1333 = alg_hold_top;
-    if (alg_truthy(alg_hold((or_3 = alg_hold(alg_equal(v_declared, alg_literal("Double"))), !alg_truthy(or_3) ? or_3 : alg_hold(alg_equal(v_actual, alg_literal("Integer"))))))) {
+    if (alg_truthy(alg_hold((or_slots[3] = alg_hold(alg_equal(v_declared, alg_literal("Double"))), !alg_truthy(or_slots[3]) ? or_slots[3] : alg_hold(alg_equal(v_actual, alg_literal("Integer"))))))) {
         Value ret_61 = alg_bool(true);
         alg_root_top = rt_base;
         return ret_61;
     }
     alg_hold_top = rh_1333;
-    if (alg_truthy(alg_hold((or_4 = alg_hold(alg_equal(v_declared, alg_literal("String"))), !alg_truthy(or_4) ? or_4 : alg_hold(alg_equal(v_actual, alg_literal("Char"))))))) {
+    if (alg_truthy(alg_hold((or_slots[4] = alg_hold(alg_equal(v_declared, alg_literal("String"))), !alg_truthy(or_slots[4]) ? or_slots[4] : alg_hold(alg_equal(v_actual, alg_literal("Char"))))))) {
         Value ret_62 = alg_bool(true);
         alg_root_top = rt_base;
         return ret_62;
@@ -911,7 +902,7 @@ static Value m_objfunction_fitsat_3_string_boolean(Value v_this, Value *args, in
     (void)v_wanted;
     alg_root(&v_wanted, 1);
     alg_hold_top = rh_1339;
-    if (alg_truthy(alg_hold((or_5 = alg_hold(alg_equal(v_wanted, alg_literal(""))), alg_truthy(or_5) ? or_5 : alg_hold(alg_equal(v_wanted, alg_literal("Any"))))))) {
+    if (alg_truthy(alg_hold((or_slots[5] = alg_hold(alg_equal(v_wanted, alg_literal(""))), alg_truthy(or_slots[5]) ? or_slots[5] : alg_hold(alg_equal(v_wanted, alg_literal("Any"))))))) {
         Value ret_72 = alg_bool(true);
         alg_root_top = rt_base;
         return ret_72;
@@ -921,7 +912,7 @@ static Value m_objfunction_fitsat_3_string_boolean(Value v_this, Value *args, in
     (void)v_actual;
     alg_root(&v_actual, 1);
     alg_hold_top = rh_1339;
-    if (alg_truthy(alg_hold((or_7 = alg_hold((or_6 = alg_hold(alg_equal(v_actual, alg_literal("nil"))), alg_truthy(or_6) ? or_6 : alg_hold(alg_equal(v_actual, alg_literal("Any"))))), alg_truthy(or_7) ? or_7 : alg_hold(alg_equal(v_actual, v_wanted)))))) {
+    if (alg_truthy(alg_hold((or_slots[7] = alg_hold((or_slots[6] = alg_hold(alg_equal(v_actual, alg_literal("nil"))), alg_truthy(or_slots[6]) ? or_slots[6] : alg_hold(alg_equal(v_actual, alg_literal("Any"))))), alg_truthy(or_slots[7]) ? or_slots[7] : alg_hold(alg_equal(v_actual, v_wanted)))))) {
         Value ret_73 = alg_bool(true);
         alg_root_top = rt_base;
         return ret_73;
@@ -933,7 +924,7 @@ static Value m_objfunction_fitsat_3_string_boolean(Value v_this, Value *args, in
         return ret_74;
     }
     alg_hold_top = rh_1339;
-    Value ret_75 = alg_hold((or_8 = v_widening, !alg_truthy(or_8) ? or_8 : alg_hold(f_widens(NULL, (Value[]){v_actual, v_wanted}, 2))));
+    Value ret_75 = alg_hold((or_slots[8] = v_widening, !alg_truthy(or_slots[8]) ? or_slots[8] : alg_hold(f_widens(NULL, (Value[]){v_actual, v_wanted}, 2))));
     alg_root_top = rt_base;
     return ret_75;
     alg_hold_top = rh_1339;
@@ -1023,7 +1014,7 @@ static Value m_objfunction_variadic_0(Value v_this, Value *args, int32_t count) 
         return ret_83;
     }
     alg_hold_top = rh_1344;
-    Value ret_84 = alg_hold((or_9 = alg_hold(alg_equal(alg_hold(f_canonicaltype(NULL, (Value[]){alg_hold((q_2 = alg_hold(alg_property(alg_property(v_this, "Declaration"), "ParamTypes")), alg_subscript_get(q_2, v_last)))}, 1)), alg_literal("List"))), !alg_truthy(or_9) ? or_9 : alg_hold(alg_not_equal(alg_hold(alg_str(alg_hold((q_3 = alg_hold(alg_property(alg_property(v_this, "Declaration"), "ParamGenerics")), alg_subscript_get(q_3, v_last))))), alg_literal("")))));
+    Value ret_84 = alg_hold((or_slots[9] = alg_hold(alg_equal(alg_hold(f_canonicaltype(NULL, (Value[]){alg_hold((q_2 = alg_hold(alg_property(alg_property(v_this, "Declaration"), "ParamTypes")), alg_subscript_get(q_2, v_last)))}, 1)), alg_literal("List"))), !alg_truthy(or_slots[9]) ? or_slots[9] : alg_hold(alg_not_equal(alg_hold(alg_str(alg_hold((q_3 = alg_hold(alg_property(alg_property(v_this, "Declaration"), "ParamGenerics")), alg_subscript_get(q_3, v_last))))), alg_literal("")))));
     alg_root_top = rt_base;
     return ret_84;
     alg_hold_top = rh_1344;
@@ -1326,7 +1317,7 @@ static Value m_objfunction_arrange_2_list_list(Value v_this, Value *args, int32_
                         (void)((v_at = alg_hold(alg_invoke(v_this, "ParameterAt", (Value[]){v_thename}, 1))));
                     }
                     alg_hold_top = rh_1372;
-                    if (alg_truthy(alg_hold((or_10 = alg_hold(alg_less(v_at, alg_int(0))), alg_truthy(or_10) ? or_10 : alg_hold((q_3 = alg_hold(v_at), alg_greater_equal(q_3, alg_hold(alg_property(v_slots, "Length"))))))))) {
+                    if (alg_truthy(alg_hold((or_slots[10] = alg_hold(alg_less(v_at, alg_int(0))), alg_truthy(or_slots[10]) ? or_slots[10] : alg_hold((q_3 = alg_hold(v_at), alg_greater_equal(q_3, alg_hold(alg_property(v_slots, "Length"))))))))) {
                         Value ret_100 = alg_nil();
                         alg_root_top = rt_base;
                         return ret_100;

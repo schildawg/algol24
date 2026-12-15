@@ -4,18 +4,15 @@
 #include "ObjFunction.h"
 #include "ObjInstance.h"
 
+static ALG_PER_CARRIER Value or_slots[5];
+
 Value f_nomatch(Value *cells, Value *args, int32_t count);
-static Value or_0;
-static Value or_1;
-static Value or_2;
-static Value or_3;
 Value fn_nomatch;
 static const char *t_f_nomatch[] = { "OwnerName : String", "Named : String", "Candidates : List", "Given : Integer" };
 Value k_classmethod;
 static const char *t_classmethod_init_2_objclass_token[] = { "Receiver : ObjClass", "Name : Token" };
 static const char *t_classmethod_call_2[] = { "TheInterpreter : Any", "Arguments : Any" };
 Value k_objclass;
-static Value or_4;
 static const char *t_objclass_init_4_string_objclass_map_list[] = { "Name : String", "Superclass : ObjClass", "Methods : Map", "Fields : List" };
 static const char *t_objclass_methodofarity_2_string_integer[] = { "Name : String", "TheArity : Integer" };
 static const char *t_objclass_declaresfield_1_string[] = { "Name : String" };
@@ -49,7 +46,7 @@ Value f_nomatch(Value *cells, Value *args, int32_t count) {
     (void)v_given;
     alg_root(&v_given, 1);
     int32_t rh_247 = alg_hold_top;
-    if (alg_truthy(alg_hold((or_0 = alg_hold(alg_not_equal(v_candidates, alg_nil())), !alg_truthy(or_0) ? or_0 : alg_hold(alg_equal(alg_hold(alg_property(v_candidates, "Length")), alg_int(1))))))) {
+    if (alg_truthy(alg_hold((or_slots[0] = alg_hold(alg_not_equal(v_candidates, alg_nil())), !alg_truthy(or_slots[0]) ? or_slots[0] : alg_hold(alg_equal(alg_hold(alg_property(v_candidates, "Length")), alg_int(1))))))) {
         {
             int32_t rt_248 = alg_root_top;
             int32_t rh_249 = alg_hold_top;
@@ -57,7 +54,7 @@ Value f_nomatch(Value *cells, Value *args, int32_t count) {
             (void)v_only;
             alg_root(&v_only, 1);
             alg_hold_top = rh_249;
-            if (alg_truthy(alg_hold((or_2 = alg_hold((or_1 = alg_hold(alg_not(alg_hold(alg_invoke(v_only, "Variadic", NULL, 0)))), !alg_truthy(or_1) ? or_1 : alg_hold(alg_greater_equal(alg_hold(alg_invoke(v_only, "Arity", NULL, 0)), alg_int(0))))), !alg_truthy(or_2) ? or_2 : alg_hold((q_0 = alg_hold(v_given), alg_not_equal(q_0, alg_hold(alg_invoke(v_only, "Arity", NULL, 0))))))))) {
+            if (alg_truthy(alg_hold((or_slots[2] = alg_hold((or_slots[1] = alg_hold(alg_not(alg_hold(alg_invoke(v_only, "Variadic", NULL, 0)))), !alg_truthy(or_slots[1]) ? or_slots[1] : alg_hold(alg_greater_equal(alg_hold(alg_invoke(v_only, "Arity", NULL, 0)), alg_int(0))))), !alg_truthy(or_slots[2]) ? or_slots[2] : alg_hold((q_0 = alg_hold(v_given), alg_not_equal(q_0, alg_hold(alg_invoke(v_only, "Arity", NULL, 0))))))))) {
                 Value ret_0 = alg_hold(alg_add(alg_hold((q_1 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("Expected "), alg_hold(alg_str(alg_hold(alg_invoke(v_only, "Arity", NULL, 0)))))), alg_literal(" arguments but got "))), alg_add(q_1, alg_hold(alg_str(v_given))))), alg_char_value(46)));
                 alg_root_top = rt_base;
                 return ret_0;
@@ -73,7 +70,7 @@ Value f_nomatch(Value *cells, Value *args, int32_t count) {
         return ret_1;
     }
     alg_hold_top = rh_247;
-    if (alg_truthy(alg_hold((or_3 = alg_hold(alg_equal(alg_hold(f_foldcase(NULL, (Value[]){v_named}, 1)), alg_literal("init"))), !alg_truthy(or_3) ? or_3 : alg_hold(alg_not_equal(v_ownername, alg_literal(""))))))) {
+    if (alg_truthy(alg_hold((or_slots[3] = alg_hold(alg_equal(alg_hold(f_foldcase(NULL, (Value[]){v_named}, 1)), alg_literal("init"))), !alg_truthy(or_slots[3]) ? or_slots[3] : alg_hold(alg_not_equal(v_ownername, alg_literal(""))))))) {
         Value ret_2 = alg_hold(alg_add(alg_hold(alg_add(alg_literal("No matching signature for "), v_ownername)), alg_char_value(46)));
         alg_root_top = rt_base;
         return ret_2;
@@ -841,7 +838,7 @@ static Value m_objclass_call_2(Value v_this, Value *args, int32_t count) {
             } else {
                 {
                     int32_t rh_304 = alg_hold_top;
-                    if (alg_truthy(alg_hold((or_4 = alg_hold(alg_invoke(v_initializer, "Variadic", NULL, 0)), alg_truthy(or_4) ? or_4 : alg_hold((q_0 = alg_hold(alg_property(v_arguments, "Length")), alg_equal(q_0, alg_hold(alg_invoke(v_initializer, "Arity", NULL, 0))))))))) {
+                    if (alg_truthy(alg_hold((or_slots[4] = alg_hold(alg_invoke(v_initializer, "Variadic", NULL, 0)), alg_truthy(or_slots[4]) ? or_slots[4] : alg_hold((q_0 = alg_hold(alg_property(v_arguments, "Length")), alg_equal(q_0, alg_hold(alg_invoke(v_initializer, "Arity", NULL, 0))))))))) {
                         alg_raise(alg_hold(alg_add(alg_hold(alg_add(alg_literal("No matching signature for "), alg_property(v_this, "Name"))), alg_char_value(46))));
                     }
                     alg_hold_top = rh_304;

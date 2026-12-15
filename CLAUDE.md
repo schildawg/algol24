@@ -73,6 +73,47 @@ the collector is itself on the roster -- and `alg_collect` is reachable from a
 thread the library never registered, one refused a slot, or one between a
 `leave` and its next `enter`. Found by reading.
 
+**0.8.5-dev.2 is a short-circuit operand that two carriers shared**, and it is
+the first finding to arrive from a SANITIZER rather than from a wrong answer
+somebody saw. `and` and `or` yield an operand [EXP-010] and `CEmitter`
+materialised it into a numbered slot -- `static Value or_6;`, FILE SCOPE -- so
+two carriers evaluating the same `and` wrote one cell, and the one that
+SHORT-CIRCUITS reads it for its answer. `100 < 10 and 1 < 10` answered **true**
+about a hundred times in eighty million on two carriers, from a pure
+comparison, with no diagnostic. `algol24-library`'s L-15, read out of their
+EMITTED C after TSan named the static.
+
+⚠️ **ALL 58 OF THEIR TESTS PASSED IN THE SAME RUN, which is why no number of
+green runs would have found it.** They had just finished telling Joel that
+twenty repetitions is not thirty-three; the honest correction is that
+repetition was never the instrument for this one. Nothing observable goes
+wrong -- a short-circuit answers the wrong operand and the program carries on.
+
+⚠️ **AND `ALG_PER_CARRIER` ON EACH SLOT COST 60% BEFORE THE RIGHT SHAPE COST
+NOTHING.** One thread-local per occurrence took a self-compile from 4.47-4.56 s
+to **7.08-7.10**, isolated by building the same seed with the qualifier
+expanding to nothing (4.30-4.49). The cost of a thread-local is the number of
+DESCRIPTOR LOOKUPS a function needs, so a function with six short-circuits paid
+six -- which is `alg_stacks`'s own finding, six separate thread-locals at +16%
+against one record at nothing, met again from the other side. **One
+`ALG_PER_CARRIER Value or_slots[N]` per file** is one lookup the C compiler
+hoists, and measures 4.40-4.61.
+
+⚠️ **PER CARRIER IS SUFFICIENT BECAUSE THE WINDOW HOLDS NO GUEST CODE.** The
+slot is written, read by `alg_truthy`, and read once more on the short-circuit
+branch -- no call a `Yield` could reach and no safe point, the emitter putting
+those at the top of a loop BODY. So a coroutine cannot interleave there and
+only real parallelism can. Checked rather than assumed, because a plain static
+would otherwise have been a coroutine defect since 0.7.0.
+
+⚠️ **AND THE SWEEP FOUND ONE OTHER EMITTED MUTABLE STATIC AND IT IS SAFE.**
+`shared_N`, the temporary a `var` group's initializer goes through, is a static
+only at top level -- where it is written once in `init_<Unit>`, before any
+carrier exists -- and a C local inside a body. Everything else the emitter
+declares `static` is a function, a `const char *` table or a module-level
+variable, which is shared BY DESIGN and has `carrier var` for when it should
+not be [VAR-019].
+
 v0.8.4 also gives **[ERR-010]'s newest warning**: a declared RETURN TYPE and a
 FIELD are assignment contexts [VAL-001] like a declaration and an assignment,
 and those two REFUSE an untyped expression where these two ADOPTED it. So
