@@ -6557,8 +6557,21 @@ ALG_EXPORTED int32_t alg_carrier_enter(void) {
  * ⚠️ A CARRIER LEAVES ITS OWN SLOT.  Leaving someone else's takes that
  * thread off the roster while it is still running, so a collection stops
  * reaching its roots and sweeps objects it holds -- and now that a slot is
- * reused, a later carrier takes the one it is still using.  Nothing here can
- * detect it: `which` is a number and the caller is whoever calls. */
+ * reused, a later carrier takes the one it is still using.  Leaving slot 0 is
+ * the worst of them, because that is the MAIN execution: the program carries
+ * on with its own roots unmarked.
+ *
+ * ⚠️ AND THE CLAIM THAT STOOD HERE -- "nothing here can detect it: `which`
+ * is a number and the caller is whoever calls" -- IS FALSE, which is worth
+ * saying rather than quietly deleting.  `carrier_slot` is the CALLER's own
+ * slot and is thread-local, so `which != carrier_slot` names this exactly, at
+ * the cost of one integer compare on a path taken once per carrier.  The
+ * sentence was written while thinking about what the ARGUMENT carries and
+ * never re-read against what the callee already knows.
+ *
+ * Not guarded here yet, because refusing or reporting changes a shipped API's
+ * behaviour and wants a decision rather than a comment -- but it is a
+ * DECISION now and no longer a limit. */
 ALG_EXPORTED void alg_carrier_leave(int32_t which) {
     heap_enter();
 
