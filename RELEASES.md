@@ -14,6 +14,38 @@ go stale.
 
 ---
 
+## v0.8.1 — a raise out of carrier work is answered
+
+Nothing in the language changed. `alg_carrier_call` answers **2** where the work
+raised, and for the machine it did not: the raise unwound straight through the C
+frame into whatever guest `try` surrounded the foreign call, and 2 was never
+answered. `algol24-library` found it within hours of 0.8.0 shipping, by counting
+either side of the call — entered 1, left 0.
+
+⚠️ **IT IS A HANG RATHER THAN A WRONG ANSWER, which is what makes it worth a
+release of its own.** The natural carrier loop is `enter`, `call`, `leave`, and a
+raise that unwinds past the call **loses the leave** — so the carrier stays on
+the roster and the next collection waits on a thread that will never park. No
+diagnostic, no exit code, no partial output. The assurance that *a span is left
+on every way out* was about `AlgFrame` and the blocking depth; registration is a
+different stack, and nothing covered it.
+
+⚠️ **THE CAUSE IS A RULE THIS REPOSITORY ALREADY DOCUMENTS.** The handler read
+`on E : Any`, and `Any` is the absence of a written type rather than a type a
+value can be tested against — so `X is Any` is false for everything [VAL-005] and
+the arm never selected. A handler written without `on` is the catch-all
+[STM-019]. CLAUDE.md states that outright, and `vm/Vm.a24` cites it elsewhere.
+
+**`alg_handoff_discard` forgets parked work that will never be run.** Parking is
+a collector root, so a handle parked and never called is a permanent entry —
+which is every handle on a processor that cannot run work, including a test that
+parks only to ask `alg_carrier_runnable` and then skip. No built-in is needed: a
+handle is an Integer, so it is an ordinary no-library `external`.
+
+⚠️ **AND `./carriers.sh` HAS A SEVENTH CHECK**, because neither corpus can hold
+this one: a carrier comes from a shim, so no conformance case can make one. It
+was seen red with `on E : Any` put back.
+
 ## v0.8.0 — a carrier can be handed work
 
 The minor version moves twice over: **`carrier var`** is a context-sensitive

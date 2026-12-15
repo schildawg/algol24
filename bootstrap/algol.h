@@ -24,7 +24,7 @@
    three to each other instead, so bumping the release bumps this too or the
    gate goes red -- which is the whole point, since a version in two places
    with nothing comparing them is what Release.a24 was created to end. */
-#define ALG_RUNTIME_VERSION 800
+#define ALG_RUNTIME_VERSION 801
 
 /* glibc hides POSIX behind a feature test, and -std=c11 asks for it to: the
    flag defines __STRICT_ANSI__, which suppresses the _DEFAULT_SOURCE glibc
@@ -983,6 +983,11 @@ void alg_vm_handoff_entry(int32_t (*enters)(int64_t));
  * that a test can branch and say it skipped.  A status code answered after the
  * call cannot separate a processor declining from the work not running. */
 ALG_EXPORTED int32_t alg_carrier_runnable(int64_t handle);
+
+/* Forgets parked work that will never be run.  Parking is a collector root, so a
+ * handle parked and never called is a permanent entry -- which is every handle
+ * on a processor that cannot run work. */
+ALG_EXPORTED void alg_handoff_discard(int64_t handle);
 
 /* Which carrier the caller is, or -1 where it is not one.  A processor keeping
  * state of its own compares this so it can refuse rather than corrupt. */
