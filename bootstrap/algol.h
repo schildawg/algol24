@@ -24,7 +24,7 @@
    three to each other instead, so bumping the release bumps this too or the
    gate goes red -- which is the whole point, since a version in two places
    with nothing comparing them is what Release.a24 was created to end. */
-#define ALG_RUNTIME_VERSION 803
+#define ALG_RUNTIME_VERSION 804
 
 /* glibc hides POSIX behind a feature test, and -std=c11 asks for it to: the
    flag defines __STRICT_ANSI__, which suppresses the _DEFAULT_SOURCE glibc
@@ -1052,8 +1052,19 @@ static inline void alg_safe_point(void) {
 #ifdef ALG_CARRIERS
     /* Park, and RETURN -- the collection is the requester's, not this
        carrier's.  One predictable load on a path that already tests a
-       counter; nothing at all without carriers. */
-    if (alg_carrier_stop) alg_carrier_park();
+       counter; nothing at all without carriers.
+     *
+     * ⚠️ READ RELAXED RATHER THAN BARE, which costs nothing and is not about
+     * ordering.  `volatile` says "re-read it" and says nothing to a race
+     * detector, so a bare read here is the one data race ThreadSanitizer had
+     * left to report in the whole carrier subsystem -- and a known race
+     * nobody can distinguish from a consumer's own is worse than its cost.
+     * RELAXED is the right strength because this load orders nothing: what a
+     * carrier reads here is a HINT, and `alg_carrier_park` re-reads
+     * `world_stopping` under `world_lock`, which is where the decision is
+     * actually made.  Same instruction on every target, and the TYPE is
+     * unchanged, so a shim that declares this itself still matches. */
+    if (__atomic_load_n(&alg_carrier_stop, __ATOMIC_RELAXED)) alg_carrier_park();
 #endif
 
     if (alg_tick_every > 0 && ++alg_tick >= alg_tick_every) alg_tick_over();

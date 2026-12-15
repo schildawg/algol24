@@ -395,6 +395,140 @@ if [ -x "$ROOT/bootstrap/algc" ]; then
     esac
 fi
 
+# 10. The roster GIVES A SLOT BACK, so matched pairs of enter and leave do not
+#     exhaust it.
+#
+# ⚠️ THE NUMBER IS THE CHECK AND THE EXIT STATUS IS NOT. A roster that leaks
+#    answers a slot that CLIMBS and then refuses; one that reuses answers the
+#    same small number every round. Both run to completion, so comparing the
+#    slot is the only thing that tells them apart -- `algol24-library` found
+#    L-14 exactly this way, by printing the slot rather than by anything going
+#    wrong.
+cat > "$WORK/on/rounds.c" <<'EOF'
+#include <pthread.h>
+#include <stdio.h>
+#include "algol.h"
+#define PER_ROUND 10
+#define ROUNDS    12
+static int32_t slots[PER_ROUND];
+static void *worker(void *arg) {
+    long me = (long)arg;
+    int32_t slot = alg_carrier_enter();
+    slots[me] = slot;
+    if (slot >= 0) {
+        volatile Value mine = alg_list();
+        int32_t saved = alg_root_top;
+        alg_root(&mine, 1);
+        mine = alg_list_keep(mine, alg_int((int)me));
+        alg_safe_point();
+        alg_root_top = saved;
+        alg_carrier_leave(slot);
+    }
+    return NULL;
+}
+static int round_of(int many) {
+    pthread_t t[PER_ROUND];
+    int highest = -1;
+    for (long i = 0; i < many; i++) { slots[i] = -99; pthread_create(&t[i], NULL, worker, (void *)i); }
+    alg_carrier_blocking(1);
+    for (int i = 0; i < many; i++) pthread_join(t[i], NULL);
+    alg_carrier_blocking(0);
+    for (int i = 0; i < many; i++) if (slots[i] > highest) highest = slots[i];
+    return highest;
+}
+int main(int argc, char **argv) {
+    int worst = -1;
+    alg_set_arguments(argc, argv);
+    (void)alg_carrier_enter();
+    for (int r = 0; r < ROUNDS; r++) {
+        int highest = round_of(PER_ROUND);
+        if (highest < 0) { printf("refused at round %d\n", r + 1); return 1; }
+        if (highest > worst) worst = highest;
+    }
+    /* 120 registrations, ten at a time: a roster that counts occupancy never
+       reaches the cap, where one that counts registrations refuses at 64. */
+    printf("highest slot %d over %d registrations\n", worst, ROUNDS * PER_ROUND);
+    return worst >= PER_ROUND + 4 ? 1 : 0;
+}
+EOF
+
+( cd "$WORK/on" && $CC $CFLAGS -DALG_CARRIERS -o rounds rounds.c algol.c -lpthread 2>/dev/null )
+
+bounded "$WORK/on/rounds" && state=0 || state=$?
+
+case "$state" in
+    0) ok "the roster gives a slot back ($(tail -1 "$WORK/out"))" ;;
+    2) no "the roster gives a slot back" "HUNG" ;;
+    *) no "the roster gives a slot back" "$(tail -1 "$WORK/out")" ;;
+esac
+
+
+# 11. Carriers that COME AND GO while another collects answer correctly.
+#
+# ⚠️ THIS IS THE CHECK THE SLOT LEAK WAS HIDING, which is why it arrives beside
+#    the one above. With a slot never given back, a program churning carriers
+#    got 64 registrations and then `alg_carrier_enter` answered -1 for ever --
+#    so this probe raced for a fraction of a second, did nothing for the rest of
+#    the run and exited 0. A check that cannot fail reads exactly like a passing
+#    one, and the count it prints is what says which it was.
+cat > "$WORK/on/churn.c" <<'EOF'
+#include <pthread.h>
+#include <stdio.h>
+#include "algol.h"
+static volatile int running = 1;
+static volatile int made = 0;
+static volatile int wrong = 0;
+static void *churning(void *ignored) {
+    (void)ignored;
+    while (running) {
+        int32_t slot = alg_carrier_enter();
+        if (slot >= 0) {
+            int32_t saved = alg_root_top;
+            volatile Value mine = alg_list();
+            alg_root(&mine, 1);
+            for (int i = 0; i < 60; i++) mine = alg_list_keep(mine, alg_int(i));
+            alg_safe_point();
+            if (alg_subscript_get(mine, alg_int(59)).integer != 59) { wrong = 1; running = 0; }
+            made++;
+            alg_root_top = saved;
+            alg_carrier_leave(slot);
+        }
+    }
+    return NULL;
+}
+int main(int argc, char **argv) {
+    pthread_t t[4];
+    alg_set_arguments(argc, argv);
+    (void)alg_carrier_enter();
+    for (int i = 0; i < 4; i++) pthread_create(&t[i], NULL, churning, NULL);
+    for (int i = 0; i < 2000 && running; i++) {
+        for (int j = 0; j < 50; j++) { Value r = alg_list(); r = alg_list_keep(r, alg_int(j)); (void)r; }
+        alg_collect();
+    }
+    running = 0;
+    alg_carrier_blocking(1);
+    for (int i = 0; i < 4; i++) pthread_join(t[i], NULL);
+    alg_carrier_blocking(0);
+    /* Under 200 means the roster stopped handing out slots and this tested
+       almost nothing, which is a failure of the CHECK and reported as one. */
+    printf("%d carriers came and went, %s\n", made, wrong ? "WRONG" : "all correct");
+    if (wrong) return 1;
+    return made < 200 ? 2 : 0;
+}
+EOF
+
+( cd "$WORK/on" && $CC $CFLAGS -DALG_CARRIERS -o churn churn.c algol.c -lpthread 2>/dev/null )
+
+bounded "$WORK/on/churn" && state=0 || state=$?
+
+case "$state" in
+    0) ok "carriers come and go while another collects ($(tail -1 "$WORK/out"))" ;;
+    1) no "carriers come and go while another collects" "$(tail -1 "$WORK/out")" ;;
+    2) no "carriers come and go while another collects" \
+          "either HUNG, or too few registrations to have tested anything: $(tail -1 "$WORK/out")" ;;
+    *) no "carriers come and go while another collects" "$(tail -1 "$WORK/out")" ;;
+esac
+
 echo
 
 [ "$failed" -eq 0 ]

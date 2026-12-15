@@ -3,7 +3,7 @@
 /* The header this body was written against.  See ALG_RUNTIME_VERSION there for
    why a mismatched pair is worth one line of diagnostic rather than twenty of
    symptom. */
-_Static_assert (ALG_RUNTIME_VERSION == 803,
+_Static_assert (ALG_RUNTIME_VERSION == 804,
                 "algol.c and algol.h are from different releases");
 
 #include <float.h>
@@ -1068,6 +1068,15 @@ typedef struct {
 } RootSpan;
 
 typedef struct {
+    /* ⚠️ READ AND WRITTEN ATOMICALLY, because this field is PUBLICATION and
+       the two sides hold different locks.  `alg_carrier_enter` and
+       `alg_carrier_leave` write it under `heap_lock`, where `carriers_running`
+       reads it under `world_lock` -- and that count is what a stop waits for,
+       so a stale read is a collection that waits for one carrier fewer than
+       exists.  Nothing orders one lock against the other, so the ordering has
+       to be on the field: `carrier_published`/`carrier_publish` are the only
+       way it is touched, and ThreadSanitizer named this as a write in
+       `alg_carrier_enter` against a read in `alg_carrier_park`. */
     AlgExecution *stacks;
     AlgHeap      *heap;
 
@@ -1084,7 +1093,32 @@ typedef struct {
 } AlgCarrier;
 
 static AlgCarrier carriers[CARRIERS_MOST];
+/* ⚠️ HOW MANY SLOTS HAVE EVER BEEN IN PLAY AT ONCE, and read atomically for
+   the reason `stacks` is: written under `heap_lock`, read under `world_lock`
+   as the bound of the walk that counts who must park.  A stale SMALLER value
+   is a just-registered carrier the walk does not reach, which is the same
+   collection-beside-a-carrier this release is about. */
 static int32_t    carriers_known = 0;
+
+static inline int32_t carriers_count(void) {
+    return __atomic_load_n(&carriers_known, __ATOMIC_ACQUIRE);
+}
+
+static inline void carriers_count_set(int32_t many) {
+    __atomic_store_n(&carriers_known, many, __ATOMIC_RELEASE);
+}
+
+/* The one pair that touches `stacks`, so the two sides cannot drift apart.
+   Release on the way out and acquire on the way in: a carrier's record is
+   fully written before the slot says so, and a reader that sees the slot sees
+   the record. */
+static inline AlgExecution *carrier_published(int32_t which) {
+    return __atomic_load_n(&carriers[which].stacks, __ATOMIC_ACQUIRE);
+}
+
+static inline void carrier_publish(int32_t which, AlgExecution *what) {
+    __atomic_store_n(&carriers[which].stacks, what, __ATOMIC_RELEASE);
+}
 
 /* Which slot this carrier took, or -1 for a thread that never entered --
    one the library made for its own purposes and never gave guest code to. */
@@ -1134,6 +1168,15 @@ static RegistrySegment *obj_segments  = NULL;   /* every segment, for the walk *
  * `spike/carriers/` measured a lock on every allocation at 0.53x the
  * throughput of one carrier; these two are off that path.
  */
+/* ⚠️ NEITHER OF THIS AND `world_lock` IS EVER HELD ACROSS THE OTHER, and that
+ * is a rule rather than an accident -- two locks taken in both orders is a
+ * deadlock, and these two are taken by the same three functions.
+ * `alg_carrier_enter` releases this one BEFORE it parks; `world_stop` releases
+ * `world_lock` before the sweep begins, so the collector holds neither while it
+ * walks; and every reader of the roster under `world_lock` reaches it through
+ * `carrier_published`/`carriers_count`, which take no lock at all.  That last
+ * one is why those accessors are atomic rather than guarded: guarding them
+ * would be exactly the nesting this forbids. */
 static pthread_mutex_t heap_lock = PTHREAD_MUTEX_INITIALIZER;
 
 static void heap_enter(void) { pthread_mutex_lock(&heap_lock); }
@@ -6164,11 +6207,25 @@ static int32_t world_blocking = 0;   /* carriers inside a call that cannot park 
 static int32_t carriers_running(void) {
     int32_t running = 0;
 
-    for (int32_t i = 0; i < carriers_known; i++) {
-        if (carriers[i].stacks != NULL) running++;
+    for (int32_t i = 0; i < carriers_count(); i++) {
+        if (carrier_published(i) != NULL) running++;
     }
 
     return running;
+}
+
+/* How many carriers OTHER THAN THIS THREAD a stop must wait for.
+ *
+ * ⚠️ THE CALLER IS NOT ALWAYS ONE OF THEM, and subtracting one
+ * unconditionally is a collection running beside a carrier.  `alg_collect` can
+ * be reached from a thread that is on no roster -- one the library made and
+ * never registered, one that was refused a slot, or one between a `leave` and
+ * its next `enter` -- and such a thread is not counted by `carriers_running`,
+ * so `running - 1` waited for one fewer carrier than exists and swept while
+ * the last of them ran.  Every wait and every signal reads this, so the four
+ * sites cannot drift apart. */
+static int32_t carriers_to_park(void) {
+    return carriers_running() - (carrier_slot >= 0 ? 1 : 0);
 }
 
 /* Says this carrier is inside a call that will not reach a safe point, so a
@@ -6197,7 +6254,7 @@ ALG_EXPORTED void alg_carrier_blocking(int32_t entering) {
     if (entering) {
         world_blocking++;
 
-        if (world_parked + world_blocking >= carriers_running() - 1) {
+        if (world_parked + world_blocking >= carriers_to_park()) {
             pthread_cond_signal(&world_still);
         }
     } else {
@@ -6219,7 +6276,7 @@ ALG_EXPORTED void alg_carrier_blocking(int32_t entering) {
         while (world_stopping) {
             world_parked++;
 
-            if (world_parked + world_blocking >= carriers_running() - 1)
+            if (world_parked + world_blocking >= carriers_to_park())
                 pthread_cond_signal(&world_still);
 
             pthread_cond_wait(&world_wake, &world_lock);
@@ -6246,7 +6303,7 @@ ALG_EXPORTED void alg_carrier_park(void) {
 
     world_parked++;
 
-    if (world_parked + world_blocking >= carriers_running() - 1) pthread_cond_signal(&world_still);
+    if (world_parked + world_blocking >= carriers_to_park()) pthread_cond_signal(&world_still);
 
     while (world_stopping) pthread_cond_wait(&world_wake, &world_lock);
 
@@ -6270,7 +6327,7 @@ static void world_stop(void) {
     while (world_stopping) {
         world_parked++;
 
-        if (world_parked + world_blocking >= carriers_running() - 1) {
+        if (world_parked + world_blocking >= carriers_to_park()) {
             pthread_cond_signal(&world_still);
         }
 
@@ -6280,9 +6337,9 @@ static void world_stop(void) {
     }
 
     world_stopping   = 1;
-    alg_carrier_stop = 1;
+    __atomic_store_n(&alg_carrier_stop, 1, __ATOMIC_RELAXED);
 
-    while (world_parked + world_blocking < carriers_running() - 1) {
+    while (world_parked + world_blocking < carriers_to_park()) {
         pthread_cond_wait(&world_still, &world_lock);
     }
 
@@ -6293,7 +6350,7 @@ static void world_go(void) {
     pthread_mutex_lock(&world_lock);
 
     world_stopping   = 0;
-    alg_carrier_stop = 0;
+    __atomic_store_n(&alg_carrier_stop, 0, __ATOMIC_RELAXED);
 
     pthread_cond_broadcast(&world_wake);
     pthread_mutex_unlock(&world_lock);
@@ -6389,19 +6446,88 @@ ALG_EXPORTED int32_t alg_carrier_enter(void) {
 
     heap_enter();
 
-    if (carriers_known == CARRIERS_MOST) { heap_leave(); return -1; }
+    /* ⚠️ A SLOT A CARRIER LEFT IS TAKEN AGAIN, because the roster holds
+       how many carriers are HERE and not how many have ever been.  This took
+       `mine = carriers_known` unconditionally and never looked for a slot that
+       had been given back, so matched pairs of enter and leave exhausted it:
+       64 registrations per process, ever, and the 65th answered -1 while the
+       roster held nothing at all.  A pool that starts ten carriers a phase
+       refused at its seventh, after which work falls back to the calling
+       execution -- right answers at a fraction of the speed, silently.
+       `algol24-library`'s L-14, measured as a slot that CLIMBED by ten a
+       round where a roster that reuses answers the same small number.
 
-    mine = carriers_known;
+       ⚠️ AND THE FACT WAS WRITTEN DOWN TWICE IN THIS FILE, which is what
+       makes it worth saying here.  `carriers_running` carries "`carriers_known`
+       IS THE HIGH-WATER MARK AND NOT THE COUNT" and `alg_carrier_call` carries
+       "`alg_carrier_enter` and `alg_carrier_leave` are the only writers of it,
+       so nothing else puts it back".  Both are true, both were written about a
+       stop that waited for a departed carrier, and neither was ever read as
+       the other question: what happens to the SLOT. */
+    mine = -1;
+
+    for (int32_t i = 0; i < carriers_count(); i++) {
+        if (carrier_published(i) == NULL) { mine = i; break; }
+    }
+
+    if (mine < 0) {
+        if (carriers_count() == CARRIERS_MOST) { heap_leave(); return -1; }
+
+        mine = carriers_count();
+    }
 
     carrier_slot = mine;
 
-    carriers[mine].stacks     = alg_stacks();
+    /* ⚠️ `stacks` IS WRITTEN LAST, because it is what PUBLISHES the slot.
+       `carriers_running` tests exactly that field and reads it under
+       `world_lock` where this writes under `heap_lock` -- two different locks,
+       so a reader may arrive between any two of these stores.  With `stacks`
+       first, a reused slot counts toward a stop while its heap and its span
+       count still belong to the carrier that left. */
     carriers[mine].heap       = alg_heap();
     carriers[mine].span_count = 0;
 
-    carriers_known = mine + 1;
+    carrier_publish(mine, alg_stacks());
+
+    if (mine == carriers_count()) carriers_count_set(mine + 1);
 
     heap_leave();
+
+    /* ⚠️ A CARRIER THAT ARRIVES DURING A STOP PARKS BEFORE IT RUNS ANYTHING,
+       and without this it ran guest code beside a sweep.  What makes a
+       collection safe is that it waits for every other carrier to park -- and
+       the wait counts the roster as it stood when the wait finished, so a
+       carrier registering after that point is one the collector never waited
+       for.  It then allocates while the sweep is walking the registry, and a
+       brand-new object is born `marked = false`: the sweep frees it under the
+       carrier that is holding it.  Measured as `Index 59 out of range 0..0` for
+       a 60-element list and `Uncaught: The program faulted.`
+
+       ⚠️ PARKED UNCONDITIONALLY RATHER THAN ON THE FLAG, because the flag is
+       written under `world_lock` and the registration above under `heap_lock`,
+       and testing one against the other orders nothing.  `alg_carrier_park`
+       takes `world_lock` and re-reads `world_stopping` there, which is what
+       makes this airtight in both directions: a collector that arrives first
+       is seen by this park, and a collector that arrives second sees this
+       carrier's registration, because releasing `world_lock` here orders that
+       write before the collector's read of the roster.  With no stop in
+       progress the park is a mutex taken and released -- paid once per
+       registration, which is rare by construction.
+
+       ⚠️ AND ALLOCATING BETWEEN SAFE POINTS IS ALREADY SAFE, which is what
+       bounds this to one park.  A carrier on the roster is one the collector
+       waits for, so a sweep cannot begin while it runs.  Being absent from
+       that count was the whole hole.
+
+       ⚠️ THE SLOT LEAK WAS HIDING IT, which is why it arrives with L-14 and
+       not before.  While a slot was never given back, a program churning
+       carriers got 64 registrations and then `alg_carrier_enter` answered -1
+       for ever -- so the probe for this raced for a fraction of a second and
+       then tested nothing, exiting 0 with "63 carriers came and went".  A
+       check that cannot fail reads exactly like a passing one.
+       `algol24-library` saw this as a fault once in three runs and recorded it
+       unexplained beside L-14; it is the same report's other half. */
+    alg_carrier_park();
 
     /* ⚠️ AFTER THE LOCK, because a filler calls `alg_carrier_roots`, which
        writes this carrier's own record -- and because a filler is generated
@@ -6412,19 +6538,57 @@ ALG_EXPORTED int32_t alg_carrier_enter(void) {
     return mine;
 }
 
-/* Takes a carrier off the roster.  Its objects stay in the segments it filled
-   and its spares stay on lists nobody now reads, which is a cost rather than a
-   fault: the memory is reachable by the collector and reclaimable, just not
-   reusable by a later carrier until that is written. */
+/* Takes a carrier off the roster, freeing its slot for the next one to take.
+ *
+ * Its objects stay registered in the segments it filled, which is where they
+ * belong: the collector walks every segment whoever owns it, so they are
+ * marked and swept exactly as before.  A later carrier that takes this slot
+ * inherits those segments as somewhere to append -- the sweep's own search for
+ * room matches on the owner -- so the slot coming back brings the registry
+ * space with it.
+ *
+ * ⚠️ WHAT DOES NOT COME BACK IS THE DEPARTED THREAD'S OWN HEAP: its free
+ * lists and the unused tail of its arena block are `ALG_PER_CARRIER`, so they
+ * belong to the thread rather than to the slot and a new thread starts with
+ * empty ones.  That is a cost and not a fault -- the memory is reachable and
+ * reclaimable -- and it is bounded by one part-used block per thread the
+ * library ever made, where the slot leak this replaces was bounded by nothing.
+ *
+ * ⚠️ A CARRIER LEAVES ITS OWN SLOT.  Leaving someone else's takes that
+ * thread off the roster while it is still running, so a collection stops
+ * reaching its roots and sweeps objects it holds -- and now that a slot is
+ * reused, a later carrier takes the one it is still using.  Nothing here can
+ * detect it: `which` is a number and the caller is whoever calls. */
 ALG_EXPORTED void alg_carrier_leave(int32_t which) {
     heap_enter();
 
-    if (which < 0 || which >= carriers_known) { heap_leave(); return; }
+    if (which < 0 || which >= carriers_count()) { heap_leave(); return; }
 
-    if (which == carrier_slot) carrier_slot = -1;
+    if (which == carrier_slot) {
+        carrier_slot = -1;
 
-    carriers[which].stacks = NULL;
-    carriers[which].heap   = NULL;
+        /* ⚠️ AND IT GIVES UP THE SEGMENT IT WAS FILLING, which only became
+           necessary when the slot started coming back.  A segment records the
+           SLOT that appends to it, and that named one thread for the whole run
+           while a slot was never reused -- so a thread keeping `obj_appending`
+           across a leave was harmless, the segment being stamped with a number
+           nobody would hold again.
+
+           Reused, the same habit is a use-after-free: a thread that left slot 2
+           and came back as slot 1 still appended to the owner-2 segment, and
+           the carrier now holding slot 2 adopts that same segment at the next
+           sweep -- two threads writing one `count`, so one object is registered
+           twice, released twice, and its body handed to two owners.  Seen as a
+           60-element List answering `Index 59 out of range 0..0`: another
+           carrier had been given the same body and made a one-element list of
+           it.  Dropping it here costs the slack in one segment and the next
+           allocation stamps a fresh one. */
+        obj_appending = NULL;
+    }
+
+    carrier_publish(which, NULL);
+
+    carriers[which].heap = NULL;
 
     heap_leave();
 }
@@ -6500,23 +6664,48 @@ ALG_EXPORTED int32_t alg_own_collection(void) {
 int32_t alg_collect(void) {
     static bool asked = false;
 
+    if (collect_disabled) return 0;
+
+#ifdef ALG_CARRIERS
+    /* Every other carrier is parked at a safe point from here to `world_go`,
+       which is what makes reading their records below sound.
+
+       ⚠️ ASKED FOR UNCONDITIONALLY, because "is anyone else here" CANNOT BE
+       ANSWERED AT THIS MOMENT -- somebody can arrive during the answer.  This
+       read `carriers_known > 1` and skipped the stop where it was 1, which is
+       right until a carrier registers while the sweep is already walking the
+       registry: no stop was asked for, so `alg_carrier_stop` is clear, so the
+       arriving carrier has nothing to park on and runs beside the collector.
+       Its brand-new objects are born `marked = false` and the sweep frees them
+       under it.  ThreadSanitizer names it as `alg_collect` writing a mark
+       while `alg_list_keep` reads the object.
+
+       What makes the stop cheap rather than the test is `world_stop` itself:
+       with nobody else on the roster its wait is already satisfied, so this is
+       two uncontended mutex operations against a walk of the whole registry.
+       Measured at nothing: `algc --compile compiler/Main.a24` reads
+       4.62/4.42/4.43 s before and 4.60/4.40/4.40 after, interleaved.
+
+       ⚠️ AND IT IS WHAT MAKES `alg_carrier_stop` MEAN WHAT ITS NAME SAYS: a
+       collection is in progress.  `alg_carrier_enter` parks on it, and a flag
+       that is set only when the collector guessed that company existed is a
+       flag an arriving carrier cannot trust. */
+    world_stop();
+#endif
+
+    /* ⚠️ ASKED HERE RATHER THAN AT THE TOP, because every allocation READS
+       these and only this point excludes one.  Above the stop it was a write
+       racing every carrier's `obj_spare` -- ThreadSanitizer named `poisoning`
+       against `alg_list_keep` -- where here the other carriers are parked.
+       It answers the same value every time, so the race could only ever cost
+       a withheld body rather than a wrong answer; it is closed because a
+       known race that is argued harmless is the one that turns out not to
+       be. */
     if (!asked) {
         poisoning      = getenv("ALG_POISON") != NULL;
         text_poisoning = poisoning;
         asked          = true;
     }
-
-    if (collect_disabled) return 0;
-
-#ifdef ALG_CARRIERS
-    /* Every other carrier is parked at a safe point from here to `world_go`,
-       which is what makes reading their records below sound.  With one
-       carrier there is nobody to stop, and the test costs an integer
-       compare. */
-    int32_t stopped = carriers_known > 1;
-
-    if (stopped) world_stop();
-#endif
 
     /* ⚠️ A PROGRAM WITH NO OBJECTS STILL HAS TEXT, and gating the whole
        collection on the object registry meant it kept all of it.  Two million
@@ -6567,10 +6756,15 @@ int32_t alg_collect(void) {
        Marking the running one first means the worst a broken roster can do is
        behave as this runtime did before carriers existed.  Marking an object
        twice sets a bool twice. */
-    for (int32_t c = 0; c < carriers_known; c++) {
-        if (carriers[c].stacks == NULL || carriers[c].stacks == alg_stacks()) continue;
+    for (int32_t c = 0; c < carriers_count(); c++) {
+        AlgExecution *theirs = carrier_published(c);
 
-        mark_execution(carriers[c].stacks);
+        /* Read ONCE into a local: three reads of a field another carrier may
+           be publishing could answer differently, and the third is the one
+           handed to `mark_execution`. */
+        if (theirs == NULL || theirs == alg_stacks()) continue;
+
+        mark_execution(theirs);
     }
 
     /* ⚠️ AND FROM EVERY CARRIER'S OWN COPIES OF THE PER-CARRIER GLOBALS.  A
@@ -6578,7 +6772,7 @@ int32_t alg_collect(void) {
        the static table `alg_roots` takes -- each carrier registers its own as
        it enters and the walk below is what marks them.  Without this a second
        carrier's machine state is swept while it is running on it. */
-    for (int32_t cc = 0; cc < carriers_known; cc++) {
+    for (int32_t cc = 0; cc < carriers_count(); cc++) {
         for (int32_t sp = 0; sp < carriers[cc].span_count; sp++) {
             RootSpan *span = &carriers[cc].spans[sp];
 
@@ -6683,7 +6877,7 @@ int32_t alg_collect(void) {
     text_sweep();
 
 #ifdef ALG_CARRIERS
-    if (stopped) world_go();
+    world_go();
 #endif
 
     return freed;

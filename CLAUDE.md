@@ -16,11 +16,71 @@ an old thing, when the old-looking surface is the deliberate part and the
 capability behind it is the point. Pascal may be named as the *syntax's*
 lineage, never as the language's identity.
 
-**v0.8.3.** The language is **stable, not closed**: it changes only on measured
+**v0.8.4.** The language is **stable, not closed**: it changes only on measured
 demand from a project using it, and the measurement goes in the proposal. That
 is the whole policy, and it replaces the sentence this file used to carry about
 the language being done — which had to be rewritten at every release that
 disproved it.
+
+v0.8.4 is **a slot that was never given back**, and nothing in the language
+changed. `alg_carrier_enter` took the next slot and never looked for one a
+carrier had RETURNED, so a process got **64 registrations and no more, ever** --
+matched pairs of `enter` and `leave` exhausted the roster exactly as unmatched
+ones would, and the 65th answered -1 while the roster held nothing at all. A
+pool starting ten carriers a phase refused at its seventh, after which handed
+work falls back to the calling execution: right answers at a fraction of the
+speed, silently. `algol24-library`'s L-14. The roster counts OCCUPANCY now --
+120 registrations reach a highest slot of 3, 5,000 reach 6, and 80 carriers at
+once still get 63 slots and 17 refusals.
+
+⚠️ **AND THE FACT WAS WRITTEN DOWN TWICE IN THE SAME FILE.**
+`carriers_running` carries *`carriers_known` IS THE HIGH-WATER MARK AND NOT THE
+COUNT* and `alg_carrier_call` carries *`alg_carrier_enter` and
+`alg_carrier_leave` are the only writers of it, so nothing else puts it back*.
+Both true, both written about a STOP that waited for a departed carrier, and
+neither ever read as the other question: what happens to the SLOT. A note is
+only as good as the question somebody brings to it.
+
+⚠️ **THE LEAK WAS HIDING A USE-AFTER-FREE, and the probe for it EXITED 0 AGAINST
+0.8.3 AFTER 63 CARRIERS.** A collection asked `carriers_known > 1` and skipped
+the stop where it was 1 -- but *is anyone else here* CANNOT BE ANSWERED AT THAT
+MOMENT, because somebody can arrive during the answer. A carrier registering
+while the sweep walked the registry had no stop to park on, ran beside the
+collector, and a brand-new object is born `marked = false`: the sweep freed it
+under the carrier holding it. With a slot never returned, a churning program
+stopped making carriers and spent the rest of the run doing nothing, so the race
+had a fraction of a second and then nothing left to race. **A CHECK THAT CANNOT
+FAIL READS EXACTLY LIKE A PASSING ONE** -- met before in one-byte refusal cases
+and a sabotaged blocking declaration. The consumer saw this as a fault once in
+three runs and filed it unexplained beside L-14; it is the same report's other
+half. A collection stops the world unconditionally now, and an arriving carrier
+parks under the lock the stop is decided with.
+
+⚠️ **AND THE SLOT COMING BACK MADE THE SEGMENT OWNER AMBIGUOUS, which the FIX
+introduced rather than found.** A registry segment records the SLOT that may
+append to it, which named one thread for the whole run while a slot was never
+reused. Reused, a thread that left slot 2 and came back as slot 1 still appended
+to the owner-2 segment while the carrier now holding slot 2 adopted the same one
+-- two threads writing one `count`, an object registered twice, released twice,
+its body handed to two owners. Seen as a 60-element List answering `Index 59 out
+of range 0..0`. Leaving relinquishes the segment it was filling. **Ask what a
+number IDENTIFIED before making it reusable.**
+
+⚠️ **AND A COLLECTION FROM A THREAD THAT IS NOT A CARRIER WAITED FOR ONE TOO
+FEW.** Every stop asked for `carriers_running() - 1` parkers, right only where
+the collector is itself on the roster -- and `alg_collect` is reachable from a
+thread the library never registered, one refused a slot, or one between a
+`leave` and its next `enter`. Found by reading.
+
+⚠️ **THE CARRIER PATHS ARE ThreadSanitizer-CLEAN, and that is the instrument to
+reach for here.** Three faults in this release were found by probe and the
+remaining four reports were formal races with no measured consequence: the
+roster's slot and its bound written under `heap_lock` and read under
+`world_lock`, the one-time `ALG_POISON` read racing every allocation, and the
+stop flag. All closed, measured at nothing (`algc --compile compiler/Main.a24`
+reads 4.62/4.42/4.43 s before and 4.60/4.40/4.40 after, interleaved). A known
+race nobody can tell from a consumer's own is worse than its cost. **`carriers.sh` grew two
+checks**, both seen red against 0.8.3 before being trusted.
 
 v0.8.3 is **a static that was correct while there was one execution**, and
 nothing in the language changed. A pure computation answered DIFFERENTLY FROM
@@ -87,7 +147,11 @@ It was the RETURN and not the argument, so every call that merely passed integer
 was always right.
 
 ⚠️ **AND A `carriers.sh` ARM WAS A FALSE GREEN**, matching the FOREIGN-CALL
-refusal where it meant the carrier one. Nine checks now.
+refusal where it meant the carrier one.
+
+⚠️ **AND A COUNT OF THE CHECKS DOES NOT BELONG IN THIS SENTENCE.** It said six,
+then nine, then eleven, which is the rule the rest of this file already follows:
+`./carriers.sh` prints its own total, having counted it.
 
 v0.8.2 is **a processor that will not run handed work answers**, and nothing in
 the language changed. `alg_carrier_call` answers 3 where the processor does not

@@ -14,6 +14,87 @@ go stale.
 
 ---
 
+## v0.8.4 — a slot that was never given back
+
+Nothing in the language changed. `alg_carrier_enter` took the next slot on the
+roster and never looked for one a carrier had given back, so **a process got 64
+registrations and no more, ever** — matched pairs of `enter` and `leave`
+exhausted it exactly as unmatched ones would. The 65th answered -1 while the
+roster held nothing at all. A pool that starts ten carriers a phase refused at
+its seventh, after which handed-off work falls back to the calling execution:
+right answers at a fraction of the speed, and nothing said.
+`algol24-library`'s L-14.
+
+⚠️ **THE ROSTER COUNTS OCCUPANCY NOW AND COUNTED REGISTRATIONS BEFORE**, which
+is the whole of it. 120 registrations ten at a time reach a highest slot of
+**3**; 5,000 registrations ten at a time reach **6** and are refused none, where
+the peak concurrency is what the cap should bound. The cap is still a cap: 80
+carriers asking at once get 63 slots and 17 refusals, and the roster recovers to
+slot 1 once they leave.
+
+⚠️ **AND THE FACT WAS WRITTEN DOWN TWICE IN THE SAME FILE.**
+`carriers_running` carries *`carriers_known` IS THE HIGH-WATER MARK AND NOT THE
+COUNT* and `alg_carrier_call` carries *`alg_carrier_enter` and
+`alg_carrier_leave` are the only writers of it, so nothing else puts it back*.
+Both were true, both were written about a **stop that waited for a departed
+carrier**, and neither was ever read as the other question: what happens to the
+**slot**. A note is only as good as the question somebody brings to it.
+
+⚠️ **THE LEAK WAS HIDING A USE-AFTER-FREE, and that is the more serious half
+of this release.** A collection asked `carriers_known > 1` and skipped the stop
+where it was 1 — but *is anyone else here* **cannot be answered at that
+moment**, because somebody can arrive during the answer. A carrier registering
+while the sweep was already walking the registry had no stop to park on, so it
+ran beside the collector, and a brand-new object is born unmarked: the sweep
+freed it under the carrier holding it. The collection now stops the world
+unconditionally and an arriving carrier parks under the same lock the stop is
+decided with, which is what makes the two orderable at all.
+
+⚠️ **AND THE PROBE FOR IT EXITED 0 AGAINST v0.8.3 — AFTER 63 CARRIERS.** With
+a slot never given back, a program churning carriers stopped creating them and
+spent the rest of the run doing nothing, so the race had a window of a fraction
+of a second and then nothing left to race. *A check that cannot fail reads
+exactly like a passing one*, which this project has now met in four-byte
+conformance cases, in a sabotaged blocking declaration, and here. The consumer
+saw it as a fault **once in three runs** and recorded it unexplained beside
+L-14; it is the same report's other half, and the count the probe prints is what
+tells a pass from a vacancy.
+
+⚠️ **THE SLOT COMING BACK MADE THE SEGMENT OWNER AMBIGUOUS, which is a hazard
+the fix introduced rather than one it found.** A registry segment records the
+**slot** that may append to it, and that named one thread for the whole run
+while a slot was never reused. Reused, a thread that left slot 2 and came back
+as slot 1 still appended to the owner-2 segment while the carrier now holding
+slot 2 adopted the same one — two threads writing one count, so an object is
+registered twice, released twice, and its body handed to two owners. Seen as a
+60-element List answering `Index 59 out of range 0..0`. Leaving relinquishes the
+segment it was filling.
+
+⚠️ **AND A COLLECTION FROM A THREAD THAT IS NOT A CARRIER WAITED FOR ONE TOO
+FEW.** Every stop asked for `carriers_running() - 1` parkers, which is right
+only where the collector is itself on the roster — and `alg_collect` is
+reachable from a thread the library never registered, one that was refused a
+slot, or one between a `leave` and its next `enter`. Found by reading rather
+than by a failure.
+
+⚠️ **THE CARRIER PATHS ARE ThreadSanitizer-CLEAN NOW, which is worth having
+for the consumer rather than for us.** Four reports remained after the faults
+were fixed, and all four were formal races with no measured consequence: the
+roster's slot and its bound written under `heap_lock` and read under
+`world_lock`, the one-time `ALG_POISON` read racing every allocation, and the
+stop flag itself. They are closed — the first two by publishing through one
+atomic pair each, the third by asking inside the stop, the fourth by a relaxed
+load whose instruction is the same one `volatile` emitted. A known race nobody
+can tell apart from a consumer's own is worse than its cost, and the cost here
+is nothing: `algc --compile compiler/Main.a24` reads 4.62/4.42/4.43 s before and
+4.60/4.40/4.40 after, interleaved.
+
+`./carriers.sh` gained two checks, both seen red against v0.8.3 before being
+trusted — the roster refusing at round 8, which is the consumer's own
+arithmetic, and the churn probe killed outright.
+
+---
+
 ## v0.8.3 — a static that was correct while there was one execution
 
 Nothing in the language changed, and three shared statics did. A pure
