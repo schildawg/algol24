@@ -14,6 +14,65 @@ go stale.
 
 ---
 
+## v0.8.3 — a static that was correct while there was one execution
+
+Nothing in the language changed, and three shared statics did. A pure
+computation answered **differently from itself** on concurrent carriers where it
+rendered a number: `as_text` renders an Integer into one of four rotating scratch
+buffers, and the main execution's set was **one static array** that every
+carrier's execution took. So two carriers rendering at once wrote into the same
+buffer — `Str (I)` came back holding digits another carrier had just put there,
+`'pool ' + Str (I)` was a different **length**, and a sum of lengths disagreed
+with itself in both directions. `algol24-library`'s L-13.
+
+⚠️ **FOUR MEASUREMENTS, ONE MECHANISM, NOTHING LEFT OVER**, which is why this was
+closed on a cause rather than on a green run. Wrong at every collection interval
+including 0 — a plain race on a static. Clean at one carrier, 1, 4 and 7 wrong at
+two, three and four — four buffers, so collisions rise with contention. Pure
+arithmetic clean across eight carriers — nothing renders. And three
+approximations here were clean because `S := S + 'x'` never calls `Str` at all.
+
+⚠️ **THE SWEEP FOUND TWO MORE OF THE FAMILY, NEITHER REPORTED BY ANYONE.** The
+**literal intern table** was unguarded and it *reallocs*, so two carriers meeting
+a literal neither had interned gave one of them a freed array — a use-after-free
+rather than a wrong answer — and a torn insertion could match `.at` with
+`.payload` still nil and answer a String pointing at nothing. The **built-in
+value table** appended without a lock, so two carriers reading a built-in as a
+value could append one name twice, which makes `Length = Length` **false**, these
+comparing by identity [VAL-011] — the only reason that table exists.
+
+Everything else was checked rather than assumed: the open-file list, the arena
+chunks, the registry segments and the carrier roster take the heap lock; the
+handoff table and the world counters have their own; eighteen more are already
+per carrier; the root tables, the subranges, the arguments and the fault stack
+are written before any carrier exists. Both new locks are off any hot path — a
+built-in *call* never reaches the interning function, and a literal is locked
+once and never again.
+
+**`alg_carrier_enter` answers -2 rather than raising.** Without carriers the
+stacks record is one shared struct, so a raise from a thread a shim created
+longjmps onto main's `jmp_buf`: the program **continues on that thread**, with an
+eighth of the stack — measured 524 KB against 8176 — and main abandoned in
+`pthread_join`, so it faults arbitrarily later wherever something recurses.
+Registering from a newly created thread is the natural shape, which makes this
+the one call whose failure cannot travel as a raise.
+
+**A negative `int` returned from C answers a negative** — `Int32`, and DEF-43.
+Every integer foreign type was declared to libffi as 64 bits, and a function
+returning 32 bits leaves the upper half of the return register unset: -2 came
+back as **4294967294**, taking every POSIX `-1` and every negative `SDL_Init`
+with it, so `if F () < 0` could never fire. `Int32` is a name for that format in
+a foreign declaration and is refused everywhere else, which is `Single`'s own
+treatment. It was the **return** and not the argument, which is why every foreign
+call that merely passed integers was always correct.
+
+⚠️ **AND A `carriers.sh` ARM WAS A FALSE GREEN.** It read
+`*"not available in this build"*`, which matches the **foreign-call** refusal as
+readily as the carrier one it was written for — so it reported that `algc` says
+so by name about carriers while being satisfied by a message about libffi.
+Narrowing it is what exposed it. `./carriers.sh` has nine checks now, and the two
+new ones were each seen red for their own cause.
+
 ## v0.8.2 — a processor that will not run handed work answers
 
 Nothing in the language changed. `alg_carrier_call` answers **3** where the

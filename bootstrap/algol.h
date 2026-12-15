@@ -24,7 +24,7 @@
    three to each other instead, so bumping the release bumps this too or the
    gate goes red -- which is the whole point, since a version in two places
    with nothing comparing them is what Release.a24 was created to end. */
-#define ALG_RUNTIME_VERSION 802
+#define ALG_RUNTIME_VERSION 803
 
 /* glibc hides POSIX behind a feature test, and -std=c11 asks for it to: the
    flag defines __STRICT_ANSI__, which suppresses the _DEFAULT_SOURCE glibc
@@ -611,6 +611,22 @@ void alg_declared(bool defined, const char *name);
  * Answers 0 and changes nothing where ALG_COLLECT_EVERY was set, so a swept
  * interval still reaches a processor that would otherwise own it. */
 ALG_EXPORTED int32_t alg_own_collection(void);
+
+/* Registers the CALLING thread as a carrier: a slot, -1 where there is no room,
+ * -2 in a build without carriers.
+ *
+ * ⚠️ IT ANSWERS AND MUST NOT RAISE, which is the one place in the carrier set
+ * where that is about corruption rather than a lost `leave`.  Without the switch
+ * the stacks record is ONE SHARED STRUCT for the process, so a raise from a
+ * thread a shim created longjmps onto main's jmp_buf: the program CONTINUES ON
+ * THAT THREAD, with an eighth of the stack (measured 524 KB against 8176) and
+ * main abandoned in `pthread_join`, so it faults arbitrarily later wherever
+ * something recurses.  Registering from a newly created thread is the NATURAL
+ * shape -- the thread that wants a carrier is the thread that asks -- so the one
+ * place this is called from is the one place a raise cannot be delivered.
+ *
+ * Both failures are negative, so a caller testing `>= 0` needs no change; and it
+ * could never be tested for truth, main being slot 0. */
 ALG_EXPORTED int32_t alg_carrier_enter(void);
 ALG_EXPORTED void    alg_carrier_leave(int32_t which);
 

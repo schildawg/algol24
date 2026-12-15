@@ -207,6 +207,9 @@ cat > "$WORK/probe.c" <<'C'
 /* The whole of the C a unit needs, so that what is under test is where the
    shared object was found and nothing else. */
 int alg_probe_twice(int n) { return n * 2; }
+
+/* A negative C `int`, which is how POSIX and SDL report failure.  [DEF-43] */
+int alg_probe_negative(void) { return -2; }
 C
 
 if "${CC:-cc}" -std=c11 -O2 -DALG_FFI -o "$P/bin/algc" "$ROOT"/bootstrap/*.c -lffi -lm \
@@ -231,6 +234,24 @@ UNIT
     cd "$P/work"
     check "a shim is found where its unit is" "42" \
           "$("$P/bin/algc" prog.a24 2>&1 | tail -1)"
+
+    # ⚠️ A NEGATIVE C `int` ANSWERS A NEGATIVE, WHICH NEITHER CORPUS CAN CHECK.
+    #    A conformance run is a build without libffi [INI-008], so no case in
+    #    either corpus opens a library at all -- and every integer foreign type
+    #    was declared to libffi as 64 bits, where a 32-bit return leaves the
+    #    upper half of the register unset.  -2 came back as 4294967294, taking
+    #    every POSIX -1 and every negative `SDL_Init` with it, so `if F () < 0`
+    #    could never fire.  `Int32` is the width the declaration can now say.
+    #
+    #    Only the Int32 answer is asserted: what the 64-bit declaration reads is
+    #    whatever the callee happened to leave above its 32 bits, so it is
+    #    unspecified rather than wrong-by-a-known-amount, and pinning it would
+    #    pin this platform's accident.
+    printf "function Neg () : Int32;\n    external 'alg_probe_negative' in '%s';\n\nWriteLn (Neg ());\n" \
+        "$SHIM" > "$P/work/neg.a24"
+
+    check "a negative C int answers a negative" "-2" \
+          "$("$P/bin/algc" neg.a24 2>&1 | tail -1)"
 
     # ⚠️ AND IN THE WORKING DIRECTORY, which a unit is found in [MOD-002] and a
     # shim was not until 0.4.1.  This is the shape a library is DEVELOPED in --

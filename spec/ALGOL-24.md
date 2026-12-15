@@ -3473,6 +3473,46 @@ exists — the C runtime has no case for it at all. `is` is canonicalised at its
 two use sites rather than at the parser, because it carries a token where the
 others carry a string.
 
+**`Int32` is the same shape for C's 32-bit signed integer, and a RETURN type is
+why it has to exist.** An `Integer` is unbounded [LEX-018] and narrows to 64 bits
+at the boundary, which is right for a C `long` or an `int64_t`. It is wrong for
+an `int`: libffi is told the width, and a function returning 32 bits leaves the
+upper half of the return register unset — so a negative answer read as 64 bits
+is a huge positive. Every POSIX `-1` and every negative `SDL_Init` arrives that
+way, which means `if F () < 0` can never fire (DEF-43).
+
+So `Int32` is a name for that format in a foreign declaration's parameter or
+return type [FUN-014] and is **refused anywhere else**, for `Single`'s reason
+exactly: on a variable it would read as a width and be none, an `Integer` being
+unbounded whatever is written. A value is never *an Int32* — `TypeOf` answers
+`Integer`, nothing wraps because a type was written, and `X is Int32` is not a
+question the language answers.
+
+⚠️ **AND IT IS THE RETURN THAT WAS WRONG, not the argument.** A 64-bit value
+passed where C declares an `int` is truncated by the callee exactly as C would
+truncate it, so a parameter needs no width to be correct — which is why this
+survived every foreign call made before it was found.
+
+##### refusals/0206-int32-is-only-for-an-external.a24
+
+```algol24
+// 'Int32' names C's 32-bit signed integer at a foreign boundary and is not a
+// type of the language.  Written on a variable it would read as a width and be
+// none, an Integer being unbounded, so it is refused rather than ignored.
+var Count : Int32 := 7;
+
+WriteLn (Count);
+```
+
+```console
+$ algc refusals/0206-int32-is-only-for-an-external.a24
+[ERROR] refusals/0206-int32-is-only-for-an-external.a24: 'Int32' may be written only in an external declaration.
+[ERROR] 4 | var Count : Int32 := 7;
+[ERROR]   |             ^^^^^
+Uncaught: 'Int32' may be written only in an external declaration.
+exit: 70
+```
+
 ##### conformance/0152-real-is-double.a24
 
 ```algol24

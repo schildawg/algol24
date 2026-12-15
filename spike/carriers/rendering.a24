@@ -1,0 +1,63 @@
+// L-13: a pure computation must answer the same on every carrier, and it did
+// not where it RENDERED a number.
+//
+// `as_text` renders an Integer into one of four rotating scratch buffers, and
+// the main execution's set was ONE SHARED STATIC -- every carrier's execution
+// began with a null pointer and took it.  So two carriers rendering at once
+// wrote into the same buffer: `Str (I)` came back holding digits another
+// carrier had just put there, `'pool ' + Str (I)` was a different LENGTH, and a
+// sum of lengths disagreed with itself in both directions.
+//
+// ⚠️ IT IS NOT THE COLLECTOR, which is what makes a scale case the wrong shape
+// for it: ALG_COLLECT_EVERY=0 reproduces as readily as 1, a static being raced
+// whether or not anything is swept.  `algol24-library` swept that first.
+class Job;
+var
+    /// What two identical calls answered.
+    First  : Integer := 0;
+
+    /// The second call's answer, which must equal the first.
+    Second : Integer := 0;
+begin
+    /// Renders a number a step and sums the lengths.  Answers 1492 always.
+    function Total () : Integer;
+    begin
+        var Sum := 0;
+
+        for var I : Integer := 1; I <= 200; I := I + 1 do
+        begin
+            var S := 'pool ' + Str (I);
+
+            Sum := Sum + S.Length;
+        end
+
+        Exit Sum;
+    end
+
+    procedure Run ();
+    begin
+        First  := Total ();
+        Second := Total ();
+    end
+end
+
+function AddJob (H : Integer) : Integer; external 'add_job' in 'libpoolshim.so';
+function RunAll (T : Integer) : Integer; external 'run_all' in 'libpoolshim.so';
+
+var JOBS := List ();
+
+for var N : Integer := 0; N < 320; N := N + 1 do
+begin
+    var J := Job ();
+
+    JOBS.Add (J);
+    AddJob (Handoff (J.Run));
+end
+
+RunAll (8);
+
+var Wrong := 0;
+for var J in JOBS do
+    if J.First <> J.Second or J.First <> 1492 then Wrong := Wrong + 1;
+
+WriteLn ('wrong ', Wrong);

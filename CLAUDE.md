@@ -16,11 +16,56 @@ an old thing, when the old-looking surface is the deliberate part and the
 capability behind it is the point. Pascal may be named as the *syntax's*
 lineage, never as the language's identity.
 
-**v0.8.2.** The language is **stable, not closed**: it changes only on measured
+**v0.8.3.** The language is **stable, not closed**: it changes only on measured
 demand from a project using it, and the measurement goes in the proposal. That
 is the whole policy, and it replaces the sentence this file used to carry about
 the language being done — which had to be rewritten at every release that
 disproved it.
+
+v0.8.3 is **a static that was correct while there was one execution**, and
+nothing in the language changed. A pure computation answered DIFFERENTLY FROM
+ITSELF on concurrent carriers where it rendered a number: `as_text` renders an
+Integer into one of four rotating scratch buffers, and the main execution's set
+was ONE STATIC ARRAY that every carrier's execution took. `Str (I)` came back
+holding another carrier's digits, so `'pool ' + Str (I)` was a different LENGTH
+and a sum of lengths disagreed with itself -- in both directions.
+`algol24-library`'s L-13.
+
+⚠️ **THE COMMENT ON THAT STATIC SAID SO OUT LOUD.** *The main execution's set is a
+static of its own, so a program that never makes a coroutine allocates nothing
+extra* -- true when written, false the moment a carrier had an execution of its
+own, and nothing re-read it. THAT IS THE SHAPE TO SWEEP FOR: a static that was
+correct while there was one execution.
+
+⚠️ **FOUR MEASUREMENTS, ONE MECHANISM, NOTHING LEFT OVER**, which is what closed
+it rather than a green run. Wrong at every interval INCLUDING 0, so not
+collection; clean at one carrier and 1/4/7 at two/three/four, so four buffers
+colliding; pure arithmetic clean, so only rendering; and three approximations
+here clean because `S := S + 'x'` NEVER CALLS `Str`. When a reproduction will not
+transfer, the difference between the two programs IS the evidence.
+
+⚠️ **AND THE SWEEP FOUND TWO MORE, NEITHER REPORTED BY ANYONE.** The literal
+intern table was unguarded and REALLOCS -- a use-after-free rather than a wrong
+answer, in a window that is a literal's first encounter only. The built-in value
+table appended without a lock, and a second value for one name makes
+`Length = Length` FALSE [VAL-011], which is the only reason it exists. Everything
+else was checked: the file list, arena chunks, registry segments and the roster
+take the heap lock; handoff and the world counters have their own; eighteen are
+already per carrier; the rest are written before any carrier exists.
+
+v0.8.3 also makes **`alg_carrier_enter` answer -2 rather than raise**. Without
+carriers the stacks record is one shared struct, so a raise from a thread a shim
+created longjmps onto main's `jmp_buf`: the program CONTINUES ON THAT THREAD with
+an eighth of the stack -- 524 KB against 8176 -- and main abandoned in
+`pthread_join`, faulting arbitrarily later wherever something recurses.
+
+v0.8.3 also gives **`Int32`**, and DEF-43: a negative C `int` read as a huge
+positive, every integer foreign type having been declared to libffi as 64 bits.
+It was the RETURN and not the argument, so every call that merely passed integers
+was always right.
+
+⚠️ **AND A `carriers.sh` ARM WAS A FALSE GREEN**, matching the FOREIGN-CALL
+refusal where it meant the carrier one. Nine checks now.
 
 v0.8.2 is **a processor that will not run handed work answers**, and nothing in
 the language changed. `alg_carrier_call` answers 3 where the processor does not
