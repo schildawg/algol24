@@ -63,6 +63,74 @@ needs no `depends_on` on macOS. A Linux formula would need `depends_on "libffi"`
 bottle saves a user almost nothing. It is worth having because you asked for the
 executable rather than the source, not because compiling is slow.
 
+## What goes on the tap, and what does not
+
+**The tap carries milestones.** A tap release means a capability somebody would
+upgrade *for* — v0.7.0 was *an execution of its own*, and carriers will be
+another. Everything between two milestones is a **staged build**, and never a
+release.
+
+⚠️ **THIS IS A CORRECTION RATHER THAN A POLICY, AND v0.8.1 TO v0.8.4 ARE WHY.**
+Four releases went on the tap in two days: a lost `leave`, a refusal, three
+shared statics, a roster slot. Each was a handshake between this project and
+`algol24-library` wearing a release number. No user would have wanted any of
+them, and no user took one — the library did, **because the tap was the only
+way to get a build**. The mechanism was the packaging, not the judgment, so the
+fix is in the packaging.
+
+It also made the notes worse: four entries each describing one defect, where
+the honest artifact is one entry describing a capability.
+
+### A staged build
+
+Built binaries handed to a consumer directly, one directory per ref, never
+overwritten:
+
+```
+<staging>/<ref>/algc   algvm   algol.c   algol.h   MANIFEST
+```
+
+No formula, no bottle, no checksum, no pull request, no `pr-pull` — nothing to
+un-publish and nothing `brew upgrade` can move. A consumer runs one in place and
+takes **all four from the one directory**. `--compile` works from there
+unchanged, because `RuntimeFolder` looks beside the binary first.
+
+⚠️ **AND IT IS A DIRECTORY RATHER THAN A `--HEAD` INSTALL OR A REF TO BUILD,
+WHICH THE CONSUMER DECIDED AND NOT THIS PROJECT.** `brew install --HEAD` moves
+the installed keg, so the tap version and the build under test cannot sit side
+by side — and comparing them is half of what a consumer does. Building from a
+ref is worse than inconvenient: `algol24-library`'s own instructions make it a
+*user* of this language, with `algc` a tool on `PATH`, and say that needing to
+build the language means the arrangement has gone wrong. Staging is what keeps
+that true.
+
+⚠️ **NEVER OVERWRITE ONE, AND DO NOT DELETE THEM TO SAVE SPACE.** A keg is gone
+the moment it is upgraded: the 0.8.2 keg went with no bottle cached, and two
+separate findings are recorded as *one sitting, cannot be re-reddened here*
+because of it. A directory that stays is the difference between a measurement
+and a memory, at about 10 MB a ref.
+
+### The version sites in flight
+
+The three places still have to move, because `ALG_RUNTIME_VERSION`'s assertion
+is what turns a mismatched runtime pair into one line instead of twenty
+`call to undeclared function` errors. A staged build gets a number **no release
+can hold**: the milestone's number followed by the dev count, as
+`<release> * 1000 + N`, so `0.9.0-dev.1` is **900001** where every release to
+date is three digits. `VERSION` reads `0.9.0-dev.1` to match.
+
+⚠️ **THE ASSERTION IS THE SECOND GUARD AND NOT THE FIRST.** What makes a mixed
+pair impossible to *construct* is taking all four files from one directory; the
+assertion catches the remaining case, which is being wrong about **which**
+directory. That is the case a consumer actually hits — a stale
+`libthreadsffi.so` beside a compiled binary cost `algol24-library` six failing
+tests and a false `No foreign symbol`, and a stale bundled snapshot did it
+twice before. Pairing two things from two places is the characteristic error,
+so the guard has to be structural first.
+
+`spec/spec.sh` holds the three to each other; it learns to read the `-dev.N`
+suffix against the number when the first staged build is cut, and not before.
+
 ## Releasing
 
 1. Tag and push: `git tag -a vX.Y.Z && git push origin vX.Y.Z`

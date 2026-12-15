@@ -329,9 +329,18 @@ v0.7.6 was **the primitives a carrier needs**, and nothing in the language
 changed. The core half of level 3: a carrier owns its record, its arena block,
 its registry segment, its free lists, its text heap and its four caches, while
 the arena's chunk list and the registry's segment list stay shared so the
-collector walks every object once. `algol24-library` builds `Carrier` over
+collector walks every object once. `algol24-library` builds over
 `alg_carrier_enter`, `alg_carrier_leave`, `alg_carrier_blocking` and the
 interlocked three.
+
+⚠️ **AND THE SURFACE IT BUILDS IS `Offload`, NOT `Carrier` — this file said
+`Carrier` for several releases and was wrong about the name of the thing these
+primitives exist for.** It is `Offload (Body) : Job` with `Job.Finished`,
+`WaitFor` and `Failure`, plus `CarriersAvailable ()`, and `Offload` is an
+**extension** [FUN-015] so `Mesh.Offload ().WaitFor (500)` chains. Joel named
+it. Worth keeping right here, because the completion test for carriers is
+stated in terms of it: not a count of primitives shipped, but that surface
+working on a consumer's own pool.
 
 ⚠️ **THE LIBRARY MAKES A CARRIER AND THE CORE ACCEPTS ONE.**
 `alg_carrier_enter` takes no thread: it registers the caller. Creating an
