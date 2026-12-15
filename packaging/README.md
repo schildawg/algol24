@@ -41,6 +41,23 @@ rather than failing — its last publish was 2026-09-01 where `macos-15` and
 `arm64_tahoe` and `x86_64_linux`, and that is exactly what `tests.yml`'s matrix
 builds.
 
+⚠️ **AND `arm64_sequoia` IS NEXT, so expect this paragraph to be rewritten.**
+`macos-15` is in its own deprecation — beginning August 2, fully unsupported by
+2027-11-29 on the runner-images issue, with **brownouts** along the way — and
+v0.8.4 met one: starved twice with `"steps": []` while `macos-26` and
+`ubuntu-24.04` got runners in zero minutes in the same runs. Across the five
+releases before it, `macos-15` queued 0, 0, 0, 5 and 17 minutes where `macos-26`
+queued 0 every time. **A starved job is not worth rerunning** — the label is
+being withdrawn, not overloaded — and when it goes, Sequoia installs from
+source exactly as Sonoma does. `tests.yml` carries the detail beside the matrix.
+
+⚠️ **IT IS NOT A FREE-TIER THROTTLE, which is the natural guess and was made
+here.** An account-level limit cannot spare two labels of three in the same run
+on the same plan; only one macOS job was outstanding on the reruns; and clones
+and downloads are an unrelated system with no evidence of throttling. The
+unavailability is deliberate and aimed at the **image**, which is why the answer
+is to change the matrix rather than to retry or to pay.
+
 **A Sonoma user therefore compiles from source, and that works.** Verified on
 macOS 14.3.1 arm64 at v0.2.4: `brew install algol24` built in **8 seconds** and
 answered `algc 0.2.4`. Homebrew calls it a *Tier 3 configuration* and says so

@@ -31,7 +31,64 @@ jobs:
   test-bot:
     strategy:
       matrix:
-        os: [macos-15, macos-14]
+        # ⚠️ macos-14 is GONE, not failing.  Its last runner image was published
+        # 2026-09-01 where macos-15 and macos-26 publish weekly, and a job
+        # requesting it is cancelled in under a second having run no steps --
+        # which `gh pr checks` reports as "fail", so it reads like a formula
+        # problem rather than a retired image.
+        #
+        # ⚠️ AND A JOB WITH NO STEPS AT ALL IS CAPACITY, NOT FAILURE, which is a
+        # second way this reads as a formula problem. `gh pr checks` reports a
+        # cancelled job as "fail"; `gh run view --json jobs` shows whether it was
+        # cancelled with `"steps": []`, meaning it never got a runner, and a
+        # cancelled job keeps NO LOGS -- `BlobNotFound` -- where a failing step
+        # always has them. v0.7.6 waited 15m02s for a macos-15 runner twice and
+        # ran nothing both times, while the same commit passed on macos-26 and
+        # ubuntu-24.04 and its suite measured identical to v0.7.5 locally.
+        #
+        # So: read the CONCLUSION and the step list before reading the diff.
+        # macos-14 cancels in under a second; starvation cancels after minutes;
+        # a real failure has logs.
+        #
+        # Nothing else can replace it: a bottle's tag comes from the OS that
+        # BUILT it, so only a macos-14 runner makes an arm64_sonoma bottle.
+        # Sonoma therefore has no bottle from here on and installs from source,
+        # which this tap's README measures at about 2.4 seconds.  A Sonoma
+        # machine can still build one by hand with `brew install
+        # --build-bottle` and `brew bottle`, if one is ever wanted.
+        # ⚠️ AND macos-15 IS NOW IN ITS OWN DEPRECATION, which is the same
+        # story one image along and worth knowing before rerunning a job three
+        # times.  The runner-images issue has it beginning deprecation on
+        # August 2 and fully unsupported by 2027-11-29, and the process runs
+        # through BROWNOUTS -- deliberate windows of unavailability -- before
+        # the label finally fails.  Those dates come from that issue and the
+        # repo README rather than a GitHub changelog, so treat them as
+        # provisional.
+        #
+        # v0.8.4 met it: macos-15 was starved twice in a row, `"steps": []`
+        # both times, while macos-26 and ubuntu-24.04 were assigned runners in
+        # ZERO minutes in the same runs.  Across the five releases before it,
+        # macos-15 queued 0, 0, 0, 5 and 17 minutes and macos-26 queued 0 every
+        # time -- so this image has always been the variable one and is now
+        # getting worse.
+        #
+        # ⚠️ IT IS NOT A FREE-TIER THROTTLE, which is the natural guess and was
+        # made here.  An account-level limit cannot spare two labels of three
+        # in the same run on the same plan, only one macOS job was outstanding
+        # on the reruns, and clones and downloads are an unrelated system with
+        # no evidence of throttling at all.  It is deliberate, and aimed at the
+        # IMAGE.
+        #
+        # So when macos-15 goes the way of macos-14, arm64_sequoia loses its
+        # bottle exactly as arm64_sonoma did, and the answer is the same: drop
+        # the label, let Sequoia install from source, and add whatever image
+        # has replaced it.  Do not chase a starved job with reruns.
+        #
+        # ⚠️ A BOTTLE'S TAG COMES FROM THE OS THAT BUILT IT, so this list is
+        # exactly the set of platforms that get one.  ubuntu-24.04 makes
+        # x86_64_linux; everything else installs from source, which works and
+        # is what Sonoma does since macos-14 retired.
+        os: [macos-15, macos-26, ubuntu-24.04]
     runs-on: ${{ matrix.os }}
     permissions:
       actions: read
