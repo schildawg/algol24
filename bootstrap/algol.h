@@ -24,7 +24,7 @@
    three to each other instead, so bumping the release bumps this too or the
    gate goes red -- which is the whole point, since a version in two places
    with nothing comparing them is what Release.a24 was created to end. */
-#define ALG_RUNTIME_VERSION 801
+#define ALG_RUNTIME_VERSION 802
 
 /* glibc hides POSIX behind a feature test, and -std=c11 asks for it to: the
    flag defines __STRICT_ANSI__, which suppresses the _DEFAULT_SOURCE glibc
@@ -961,7 +961,11 @@ void alg_carrier_roots_filler(void (*fill)(void));
 
 Value alg_handoff(Value work);
 
-/* Runs parked work on the CALLING carrier: 0 returned, 2 raised.
+/* Runs parked work on the CALLING carrier: 0 returned, 2 raised, 3 this
+ * processor does not run handed work.
+ *
+ * ⚠️ 3 IS ANSWERED RATHER THAN RAISED, because a raise here unwinds through the
+ * foreign frame and the natural carrier loop loses its `leave`.
  *
  * ⚠️ IT CALLS RATHER THAN RESUMING.  A C-side resume of a coroutine exchanges
  * this runtime's execution record and NOT the machine's ten arrays or the tree

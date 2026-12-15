@@ -236,6 +236,39 @@ fi
 
 echo
 
+# 6. A processor that does not run handed work ANSWERS rather than raising.
+#
+# ⚠️ THE SAME SHAPE AS CHECK 5, ONE DOOR ALONG, and it was raised until a
+#    consumer measured it: a raise here unwinds through the foreign frame, so
+#    enter/call/leave loses its LEAVE and the carrier stays on the roster for
+#    ever -- on the processor someone trying carriers first will point a loop at.
+#    `alg_carrier_enter` and `alg_carrier_leave` are the only writers of the
+#    roster, so nothing else puts it back.
+if [ -f "$ROOT/spike/carriers/refusing.a24" ] && [ -x "$ROOT/bootstrap/algc" ]; then
+    if $CC $CFLAGS -dynamiclib -undefined dynamic_lookup \
+         -o "$WORK/libhandoffshim.so" "$ROOT/spike/carriers/handoff-shim.c" 2>/dev/null \
+       || $CC $CFLAGS -shared -fPIC \
+         -o "$WORK/libhandoffshim.so" "$ROOT/spike/carriers/handoff-shim.c" 2>/dev/null
+    then
+        sed "s|'libhandoffshim.so'|'$WORK/libhandoffshim.so'|" \
+            "$ROOT/spike/carriers/refusing.a24" > "$WORK/refusing.a24"
+
+        # The machine runs it, so IT is the one that must answer 0; the tree
+        # walker needs an --ffi build to reach a shim at all [INI-008], which
+        # `installed.sh` has and this does not, so the machine is what is asked.
+        answered=$("$ROOT/vm/algvm" "$WORK/refusing.a24" 2>&1 | head -1)
+
+        case "$answered" in
+            "answered 0"*) ok "a refusal is answered rather than raised" ;;
+            *STILL*)       no "a refusal is answered rather than raised" "it raises" ;;
+            *)             no "a refusal is answered rather than raised" \
+                              "$(printf '%s' "$answered" | cut -c1-40)" ;;
+        esac
+    fi
+fi
+
+echo
+
 # 3. The binaries that SHIP have to carry, which is a different question from
 #    whether the source does.  v0.7.6 was released with ALG_CARRIERS off in both
 #    builds: `alg_carrier_blocking` was absent from every installed binary,

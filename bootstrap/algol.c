@@ -3,7 +3,7 @@
 /* The header this body was written against.  See ALG_RUNTIME_VERSION there for
    why a mismatched pair is worth one line of diagnostic rather than twenty of
    symptom. */
-_Static_assert (ALG_RUNTIME_VERSION == 801,
+_Static_assert (ALG_RUNTIME_VERSION == 802,
                 "algol.c and algol.h are from different releases");
 
 #include <float.h>
@@ -8801,8 +8801,22 @@ ALG_EXPORTED int32_t alg_carrier_call (int64_t handle) {
             return how;
         }
 
-        alg_error ("A carrier can run only compiled work; "
-                   "compile the program.");
+        /* ⚠️ ANSWERED RATHER THAN RAISED, and it was raised until a consumer
+         * measured what that costs.  A raise here unwinds through the foreign
+         * frame into whatever guest `try` surrounds the call, so the natural
+         * carrier loop -- enter, call, leave -- LOSES ITS LEAVE and the carrier
+         * stays on the roster for ever: `alg_carrier_enter` and
+         * `alg_carrier_leave` are the only writers of it, so nothing else puts
+         * it back.  That is the same shape as the raise out of the work this
+         * release closed, one door along, and on the processor someone trying
+         * carriers for the first time will naturally point a loop at.
+         *
+         * 3 rather than a negative or a reuse of 2: a caller testing the answer
+         * for truth reads any non-zero as "raised", which is survivable, where
+         * a negative would read as "runnable" to a caller testing `!= 0`.
+         * algol24-library wrote exactly that test against `alg_carrier_runnable`
+         * and showed what a third value does to callers already written. */
+        return 3;
     }
 
     AlgFrame frame;

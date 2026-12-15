@@ -14,6 +14,39 @@ go stale.
 
 ---
 
+## v0.8.2 — a processor that will not run handed work answers
+
+Nothing in the language changed. `alg_carrier_call` answers **3** where the
+processor does not run handed work, where it raised
+`A carrier can run only compiled work; compile the program.` — the same shape
+v0.8.1 closed for a raise out of the work, one door along.
+
+⚠️ **IT IS THE SAME HANG ON THE PROCESSOR SOMEONE WILL TRY FIRST.** A raise there
+unwinds through the foreign frame into whatever guest `try` surrounds the call,
+so the natural carrier loop — `enter`, `call`, `leave` — **loses its leave**, and
+the carrier stays on the roster for ever: `alg_carrier_enter` and
+`alg_carrier_leave` are its only writers, so nothing else puts it back. The tree
+walker refuses by decision [RT-040], and `alg_carrier_enter` succeeds there, so a
+first loop registers a carrier and then abandons the registration.
+`algol24-library` measured it after 0.8.1 — entered 1, left 0.
+
+⚠️ **3 RATHER THAN A NEGATIVE, AND THE CALLER IS WHY.** A caller testing the
+answer for truth reads any non-zero as *raised*, which is survivable; a negative
+reads as *runnable* to a caller testing `!= 0`, which starts a carrier on a
+processor that cannot run one. `algol24-library` had written
+`alg_carrier_runnable (h) != 0 ? 1 : 0` against the encoding as shipped, and that
+line is what settled it — the same hazard `and` and `or` carry in this language,
+in C clothing.
+
+⚠️ **AND A HANDLE-FREE PREDICATE IS NOT IMPLEMENTABLE WITHOUT A FORTY-SIXTH
+BUILT-IN**, which was established by trying rather than assumed. The runtime
+cannot tell `algc` interpreting from a compiled program, **both being compiled
+programs**, so the distinction lives in the kind of value the guest parks and
+nowhere the runtime can see without a handle. The tree walker would have to
+declare itself, and a no-library `external` is unreachable in a default build
+[INI-008] — the build every conformance run uses. Parking a do-nothing and
+calling it answers the same question now that calling is safe.
+
 ## v0.8.1 — a raise out of carrier work is answered
 
 Nothing in the language changed. `alg_carrier_call` answers **2** where the work
