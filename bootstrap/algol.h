@@ -24,7 +24,7 @@
    three to each other instead, so bumping the release bumps this too or the
    gate goes red -- which is the whole point, since a version in two places
    with nothing comparing them is what Release.a24 was created to end. */
-#define ALG_RUNTIME_VERSION 707
+#define ALG_RUNTIME_VERSION 800
 
 /* glibc hides POSIX behind a feature test, and -std=c11 asks for it to: the
    flag defines __STRICT_ANSI__, which suppresses the _DEFAULT_SOURCE glibc
@@ -927,15 +927,89 @@ extern int32_t alg_tick_every;
 
 void alg_tick_over(void);
 
+/* Parks a coroutine for a carrier to run and answers its handle.  The
+ * table it goes in is a collector root, which is why this cannot live in a
+ * shim: a parked body is reachable from no guest variable. */
+/* ⚠️ A MODULE-LEVEL VARIABLE EACH CARRIER HOLDS ITS OWN COPY OF, written
+ * `carrier var X` [VAR-019].  It is HERE rather than in algol.c because
+ * generated code declares such variables, which is the whole point of the
+ * marking: the machine keeps eighteen of them per execution, and one set for
+ * the process is right for a coroutine and wrong for a carrier.  Measured at
+ * +4.4% on the machine's own Fib (27) -- the cost is the number of lookups a
+ * function needs rather than the qualifier, so eighteen cost a quarter of what
+ * six separate thread-locals cost elsewhere in this runtime. */
 #ifdef ALG_CARRIERS
-extern volatile int32_t alg_carrier_stop;
+#  define ALG_PER_CARRIER _Thread_local
+#else
+#  define ALG_PER_CARRIER
+#endif
 
+/* Registers the calling carrier's own copies of a unit's per-carrier globals.
+ *
+ * ⚠️ THEY CANNOT GO IN THE STATIC TABLE `alg_roots` TAKES, and the compiler says
+ * so outright: `&v_slots` is not a compile-time constant once the variable is
+ * per-thread.  So each carrier registers its own addresses as it enters, and the
+ * collector walks every carrier's table rather than one table for the process. */
+void alg_carrier_roots(Value **table, int32_t count);
+
+/* Registers a function that fills one unit's per-carrier root table.
+ *
+ * Called once per unit at start-up; the runtime then calls every filler on each
+ * carrier as it enters, which is what makes a carrier created later get the same
+ * roots as the first. */
+void alg_carrier_roots_filler(void (*fill)(void));
+
+Value alg_handoff(Value work);
+
+/* Runs parked work on the CALLING carrier: 0 returned, 2 raised.
+ *
+ * ⚠️ IT CALLS RATHER THAN RESUMING.  A C-side resume of a coroutine exchanges
+ * this runtime's execution record and NOT the machine's ten arrays or the tree
+ * walker's environment, so the work ran on the resumer's slots and overwrote
+ * them.  A carrier starts guest code; the resuming is the guest's own. */
+ALG_EXPORTED int32_t alg_carrier_call(int64_t handle);
+
+/* The work a handle names, for a processor that must run it itself.  The
+ * machine's callable is a guest instance of one of its own classes, so only the
+ * machine can enter it; this is how it gets the value. */
+Value alg_handed(int64_t handle);
+
+/* A processor offers its own way into parked work.  The machine calls this at
+ * start-up, as it calls `UseCDispatch ()`; a compiled program offers nothing
+ * and `alg_carrier_call` runs the work itself. */
+void alg_vm_handoff_entry(int32_t (*enters)(int64_t));
+
+/* Whether parked work can be RUN on this processor, asked BEFORE running it so
+ * that a test can branch and say it skipped.  A status code answered after the
+ * call cannot separate a processor declining from the work not running. */
+ALG_EXPORTED int32_t alg_carrier_runnable(int64_t handle);
+
+/* Which carrier the caller is, or -1 where it is not one.  A processor keeping
+ * state of its own compares this so it can refuse rather than corrupt. */
+ALG_EXPORTED int32_t alg_carrier_slot(void);
+
+/* ⚠️ DECLARED IN EVERY BUILD, BECAUSE THEY ARE DEFINED IN EVERY BUILD.  These
+ * sat inside the carrier guard while `algol.c` defined them unconditionally, so
+ * a build without carriers had `alg_carrier_blocking` present and undeclared --
+ * which the runtime's own I/O then could not call, and which `algol24-library`
+ * depends on being callable from a shim built once with no knowledge of the
+ * consuming program.  A header that hides what the runtime defines is a header
+ * that makes its own callers guess. */
 ALG_EXPORTED void alg_carrier_park(void);
 ALG_EXPORTED void alg_carrier_blocking(int32_t entering);
+
+/* How many declared blocking spans the calling carrier is inside, and the
+ * unwind a raise performs to put that back.  A span must be left on every way
+ * out, and a raise is one of them. */
+int32_t alg_blocking_depth(void);
+void    alg_blocking_unwind(int32_t to);
 
 ALG_EXPORTED int64_t alg_interlocked_add(void *cell, int64_t delta);
 ALG_EXPORTED int64_t alg_interlocked_read(void *cell);
 ALG_EXPORTED int32_t alg_interlocked_swap(void *cell, int64_t expect, int64_t want);
+
+#ifdef ALG_CARRIERS
+extern volatile int32_t alg_carrier_stop;
 #endif
 
 static inline void alg_safe_point(void) {
@@ -1019,6 +1093,15 @@ typedef struct AlgFrame {
        skips past in exactly the same way. */
     int32_t          roots;
     int32_t          holds;
+
+    /* ⚠️ AND `blocking` IS THE SAME QUESTION FOR A DECLARED BLOCKING SPAN,
+       which a raise skips past exactly as it skips a block.  The runtime
+       declares itself blocking around its own I/O so that a carrier waiting to
+       collect does not wait for a thread sitting in `fread` -- and a `file_
+       error` or an out-of-memory raise from INSIDE that span would otherwise
+       jump past the leave, leaving the world stopped for ever.  A declaration
+       that is only undone on the happy path is not a declaration. */
+    int32_t          blocking;
 } AlgFrame;
 
 void alg_push_frame(AlgFrame *frame);

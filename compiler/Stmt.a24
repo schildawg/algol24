@@ -95,6 +95,17 @@ var
     /// resolution-time concern -- the interpreter never looks at it.
     IsConstant  : Boolean := False;
 
+    /// Whether each carrier holds its own copy of this module-level variable.
+    ///
+    /// Written 'carrier var X := ...' at the top level [VAR-019].  It changes
+    /// where the variable LIVES and nothing about what it means, and it is per
+    /// CARRIER rather than per thread -- a distinction that matters, since a
+    /// virtual thread moved to another carrier reads a different copy.
+    ///
+    /// An initializer runs on ONE carrier -- whichever loaded the unit -- so
+    /// every other carrier's copy is nil until something assigns it.
+    PerCarrier  : Boolean := False;
+
     /// The element type of a 'List of T', or '' when none was written.
     ///
     /// Recorded for checking and never enforced at run time: 'List of Token'
@@ -150,6 +161,17 @@ var
 
     /// Whether the bindings are fixed.
     IsConstant  : Boolean := False;
+
+    /// Whether each carrier holds its own copy of this module-level variable.
+    ///
+    /// Written 'carrier var X := ...' at the top level [VAR-019].  It changes
+    /// where the variable LIVES and nothing about what it means, and it is per
+    /// CARRIER rather than per thread -- a distinction that matters, since a
+    /// virtual thread moved to another carrier reads a different copy.
+    ///
+    /// An initializer runs on ONE carrier -- whichever loaded the unit -- so
+    /// every other carrier's copy is nil until something assigns it.
+    PerCarrier  : Boolean := False;
 
 begin
     /// Makes a var group statement.

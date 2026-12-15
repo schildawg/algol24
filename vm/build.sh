@@ -81,6 +81,11 @@ fi
 mkdir -p "$WORK/out"
 "$ALGC" --compile --out="$WORK/out" vm/run.a24
 
+# ⚠️ ALWAYS, where vm/dispatch.c is conditional.  `alg_vm_offer_handoff` is how a
+# carrier's thread gets into the machine, and CDISPATCH=0 must not take it out:
+# a machine without the C loop still runs guest work on a carrier.
+cp vm/entry.c "$WORK/out/entry.c"
+
 # ⚠️ THE DISPATCH LOOP IS GENERATED, and stale is worse than absent: an opcode
 # added to vm/Vm.a24's table without regenerating would reach DoUnknown in the
 # C loop and the right handler in the Algol-24 one, which is a divergence

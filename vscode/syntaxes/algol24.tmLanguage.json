@@ -241,7 +241,7 @@
         "builtin-function": {
             "comment": "The System module: in scope everywhere and imported by nobody [RT-001]. This is Annex B less the seven names that are also types and are colored as such above -- Array, Buffer, Char, List, Map, Set, Stack and TextFile. 'clock' is the one built-in whose canonical spelling is lower-case, which is why it is written that way here; the match folds case like every name in the language [SRC-011].",
             "name": "support.function.builtin.algol24",
-            "match": "(?i:\\b(AssertEqual|AssertTrue|ChDir|clock|Collect|Copy|Coroutine|Entries|ErrorLn|Fail|Fields|FileExists|Foreign|GetDir|Halt|Invoke|Length|Member|MkDir|New|Ord|ParamCount|ParamStr|Pos|Pred|RmDir|SetMember|Str|Succ|ToLower|ToUpper|TypeOf|Val|Write|WriteLn|Yield)\\b)"
+            "match": "(?i:\\b(AssertEqual|AssertTrue|ChDir|clock|Collect|Copy|Coroutine|Entries|ErrorLn|Fail|Fields|FileExists|Foreign|GetDir|Halt|Handoff|Invoke|Length|Member|MkDir|New|Ord|ParamCount|ParamStr|Pos|Pred|RmDir|SetMember|Str|Succ|ToLower|ToUpper|TypeOf|Val|Write|WriteLn|Yield)\\b)"
         },
 
         "annotation": {

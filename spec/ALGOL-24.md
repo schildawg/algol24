@@ -2102,6 +2102,78 @@ Uncaught: Expected Integer, found Double.
 exit: 70
 ```
 
+**[VAR-019]**  A top-level variable may be written `carrier var X`, and then
+**each carrier holds its own copy** of it. `carrier` is a context-sensitive
+identifier recognized by the `var` that follows it [LEX-011], so `var carrier :=
+8;` declares a variable of that name and both spellings may appear in one file.
+It applies to a variable alone — not to a `const`, which never changes, and not
+to any other declaration — and only at the top level: one inside a subprogram's
+body is refused.
+
+The copy belongs to the **carrier** and **not to a thread**, which is the whole
+of what a program must know before reaching for it. Nothing a thread owns
+belongs in one: a virtual thread moved to another carrier reads a different
+copy, and the copy it left behind is the one the next thread on that carrier
+finds. It exists for state belonging to an execution ENGINE — the bytecode
+machine keeps eighteen such variables — rather than for anything belonging to the
+work the engine runs.
+
+A processor that cannot run two carriers treats it as an ordinary global, which
+is why the same program answers alike under all three.
+
+**An initializer runs on one carrier.** `carrier var Depth := 0;` sets the copy
+belonging to whichever carrier evaluated the declaration — the one that loaded
+the unit — and **every other carrier's copy is nil** until something assigns it.
+That follows from the copies being separate, and it is the first thing to check
+where a carrier answers nothing: a `carrier var Live := True;` read from another
+carrier is nil, which is falsey, so a loop guarded by it runs no iterations and
+reports success. A program that gives a carrier work of its own therefore gives
+it the state to do it with, on that carrier, before the work begins.
+
+##### conformance/0267-a-carrier-var-is-a-variable-like-any-other.a24
+
+```algol24
+// VAR-019: the copy belongs to the carrier, and everything else about the
+// variable is unchanged -- it initializes, it assigns, it holds any type.  And
+// 'carrier' stays an ordinary identifier, so a variable may be called that in
+// the same file that declares a per-carrier one.
+carrier var Mine  := ['a', 'b'];
+carrier var Depth := 0;
+
+var carrier := 8;
+
+Depth := Depth + 1;
+
+WriteLn (Mine, ' ', Depth, ' ', carrier);
+```
+
+```console
+$ algc conformance/0267-a-carrier-var-is-a-variable-like-any-other.a24
+[a, b] 1 8
+```
+
+##### refusals/0205-carrier-is-top-level-only.a24
+
+```algol24
+// VAR-019: a per-carrier variable is a statement about a module-level
+// variable, so there is nothing for it to mean inside a body.
+procedure P ();
+begin
+    carrier var X := 1;
+end
+
+P ();
+```
+
+```console
+$ algc refusals/0205-carrier-is-top-level-only.a24
+[ERROR] refusals/0205-carrier-is-top-level-only.a24: 'carrier' applies only to a top-level variable.
+[ERROR] 5 |     carrier var X := 1;
+[ERROR]   |     ^^^^^^^
+Uncaught: 'carrier' applies only to a top-level variable.
+exit: 70
+```
+
 **[VAR-005]**  `nil` satisfies every declared type, so `var X : Integer := nil;`
 is accepted.
 
@@ -14389,7 +14461,7 @@ from the module
 
 ### 16.1 The set
 
-**[RT-001]**  Forty-four names are built in. Forty-one are always
+**[RT-001]**  Forty-five names are built in. Forty-two are always
 available:
 
 ```
@@ -14397,7 +14469,7 @@ Length  Copy  Pos   Str        Ord   Char  Val
 ToUpper ToLower
 Succ    Pred  Foreign
 clock   Collect
-Coroutine     Yield
+Coroutine     Yield  Handoff
 Fields  TypeOf     Member     Invoke     New   SetMember
 List    Set   Stack Array      Map   Buffer
 TextFile      FileExists
@@ -17599,6 +17671,49 @@ Close raised: the cleanup had something to say
 Close raised: A coroutine cannot yield while closing.
 ```
 
+**[RT-040]**  `Handoff (Work)` **parks** anything callable [FUN-011] for a
+**carrier** to run, and answers an opaque **handle** — an Integer that is never
+0, so a cell holding none cannot name the first thing parked. Parking is the
+whole of what a program does with it: a carrier is an operating-system thread,
+which the language does not create and cannot see, so what runs the parked work
+comes from outside the program.
+
+The table a handle names is a **collector root**. A parked body is reachable
+from no variable — the only thing holding it is an integer somewhere outside the
+language — so nothing else could keep it alive, and a program may park work and
+let a carrier take it much later.
+
+**Whether a carrier can run the work is the processor's answer and not the
+language's.** Parking answers alike everywhere; running needs per-carrier
+execution state, and a processor without it refuses by name rather than
+corrupting the execution already in progress, as a build without a stack switch
+refuses a coroutine [INI-008]. No program can provoke that difference from
+inside the language, a carrier having to come from outside it.
+
+##### conformance/0268-handing-work-off-answers-a-handle.a24
+
+```algol24
+// RT-040: parking answers an opaque handle, and a handle is never 0 -- so a
+// cell holding none cannot name the first thing parked.  Any callable may be
+// parked, a coroutine among them, and each gets a handle of its own.
+procedure Work ();
+begin
+    WriteLn ('never run here: a carrier is what runs it');
+end
+
+var First  := Handoff (Work);
+var Second := Handoff (Coroutine (Work));
+
+WriteLn ('two handles, neither zero: ', First <> 0, ' ', Second <> 0);
+WriteLn ('and they differ: ', First <> Second);
+```
+
+```console
+$ algc conformance/0268-handing-work-off-answers-a-handle.a24
+two handles, neither zero: true true
+and they differ: true
+```
+
 **[RT-024]**  A `TextFile` is opened in one of three ways, and every member says
 what it needed when it does not have it:
 
@@ -19234,7 +19349,7 @@ productions from memory is not.
 
 ## Annex B — index of built-in functions *(non-normative)*
 
-The forty-four built-in names, with the rule specifying each. `spec/spec.sh`
+The forty-five built-in names, with the rule specifying each. `spec/spec.sh`
 checks this list — and the count in this sentence — against the names the
 interpreter actually registers.
 
@@ -19273,6 +19388,7 @@ interpreter actually registers.
 | `Coroutine` | [RT-037] | An execution of its own over a callable, not yet entered |
 | `Yield` | [RT-038] | Gives way to whoever resumed this execution; answers whether there was one |
 | `Collect` | [RT-029] | Requests a collection; answers how many objects were released |
+| `Handoff` | [RT-040] | Parks a callable for a carrier to run; answers an opaque handle |
 | `FileExists` | [RT-014] | Whether a named file exists |
 | `MkDir` | [RT-026] | Makes one directory; a missing parent is a failure |
 | `RmDir` | [RT-026] | Removes an empty directory, never a tree |

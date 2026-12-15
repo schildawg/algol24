@@ -14,6 +14,87 @@ go stale.
 
 ---
 
+## v0.8.0 — a carrier can be handed work
+
+The minor version moves twice over: **`carrier var`** is a context-sensitive
+keyword [VAR-019] and **`Handoff`** is a built-in [RT-040]. Both exist because
+`algol24-library` is building `Carrier` over them and measured what their absence
+costs.
+
+**`Handoff (Work)` parks anything callable and answers an opaque handle**, never
+0, so a cell holding none cannot name the first thing parked. The table is a
+collector root, which is the half nobody outside this runtime could do: a parked
+body is reachable from no variable, the only thing holding it being an integer
+in a shim. `alg_carrier_call` runs it on the calling carrier, and
+`alg_carrier_runnable` answers whether this processor can — asked BEFORE the
+call, because a test that has already called cannot separate *the processor
+declined* from *the work did not run*.
+
+⚠️ **PARKING IS UNIFORM AND RUNNING IS NOT, which is what makes it language
+rather than a divergence.** All three processors answer alike; whether a carrier
+can run the work is the runtime's business, and no program can provoke the
+difference from inside the language, a carrier having to come from outside it.
+
+⚠️ **A CARRIER STARTS GUEST CODE, AND THE FIRST DESIGN RESUMED A COROUTINE FROM
+C.** That was measured wrong: `alg_coroutine_resume` exchanges this runtime's
+execution record and NOT the machine's own arrays or the tree walker's
+environment, so the work ran on the resumer's slots and overwrote them — a local
+of main's came back holding another value's bytes, under the machine, silently.
+Three processors, three currencies, one defect.
+
+⚠️ **AND THE REAL BARRIER WAS NOT PER-CARRIER STATE BUT WHO CAN CALL THE
+CALLABLE.** `alg_call` runs what the HOST can call. The machine's callable is a
+`VmClosure` and the tree walker's an `ObjFunction`, both guest instances of those
+processors' own classes, so each needs ITSELF to run its own work. The machine
+offers `alg_vm_offer_handoff` at start-up — registered rather than looked up,
+because `dlfcn.h` is included under ALG_FFI alone and the runtime every compiled
+program links must not depend on the machine existing.
+
+**`carrier var X` gives each carrier its own copy** of a module-level variable.
+The machine keeps **twenty-six** of them — its value stack, frames, try records
+and registers — where one set for the process is right for a coroutine, which
+runs alone, and wrong for a carrier. Measured at about +7% on `Fib (27)`.
+
+⚠️ **THE SET IS NOT THE ONE `Stacks`/`Standing` EXCHANGE.** Eighteen was the
+coroutine list; the machine's REGISTERS — `Running`, `CodeBytes`, `Constants`,
+`IP`, `Base`, `Cells`, `Answer`, `Live` — are a second set that `NestedRun`
+saves, invisible while only one execution runs at a time. With eighteen marked
+and eight shared, main's List came back reading `<fn MainHolds>`.
+
+⚠️ **AN INITIALIZER RUNS ON ONE CARRIER** [VAR-019], and that is the hazard in
+the feature rather than in a program. `carrier var Live := True;` is nil on every
+carrier but the one that loaded the unit, so a loop guarded by it runs no
+iterations and REPORTS SUCCESS: the machine ran the work, printed nothing and
+answered 0.
+
+**The runtime declares its own blocking I/O**, eleven spans — `fopen`, the line
+read, the read of a whole file, TextFile's write, flush and close, Buffer's load
+and save, the console and the error stream. A carrier inside `fgetc` reaches no
+safe point, so a collector waiting for it to park waits for ever. Four are
+deliberately not declared: `fault_report` is a signal handler where a mutex is
+the deadlock `fflush` is already guarded against, and three are program-ending
+paths.
+
+⚠️ **AND `alg_carrier_blocking` HAD A DEADLOCK FROM THE DAY IT WAS WRITTEN.**
+Leaving a span decrements `world_blocking` and then waits, without counting
+itself as parked while waiting — so a collector already waiting on
+`parked + blocking` waits for a thread that is itself waiting for that
+collector. Nothing reached it because the only declarations were in a library's
+shims, whose carrier never collects. **This release is a floor for anything
+running work on a second carrier.**
+
+⚠️ **A SPAN IS LEFT ON EVERY WAY OUT, A RAISE INCLUDED.** `AlgFrame` records the
+depth and `alg_raise` unwinds to it, as it already does for the root and hold
+stacks. A `file_error` out of a wrapped read would otherwise leave the world
+stopped.
+
+**The tree walker refuses rather than carrying**, by decision. It keeps one
+environment per `Interpreter`, and its own test blocks construct an Interpreter
+inside a running one, so module-level per-carrier state would have the inner
+constructor clobber the outer's. Making it per-instance AND per-carrier is about
+eighty-five sites in `LookupVariable` and the visitors, in the processor
+everything else is measured against.
+
 ## v0.7.7 — the binaries that ship can carry
 
 Nothing in the language changed, and no program behaves differently. v0.7.6

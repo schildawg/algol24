@@ -120,6 +120,22 @@ FILENAME ~ /OpCode\.a24$/ && /^const +OP_[A-Z_]+ +:= +[0-9]+;/ {
     next
 }
 
+# vm/Vm.a24 -- which of the globals are per carrier [VAR-019], so that the
+# externs this script writes carry the same qualifier Vm.c defines them with.
+# MinGW with -flto refuses a mismatch outright, reporting that v_live is defined
+# with tls model none, and no gate on a Unix can see it: the error is the
+# linker own words rather than a compiler diagnostic.
+#
+# NO APOSTROPHE ANYWHERE IN THIS COMMENT, deliberately. The whole awk program is
+# one single-quoted shell string, so an apostrophe closes it and the error
+# arrives far away -- this one read "awk: cannot open file globals".
+FILENAME ~ /Vm\.a24$/ && /^carrier var [A-Za-z_]+/ {
+    split($0, CV, " ")
+    name = CV[3]
+    sub(/:.*/, "", name)
+    PER[name] = 1
+}
+
 # vm/Vm.a24 -- the handler table, read only between BuildHandlers and its end.
 FILENAME ~ /Vm\.a24$/ {
     if ($0 ~ /^function +BuildHandlers +\(\)/) { inside = 1; next }
@@ -213,10 +229,22 @@ END {
     w("")
     w("   IP, Tick, COLLECT_EVERY and TRACE_ROOM are Integers and stay VAL_INT for")
     w("   a whole run, so writing .integer keeps the tag it already has.  Live is a")
-    w("   Boolean. */")
+    w("   Boolean.")
+    w("")
+    w("   AND THE QUALIFIER MUST MATCH the definition in Vm.c, or MinGW with -flto")
+    w("   refuses the link, reporting that v_live is defined with tls model none.")
+    w("   A `carrier var` [VAR-019] is _Thread_local there, so an extern here that")
+    w("   says otherwise is a different variable as far as LTO is concerned -- and")
+    w("   no gate on a Unix can see it, the error being the linker own words. */")
 
     gn = split("IP Live Tick COLLECT_EVERY TRACE_ROOM CodeBytes Slots SP", G, " ")
-    for (i = 1; i <= gn; i++) w("extern Value " mangle("v_", G[i]) ";")
+
+    # PER[] is filled from the `carrier var` lines in Vm.a24, on the pass this
+    # script already makes over that file -- so the next one needs no edit here.
+    # (No apostrophe in this comment on purpose: one closes the shell string
+    # around the whole awk program, and the error arrives nowhere near it.)
+    for (i = 1; i <= gn; i++)
+        w("extern " (PER[G[i]] ? "ALG_PER_CARRIER " : "") "Value " mangle("v_", G[i]) ";")
 
     w("")
     w("/* The two names this file offers to the guest, which are looked up BY")
@@ -457,7 +485,11 @@ for sym in $(grep -ohE "external '(alg_[a-z0-9_]+)'" "$ROOT"/vm/*.a24 | sed "s/.
         continue
     fi
 
-    if grep -qE "ALG_VM_EXPORTED[^;]*[^a-z0-9_]$sym\(" "$ROOT/vm/dispatch.c" 2>/dev/null; then
+    # vm/entry.c is here for the reason dispatch.c is: it defines a name the
+    # machine calls as a no-library `external`.  It was added without this and
+    # the audit refused the build, which is the check working -- a new file that
+    # offers an entry has to be named here or its export goes unverified.
+    if grep -qE "ALG_VM_EXPORTED[^;]*[^a-z0-9_]$sym\(" "$ROOT/vm/dispatch.c" "$ROOT/vm/entry.c" 2>/dev/null; then
         continue
     fi
 

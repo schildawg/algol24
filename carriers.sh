@@ -115,6 +115,99 @@ case "$state" in
 esac
 
 
+# 3. A collection makes progress while a carrier sits in the runtime's OWN I/O.
+#
+#    The runtime declares itself blocking around its file and console calls, so
+#    a collector does not wait for a thread inside `fgetc`. Skipping one is a
+#    STALL rather than an error: collection silently stops happening and the
+#    program's output is identical either way.
+#
+# ⚠️ IT TAKES A SLOW READ TO ASK AT ALL. The emitter puts a safe point at the
+#    top of every loop body, so a program reading short lines parks there
+#    constantly and the collector never has to wait -- a 200-line file passed
+#    with the declaration SABOTAGED, which is a green that proves nothing. This
+#    reads from a FIFO whose writer waits three seconds, and counts the
+#    collections that ran DURING the read.
+if [ -f "$ROOT/spike/carriers/stall.a24" ] && [ -f "$ROOT/spike/carriers/stall-shim.c" ]; then
+    mkfifo "$WORK/pipe" 2>/dev/null
+
+    if $CC $CFLAGS -dynamiclib -undefined dynamic_lookup \
+         -o "$WORK/libstall.so" "$ROOT/spike/carriers/stall-shim.c" 2>/dev/null \
+       || $CC $CFLAGS -shared -fPIC \
+         -o "$WORK/libstall.so" "$ROOT/spike/carriers/stall-shim.c" 2>/dev/null
+    then
+        sed "s|'pipe'|'$WORK/pipe'|; s|'libstall.so'|'$WORK/libstall.so'|g" \
+            "$ROOT/spike/carriers/stall.a24" > "$WORK/stall.a24"
+
+        mkdir -p "$WORK/stalled"
+
+        if "$ROOT/bootstrap/algc" --compile --out="$WORK/stalled" "$WORK/stall.a24" \
+             > /dev/null 2>&1 \
+           && ( cd "$WORK/stalled" && $CC $CFLAGS -DALG_CARRIERS -DALG_FFI \
+                  -o prog ./*.c -lpthread -lffi -lm 2>/dev/null )
+        then
+            if bounded "$WORK/stalled/prog"; then
+                if grep -q "collected during the read: true" "$WORK/out"; then
+                    ok "a collection runs while a carrier is in the runtime's I/O"
+                else
+                    no "a collection runs while a carrier is in the runtime's I/O" \
+                       "$(tr '\n' ' ' < "$WORK/out" | cut -c1-60)"
+                fi
+            else
+                no "a collection runs while a carrier is in the runtime's I/O" \
+                   "hung or failed -- attach lldb and read thread backtrace all"
+            fi
+        else
+            no "a collection runs while a carrier is in the runtime's I/O" "could not build"
+        fi
+    else
+        no "a collection runs while a carrier is in the runtime's I/O" "no shim"
+    fi
+fi
+
+echo
+
+# 4. And LEAVING a span while a stop is in progress must not deadlock.
+#
+# ⚠️ THE STALL PROBE ABOVE DOES NOT REACH THIS, which was measured rather than
+#    assumed: with the declaration in place and the unwind reverted, check 3
+#    stays GREEN and this one hangs. Leaving a span drops `world_blocking` and
+#    then waits, so a collector already waiting on `parked + blocking` waits for
+#    a thread that is itself waiting for it. It wants MANY SHORT reads with a
+#    collector in a tight loop rather than one slow read.
+if [ -f "$ROOT/spike/carriers/leaving.a24" ]; then
+    seq 1 200 | awk '{print "line " $1}' > "$WORK/lines"
+
+    if $CC $CFLAGS -dynamiclib -undefined dynamic_lookup \
+         -o "$WORK/libleaving.so" "$ROOT/spike/carriers/leaving-shim.c" 2>/dev/null \
+       || $CC $CFLAGS -shared -fPIC \
+         -o "$WORK/libleaving.so" "$ROOT/spike/carriers/leaving-shim.c" 2>/dev/null
+    then
+        sed "s|'lines'|'$WORK/lines'|; s|'libleaving.so'|'$WORK/libleaving.so'|g" \
+            "$ROOT/spike/carriers/leaving.a24" > "$WORK/leaving.a24"
+
+        mkdir -p "$WORK/leaving"
+
+        if "$ROOT/bootstrap/algc" --compile --out="$WORK/leaving" "$WORK/leaving.a24" \
+             > /dev/null 2>&1 \
+           && ( cd "$WORK/leaving" && $CC $CFLAGS -DALG_CARRIERS -DALG_FFI \
+                  -o prog ./*.c -lpthread -lffi -lm 2>/dev/null )
+        then
+            if bounded "$WORK/leaving/prog" && grep -q "lines read      : 200" "$WORK/out"
+            then
+                ok "leaving a blocking span during a stop does not deadlock"
+            else
+                no "leaving a blocking span during a stop does not deadlock" \
+                   "hung -- attach lldb and read thread backtrace all"
+            fi
+        else
+            no "leaving a blocking span during a stop does not deadlock" "could not build"
+        fi
+    fi
+fi
+
+echo
+
 # 3. The binaries that SHIP have to carry, which is a different question from
 #    whether the source does.  v0.7.6 was released with ALG_CARRIERS off in both
 #    builds: `alg_carrier_blocking` was absent from every installed binary,

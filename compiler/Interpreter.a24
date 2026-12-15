@@ -284,6 +284,17 @@ begin
             // the same work.
             'Collect' : Exit Collect ();
 
+            // Parks a callable for a carrier to run, answering a handle a shim
+            // can hold [RT-040].  PARKING is all three processors alike -- a
+            // value goes in a table and an Integer comes back.  Whether a
+            // carrier can then RUN it is the runtime's business and differs:
+            // this processor keeps one environment per instance, so work on a
+            // SECOND carrier is refused by name rather than corrupting the
+            // first.  That refusal is a property of the processor, like a build
+            // without a stack switch [INI-008], and no program can provoke it
+            // from the corpus because a carrier comes from a shim.
+            'Handoff' : Exit Handoff (Arguments[0]);
+
             // A class, read at run time: the fields it declares and
             // inherits, name to declared type.  An instance or a class
             // answers; anything else answers an empty Map, which is the
@@ -833,6 +844,7 @@ begin
 
         Builtins.Define ('clock', Native ('clock', 0));
         Builtins.Define ('Collect', Native ('Collect', 0));
+        Builtins.Define ('Handoff', Native ('Handoff', 1));
 
         Builtins.Define ('Fields', Native ('Fields', 1));
         Builtins.Define ('TypeOf', Native ('TypeOf', 1));

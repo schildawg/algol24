@@ -173,6 +173,7 @@ static Value i_varstmt(Value v_this, Value *args, int32_t count) {
     alg_set_property(v_this, "TypeName", alg_widen(alg_literal(""), "String"));
     alg_set_property(v_this, "Actual", alg_widen(alg_literal(""), "String"));
     alg_set_property(v_this, "IsConstant", alg_widen(alg_bool(false), "Boolean"));
+    alg_set_property(v_this, "PerCarrier", alg_widen(alg_bool(false), "Boolean"));
     alg_set_property(v_this, "Generic", alg_widen(alg_literal(""), "String"));
     alg_root_top = rt_base;
     return alg_nil();
@@ -227,6 +228,7 @@ static Value i_vargroupstmt(Value v_this, Value *args, int32_t count) {
     alg_set_property(v_this, "Actual", alg_widen(alg_literal(""), "String"));
     alg_set_property(v_this, "Generic", alg_widen(alg_literal(""), "String"));
     alg_set_property(v_this, "IsConstant", alg_widen(alg_bool(false), "Boolean"));
+    alg_set_property(v_this, "PerCarrier", alg_widen(alg_bool(false), "Boolean"));
     alg_root_top = rt_base;
     return alg_nil();
 }
@@ -1248,6 +1250,7 @@ void init_Stmt(void) {
     alg_class_field(k_varstmt, "TypeName", "String");
     alg_class_field(k_varstmt, "Actual", "String");
     alg_class_field(k_varstmt, "IsConstant", "Boolean");
+    alg_class_field(k_varstmt, "PerCarrier", "Boolean");
     alg_class_field(k_varstmt, "Generic", "String");
     alg_class_initializer(k_varstmt, i_varstmt);
     alg_class_method(k_varstmt, "Init", m_varstmt_init_2_token_expr, 2, t_varstmt_init_2_token_expr);
@@ -1259,6 +1262,7 @@ void init_Stmt(void) {
     alg_class_field(k_vargroupstmt, "Actual", "String");
     alg_class_field(k_vargroupstmt, "Generic", "String");
     alg_class_field(k_vargroupstmt, "IsConstant", "Boolean");
+    alg_class_field(k_vargroupstmt, "PerCarrier", "Boolean");
     alg_class_initializer(k_vargroupstmt, i_vargroupstmt);
     alg_class_method(k_vargroupstmt, "Init", m_vargroupstmt_init_2_list_expr, 2, t_vargroupstmt_init_2_list_expr);
     alg_class_method(k_vargroupstmt, "Accept", m_vargroupstmt_accept_1, 1, t_vargroupstmt_accept_1);

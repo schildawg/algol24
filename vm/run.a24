@@ -860,6 +860,11 @@ end
 // in Vm.a24, because that unit also runs under algc for its own tests.
 if not PlainLoop then UseCDispatch ();
 
+// How a carrier's thread gets into this machine [RT-040].  Offered whatever the
+// dispatch loop is, because running guest work on a carrier has nothing to do
+// with which loop runs the instructions.
+OfferHandoffEntry ();
+
 try
     RunChunk (Program);
 except

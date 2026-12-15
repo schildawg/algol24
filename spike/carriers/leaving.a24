@@ -1,0 +1,30 @@
+// Many SHORT reads while a carrier collects in a tight loop.
+//
+// This is the other half of the blocking question, and the stall probe beside
+// it does not reach it: LEAVING a declared span while a stop is in progress
+// drops `world_blocking` and then waits, so a collector already waiting for
+// `parked + blocking` waits for a thread that is itself waiting for that
+// collector. Two threads, neither able to move, and `thread backtrace all`
+// names both sides.
+procedure StartCollector (); external 'start_collector' in 'libleaving.so';
+function  StopCollector () : Integer; external 'stop_collector' in 'libleaving.so';
+
+StartCollector ();
+
+var F := TextFile ();
+var N := 0;
+
+F.Assign ('lines');
+F.Reset ();
+
+while not F.Eof do
+begin
+    var Line := F.ReadLn ();
+
+    N := N + 1;
+end
+
+F.Close ();
+
+WriteLn ('lines read      : ', N);
+WriteLn ('collections ran : ', StopCollector () > 0);
