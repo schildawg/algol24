@@ -53,6 +53,17 @@ else was checked: the file list, arena chunks, registry segments and the roster
 take the heap lock; handoff and the world counters have their own; eighteen are
 already per carrier; the rest are written before any carrier exists.
 
+⚠️ **AND THE LITERAL LOCK IS ON A HOT PATH, which the release notes first claimed
+it was not.** Generated code calls `alg_literal` for EVERY string literal it
+evaluates, and the lock is taken on every call rather than only on a literal's
+first encounter -- the read path cannot be lock-free while the table reallocs.
+Measured at about **10% on a loop that evaluates a literal and does nothing
+else** (0.11 s against 0.10 over three million) and **nothing measurable on a
+real compile** (4.45-4.62 s either way), which is this project's microbenchmark
+lesson again: a figure without its workload is worthless. The sentence saying
+*locked once and never again* was written from the WRITE path and never checked
+against the read one.
+
 v0.8.3 also makes **`alg_carrier_enter` answer -2 rather than raise**. Without
 carriers the stacks record is one shared struct, so a raise from a thread a shim
 created longjmps onto main's `jmp_buf`: the program CONTINUES ON THAT THREAD with

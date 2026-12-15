@@ -45,9 +45,14 @@ Everything else was checked rather than assumed: the open-file list, the arena
 chunks, the registry segments and the carrier roster take the heap lock; the
 handoff table and the world counters have their own; eighteen more are already
 per carrier; the root tables, the subranges, the arguments and the fault stack
-are written before any carrier exists. Both new locks are off any hot path — a
-built-in *call* never reaches the interning function, and a literal is locked
-once and never again.
+are written before any carrier exists. One of the two new locks is off any hot path and
+the other is not: a built-in *call* never reaches the interning function, where
+**a literal is locked on every evaluation** and generated code evaluates one for
+every string literal it meets. Measured at about **10% on a loop that evaluates
+a literal and does nothing else** — 0.11 s against 0.10 over three million — and
+**nothing measurable on a real compile**, 4.45–4.62 s either way. The read path
+cannot be lock-free while the table reallocs, so the price is paid where
+correctness needs it.
 
 **`alg_carrier_enter` answers -2 rather than raising.** Without carriers the
 stacks record is one shared struct, so a raise from a thread a shim created
