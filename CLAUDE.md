@@ -16,11 +16,138 @@ an old thing, when the old-looking surface is the deliberate part and the
 capability behind it is the point. Pascal may be named as the *syntax's*
 lineage, never as the language's identity.
 
-**v0.8.4.** The language is **stable, not closed**: it changes only on measured
+**v0.8.5.** The language is **stable, not closed**: it changes only on measured
 demand from a project using it, and the measurement goes in the proposal. That
 is the whole policy, and it replaces the sentence this file used to carry about
 the language being done — which had to be rewritten at every release that
 disproved it.
+
+v0.8.5 is **carriers, as a consumer's pool uses them**, and nothing in the
+language changed. It is the first release cut under the scheme 0.8.4 ends with:
+three builds were STAGED for `algol24-library` in
+`~/workspace-copilot/algol24-staged/` and only this one reached the tap, so its
+release note covers what three would have. `algol24-library`'s
+`Offload (Body) : Job` runs on it, and their `examples/offload.a24` answers
+identical bytes interpreted, compiled without carriers and compiled with them.
+
+⚠️ **ALL THREE FIXES ARE CONFIRMED FROM OUTSIDE THIS REPOSITORY, BY THE
+INSTRUMENT THAT FOUND EACH, WITH A RED CONTROL.** Their sanitizer gate reported
+ten races against 0.8.4 and refused, zero on the release candidate across four
+runs, and zero with carriers OFF -- which puts every one of the ten on the
+carriers. Read by which reports went away rather than by the count: the
+generated statics went 4 -> 0 at dev.2 while the handoff table stayed at 5, and
+went to 0 at dev.3. A count going down is consistent with a dozen things; WHICH
+reports went is evidence.
+
+⚠️ **0.8.5 AND NOT 0.9.0, and the first staged build was misnumbered by exactly
+that mistake.** A tap release being reserved for a capability says nothing about
+which NUMBER it carries. Every minor bump here moved for a LANGUAGE change --
+`finally`, what `for ... in` means, `carrier var` and `Handoff` -- so carriers
+moved the minor at 0.8.0 and finishing them is a patch. Pick the number from
+what the language gained; pick the release from what a user would upgrade for.
+
+v0.8.5 makes **entering and leaving a carrier a pair.** `alg_carrier_enter` is
+idempotent -- a thread already registered is answered the slot it has -- and
+its answer never said whether it ACQUIRED one, so the obvious shape, enter / use
+/ leave, evicted a thread that was already registered. On main that evicts
+carrier 0: the program runs on with its own roots unmarked and the collector
+sweeps what main is holding. `algol24-library` wrote exactly that pair, and
+every program of theirs that reached a carrier ran that way from its first
+`Offload`. A per-thread depth counts the pair now.
+
+⚠️ **THE NOTE THAT STOOD BESIDE IT SAID THE ASYMMETRY WAS FINE** -- *"one
+`leave` frees the slot, and a thread that entered twice asked for one thing"* --
+which is true of the roster and false of the CALLER. And the guard a consumer
+proposed, `which != carrier_slot`, would never have fired: the evicting call
+passes the caller's OWN slot. Measured before being believed. The fault was the
+pairing, not the argument.
+
+⚠️ **AND THE CONSUMER'S READING OF IT WAS THE OPPOSITE OF THE TRUTH WHILE THEIR
+DATA WAS RIGHT.** Their probe answered `0` every round and they called that the
+roster recognising main; a fresh thread answers `1` on 0.8.4 and only a thread
+whose slot 0 was FREE answers `0`. Running both readings against both releases
+is what separated them -- the idempotent path answered `0` on 0.8.3 too, so it
+could never have produced the climbing numbers that started L-14.
+
+v0.8.5 also locks **the handoff table, which half of its callers did not lock**.
+`alg_handoff` and `handoff_forget` took `handoff_lock`; `alg_carrier_call`,
+`alg_carrier_runnable` and `alg_handed` read the table and cleared slots with
+NO LOCK AT ALL -- so a carrier clearing a slot raced the scan in `alg_handoff`
+looking for a free one, and two carriers could be handed the same slot.
+`algol24-library`'s L-16, sent as seven TSan reports with no diagnosis
+attached, which is what made them cheap to act on: the **mutex column** was the
+finding, one side showing a lock and the other showing none.
+
+⚠️ **AND MY OWN "TSan-CLEAN" CLAIM WAS TOO BROAD, which is how it survived.** I
+had exercised enter, leave, the churn and collection, and said the carrier
+paths were clean. The handoff path I had never run. A claim about an instrument
+is only as wide as what was put through it, and stating the wider version is
+what let a consumer find this rather than me.
+
+⚠️ **THE FIX IS A PAIR OF HELPERS RATHER THAN A LOCK AROUND THE EXISTING
+SHAPE**, because the slot must stay LIVE across the run: the machine's entry
+asks `alg_handed` for the work by the same handle, so releasing first answered
+`That handle names no handed-off work` about work that was sitting there.
+`handoff_claimed` copies the work out under the lock and leaves the slot live;
+`handoff_release` gives it back. Every access to the table now goes through
+those two, `alg_handoff`, `alg_handoff_discard` or `handoff_forget`, and
+`alg_error` stays OUTSIDE the lock -- a raise longjmps and would leave the
+mutex held for the life of the process.
+
+⚠️ **`handoff_lock` IS A LEAF, and that is the rule that keeps it safe.**
+Nothing is taken while holding it, and it is taken while holding neither
+`heap_lock` nor `world_lock`. The collector's marking walk takes it too, even
+though the world is stopped, because *nobody touches the table during a stop* is
+a reasoned invariant across two locks -- and reasoning of exactly that shape
+produced every carrier defect this release closed.
+
+⚠️ **AND `carriers.sh`'s FOURTEENTH CHECK WOULD NOT HAVE FOUND IT, which the
+check says in its own comment.** A torn read of a bool misbehaves too rarely for
+any behavioural probe; six races before the lock and none after is a
+ThreadSanitizer result, not a test result. What the check guards is what a
+BROKEN table does -- a slot handed twice, or never given back -- and it was seen
+red by making the release a no-op, which exhausts the table in under a second.
+
+v0.8.5 also fixes **a short-circuit operand that two carriers shared**, and it
+is the first finding to arrive from a SANITIZER rather than from a wrong answer
+somebody saw. `and` and `or` yield an operand [EXP-010] and `CEmitter`
+materialised it into a numbered slot -- `static Value or_6;`, FILE SCOPE -- so
+two carriers evaluating the same `and` wrote one cell, and the one that
+SHORT-CIRCUITS reads it for its answer. `100 < 10 and 1 < 10` answered **true**
+about a hundred times in eighty million on two carriers, from a pure
+comparison, with no diagnostic. `algol24-library`'s L-15, read out of their
+EMITTED C after TSan named the static.
+
+⚠️ **ALL 58 OF THEIR TESTS PASSED IN THE SAME RUN, which is why no number of
+green runs would have found it.** They had just finished telling Joel that
+twenty repetitions is not thirty-three; the honest correction is that
+repetition was never the instrument for this one. Nothing observable goes
+wrong -- a short-circuit answers the wrong operand and the program carries on.
+
+⚠️ **AND `ALG_PER_CARRIER` ON EACH SLOT COST 60% BEFORE THE RIGHT SHAPE COST
+NOTHING.** One thread-local per occurrence took a self-compile from 4.47-4.56 s
+to **7.08-7.10**, isolated by building the same seed with the qualifier
+expanding to nothing (4.30-4.49). The cost of a thread-local is the number of
+DESCRIPTOR LOOKUPS a function needs, so a function with six short-circuits paid
+six -- which is `alg_stacks`'s own finding, six separate thread-locals at +16%
+against one record at nothing, met again from the other side. **One
+`ALG_PER_CARRIER Value or_slots[N]` per file** is one lookup the C compiler
+hoists, and measures 4.40-4.61.
+
+⚠️ **PER CARRIER IS SUFFICIENT BECAUSE THE WINDOW HOLDS NO GUEST CODE.** The
+slot is written, read by `alg_truthy`, and read once more on the short-circuit
+branch -- no call a `Yield` could reach and no safe point, the emitter putting
+those at the top of a loop BODY. So a coroutine cannot interleave there and
+only real parallelism can. Checked rather than assumed, because a plain static
+would otherwise have been a coroutine defect since 0.7.0.
+
+⚠️ **AND THE SWEEP FOUND ONE OTHER EMITTED MUTABLE STATIC AND IT IS SAFE.**
+`shared_N`, the temporary a `var` group's initializer goes through, is a static
+only at top level -- where it is written once in `init_<Unit>`, before any
+carrier exists -- and a C local inside a body. Everything else the emitter
+declares `static` is a function, a `const char *` table or a module-level
+variable, which is shared BY DESIGN and has `carrier var` for when it should
+not be [VAR-019].
 
 v0.8.4 is **a slot that was never given back**, and the language gains one
 more [ERR-010] warning and nothing else. `alg_carrier_enter` took the next slot
@@ -72,86 +199,6 @@ FEW.** Every stop asked for `carriers_running() - 1` parkers, right only where
 the collector is itself on the roster -- and `alg_collect` is reachable from a
 thread the library never registered, one refused a slot, or one between a
 `leave` and its next `enter`. Found by reading.
-
-**0.8.5-dev.3 is the handoff table, locked by half of its callers.**
-`alg_handoff` and `handoff_forget` took `handoff_lock`; `alg_carrier_call`,
-`alg_carrier_runnable` and `alg_handed` read the table and cleared slots with
-NO LOCK AT ALL -- so a carrier clearing a slot raced the scan in `alg_handoff`
-looking for a free one, and two carriers could be handed the same slot.
-`algol24-library`'s L-16, sent as seven TSan reports with no diagnosis
-attached, which is what made them cheap to act on: the **mutex column** was the
-finding, one side showing a lock and the other showing none.
-
-⚠️ **AND MY OWN "TSan-CLEAN" CLAIM WAS TOO BROAD, which is how it survived.** I
-had exercised enter, leave, the churn and collection, and said the carrier
-paths were clean. The handoff path I had never run. A claim about an instrument
-is only as wide as what was put through it, and stating the wider version is
-what let a consumer find this rather than me.
-
-⚠️ **THE FIX IS A PAIR OF HELPERS RATHER THAN A LOCK AROUND THE EXISTING
-SHAPE**, because the slot must stay LIVE across the run: the machine's entry
-asks `alg_handed` for the work by the same handle, so releasing first answered
-`That handle names no handed-off work` about work that was sitting there.
-`handoff_claimed` copies the work out under the lock and leaves the slot live;
-`handoff_release` gives it back. Every access to the table now goes through
-those two, `alg_handoff`, `alg_handoff_discard` or `handoff_forget`, and
-`alg_error` stays OUTSIDE the lock -- a raise longjmps and would leave the
-mutex held for the life of the process.
-
-⚠️ **`handoff_lock` IS A LEAF, and that is the rule that keeps it safe.**
-Nothing is taken while holding it, and it is taken while holding neither
-`heap_lock` nor `world_lock`. The collector's marking walk takes it too, even
-though the world is stopped, because *nobody touches the table during a stop* is
-a reasoned invariant across two locks -- and reasoning of exactly that shape
-produced every carrier defect this release closed.
-
-⚠️ **AND `carriers.sh`'s FOURTEENTH CHECK WOULD NOT HAVE FOUND IT, which the
-check says in its own comment.** A torn read of a bool misbehaves too rarely for
-any behavioural probe; six races before the lock and none after is a
-ThreadSanitizer result, not a test result. What the check guards is what a
-BROKEN table does -- a slot handed twice, or never given back -- and it was seen
-red by making the release a no-op, which exhausts the table in under a second.
-
-**0.8.5-dev.2 is a short-circuit operand that two carriers shared**, and it is
-the first finding to arrive from a SANITIZER rather than from a wrong answer
-somebody saw. `and` and `or` yield an operand [EXP-010] and `CEmitter`
-materialised it into a numbered slot -- `static Value or_6;`, FILE SCOPE -- so
-two carriers evaluating the same `and` wrote one cell, and the one that
-SHORT-CIRCUITS reads it for its answer. `100 < 10 and 1 < 10` answered **true**
-about a hundred times in eighty million on two carriers, from a pure
-comparison, with no diagnostic. `algol24-library`'s L-15, read out of their
-EMITTED C after TSan named the static.
-
-⚠️ **ALL 58 OF THEIR TESTS PASSED IN THE SAME RUN, which is why no number of
-green runs would have found it.** They had just finished telling Joel that
-twenty repetitions is not thirty-three; the honest correction is that
-repetition was never the instrument for this one. Nothing observable goes
-wrong -- a short-circuit answers the wrong operand and the program carries on.
-
-⚠️ **AND `ALG_PER_CARRIER` ON EACH SLOT COST 60% BEFORE THE RIGHT SHAPE COST
-NOTHING.** One thread-local per occurrence took a self-compile from 4.47-4.56 s
-to **7.08-7.10**, isolated by building the same seed with the qualifier
-expanding to nothing (4.30-4.49). The cost of a thread-local is the number of
-DESCRIPTOR LOOKUPS a function needs, so a function with six short-circuits paid
-six -- which is `alg_stacks`'s own finding, six separate thread-locals at +16%
-against one record at nothing, met again from the other side. **One
-`ALG_PER_CARRIER Value or_slots[N]` per file** is one lookup the C compiler
-hoists, and measures 4.40-4.61.
-
-⚠️ **PER CARRIER IS SUFFICIENT BECAUSE THE WINDOW HOLDS NO GUEST CODE.** The
-slot is written, read by `alg_truthy`, and read once more on the short-circuit
-branch -- no call a `Yield` could reach and no safe point, the emitter putting
-those at the top of a loop BODY. So a coroutine cannot interleave there and
-only real parallelism can. Checked rather than assumed, because a plain static
-would otherwise have been a coroutine defect since 0.7.0.
-
-⚠️ **AND THE SWEEP FOUND ONE OTHER EMITTED MUTABLE STATIC AND IT IS SAFE.**
-`shared_N`, the temporary a `var` group's initializer goes through, is a static
-only at top level -- where it is written once in `init_<Unit>`, before any
-carrier exists -- and a C local inside a body. Everything else the emitter
-declares `static` is a function, a `const char *` table or a module-level
-variable, which is shared BY DESIGN and has `carrier var` for when it should
-not be [VAR-019].
 
 v0.8.4 also gives **[ERR-010]'s newest warning**: a declared RETURN TYPE and a
 FIELD are assignment contexts [VAL-001] like a declaration and an assignment,

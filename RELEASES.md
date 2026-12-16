@@ -14,6 +14,138 @@ go stale.
 
 ---
 
+## v0.8.5 — carriers, as a consumer's pool uses them
+
+Nothing in the language changed. This is the first release cut under the scheme
+v0.8.4 ends with: the tap carries a release when there is something to upgrade
+*for*, and the three builds between were staged for `algol24-library` directly
+rather than published. So this one note covers what three would have.
+
+What there is to upgrade for: **a pool of carriers running real work is correct
+now, and was not before** — and **both formulae bundle `algol24-library`
+v0.5.0**, which is the release that has `Offload`. That pairing is the point:
+v0.4.1, which 0.8.4 bundled, predates every line of the carrier work, so the
+fixes below would have shipped beside a library that could not reach them.
+`algol24-library`'s `Offload (Body) : Job` runs on it — an `extension`, so
+`Mesh.Offload ().WaitFor (500)` chains — and their `examples/offload.a24`
+answers identical bytes interpreted, compiled without carriers and compiled with
+them, which is `Offload`'s promise demonstrated: a program is correct whether or
+not a carrier took its work.
+
+Three defects stood between a pool and that, and **all three are confirmed fixed
+from outside this repository, by the instrument that found each one**:
+
+| | found by | 0.8.4 | 0.8.5 |
+| --- | --- | --- | --- |
+| a short-circuit operand shared by every carrier | ThreadSanitizer | 4 races, a wrong answer | 0 |
+| the handoff table locked by half its callers | ThreadSanitizer | 7 races | 0 |
+| `enter`/`leave` evicting a carrier already registered | a slot instrument | main off the roster | main keeps slot 0 |
+
+### A short-circuit answered another carrier's operand
+
+`and` and `or` yield an operand [EXP-010], and the C back end held the left one
+in a numbered slot so it is evaluated once — a **file-scope** `static Value`.
+Two carriers evaluating the same `and` wrote one cell, and the one that
+short-circuits reads it for its answer. **`100 < 10 and 1 < 10` answered `true`**
+94, 108 and 226 times in about eighty million rounds on two carriers, from a
+pure comparison, with no diagnostic. `algol24-library`'s L-15.
+
+⚠️ **ALL 58 OF THEIR TESTS PASSED IN THE RUN THAT FOUND IT.** Nothing observable
+goes wrong — a short-circuit answers the wrong operand and the program carries
+on — so no number of green repetitions would have found it, and the sanitizer
+naming the static was the whole of the evidence.
+
+⚠️ **THE FIRST FIX COST 60% AND IS NOT WHAT SHIPPED.** Making each slot a
+thread-local took a self-compile from 4.47–4.56 s to 7.08–7.10, isolated by
+building the same seed with the qualifier expanding to nothing. A thread-local
+costs a descriptor lookup and a function with six short-circuits paid six. One
+per-carrier array per file is one lookup the C compiler hoists, and measures
+4.40–4.61 — the band before the fix. Per carrier is sufficient because the
+window holds no guest code, so a coroutine cannot interleave there; only real
+parallelism can.
+
+### The handoff table was locked by half its callers
+
+`alg_handoff` took the table's lock; `alg_carrier_call`, `alg_carrier_runnable`
+and `alg_handed` read it and cleared slots with none. So a carrier giving a slot
+back raced the scan for a free one, and two carriers could be handed the same
+slot. `algol24-library`'s L-16, sent as seven sanitizer reports with no
+diagnosis attached — the **mutex column** was the finding, one side showing a
+lock and the other none.
+
+⚠️ **THIS PROJECT HAD SAID THE CARRIER PATHS WERE SANITIZER-CLEAN AT 0.8.4, and
+that claim is how it survived.** The paths actually put through the sanitizer
+were entering, leaving, churn and collection — never the handoff path. A claim
+about an instrument is only as wide as what was put through it.
+
+The slot has to stay *live* across the run, because the machine's entry asks
+for the work by the same handle, so the fix is a pair that copies the work out
+under the lock and gives the slot back afterwards rather than a lock around the
+existing shape. The lock is a leaf now — nothing is taken while holding it —
+and a raise stays outside it, since a raise longjmps and would leave it held for
+the life of the process.
+
+### Entering and leaving a carrier are a pair
+
+`alg_carrier_enter` is idempotent: a thread already registered is answered the
+slot it has. But the answer never said whether it **acquired** that slot, so the
+obvious shape — enter, use, leave — evicted a thread that was already
+registered. On the main execution that evicts carrier 0, and the program runs on
+with its own roots unmarked. `algol24-library` wrote exactly that pair, and every
+program of theirs that reached a carrier ran that way from its first `Offload`.
+A per-thread depth now counts the pair, so the obvious shape is correct rather
+than a documented hazard.
+
+⚠️ **A GUARD ON THE ARGUMENT WAS PROPOSED AND WOULD NOT HAVE CAUGHT IT.** The
+evicting call passes the caller's *own* slot, so a test for leaving someone
+else's never fires. It was measured before being believed. The fault was the
+pairing, not the argument.
+
+### For a shim
+
+None of this changes an existing signature or answer, and nothing already
+written needs to change. A shim that asks `alg_carrier_slot ()` before entering
+and enters only when it holds none — which is what `algol24-library` moved to
+before the fix landed — stays correct either way.
+
+`./carriers.sh` gained three checks, each seen red first. The handoff one says
+in its own comment that it would **not** have found the race it was written for:
+a torn read misbehaves too rarely for any behavioural probe, so the sanitizer
+remains the instrument and the check guards what a broken table *does*.
+
+### Verified as it ships
+
+Built the way the formula installs it — both binaries `--ffi`, the library's
+units and the shims its own `build.sh` produces in a `lib` beside them — and run
+from a directory holding none of the library:
+
+| | `CarriersAvailable ()` | `examples/offload.a24` |
+| --- | --- | --- |
+| interpreted | false | 32004000, agrees |
+| on the machine | **true** | identical |
+| compiled with carriers | **true** | identical |
+
+⚠️ **THE FIRST COLUMN IS WHAT MAKES THE SECOND WORTH READING.** Identical output
+across three runs proves nothing if every run fell back to the calling
+execution. Two of the three really did hand the work to another carrier, and
+the answer was the same anyway — which is `Offload`'s promise. The tree walker
+answering false is by design: it runs carrier work where it is asked for.
+
+`threads`' own 58 tests pass on both processors against the bundle, with no
+`No foreign symbol` — which is what a stale bundled shim produces under
+`algvm` while working under `algc`, as v0.3.0 once did. Both formulae build
+their shims from v0.5.0 in this release, so neither carries an older snapshot.
+
+### Not in this release
+
+Parallel marking, a lock-free read path for literals, and a built-in that asks
+whether handed work can run without running it. Each is deferred for want of a
+measurement, and the last is not wanted: `CarriersAvailable ()` settles its
+verdict by running a body on a real carrier, which is a measurement rather than
+a question.
+
+---
+
 ## v0.8.4 — a slot that was never given back, and a type that meant nothing
 
 Nothing in the language changed. `alg_carrier_enter` took the next slot on the
