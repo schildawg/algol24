@@ -35,6 +35,7 @@ place**, stays in the repository root. Those are live documents; these are not.
 | `PROPOSAL-BYTECODE-IMAGE.md` | v0.5.0 — a compiled program as a file | nothing checks an image against its source's age, and the whole file is in memory twice while it decodes |
 | `PROPOSAL-SINGLE.md` | v0.5.1 — the binary32 **format**, and not a type | whether `var S : Single` ever earns its place, and whether `Half` follows |
 | `PROPOSAL-CONCURRENCY.md` | **rejected**, by `PROPOSAL-THREADS.md` answering its one objection to coroutines | the rule it asked for — what the execution model IS — was never written, and the re-entry convention is untouched |
+| `REPORT-CARRIERS.md`, `.patch` | v0.8.6 — five defects `prism` reported in 0.8.5, all fixed; the patch was not taken verbatim | nothing |
 | `PLAN-0.1.6.md` | v0.1.6 — four items | nothing |
 | `PLAN-0.2.4.md` | v0.2.4 — sixteen defects, all closed | nothing |
 

@@ -14,11 +14,27 @@ go stale.
 
 ---
 
+## v0.8.7 — a carrier that has left is not read again
+
+One fix, and nothing in the language changed. Both formulae still bundle
+`algol24-library` v0.5.2.
+
+**Upgrade if you use `Offload` or `CarriersAvailable ()`.**
+
+- **A collection read freed memory after a carrier had ended.** A carrier's
+  `carrier var`s live in its thread's own storage, and the collector went on
+  reading them once the thread was gone. Any program that asks
+  `CarriersAvailable ()`, or lets a pool's carriers end, and collects afterwards
+  was exposed, in 0.8.6 and earlier. It usually went unnoticed, and could end in
+  `The program faulted.` `prism` found it under AddressSanitizer.
+
+---
+
 ## v0.8.6 — carriers on the machine, and at their own speed
 
-Nothing in the language changed. `prism` moved its world build onto carriers and
-reported five faults, with a patch; all five reproduced on 0.8.5 and are fixed
-here, along with others found while checking them.
+Nothing in the language changed. `prism` reviewed carriers while vendoring
+0.8.5 and reported five faults, with a patch; all five were confirmed on 0.8.5 and
+are fixed here, along with others found while checking them.
 
 Both formulae bundle **`algol24-library` v0.5.2**, where `CriticalSection`,
 `Gate` and `Sleep` work across carriers. A section did not exclude two

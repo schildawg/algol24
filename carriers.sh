@@ -940,4 +940,54 @@ fi
 
 echo
 
+# 18. A carrier that has left is not read again.
+#
+# ⚠️ ONLY A SANITIZER SEES THIS.  A `carrier var` lives in its thread's own
+#    storage, the collector keeps a table of those addresses, and the storage is
+#    freed when the thread ends.  Reading it back usually finds the old bytes,
+#    so a plain run passes: `prism` found it under AddressSanitizer on 0.8.6,
+#    where this repository's own machine had passed thirty runs of thirty.
+if [ -f "$WORK/libpoolshim.so" ]; then
+    cat > "$WORK/left.a24" <<'A24'
+function AddJob (H : Integer) : Integer; external 'add_job' in 'libpoolshim.so';
+function RunAll (T : Integer) : Integer; external 'run_all' in 'libpoolshim.so';
+carrier var Mine := Nil;
+procedure Work (); begin Mine := [1, 2, 3]; end
+AddJob (Handoff (Work));
+RunAll (1);
+for var I := 0; I < 5; I := I + 1 do Collect ();
+WriteLn ('collected');
+A24
+    sed "s|'libpoolshim.so'|'$WORK/libpoolshim.so'|g" "$WORK/left.a24" > "$WORK/left2.a24"
+    printf 'int main(void){return 0;}\n' > "$WORK/asan.c"
+    rm -rf "$WORK/left" && mkdir -p "$WORK/left"
+
+    # Leaks are not the question: the arena is never freed, by design.
+    ASAN_OPTIONS=detect_leaks=0; export ASAN_OPTIONS
+
+    if ! { $CC -fsanitize=address -o "$WORK/asan" "$WORK/asan.c" && "$WORK/asan"; } > /dev/null 2>&1
+    then
+        echo "  a carrier that has left is not read again              NOT RUN -- no AddressSanitizer here"
+    elif "$ROOT/bootstrap/algc" --compile --out="$WORK/left" "$WORK/left2.a24" > "$WORK/left.log" 2>&1 \
+       && { $CC -std=c11 -O1 -g -fsanitize=address -DALG_FFI -DALG_CARRIERS -rdynamic \
+              -o "$WORK/left/prog" "$WORK"/left/*.c -lffi -lm -lpthread >> "$WORK/left.log" 2>&1 \
+         || $CC -std=c11 -O1 -g -fsanitize=address -DALG_FFI -DALG_CARRIERS \
+              -o "$WORK/left/prog" "$WORK"/left/*.c -lffi -lm -lpthread >> "$WORK/left.log" 2>&1; }
+    then
+        if bounded "$WORK/left/prog" && grep -q '^collected$' "$WORK/out"; then
+            ok "a carrier that has left is not read again"
+        else
+            no "a carrier that has left is not read again" "a collection read freed memory"
+        fi
+    else
+        no "a carrier that has left is not read again" "it did not build"
+    fi
+
+    unset ASAN_OPTIONS
+else
+    no "a carrier that has left is not read again" "the shim is missing"
+fi
+
+echo
+
 [ "$failed" -eq 0 ]

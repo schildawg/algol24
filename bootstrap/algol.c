@@ -9,7 +9,7 @@
 /* The header this body was written against.  See ALG_RUNTIME_VERSION there for
    why a mismatched pair is worth one line of diagnostic rather than twenty of
    symptom. */
-_Static_assert (ALG_RUNTIME_VERSION == 806,
+_Static_assert (ALG_RUNTIME_VERSION == 807,
                 "algol.c and algol.h are from different releases");
 
 #include <float.h>
@@ -6736,6 +6736,13 @@ ALG_EXPORTED void alg_carrier_leave(int32_t which) {
 
         fault_carrier_leave();
     }
+
+    /* ⚠️ ITS SPANS GO BEFORE THE SLOT DOES.  They name this thread's own copies
+       of every `carrier var`, in storage the system frees when the thread ends,
+       and a collection walks the spans of every slot -- an empty one included.
+       `alg_carrier_enter` clears the count too, but only for the NEXT carrier
+       to take the slot, so until one did each collection read freed memory. */
+    carriers[which].span_count = 0;
 
     carrier_publish(which, NULL);
 

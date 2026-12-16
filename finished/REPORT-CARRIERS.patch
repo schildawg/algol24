@@ -1,0 +1,198 @@
+--- a/vm/Vm.a24
++++ b/vm/Vm.a24
+@@ -407,7 +407,7 @@
+ ///
+ /// So Unwind refuses to handle one of these: it escapes to the driver as the
+ /// diagnostic it is, which is what the other two processors do by segfaulting.
+-var OUT_OF_ROOM : Boolean := False;
++carrier var OUT_OF_ROOM : Boolean := False;
+ 
+ /// The value a raise is carrying while it travels as a host exception, where
+ /// one is.
+@@ -420,11 +420,14 @@
+ ///
+ /// Cleared only where a handler is actually found, so a raise declined at
+ /// several nested floors in turn keeps its value for each level out.
+-var PENDING_VALUE : Any := Nil;
++carrier var PENDING_VALUE : Any := Nil;
+ 
+ /// Whether PENDING_VALUE holds anything, since nil is a value a program may
+ /// raise.
+-var PENDING_SET : Boolean := False;
++carrier var PENDING_SET : Boolean := False;
++
++/// Whether a raised value is being rendered for a host exception to carry.
++carrier var Rendering : Boolean := False;
+ 
+ /// How deep the handler stack is.
+ carrier var TryDepth : Integer := 0;
+@@ -761,7 +764,7 @@
+ var COLLECT_EVERY := 0;
+ 
+ /// Instructions since the last collection.
+-var Tick : Integer := 0;
++carrier var Tick : Integer := 0;
+ 
+ /// One synthetic class per built-in type name, so TypeOf answers the same
+ /// value twice and `TypeOf (1) = TypeOf (2)` is true [VAL-011].
+@@ -871,17 +874,17 @@
+ /// which is why the machine pays nothing for this until something fails -- the
+ /// tree walker has no instruction pointer to recover a position from and must
+ /// publish per statement instead.
+-var SITE_FILE := '';
++carrier var SITE_FILE := '';
+ 
+ /// The line of that instruction, or 0 where the chunk recorded none.
+-var SITE_LINE := 0;
++carrier var SITE_LINE := 0;
+ 
+ /// Whether a site has been recorded for the raise now travelling.
+ ///
+ /// Paired with PENDING_SET and cleared with it: a raise declined at several
+ /// floors is one raise, and the FIRST decline is the one standing where it
+ /// happened.
+-var SITE_SET := False;
++carrier var SITE_SET := False;
+ 
+ /// Sets how many instructions pass between collections, or 0 for none.
+ ///
+@@ -899,7 +902,7 @@
+ /// so a handler reading one index cannot leave it set for the next -- and an
+ /// opcode whose index comes AFTER another operand, as OP_OVERLOADS's does, is
+ /// served by the same rule without the flag knowing where it sits.
+-var Wide : Boolean := False;
++carrier var Wide : Boolean := False;
+ 
+ 
+ /// Reads a constant index, two bytes where OP_LONG said so.
+@@ -1205,7 +1208,20 @@
+     // is what `Slots = Nil` tests, and it is why `Live` is set below -- the
+     // machine ran the work and printed nothing because `RunLoop` reads `Live`
+     // and found nil, which is False.
+-    if Slots = Nil then OwnStacks ();
++    if Slots = Nil then
++    begin
++        OwnStacks ();
++
++        Wide          := False;
++        Tick          := 0;
++        OUT_OF_ROOM   := False;
++        PENDING_VALUE := Nil;
++        PENDING_SET   := False;
++        Rendering     := False;
++        SITE_FILE     := '';
++        SITE_LINE     := 0;
++        SITE_SET      := False;
++    end
+ 
+     Live := True;
+ 
+@@ -3516,10 +3532,30 @@
+     // The String is what a host exception can carry; the value travels
+     // beside it so that a handler further out still selects on what was
+     // raised rather than on how it renders.
++    //
++    // Rendered FIRST, because rendering runs the value's own ToString, and a
++    // raise out of that arms the same two variables.  A ToString that raises
++    // costs the rendering and not the value, and one that raises its own
++    // receiver would otherwise be rendered without end.
++    var Text := 'a value whose ToString raised';
++
++    if not Rendering then
++    begin
++        Rendering := True;
++
++        try
++            Text := Str (Value);
++        except
++            on Thrown do Text := 'a value whose ToString raised';
++        end
++
++        Rendering := False;
++    end
++
+     PENDING_VALUE := Value;
+     PENDING_SET   := True;
+ 
+-    raise Str (Value);
++    raise Text;
+ end
+ 
+ /// Pops a value and raises it.
+--- a/vm/dispatch.c
++++ b/vm/dispatch.c
+@@ -17,7 +17,7 @@
+    no gate on a Unix can see it, the error being the linker own words. */
+ extern ALG_PER_CARRIER Value v_ip;
+ extern ALG_PER_CARRIER Value v_live;
+-extern Value v_tick;
++extern ALG_PER_CARRIER Value v_tick;
+ extern Value v_collectVevery;
+ extern Value v_traceVroom;
+ extern ALG_PER_CARRIER Value v_codebytes;
+--- a/bootstrap/algol.c
++++ b/bootstrap/algol.c
+@@ -269,7 +269,7 @@
+ static ALG_PER_CARRIER char *text_spares[TEXT_CLASSES + 1];
+ static ALG_PER_CARRIER char *text_big_spares[TEXT_BANDS];
+ 
+-static size_t text_live_bytes = 0;
++static ALG_PER_CARRIER size_t text_live_bytes = 0;
+ 
+ static size_t text_sweeps = 0;
+ 
+@@ -3355,7 +3355,7 @@
+ static const char *variadic_element(const char **types, int32_t arity) {
+     if (types == NULL || arity <= 0) return NULL;
+ 
+-    static char base[64];
++    char base[64];
+     const char *element = split_type(types[arity - 1], base, sizeof base);
+ 
+     if (element == NULL) return NULL;
+@@ -5980,8 +5980,7 @@
+ 
+     mine->span_count++;
+ #else
+-    (void)table;
+-    (void)count;
++    alg_roots(table, count);
+ #endif
+ }
+ 
+@@ -7433,7 +7432,7 @@
+  *
+  * Holding it across `text_take` is safe and deliberate: the text heap is per
+  * carrier and takes no lock of its own, so nothing nests. */
+-static const char *text_interned(const char *s, int32_t n) {
++static const char *text_interned_shared(const char *s, int32_t n) {
+     literal_enter();
+ 
+     if (text_literal_count * 2 >= text_literal_room) text_literals_grow();
+@@ -7462,7 +7461,26 @@
+     text_literal_count++;
+ 
+     literal_leave();
++
++    return payload;
++}
++
++/* Each carrier's own answers, asked before the lock.  An interned payload is
++ * permanent, so an entry never goes stale. */
++#define LITERALS_MINE 2048
+ 
++static ALG_PER_CARRIER TextLiteral literals_mine[LITERALS_MINE];
++
++static const char *text_interned(const char *s, int32_t n) {
++    TextLiteral *mine = &literals_mine[text_literal_slot(s, LITERALS_MINE)];
++
++    if (mine->at == s && mine->length == n) return mine->payload;
++
++    const char *payload = text_interned_shared(s, n);
++
++    mine->at      = s;
++    mine->length  = n;
++    mine->payload = payload;
+     return payload;
+ }
+ 

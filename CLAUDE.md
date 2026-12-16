@@ -16,15 +16,24 @@ an old thing, when the old-looking surface is the deliberate part and the
 capability behind it is the point. Pascal may be named as the *syntax's*
 lineage, never as the language's identity.
 
-**v0.8.6.** The language is **stable, not closed**: it changes only on measured
+**v0.8.7.** The language is **stable, not closed**: it changes only on measured
 demand from a project using it, and the measurement goes in the proposal. That
 is the whole policy, and it replaces the sentence this file used to carry about
 the language being done — which had to be rewritten at every release that
 disproved it.
 
-v0.8.6 is **carriers on the machine, and at their own speed**, and nothing in the
+v0.8.7 is **a carrier that has left is not read again**, and nothing in the
+language changed. `alg_carrier_leave` gave the slot back and left its span count
+standing, so every collection until the slot was reused read `carrier var`s in
+storage the thread had taken with it. `prism` found it under AddressSanitizer.
+
+⚠️ **A PLAIN RUN PASSES, SO THE GATE IS A SANITIZER BUILD.** Freed memory usually
+still holds the old bytes. `carriers.sh`'s last check builds with
+`-fsanitize=address` and says NOT RUN where the compiler has none.
+
+v0.8.6 was **carriers on the machine, and at their own speed**, and nothing in the
 language changed. `prism` reported five faults with a patch, and checking them
-found more. `carriers.sh`'s last three checks and
+found more. `carriers.sh`'s checks 15 to 17 and
 `conformance/0269`–`0270` hold them.
 
 ⚠️ **ASK OF EVERY SHARED VARIABLE WHETHER IT IS ONE PER CARRIER OR ONE PER
