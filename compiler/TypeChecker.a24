@@ -1542,6 +1542,13 @@ begin
         // every other warning.
         if Lookup.DeclaredTypes.Contains (Folded) then Exit;
 
+        // And a call this file could not mean the name by: something nearer
+        // declares it, or no import makes it visible.  A program's own `Deep`
+        // was measured against calls to a nested `Deep` inside a unit it
+        // imported, which had never heard of it.
+        if Lookup.InScope (Str (TheExpr.Callee.Name.Lexeme)) then Exit;
+        if not VisibleSubprograms.Contains (Folded) then Exit;
+
         Count := TheExpr.Arguments.Length as Integer;
 
         if CandidatesFor (Folded, Count) > 0 then Exit;

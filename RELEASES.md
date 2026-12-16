@@ -18,7 +18,7 @@ go stale.
 
 Nothing in the language changed. `prism` moved its world build onto carriers and
 reported five faults, with a patch; all five reproduced on 0.8.5 and are fixed
-here, along with five more found while checking them.
+here, along with others found while checking them.
 
 **Upgrade if you run `Offload` under `algvm`.** On 0.8.5 that could give wrong
 answers or stop the program:
@@ -52,6 +52,9 @@ A program on one carrier is no slower. Each carrier's table of literals is about
 - A `carrier var` was not a collector root in a program built **without**
   `-DALG_CARRIERS`, so what it held was freed. The released binaries set the
   flag and never showed it.
+- A carrier that ran out of stack ended the process by signal, printing nothing
+  and losing the program's earlier output. It says `The call stack overflowed.`
+  and exits 70, as main does.
 - Two carriers choosing a variadic overload, or making the first foreign call at
   once, shared a buffer or read a half-filled list.
 
@@ -63,6 +66,8 @@ A program on one carrier is no slower. Each carrier's table of literals is about
 - Under `algc`, an uncaught value whose `ToString` raises was reported as
   `Raised instance`, and any uncaught object was reported at its `ToString`'s
   line instead of the `raise`.
+- A call inside an imported unit could draw a warning about a subprogram of
+  that name in *your* program, which the unit cannot see.
 
 ---
 

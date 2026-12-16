@@ -24,7 +24,7 @@ disproved it.
 
 v0.8.6 is **carriers on the machine, and at their own speed**, and nothing in the
 language changed. `prism` reported five faults with a patch, and checking them
-found five more. `carriers.sh`'s fifteenth and sixteenth checks and
+found more. `carriers.sh`'s last three checks and
 `conformance/0269`–`0270` hold them.
 
 ⚠️ **ASK OF EVERY SHARED VARIABLE WHETHER IT IS ONE PER CARRIER OR ONE PER
@@ -52,7 +52,11 @@ globals having long forms of their own. A probe written for globals stayed green
 with `Wide` deliberately shared — sabotaging ONE variable is what showed it,
 where running the whole old release went red for its other faults.
 
-⚠️ **A DISPATCH TABLE BUILT BY A FUNCTION MUST COME AFTER THE FUNCTION in
+⚠️ **AN ALTERNATE SIGNAL STACK IS PER THREAD WHERE THE HANDLER IS PER PROCESS**,
+so a carrier's overflow reached a handler it had nowhere to run. The same
+question again, asked of the operating system's state rather than of ours.
+
+⚠️ **A TABLE BUILT BY A FUNCTION MUST COME AFTER THE FUNCTION in
 `Vm.a24`.** A run hoists subprograms; `algc --test` evaluating the declarations
 does not reach one written below the `var` that calls it.
 

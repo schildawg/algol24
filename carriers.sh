@@ -889,4 +889,48 @@ fi
 
 echo
 
+# 17. A carrier that runs out of stack says so, as main does.
+#
+# ⚠️ AN ALTERNATE SIGNAL STACK BELONGS TO ONE THREAD and only main was given
+#    one, so a carrier's overflow ended the process by signal: no diagnostic,
+#    and everything still buffered on stdout lost with it. `algol24-library`
+#    met it as a compiled `Offload` exiting 132 with no output at all.
+if [ -f "$WORK/libpoolshim.so" ]; then
+    cat > "$WORK/deep.a24" <<A24
+function AddJob (H : Integer) : Integer; external 'add_job' in '$WORK/libpoolshim.so';
+function RunAll (T : Integer) : Integer; external 'run_all' in '$WORK/libpoolshim.so';
+function Down (N : Integer) : Integer;
+begin
+    Exit Down (N + 1) + 1;
+end
+procedure Work ();
+begin
+    WriteLn (Down (0));
+end
+WriteLn ('before');
+AddJob (Handoff (Work));
+RunAll (1);
+WriteLn ('after');
+A24
+    rm -rf "$WORK/deep" && mkdir -p "$WORK/deep"
+    if "$ROOT/bootstrap/algc" --compile --out="$WORK/deep" "$WORK/deep.a24" > /dev/null 2>&1 \
+       && { $CC $CFLAGS -DALG_FFI -DALG_CARRIERS -o "$WORK/deep/prog" "$WORK"/deep/*.c \
+              -lffi -lm -lpthread -rdynamic 2>/dev/null \
+         || $CC $CFLAGS -DALG_FFI -DALG_CARRIERS -o "$WORK/deep/prog" "$WORK"/deep/*.c \
+              -lffi -lm -lpthread 2>/dev/null; }
+    then
+        bounded "$WORK/deep/prog" && state=0 || state=$?
+        said=$(tr '\n' '|' < "$WORK/out")
+
+        if [ "$state" = 70 ] && [ "$said" = "before|Uncaught: The call stack overflowed.|" ]
+        then ok "a carrier that runs out of stack says so"
+        else no "a carrier that runs out of stack says so" "exit $state, '$said'"
+        fi
+    else
+        no "a carrier that runs out of stack says so" "it did not build"
+    fi
+fi
+
+echo
+
 [ "$failed" -eq 0 ]

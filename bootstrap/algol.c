@@ -1,9 +1,15 @@
+/* Before any header: glibc declares `pthread_getattr_np` only for it, which is
+   how a carrier's own stack bounds are found. */
+#if defined(__linux__) && !defined(_GNU_SOURCE)
+#  define _GNU_SOURCE 1
+#endif
+
 #include "algol.h"
 
 /* The header this body was written against.  See ALG_RUNTIME_VERSION there for
    why a mismatched pair is worth one line of diagnostic rather than twenty of
    symptom. */
-_Static_assert (ALG_RUNTIME_VERSION == 806001,
+_Static_assert (ALG_RUNTIME_VERSION == 806002,
                 "algol.c and algol.h are from different releases");
 
 #include <float.h>
@@ -6532,6 +6538,11 @@ ALG_EXPORTED int32_t alg_interlocked_swap(void *cell, int64_t expect, int64_t wa
  * annotation, which is the gate that caught `alg_own_collection` shipping
  * without it.
  */
+/* A carrier's own place to report running out of stack from, defined with the
+   handler. */
+static void fault_carrier_enter(void);
+static void fault_carrier_leave(void);
+
 ALG_EXPORTED int32_t alg_carrier_enter(void) {
     int32_t mine;
 
@@ -6609,6 +6620,8 @@ ALG_EXPORTED int32_t alg_carrier_enter(void) {
     if (mine == carriers_count()) carriers_count_set(mine + 1);
 
     heap_leave();
+
+    fault_carrier_enter();
 
     /* ⚠️ A CARRIER THAT ARRIVES DURING A STOP PARKS BEFORE IT RUNS ANYTHING,
        and without this it ran guest code beside a sweep.  What makes a
@@ -6720,6 +6733,8 @@ ALG_EXPORTED void alg_carrier_leave(int32_t which) {
            it.  Dropping it here costs the slack in one segment and the next
            allocation stamps a fresh one. */
         obj_appending = NULL;
+
+        fault_carrier_leave();
     }
 
     carrier_publish(which, NULL);
@@ -9373,12 +9388,13 @@ static volatile sig_atomic_t fault_in_stdio = 0;
 
 #if !defined(_WIN32)
 
-/* Roughly where the main execution's stack starts, and how far it may grow:
+/* Roughly where this carrier's stack starts, and how far it may grow: for main
    the address of a local in `alg_set_arguments` and RLIMIT_STACK as it stood
-   then. Approximate on purpose -- it is asked only whether a faulting address
+   then, and for another carrier what its thread was made with. Approximate on
+   purpose -- it is asked only whether a faulting address
    lies in that neighbourhood, never for an exact bound. */
-static char  *fault_stack_base  = NULL;
-static size_t fault_stack_bytes = 0;
+static ALG_PER_CARRIER char  *fault_stack_base  = NULL;
+static ALG_PER_CARRIER size_t fault_stack_bytes = 0;
 
 /* The handler's own stack, because the overflowed one cannot carry it.  This
    is the whole reason for SA_ONSTACK: without an alternate stack a stack
@@ -9420,8 +9436,8 @@ static void fault_report(int sig, siginfo_t *info, void *context) {
                                            - (char *)running->region));
 #endif
 
-    /* The main execution's, where the bound is the resource limit rather than
-       a mapping of ours.  A megabyte of slack below it, since the limit is
+    /* The carrier's own, where the bound is the thread's rather than a mapping
+       of ours.  A megabyte of slack below it, since the limit is
        rounded to pages and a frame may stride past the first missing one. */
     if (!overflowed && fault_stack_base != NULL)
         overflowed = fault_within(at,
@@ -9439,6 +9455,83 @@ static void fault_report(int sig, siginfo_t *info, void *context) {
        uncaught raise answers, and what the machine answers for this. */
     _exit(70);
 }
+
+/* Whether a sanitizer has handlers of its own, which are better than these and
+   must not be replaced. */
+#if defined(__SANITIZE_ADDRESS__) || defined(__SANITIZE_THREAD__)
+#  define FAULTS_ARE_TAKEN 1
+#elif defined(__has_feature)
+#  if __has_feature(address_sanitizer) || __has_feature(thread_sanitizer)
+#    define FAULTS_ARE_TAKEN 1
+#  endif
+#endif
+
+#if defined(ALG_CARRIERS)
+/* This carrier's alternate stack, which it allocates and gives back. */
+static ALG_PER_CARRIER char *fault_stack_mine = NULL;
+
+/* ⚠️ AN ALTERNATE STACK BELONGS TO ONE THREAD, and `fault_install` gave one to
+ * main alone.  The handler is the whole process's, so a carrier that ran out of
+ * stack was sent to it with nowhere to run it: the kernel ended the process by
+ * signal, printing nothing and losing everything still buffered on stdout.
+ * `algol24-library` met it as `Offload` exiting 132 with no output, where the
+ * same recursion on main reported itself and exited 70. */
+static void fault_carrier_enter(void) {
+#ifndef FAULTS_ARE_TAKEN
+    if (fault_stack_base != NULL) return;       /* main, or already here */
+
+    stack_t alternate;
+
+    alternate.ss_size  = sizeof fault_stack;
+    alternate.ss_sp    = malloc(alternate.ss_size);
+    alternate.ss_flags = 0;
+
+    /* Without one the carrier still runs, and dies as it used to. */
+    if (alternate.ss_sp == NULL) return;
+
+    if (sigaltstack(&alternate, NULL) != 0) { free(alternate.ss_sp); return; }
+
+    fault_stack_mine = alternate.ss_sp;
+
+#if defined(__APPLE__)
+    fault_stack_base  = pthread_get_stackaddr_np(pthread_self());
+    fault_stack_bytes = pthread_get_stacksize_np(pthread_self());
+#elif defined(__linux__)
+    pthread_attr_t made;
+
+    if (pthread_getattr_np(pthread_self(), &made) == 0) {
+        void  *low  = NULL;
+        size_t room = 0;
+
+        if (pthread_attr_getstack(&made, &low, &room) == 0) {
+            fault_stack_base  = (char *)low + room;
+            fault_stack_bytes = room;
+        }
+
+        pthread_attr_destroy(&made);
+    }
+#endif
+#endif
+}
+
+static void fault_carrier_leave(void) {
+    if (fault_stack_mine == NULL) return;       /* main keeps its own */
+
+    stack_t none;
+
+    memset(&none, 0, sizeof none);
+    none.ss_flags = SS_DISABLE;
+    none.ss_size  = sizeof fault_stack;         /* macOS checks it regardless */
+
+    if (sigaltstack(&none, NULL) != 0) return;  /* still in use: keep it */
+
+    free(fault_stack_mine);
+
+    fault_stack_mine  = NULL;
+    fault_stack_base  = NULL;
+    fault_stack_bytes = 0;
+}
+#endif
 
 static void fault_install(void) {
     char here = 0;
@@ -9458,12 +9551,8 @@ static void fault_install(void) {
        sentence; installing over them would turn a diagnosed fault into
        `The program faulted.` and hide the report that found [EXP-023]'s
        `memcpy(NULL, p, 0)`. */
-#if defined(__SANITIZE_ADDRESS__)
+#ifdef FAULTS_ARE_TAKEN
     return;
-#elif defined(__has_feature)
-#  if __has_feature(address_sanitizer) || __has_feature(thread_sanitizer)
-    return;
-#  endif
 #endif
 
     stack_t alternate;
@@ -9492,6 +9581,11 @@ static void fault_install(void) {
 #else
 
 static void fault_install(void) { }
+
+#if defined(ALG_CARRIERS)
+static void fault_carrier_enter(void) { }
+static void fault_carrier_leave(void) { }
+#endif
 
 #endif
 
