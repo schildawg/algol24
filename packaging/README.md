@@ -30,33 +30,41 @@ A **bottle** is a pre-built binary package: a tarball of the installed files,
 built once by CI and downloaded by everyone else. With one, `brew install`
 unpacks a binary in seconds; without one, every user compiles from source.
 
-Bottles are per macOS version and per architecture, so `arm64_sequoia` and
-`arm64_tahoe` are two builds. The formula gains a `bottle do` block of SHAs
+Bottles are per macOS version and per architecture, so `arm64_tahoe` and
+`arm64_sequoia` would be two builds, and each needs a runner of its own OS. The formula gains a `bottle do` block of SHAs
 that CI writes for you.
 
 ⚠️ **THERE IS NO `arm64_sonoma` BOTTLE AND THERE CANNOT BE.** Homebrew tags a
 bottle for the macOS that built it, and the `macos-14` runner image is **gone**
 rather than failing — its last publish was 2026-09-01 where `macos-15` and
-`macos-26` publish weekly. So the bottled set is `arm64_sequoia`,
-`arm64_tahoe` and `x86_64_linux`, and that is exactly what `tests.yml`'s matrix
-builds.
+`macos-26` publish weekly. So the bottled set is `arm64_tahoe` and
+`x86_64_linux`, and that is exactly what `tests.yml`'s matrix builds — as of
+0.8.5, when `arm64_sequoia` went the same way.
 
-⚠️ **AND `arm64_sequoia` IS NEXT, so expect this paragraph to be rewritten.**
-`macos-15` is in its own deprecation — beginning August 2, fully unsupported by
-2027-11-29 on the runner-images issue, with **brownouts** along the way — and
-v0.8.4 met one: starved twice with `"steps": []` while `macos-26` and
-`ubuntu-24.04` got runners in zero minutes in the same runs. Across the five
-releases before it, `macos-15` queued 0, 0, 0, 5 and 17 minutes where `macos-26`
-queued 0 every time. **A starved job is not worth rerunning** — the label is
-being withdrawn, not overloaded — and when it goes, Sequoia installs from
-source exactly as Sonoma does. `tests.yml` carries the detail beside the matrix.
+⚠️ **AND `arm64_sequoia` WENT AT 0.8.5, which this paragraph predicted a release
+earlier.** `macos-15` is in its own deprecation — from August 2, fully
+unsupported by 2027-11-29 on the runner-images issue, with **brownouts** along
+the way — and those became the release's blocker: starved twice on 0.8.4 and
+again on 0.8.5, `"steps": []` every time, while `macos-26` and `ubuntu-24.04`
+got runners in zero minutes in the same runs. So it left the matrix, and Sequoia
+installs from source exactly as Sonoma does. 0.8.4's `arm64_sequoia` bottle
+stays published.
 
-⚠️ **IT IS NOT A FREE-TIER THROTTLE, which is the natural guess and was made
+**Nobody developing here lost anything by it**, which was checked: this project
+and `algol24-library` are both developed on Sonoma, which never had a bottle. The
+cost is an outside Sequoia user's two-second build.
+
+⚠️ **IT WAS NOT A FREE-TIER THROTTLE, which is the natural guess and was made
 here.** An account-level limit cannot spare two labels of three in the same run
 on the same plan; only one macOS job was outstanding on the reruns; and clones
 and downloads are an unrelated system with no evidence of throttling. The
 unavailability is deliberate and aimed at the **image**, which is why the answer
-is to change the matrix rather than to retry or to pay.
+was to change the matrix rather than to retry or to pay.
+
+**The rule this leaves**: when a runner image starts starving with no steps
+while its siblings get runners at once, check whether it is being retired
+before rerunning it — and if it is, drop it, because retrying a deliberate
+brownout only spends the release's afternoon.
 
 **A Sonoma user therefore compiles from source, and that works.** Verified on
 macOS 14.3.1 arm64 at v0.2.4: `brew install algol24` built in **8 seconds** and
