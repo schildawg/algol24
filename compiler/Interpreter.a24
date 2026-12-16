@@ -1016,7 +1016,7 @@ begin
                end
             end
         except
-            on e : Raised do raise Str (e.Value);
+            on e : Raised do raise UncaughtText (e.Value);
         end
     end
 
@@ -1179,7 +1179,7 @@ begin
                     begin
                         Failed := Failed + 1;
                         WriteLn (TestLine (Name, 'FAIL'));
-                        WriteLn (TestFailure (FileName, Str (e.Value)));
+                        WriteLn (TestFailure (FileName, UncaughtText (e.Value)));
                     end
             end
             end
@@ -3453,6 +3453,48 @@ begin
     if Wanted = '' then Exit True;
 
     Exit FoldCase (Wanted) = FoldCase (Loop);
+end
+
+/// What an escaped raise says, for a driver reporting it.
+///
+/// Rendering runs the program's own ToString, which may raise: the report is
+/// then what THAT raised, as compiled code says.  Left to escape it passed the
+/// driver, which takes a String, and the run ended naming this unit's own
+/// `Raised` class instead of the value.  A ToString raising its own receiver
+/// has no end, so the chase is bounded and answers what following it for ever
+/// answers elsewhere.
+///
+/// The recorded site is kept, because rendering executes statements and the
+/// line to report is the one the program's raise was on [ERR-003].
+function UncaughtText (Value : Any) : String;
+var
+    Said : String;
+
+begin
+    var File := INTERP_SITE_FILE;
+    var Line := INTERP_SITE_LINE;
+    var Next := Value;
+
+    Said := 'The call stack overflowed.';
+
+    for var Tries := 0; Tries < 1000; Tries := Tries + 1 do
+    begin
+        var Again := False;
+
+        try
+            Said := Str (Next);
+        except
+            on e : Raised do begin Next := e.Value; Again := True; end
+            on e : String do Said := e as String;
+        end
+
+        if not Again then break;
+    end
+
+    INTERP_SITE_FILE := File;
+    INTERP_SITE_LINE := Line;
+
+    Exit Said;
 end
 
 /// Carried by a 'raise', holding the value thrown.

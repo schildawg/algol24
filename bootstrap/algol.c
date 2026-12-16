@@ -3,7 +3,7 @@
 /* The header this body was written against.  See ALG_RUNTIME_VERSION there for
    why a mismatched pair is worth one line of diagnostic rather than twenty of
    symptom. */
-_Static_assert (ALG_RUNTIME_VERSION == 805,
+_Static_assert (ALG_RUNTIME_VERSION == 806001,
                 "algol.c and algol.h are from different releases");
 
 #include <float.h>
@@ -269,7 +269,9 @@ static ALG_PER_CARRIER TextChunk *text_chunks = NULL;
 static ALG_PER_CARRIER char *text_spares[TEXT_CLASSES + 1];
 static ALG_PER_CARRIER char *text_big_spares[TEXT_BANDS];
 
-static size_t text_live_bytes = 0;
+/* A statistic `ALG_MEM_REPORT` prints, about the same heap its chunk figures
+   are about: the reporting carrier's own. */
+static ALG_PER_CARRIER size_t text_live_bytes = 0;
 
 static size_t text_sweeps = 0;
 
@@ -2821,30 +2823,75 @@ static void class_fields_into(ObjClass *klass, Value into) {
    ⚠️ `nil` HAS NO TYPE, so it answers nil rather than a type named "nil".
    `nil is X` is false for every X, and a type value for it would be a thing
    to compare that the language says is not there. */
-#define TYPE_CACHE 24
-
 /* Declared here because the type table is defined with the class machinery
    and the renderer that names a value's type sits further down. */
 static const char *type_name(Value v);
 
-static ALG_PER_CARRIER struct { const char *name; Value held; } type_cache[TYPE_CACHE];
-static ALG_PER_CARRIER int32_t type_cached = 0;
+/* ⚠️ ONE TABLE FOR THE PROCESS, where it was one per carrier and wrong twice.
+ * A type asked for on two carriers was two objects, so `TypeOf (5)` from an
+ * offloaded body was not equal to main's.  And only the COLLECTING carrier's
+ * copy was marked, so any other's types were released while it still held them.
+ *
+ * Entries are only ever added at the head and never change, so a reader needs
+ * no lock; and a list has no ceiling, where the array answered a fresh type --
+ * equal to nothing -- for every name past its twenty-fourth. */
+/* Guards this table and the built-in values', both of which intern. */
+#ifdef ALG_CARRIERS
+static pthread_mutex_t builtin_lock = PTHREAD_MUTEX_INITIALIZER;
+#  define builtin_enter() pthread_mutex_lock (&builtin_lock)
+#  define builtin_leave() pthread_mutex_unlock (&builtin_lock)
+#else
+#  define builtin_enter() ((void)0)
+#  define builtin_leave() ((void)0)
+#endif
+
+typedef struct TypeEntry {
+    const char       *name;
+    Value             held;
+    struct TypeEntry *next;
+} TypeEntry;
+
+static TypeEntry *type_entries = NULL;
+
+static TypeEntry *type_known(const char *name) {
+    for (TypeEntry *at = __atomic_load_n(&type_entries, __ATOMIC_ACQUIRE); at != NULL; at = at->next)
+        if (alg_stricmp(at->name, name) == 0) return at;
+
+    return NULL;
+}
 
 static Value type_for(const char *name) {
-    for (int32_t i = 0; i < type_cached; i++)
-        if (alg_stricmp(type_cache[i].name, name) == 0) return type_cache[i].held;
+    TypeEntry *known = type_known(name);
 
-    Value made = alg_class(name, alg_nil());
+    if (known != NULL) return known->held;
+
+    /* Made outside the lock, so no two locks nest; see alg_builtin. */
+    Value      made  = alg_class(name, alg_nil());
+    TypeEntry *entry = malloc(sizeof *entry);
+
+    if (entry == NULL) alg_error("Out of memory.");
 
     ((ObjClass *)made.obj)->is_type = true;
 
-    if (type_cached < TYPE_CACHE) {
-        type_cache[type_cached].name = name;
-        type_cache[type_cached].held = made;
-        type_cached++;
+    entry->name = name;
+    entry->held = made;
+
+    builtin_enter();
+
+    known = type_known(name);
+
+    if (known == NULL) {
+        entry->next = type_entries;
+        __atomic_store_n(&type_entries, entry, __ATOMIC_RELEASE);
     }
 
-    return made;
+    builtin_leave();
+
+    if (known == NULL) return made;
+
+    free(entry);
+
+    return known->held;
 }
 
 /* The methods a class declares ITSELF, name -> a List of signatures, each a
@@ -3355,7 +3402,9 @@ static bool types_match(const char **types, Value *args, int32_t count, bool wid
 static const char *variadic_element(const char **types, int32_t arity) {
     if (types == NULL || arity <= 0) return NULL;
 
-    static char base[64];
+    /* Not `static`: every carrier selects overloads, and the answer points into
+       the signature rather than into this. */
+    char base[64];
     const char *element = split_type(types[arity - 1], base, sizeof base);
 
     if (element == NULL) return NULL;
@@ -5342,15 +5391,6 @@ static struct {
 
 static int32_t builtin_value_count = 0;
 
-#ifdef ALG_CARRIERS
-static pthread_mutex_t builtin_lock = PTHREAD_MUTEX_INITIALIZER;
-#  define builtin_enter() pthread_mutex_lock (&builtin_lock)
-#  define builtin_leave() pthread_mutex_unlock (&builtin_lock)
-#else
-#  define builtin_enter() ((void)0)
-#  define builtin_leave() ((void)0)
-#endif
-
 /* Answers the ONE value a built-in's name holds, interning it on first ask.
  *
  * ⚠️ THE TABLE IS SHARED AND THE INSERTION IS DOUBLE-CHECKED, because two
@@ -5963,25 +6003,28 @@ void alg_tick_over(void) {
 
 /* Records the calling carrier's own copies, for the collector to walk.
  *
- * Answering nothing where the caller is not a carrier is deliberate: a program
- * built without carriers still runs `init_<Unit>`, which still registers a
- * filler, and the filler still runs -- it simply has nowhere to put a table and
- * needs none, the variables being ordinary globals already in `alg_roots`. */
+ * ⚠️ WITHOUT CARRIERS THEY ARE ORDINARY ROOTS, AND THIS IS WHAT MAKES THEM
+ * SO.  This said they were "already in `alg_roots`" and did nothing, but the
+ * emitter keeps a `carrier var` out of the unit's own table whatever the build
+ * -- it cannot know -- so nothing marked one and the collector freed what it
+ * held.  `carrier var Held := [1, 2, 3];` printed `[, 1.0E-323, ]` after a few
+ * collections.  The released binaries define ALG_CARRIERS and never showed it;
+ * a program compiled by hand does not. */
 void alg_carrier_roots(Value **table, int32_t count) {
 #ifdef ALG_CARRIERS
     if (carrier_slot < 0) return;
 
     AlgCarrier *mine = &carriers[carrier_slot];
 
-    if (mine->span_count == FILLERS_MOST) return;
+    /* A collection that cannot see every root must not run. */
+    if (mine->span_count == FILLERS_MOST) { collect_disabled = true; return; }
 
     mine->spans[mine->span_count].table = table;
     mine->spans[mine->span_count].count = count;
 
     mine->span_count++;
 #else
-    (void)table;
-    (void)count;
+    alg_roots(table, count);
 #endif
 }
 
@@ -5995,7 +6038,9 @@ static void  (*root_fillers[FILLERS_MOST])(void);
 static int32_t root_fillers_known = 0;
 
 void alg_carrier_roots_filler(void (*fill)(void)) {
-    if (fill == NULL || root_fillers_known == FILLERS_MOST) return;
+    if (fill == NULL) return;
+
+    if (root_fillers_known == FILLERS_MOST) { collect_disabled = true; return; }
 
     root_fillers[root_fillers_known++] = fill;
 }
@@ -6830,10 +6875,10 @@ int32_t alg_collect(void) {
     /* And from the HELD TEMPORARIES of every expression part way through. */
     for (int32_t i = 0; i < alg_hold_top; i++) mark_value(alg_holds[i]);
 
-    /* And from the TYPE CACHE, a C static holding one synthetic class per
+    /* And from the TYPE TABLE, a C static holding one synthetic class per
        built-in type name -- invisible to the collector, and an ObjClass is
        recycled by size class like anything else. */
-    for (int32_t i = 0; i < type_cached; i++) mark_value(type_cache[i].held);
+    for (TypeEntry *at = type_entries; at != NULL; at = at->next) mark_value(at->held);
 
     /* And from the FOLD CACHE, whose slots own their key and their answer. */
 
@@ -7427,13 +7472,12 @@ static pthread_mutex_t literal_lock = PTHREAD_MUTEX_INITIALIZER;
  * answer.  The insertion writes three fields, so a reader could also see `.at`
  * matched with `.payload` still NULL and answer a String pointing at nothing.
  *
- * The window is only a literal's FIRST encounter -- every later call matches and
- * returns -- which is exactly the shape that survives ordinary testing and then
+ * The window is only a literal's FIRST encounter, which is exactly the shape that survives ordinary testing and then
  * fails when several carriers start at once.
  *
  * Holding it across `text_take` is safe and deliberate: the text heap is per
  * carrier and takes no lock of its own, so nothing nests. */
-static const char *text_interned(const char *s, int32_t n) {
+static const char *text_interned_shared(const char *s, int32_t n) {
     literal_enter();
 
     if (text_literal_count * 2 >= text_literal_room) text_literals_grow();
@@ -7463,6 +7507,28 @@ static const char *text_interned(const char *s, int32_t n) {
 
     literal_leave();
 
+    return payload;
+}
+
+/* ⚠️ EACH CARRIER ASKS ITS OWN TABLE FIRST, because the lock above is taken for
+ * every literal EVALUATED and not only for one nobody has seen: it made four
+ * carriers of string work slower than two.  A payload is permanent and the
+ * address a C static's, so an entry never goes stale and a collision only
+ * costs the lock it used to cost. */
+#define LITERALS_MINE 2048
+
+static ALG_PER_CARRIER TextLiteral literals_mine[LITERALS_MINE];
+
+static const char *text_interned(const char *s, int32_t n) {
+    TextLiteral *mine = &literals_mine[text_literal_slot(s, LITERALS_MINE)];
+
+    if (mine->at == s && mine->length == n) return mine->payload;
+
+    const char *payload = text_interned_shared(s, n);
+
+    mine->at      = s;
+    mine->length  = n;
+    mine->payload = payload;
     return payload;
 }
 
@@ -8576,10 +8642,16 @@ static void coroutine_forget(const Obj *obj) {
  * machine is the processor running guest code here or it is not, and
  * nothing else in its binary yields.  `alg_answer_close` is how it says so,
  * and it is the same shape `UseCDispatch` already has one layer up. */
-static ALG_PER_CARRIER bool close_answered = false;
+/* ⚠️ AND SO IT IS NOT PER CARRIER, which it was on the line below that sentence.
+ * The machine says it once, on whichever carrier makes the first coroutine, so
+ * every other carrier's copy stayed false and a close there was raised rather
+ * than answered: `Close` ran no `finally` and reported success.  Main was no
+ * safer than the rest -- an offloaded body that made the first coroutine left
+ * main's own closes broken. */
+static bool close_answered = false;
 
 ALG_EXPORTED void alg_answer_close(void) {
-    close_answered = true;
+    __atomic_store_n(&close_answered, true, __ATOMIC_RELAXED);
 }
 
 /* The value a close's unwind carries.  Forward, because the yield path raises
@@ -8963,7 +9035,7 @@ static Value gave_way(Value value) {
     int32_t how = coroutine_gave(value);
 
     if (how == CO_GAVE_CLOSING) {
-        if (!close_answered) alg_raise(close_sentinel());
+        if (!__atomic_load_n(&close_answered, __ATOMIC_RELAXED)) alg_raise(close_sentinel());
 
         return close_sentinel();
     }
@@ -10216,6 +10288,15 @@ static void *dlsym(void *handle, const char *symbol) {
 static const char *library_folders[FOREIGN_FOLDERS];
 static int32_t     library_folder_count = -1;
 
+#ifdef ALG_CARRIERS
+static pthread_mutex_t library_lock = PTHREAD_MUTEX_INITIALIZER;
+#  define library_enter() pthread_mutex_lock (&library_lock)
+#  define library_leave() pthread_mutex_unlock (&library_lock)
+#else
+#  define library_enter() ((void)0)
+#  define library_leave() ((void)0)
+#endif
+
 /* The directory holding the running binary, or NULL when its path says
    nothing.  Cut at the last separator of EITHER kind, because the path came
    from the operating system and arrives with backslashes on Windows -- the
@@ -10242,9 +10323,20 @@ static const char *program_folder(void) {
    than the text heap, because these live for the whole run and are not values
    any program can see. */
 static int32_t library_search(void) {
-    if (library_folder_count >= 0) return library_folder_count;
+    /* Counted locally and published last: a carrier that read the count part
+       way through searched fewer folders than there are and answered that a
+       library it had was missing. */
+    int32_t known = __atomic_load_n(&library_folder_count, __ATOMIC_ACQUIRE);
 
-    library_folder_count = 0;
+    if (known >= 0) return known;
+
+    library_enter();
+
+    known = library_folder_count;
+
+    if (known >= 0) { library_leave(); return known; }
+
+    known = 0;
 
     const char *own = program_folder();
 
@@ -10261,7 +10353,7 @@ static int32_t library_search(void) {
             char  *folder = arena_alloc(room);
 
             snprintf(folder, room, "%s%s", own, under[at]);
-            library_folders[library_folder_count++] = folder;
+            library_folders[known++] = folder;
         }
     }
 
@@ -10285,9 +10377,13 @@ static int32_t library_search(void) {
        needs both names duplicated across both places to happen at all, and
        moving this entry is a decision for a release that may change what a
        program means. */
-    library_folders[library_folder_count++] = ".";
+    library_folders[known++] = ".";
 
-    return library_folder_count;
+    __atomic_store_n(&library_folder_count, known, __ATOMIC_RELEASE);
+
+    library_leave();
+
+    return known;
 }
 
 static bool library_is_a_path(const char *library) {

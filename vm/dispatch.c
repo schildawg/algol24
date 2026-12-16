@@ -17,7 +17,7 @@
    no gate on a Unix can see it, the error being the linker own words. */
 extern ALG_PER_CARRIER Value v_ip;
 extern ALG_PER_CARRIER Value v_live;
-extern Value v_tick;
+extern ALG_PER_CARRIER Value v_tick;
 extern Value v_collectVevery;
 extern Value v_traceVroom;
 extern ALG_PER_CARRIER Value v_codebytes;

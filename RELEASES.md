@@ -14,6 +14,58 @@ go stale.
 
 ---
 
+## v0.8.6 — carriers on the machine, and at their own speed
+
+Nothing in the language changed. `prism` moved its world build onto carriers and
+reported five faults, with a patch; all five reproduced on 0.8.5 and are fixed
+here, along with five more found while checking them.
+
+**Upgrade if you run `Offload` under `algvm`.** On 0.8.5 that could give wrong
+answers or stop the program:
+
+- **Parts of the machine's own state were shared between carriers.** A body
+  holding more than 256 constants could have its operands misread by another
+  carrier — including when that body was the program's own script — and a raise
+  on one carrier could arrive holding another's value.
+- **Work that ran out of stack cost every later piece of work its `except`
+  arms**, for the rest of the run.
+- **`Close` could skip a coroutine's `finally` blocks and report success**, once
+  the program's first coroutine had been made on a different carrier from the
+  one closing. Main was affected as much as any other.
+
+**Carriers no longer queue for String literals.** Every literal evaluated took
+one process-wide lock, so adding carriers made string work slower. `prism`'s
+benchmark, in seconds under `algvm`:
+
+| carriers | 1 | 2 | 4 | 8 |
+| --- | --- | --- | --- | --- |
+| 0.8.5 | 10.4 | 6.6 | 7.7 | 9.1 |
+| 0.8.6 | 10.2 | 6.3 | 4.2 | 3.5 |
+
+A program on one carrier is no slower. Each carrier's table of literals is about
+48 KB.
+
+**Fixed in compiled programs:**
+
+- `TypeOf (5)` on one carrier did not equal `TypeOf (5)` on another, and a type
+  held by a carrier could be collected while in use.
+- A `carrier var` was not a collector root in a program built **without**
+  `-DALG_CARRIERS`, so what it held was freed. The released binaries set the
+  flag and never showed it.
+- Two carriers choosing a variadic overload, or making the first foreign call at
+  once, shared a buffer or read a half-filled list.
+
+**Fixed without carriers:**
+
+- Under `algvm`, a value whose `ToString` raises replaced the exception being
+  raised, so `on e : Trouble` missed a Trouble. And a raise that was *caught*
+  ran the value's `ToString`, which neither other processor does.
+- Under `algc`, an uncaught value whose `ToString` raises was reported as
+  `Raised instance`, and any uncaught object was reported at its `ToString`'s
+  line instead of the `raise`.
+
+---
+
 ## v0.8.5 — carriers, as a consumer's pool uses them
 
 Nothing in the language changed. This is the first release cut under the scheme

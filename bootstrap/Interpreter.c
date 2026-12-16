@@ -29,6 +29,7 @@ Value f_stringify(Value *cells, Value *args, int32_t count);
 Value f_parsednumber(Value *cells, Value *args, int32_t count);
 Value f_labelat(Value *cells, Value *args, int32_t count);
 Value f_names(Value *cells, Value *args, int32_t count);
+Value f_uncaughttext(Value *cells, Value *args, int32_t count);
 Value v_programarguments;
 bool d_programarguments;
 Value fn_setprogramarguments;
@@ -151,6 +152,8 @@ Value fn_labelat;
 static const char *t_f_labelat[] = { "Statements : List", "Named : String" };
 Value fn_names;
 static const char *t_f_names[] = { "Wanted : String", "Loop : String" };
+Value fn_uncaughttext;
+static const char *t_f_uncaughttext[] = { "Value : Any" };
 Value k_raised;
 static const char *t_raised_init_1[] = { "Value : Any" };
 Value k_return;
@@ -1710,7 +1713,7 @@ static Value m_interpreter_interpret_1_list(Value v_this, Value *args, int32_t c
                         volatile Value v_e = frame_90.raised;
                         (void)v_e;
                         alg_root(&v_e, 1);
-                        alg_raise(alg_hold(alg_str(alg_hold(alg_property(v_e, "Value")))));
+                        alg_raise(alg_hold(f_uncaughttext(NULL, (Value[]){alg_hold(alg_property(v_e, "Value"))}, 1)));
                         alg_root_top = rt_955;
                     }
                 }
@@ -2076,7 +2079,7 @@ static Value m_interpreter_runtests_2_list_string(Value v_this, Value *args, int
                                                     alg_hold_top = rh_985;
                                                     (void)(alg_writeln(alg_hold(f_testline(NULL, (Value[]){v_name, alg_literal("FAIL")}, 2))));
                                                     alg_hold_top = rh_985;
-                                                    (void)(alg_writeln(alg_hold((q_11 = alg_hold(v_filename), f_testfailure(NULL, (Value[]){q_11, alg_hold(alg_str(alg_hold(alg_property(v_e, "Value"))))}, 2)))));
+                                                    (void)(alg_writeln(alg_hold((q_11 = alg_hold(v_filename), f_testfailure(NULL, (Value[]){q_11, alg_hold(f_uncaughttext(NULL, (Value[]){alg_hold(alg_property(v_e, "Value"))}, 1))}, 2)))));
                                                     alg_hold_top = rh_985;
                                                 }
                                                 alg_root_top = rt_984;
@@ -7002,6 +7005,127 @@ Value f_names(Value *cells, Value *args, int32_t count) {
     return ret_383;
 }
 
+Value f_uncaughttext(Value *cells, Value *args, int32_t count) {
+    (void)cells; (void)args; (void)count;
+    alg_arity(count, 1);
+    int32_t rt_base = alg_root_top;
+    alg_root(args, count);
+    volatile Value v_value = args[0];
+    (void)v_value;
+    alg_root(&v_value, 1);
+    int32_t rh_1294 = alg_hold_top;
+    volatile Value v_said = alg_nil();
+    (void)v_said;
+    alg_root(&v_said, 1);
+    alg_hold_top = rh_1294;
+    volatile Value v_file = (alg_declared(d_interpVsiteVfile, "INTERP_SITE_FILE"), v_interpVsiteVfile);
+    (void)v_file;
+    alg_root(&v_file, 1);
+    alg_hold_top = rh_1294;
+    volatile Value v_line = (alg_declared(d_interpVsiteVline, "INTERP_SITE_LINE"), v_interpVsiteVline);
+    (void)v_line;
+    alg_root(&v_line, 1);
+    alg_hold_top = rh_1294;
+    volatile Value v_next = v_value;
+    (void)v_next;
+    alg_root(&v_next, 1);
+    alg_hold_top = rh_1294;
+    (void)((v_said = alg_literal("The call stack overflowed.")));
+    alg_hold_top = rh_1294;
+    {
+        int32_t rt_1295 = alg_root_top;
+        int32_t rh_1296 = alg_hold_top;
+        volatile Value v_tries = alg_int(0);
+        (void)v_tries;
+        alg_root(&v_tries, 1);
+        alg_hold_top = rh_1296;
+        {
+            int32_t rh_1297 = alg_hold_top;
+            for (; (alg_hold_top = rh_1297, alg_truthy(alg_hold(alg_less(v_tries, alg_int(1000))))); (alg_hold_top = rh_1297, (v_tries = alg_hold(alg_add(v_tries, alg_int(1)))))) {
+                alg_safe_point();
+                {
+                    int32_t rt_1298 = alg_root_top;
+                    int32_t rh_1299 = alg_hold_top;
+                    volatile Value v_again = alg_bool(false);
+                    (void)v_again;
+                    alg_root(&v_again, 1);
+                    alg_hold_top = rh_1299;
+                    {
+                        AlgFrame frame_384;
+                        alg_push_frame(&frame_384);
+                        if (ALG_SETJMP(frame_384.jump) == 0) {
+                            {
+                                int32_t rh_1300 = alg_hold_top;
+                                (void)((v_said = alg_hold(alg_str(v_next))));
+                                alg_hold_top = rh_1300;
+                            }
+                            alg_pop_frame();
+                        }
+                        else {
+                            if (alg_closing(frame_384.raised)) {
+                                alg_raise(frame_384.raised);
+                            }
+                            else {
+                                static const char *names_384[] = {"Raised", "String"};
+                                int32_t which_384 = alg_handler(frame_384.raised, names_384, 2);
+                                if (which_384 == 0) {
+                                    {
+                                        int32_t rt_1301 = alg_root_top;
+                                        volatile Value v_e = frame_384.raised;
+                                        (void)v_e;
+                                        alg_root(&v_e, 1);
+                                        {
+                                            int32_t rh_1302 = alg_hold_top;
+                                            (void)((v_next = alg_hold(alg_property(v_e, "Value"))));
+                                            alg_hold_top = rh_1302;
+                                            (void)((v_again = alg_bool(true)));
+                                            alg_hold_top = rh_1302;
+                                        }
+                                        alg_root_top = rt_1301;
+                                    }
+                                }
+                                else if (which_384 == 1) {
+                                    {
+                                        int32_t rt_1303 = alg_root_top;
+                                        volatile Value v_e = frame_384.raised;
+                                        (void)v_e;
+                                        alg_root(&v_e, 1);
+                                        (void)((v_said = alg_cast_kind(v_e, ALG_KIND_STRING, "String")));
+                                        alg_root_top = rt_1303;
+                                    }
+                                }
+                                else {
+                                    alg_raise(frame_384.raised);
+                                }
+                            }
+                        }
+                    }
+                    alg_hold_top = rh_1299;
+                    if (alg_truthy(alg_hold(alg_not(v_again)))) {
+                        break;
+                    }
+                    alg_hold_top = rh_1299;
+                    alg_root_top = rt_1298;
+                }
+            }
+        }
+        alg_hold_top = rh_1296;
+        alg_root_top = rt_1295;
+    }
+    alg_hold_top = rh_1294;
+    (void)((alg_declared(d_interpVsiteVfile, "INTERP_SITE_FILE"), (v_interpVsiteVfile = v_file)));
+    alg_hold_top = rh_1294;
+    (void)((alg_declared(d_interpVsiteVline, "INTERP_SITE_LINE"), (v_interpVsiteVline = v_line)));
+    alg_hold_top = rh_1294;
+    volatile Value ret_385 = v_said;
+    alg_root_top = rt_base;
+    return ret_385;
+    alg_hold_top = rh_1294;
+    volatile Value ret_386 = alg_nil();
+    alg_root_top = rt_base;
+    return ret_386;
+}
+
 static Value i_raised(Value v_this, Value *args, int32_t count) {
     (void)v_this; (void)args; (void)count;
     int32_t rt_base = alg_root_top;
@@ -7019,12 +7143,12 @@ static Value m_raised_init_1(Value v_this, Value *args, int32_t count) {
     Value v_value = args[0];
     (void)v_value;
     alg_root(&v_value, 1);
-    int32_t rh_1294 = alg_hold_top;
+    int32_t rh_1304 = alg_hold_top;
     (void)(alg_hold(alg_set_property(v_this, "Value", v_value)));
-    alg_hold_top = rh_1294;
-    Value ret_384 = alg_nil();
+    alg_hold_top = rh_1304;
+    Value ret_387 = alg_nil();
     alg_root_top = rt_base;
-    return ret_384;
+    return ret_387;
 }
 
 static Value i_return(Value v_this, Value *args, int32_t count) {
@@ -7044,12 +7168,12 @@ static Value m_return_init_1(Value v_this, Value *args, int32_t count) {
     Value v_value = args[0];
     (void)v_value;
     alg_root(&v_value, 1);
-    int32_t rh_1295 = alg_hold_top;
+    int32_t rh_1305 = alg_hold_top;
     (void)(alg_hold(alg_set_property(v_this, "Value", v_value)));
-    alg_hold_top = rh_1295;
-    Value ret_385 = alg_nil();
+    alg_hold_top = rh_1305;
+    Value ret_388 = alg_nil();
     alg_root_top = rt_base;
-    return ret_385;
+    return ret_388;
 }
 
 static Value *roots_Interpreter[] = {
@@ -7073,12 +7197,13 @@ static Value *roots_Interpreter[] = {
     &k_jumped,
     &fn_labelat,
     &fn_names,
+    &fn_uncaughttext,
     &k_raised,
     &k_return,
 };
 
 void init_Interpreter(void) {
-    alg_roots(roots_Interpreter, 22);
+    alg_roots(roots_Interpreter, 23);
     k_native = alg_class("Native", alg_nil());
     k_interpreter = alg_class("Interpreter", alg_nil());
     k_broke = alg_class("Broke", alg_nil());
@@ -7205,6 +7330,7 @@ void init_Interpreter(void) {
     alg_class_method(k_jumped, "Init", m_jumped_init_1_string, 1, t_jumped_init_1_string);
     fn_labelat = alg_closure("LabelAt", f_labelat, NULL, 0, 2, t_f_labelat);
     fn_names = alg_closure("Names", f_names, NULL, 0, 2, t_f_names);
+    fn_uncaughttext = alg_closure("UncaughtText", f_uncaughttext, NULL, 0, 1, t_f_uncaughttext);
     alg_class_field(k_raised, "Value", "Any");
     alg_class_initializer(k_raised, i_raised);
     alg_class_method(k_raised, "Init", m_raised_init_1, 1, t_raised_init_1);
@@ -7265,6 +7391,7 @@ void init_Interpreter(void) {
     alg_hold_top = rh_853;
     v_interpVsiteVline = alg_int(0);
     d_interpVsiteVline = true;
+    alg_hold_top = rh_853;
     alg_hold_top = rh_853;
     alg_hold_top = rh_853;
     alg_hold_top = rh_853;

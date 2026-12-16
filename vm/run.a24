@@ -297,7 +297,7 @@ begin
                 on E : String do
                 begin
                     Broke := True;
-                    Said  := E;
+                    Said  := EscapedText (E);
                 end
             end
 
@@ -868,8 +868,7 @@ OfferHandoffEntry ();
 try
     RunChunk (Program);
 except
-    on e : String do ReportRuntime (e);
-    on e : Any    do ReportRuntime (Str (e));
+    on e : String do ReportRuntime (EscapedText (e));
 end
 
 // 70 and not the count, which is the status a failing test run exits with

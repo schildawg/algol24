@@ -797,4 +797,96 @@ fi
 
 echo
 
+# 15. What the machine keeps ONE of per carrier, and what it keeps one of in all.
+#
+# ⚠️ SIX FAULTS IN ONE PROGRAM, and 0.8.5 fails four of its lines on the
+#    machine and another compiled.  A register, a raise in flight and the
+#    out-of-room flag were one per PROCESS where each carrier needs its own;
+#    how a close is answered was one per CARRIER where the process has one.
+#    `prism` reported the first two, from reading vm/Vm.a24 for a module
+#    variable that was not `carrier var` -- which is the sweep to repeat.
+#
+# ⚠️ RUN THREE TIMES, because the raised values are a race.
+if [ -f "$ROOT/spike/carriers/machine.a24" ] && [ -f "$WORK/libpoolshim.so" ]; then
+    # $1 is whether a job runs out of room: the machine reports that and goes
+    # on, where compiled code has spent its C stack.
+    widened () {
+        awk -v room="$1" 'BEGIN { print "function Crowded () : Integer; begin var T := 0;"
+                                  for (i = 0; i < 300; i++) printf "T := T + %d;\n", i
+                                  print "Exit T; end"
+                                  printf "var RunsOutToo := %s;\n", room }'
+        sed "s|'libpoolshim.so'|'$WORK/libpoolshim.so'|g" "$ROOT/spike/carriers/machine.a24"
+    }
+    widened True > "$WORK/machine.a24"
+    widened False > "$WORK/compiled.a24"
+
+    # Every line must end in ok, and all six must be there.
+    all_ok () { [ "$(grep -c ' ok$' "$1")" = 6 ] && [ "$(grep -vc ' ok$' "$1")" = 0 ]; }
+
+    printf '#!/bin/sh\nexec "%s" "%s"\n' "$ROOT/vm/algvm" "$WORK/machine.a24" > "$WORK/onvm"
+    chmod +x "$WORK/onvm"
+
+    why=""
+    for go in 1 2 3; do
+        bounded "$WORK/onvm" || true
+        all_ok "$WORK/out" || { why="$(grep -v ' ok$' "$WORK/out" | head -1) (run $go)"; break; }
+    done
+    [ -z "$why" ] && ok "the machine's state is each carrier's own" \
+                  || no "the machine's state is each carrier's own" "$why"
+
+    rm -rf "$WORK/compiled" && mkdir -p "$WORK/compiled"
+    if "$ROOT/bootstrap/algc" --compile --out="$WORK/compiled" "$WORK/compiled.a24" \
+           > "$WORK/compiled.log" 2>&1 \
+       && { $CC $CFLAGS -DALG_FFI -DALG_CARRIERS -o "$WORK/compiled/prog" \
+              "$WORK"/compiled/*.c -lffi -lm -lpthread -rdynamic >> "$WORK/compiled.log" 2>&1 \
+         || $CC $CFLAGS -DALG_FFI -DALG_CARRIERS -o "$WORK/compiled/prog" \
+              "$WORK"/compiled/*.c -lffi -lm -lpthread >> "$WORK/compiled.log" 2>&1; }
+    then
+        bounded "$WORK/compiled/prog" || true
+        all_ok "$WORK/out" && ok "and the same program compiled" \
+            || no "and the same program compiled" "$(grep -v ' ok$' "$WORK/out" | head -1)"
+    else
+        no "and the same program compiled" "it did not build"
+    fi
+else
+    no "the machine's state is each carrier's own" "the probe is missing"
+fi
+
+echo
+
+# 16. A `carrier var` is a root in a build WITHOUT carriers.
+#
+# ⚠️ THE RELEASED BINARIES CANNOT SHOW THIS: they define ALG_CARRIERS, and the
+#    fault was in the other half of that #if, which is what a program compiled
+#    by hand gets.  Its table was dropped there on the strength of a comment
+#    saying the variables were already roots.
+cat > "$WORK/rooted.a24" <<'A24'
+carrier var Held := [1, 2, 3];
+
+// The size class Held is in, so that a body released by mistake is handed out
+// again: a case that churned another would pass with the fault in place.
+procedure Churn ();
+begin
+    for var I : Integer := 0; I < 300000; I := I + 1 do
+    begin
+        var X := [I, I, I];
+    end
+end
+
+Churn ();
+WriteLn (Held);
+A24
+rm -rf "$WORK/rooted" && mkdir -p "$WORK/rooted"
+if "$ROOT/bootstrap/algc" --compile --out="$WORK/rooted" "$WORK/rooted.a24" > /dev/null 2>&1 \
+   && $CC $CFLAGS -o "$WORK/rooted/prog" "$WORK"/rooted/*.c -lm 2>/dev/null
+then
+    held=$(ALG_COLLECT_EVERY=50 "$WORK/rooted/prog" 2>&1 | head -1)
+    [ "$held" = "[1, 2, 3]" ] && ok "a carrier var is a root without carriers too" \
+        || no "a carrier var is a root without carriers too" "$held"
+else
+    no "a carrier var is a root without carriers too" "it did not build"
+fi
+
+echo
+
 [ "$failed" -eq 0 ]

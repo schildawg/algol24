@@ -1,0 +1,168 @@
+// What the MACHINE must keep one of per carrier, or one of in all.
+//
+// `carriers.sh` runs this under algvm and compiled, and every line it prints
+// must end in `ok`.  It writes `Crowded` ahead of this text, a body of three
+// hundred distinct literals: past 256 constants an index is widened by
+// `OP_LONG`, whose flag was one variable for the process -- so one carrier
+// widened another's operand.
+function AddJob (H : Integer) : Integer; external 'add_job' in 'libpoolshim.so';
+function RunAll (T : Integer) : Integer; external 'run_all' in 'libpoolshim.so';
+
+/// One piece of work and what it found.
+class Job;
+var
+    /// What the job raises, and nobody else does.
+    Mine  : Integer;
+
+    /// Raises that arrived holding another job's value.
+    Wrong : Integer := 0;
+
+    /// Raises this job caught.
+    Seen  : Integer := 0;
+
+    /// Crowded sums this job got wrong, or -1 where it never got that far.
+    Bad   : Integer := -1;
+
+    /// The type a carrier answers for an Integer.
+    Kind  : Any := Nil;
+
+begin
+    constructor Init (Mine : Integer);
+    begin
+        this.Mine := Mine;
+    end
+
+    /// Raises its own number across frames and checks what arrives.
+    procedure Run ();
+    begin
+        this.Kind := TypeOf (this.Mine);
+        this.Bad  := this.Misread () as Integer;
+
+        for var I : Integer := 0; I < 400; I := I + 1 do
+        begin
+            try
+                this.Deeper ();
+            except
+                on E : Integer do
+                begin
+                    this.Seen := (this.Seen + 1) as Integer;
+                    if E <> this.Mine then this.Wrong := (this.Wrong + 1) as Integer;
+                end
+            end
+        end
+    end
+
+    /// Runs the crowded body over and over, counting the sums that are wrong.
+    function Misread () : Integer;
+    begin
+        var Wrong := 0;
+
+        for var I : Integer := 0; I < 100; I := I + 1 do
+            if Crowded () <> 44850 then Wrong := Wrong + 1;
+
+        Exit Wrong;
+    end
+
+    /// Raises below a class protocol, so a handler is declined on the way out.
+    procedure Deeper ();
+    begin
+        Str (Loud (this.Mine));
+    end
+end
+
+/// A value whose rendering raises.
+class Loud;
+var
+    /// What it raises.
+    Held : Integer;
+
+begin
+    constructor Init (Held : Integer);
+    begin
+        this.Held := Held;
+    end
+
+    function ToString () : String;
+    begin
+        raise this.Held;
+    end
+end
+
+var Cleaned := 0;
+
+/// Gives way with a cleanup still to run.
+procedure Gives ();
+begin
+    try
+        Yield (1);
+    finally
+        Cleaned := Cleaned + 1;
+    end
+end
+
+/// Makes the program's first coroutine, on a carrier.
+procedure MakesOne ();
+begin
+    var C := Coroutine (Gives);
+    C.Resume ();
+    C.Close ();
+end
+
+/// Recurses until there is no room.
+procedure Runaway (N : Integer);
+begin
+    Runaway (N + 1);
+end
+
+/// Runs out of room, which no handler takes.
+procedure RunsOut ();
+begin
+    Runaway (0);
+end
+
+procedure Says (What : String, Right : Boolean);
+begin
+    if Right then
+        WriteLn (What + ' ok');
+    else
+        WriteLn (What + ' WRONG');
+end
+
+AddJob (Handoff (MakesOne));
+RunAll (1);
+Says ('a close on a carrier', Cleaned = 1);
+
+var Own := Coroutine (Gives);
+Own.Resume ();
+Own.Close ();
+Says ('a close on main', Cleaned = 2);
+
+// The work after it, on the SAME carrier, must still be able to catch.
+if RunsOutToo then AddJob (Handoff (RunsOut));
+var After := Job (7);
+AddJob (Handoff (After.Run));
+RunAll (1);
+Says ('catching after running out', After.Seen = 400);
+
+var JOBS := List ();
+for var N : Integer := 0; N < 64; N := N + 1 do
+begin
+    var J := Job (N);
+    JOBS.Add (J);
+    AddJob (Handoff (J.Run));
+end
+RunAll (8);
+
+var Wrong := 0;
+var Types := 0;
+var Reads := 0;
+for var J in JOBS do
+begin
+    if J.Wrong > 0 or J.Seen <> 400 then Wrong := Wrong + 1;
+    if J.Kind <> TypeOf (1) then Types := Types + 1;
+    if J.Bad <> 0 then Reads := Reads + 1;
+end
+
+Says ('a wide operand is read by its own carrier', Reads = 0);
+Says ('every raise reached its own job', Wrong = 0);
+Says ('a type is one value on every carrier', Types = 0);

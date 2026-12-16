@@ -16,11 +16,45 @@ an old thing, when the old-looking surface is the deliberate part and the
 capability behind it is the point. Pascal may be named as the *syntax's*
 lineage, never as the language's identity.
 
-**v0.8.5.** The language is **stable, not closed**: it changes only on measured
+**v0.8.6.** The language is **stable, not closed**: it changes only on measured
 demand from a project using it, and the measurement goes in the proposal. That
 is the whole policy, and it replaces the sentence this file used to carry about
 the language being done — which had to be rewritten at every release that
 disproved it.
+
+v0.8.6 is **carriers on the machine, and at their own speed**, and nothing in the
+language changed. `prism` reported five faults with a patch, and checking them
+found five more. `carriers.sh`'s fifteenth and sixteenth checks and
+`conformance/0269`–`0270` hold them.
+
+⚠️ **ASK OF EVERY SHARED VARIABLE WHETHER IT IS ONE PER CARRIER OR ONE PER
+PROCESS, because this release has it wrong in both directions.** `Wide`,
+`PENDING_VALUE`, `SITE_*`, `Tick` and `OUT_OF_ROOM` were one per process and
+each carrier needs its own. `close_answered` and the C runtime's type table were
+one per CARRIER where the process has one — and the comment above the first said
+*a property of the PROCESS* on the line that declared it otherwise. 0.8.3's
+sweep for shared statics read `algol.c` alone, so it never saw the machine's own
+module variables, and missed a function-local `static` in the file it did read.
+
+⚠️ **A `carrier var` IN `Vm.a24` NEEDS ITS FIRST VALUE IN `RunHandoff` TOO**, an
+initializer running on one carrier [VAR-019]. And what a raise leaves behind is
+cleared for EVERY piece of work rather than for the first: `ForgetRaise`.
+
+⚠️ **A RAISE CARRIES ITS VALUE AND IS RENDERED ONLY WHERE IT IS REPORTED.**
+`RaiseValue` called `Str` to give the host exception its text, which ran the
+program's `ToString` for a raise somebody catches and let that `ToString`'s own
+raise overwrite the value in flight. The patch guarded the render; not rendering
+removes the question. `EscapedText` and the tree walker's `UncaughtText` do it.
+So `--watch` sees `a raised value` for an object rather than its text.
+
+⚠️ **THE PREFIX IS REACHED PAST 256 CONSTANTS IN ONE CHUNK, NOT 256 GLOBALS**,
+globals having long forms of their own. A probe written for globals stayed green
+with `Wide` deliberately shared — sabotaging ONE variable is what showed it,
+where running the whole old release went red for its other faults.
+
+⚠️ **A DISPATCH TABLE BUILT BY A FUNCTION MUST COME AFTER THE FUNCTION in
+`Vm.a24`.** A run hoists subprograms; `algc --test` evaluating the declarations
+does not reach one written below the `var` that calls it.
 
 v0.8.5 is **carriers, as a consumer's pool uses them**, and nothing in the
 language changed. It is the first release cut under the scheme 0.8.4 ends with:
@@ -2402,10 +2436,15 @@ shared table surfaced in a case about an unrelated feature: run `conform.sh`
   so `X is Any` is false for everything [VAL-005] and the arm never selects —
   a raise flies straight past it. `on e : String` is what the machine's own
   handlers use and is complete there: a host error is a String, and a guest
-  raise no handler took arrives as `raise Str (Value)` from `DoRaise`. Both
-  drivers still pair an `on e : String` arm with an `on e : Any` one; the
-  second is unreachable and harmless, since an uncaught non-String raise is
-  already reported identically by all three processors.
+  raise no handler took arrives as one too, its value in `PENDING_VALUE`.
+
+  ⚠️ **BOTH DRIVERS CARRIED AN `on e : Any` ARM THIS NOTE CALLED HARMLESS, and
+  it was hiding a wrong report.** A value whose `ToString` raises escaped the
+  tree walker as a non-String, flew past the arm that looked like it covered
+  that, and `algc` printed `Uncaught: Raised instance` — its own private class —
+  where both other processors named the value. The arms are gone, and
+  `UncaughtText` and the machine's `EscapedText` render before the driver is
+  reached. A dead arm is a claim that a case is handled.
 
   ⚠️ **`TypeMatches` TAKES A FOLDED NAME, and two `ToLower` calls inside it
   hide that.** The subrange lookup and the singleton recursion fold their own

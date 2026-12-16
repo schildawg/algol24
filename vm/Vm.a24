@@ -407,7 +407,7 @@ end
 ///
 /// So Unwind refuses to handle one of these: it escapes to the driver as the
 /// diagnostic it is, which is what the other two processors do by segfaulting.
-var OUT_OF_ROOM : Boolean := False;
+carrier var OUT_OF_ROOM : Boolean := False;
 
 /// The value a raise is carrying while it travels as a host exception, where
 /// one is.
@@ -420,11 +420,20 @@ var OUT_OF_ROOM : Boolean := False;
 ///
 /// Cleared only where a handler is actually found, so a raise declined at
 /// several nested floors in turn keeps its value for each level out.
-var PENDING_VALUE : Any := Nil;
+carrier var PENDING_VALUE : Any := Nil;
 
 /// Whether PENDING_VALUE holds anything, since nil is a value a program may
 /// raise.
-var PENDING_SET : Boolean := False;
+carrier var PENDING_SET : Boolean := False;
+
+/// What a host exception says while PENDING_VALUE carries the raise itself.
+///
+/// Never shown: whoever reports an escaped raise asks EscapedText, which
+/// renders the value.  See RaiseValue for why it is not rendered sooner.
+const TRAVELLING := 'a raised value';
+
+/// How many ToStrings that raise are followed before giving up on an answer.
+const RENDERS_MOST := 1000;
 
 /// How deep the handler stack is.
 carrier var TryDepth : Integer := 0;
@@ -761,7 +770,30 @@ end
 var COLLECT_EVERY := 0;
 
 /// Instructions since the last collection.
-var Tick : Integer := 0;
+carrier var Tick : Integer := 0;
+
+/// A fresh type value of this name [RT-032].
+function TypeValueNamed (Named : String) : VmClass;
+begin
+    var Made := VmClass (Named);
+
+    Made.IsType := True;
+
+    Exit Made;
+end
+
+/// A type value for each built-in type name.
+function BuiltInTypeValues () : Map;
+begin
+    var Made := Map ();
+
+    for var Named in ['Boolean', 'Integer', 'Double', 'String', 'Char', 'Pointer',
+                      'List', 'Map', 'Set', 'Array', 'Stack', 'Buffer',
+                      'TextFile', 'Coroutine', 'Any'] do
+        Made.Put (Named, TypeValueNamed (Named));
+
+    Exit Made;
+end
 
 /// One synthetic class per built-in type name, so TypeOf answers the same
 /// value twice and `TypeOf (1) = TypeOf (2)` is true [VAL-011].
@@ -770,7 +802,26 @@ var Tick : Integer := 0;
 /// without being told -- which is what makes it safe where the C runtime's
 /// equivalent had to be marked by hand.  The underscores are deliberate: a
 /// module-level table needs a name no local would reach for [SRC-011].
-var TYPE_VALUES := Map ();
+///
+/// ⚠️ NEVER WRITTEN IN PLACE, because every carrier reads it and a Map that is
+/// growing cannot be read [VAR-019].  It starts holding every type
+/// NameOfValueType can answer but an enumeration's, which DoEnum adds by
+/// replacing the whole Map -- so asking a type never writes at all.
+var TYPE_VALUES := BuiltInTypeValues ();
+
+/// Adds a type value for an enumeration, where the name has none.
+procedure KnowTypeNamed (Named : String);
+begin
+    if TYPE_VALUES.Contains (Named) then Exit;
+
+    var Wider := Map ();
+
+    for var Known in TYPE_VALUES do Wider.Put (Known, TYPE_VALUES.Get (Known));
+
+    Wider.Put (Named, TypeValueNamed (Named));
+
+    TYPE_VALUES := Wider;
+end
 
 /// Whether to dispatch through the hand-written C loop rather than this one.
 ///
@@ -844,7 +895,10 @@ procedure AnswerClose (); external 'alg_answer_close';
 /// slower loop; a driver that forgot this would get a `Close` that runs no
 /// cleanup and reports success -- a silent wrong answer.  So it is said where
 /// it first becomes true, at the first coroutine a program makes.
-var CLOSE_ANSWERED := False;
+///
+/// Per carrier, so that no two of them write it: what they tell the runtime is
+/// one fact about the process, and telling it twice changes nothing.
+carrier var CLOSE_ANSWERED := False;
 
 /// The value a close's unwind carries through the guest's own cleanups.
 ///
@@ -871,17 +925,17 @@ var CLOSE_MARK : Any := VmClose ();
 /// which is why the machine pays nothing for this until something fails -- the
 /// tree walker has no instruction pointer to recover a position from and must
 /// publish per statement instead.
-var SITE_FILE := '';
+carrier var SITE_FILE := '';
 
 /// The line of that instruction, or 0 where the chunk recorded none.
-var SITE_LINE := 0;
+carrier var SITE_LINE := 0;
 
 /// Whether a site has been recorded for the raise now travelling.
 ///
 /// Paired with PENDING_SET and cleared with it: a raise declined at several
 /// floors is one raise, and the FIRST decline is the one standing where it
 /// happened.
-var SITE_SET := False;
+carrier var SITE_SET := False;
 
 /// Sets how many instructions pass between collections, or 0 for none.
 ///
@@ -899,7 +953,7 @@ end
 /// so a handler reading one index cannot leave it set for the next -- and an
 /// opcode whose index comes AFTER another operand, as OP_OVERLOADS's does, is
 /// served by the same rule without the flag knowing where it sits.
-var Wide : Boolean := False;
+carrier var Wide : Boolean := False;
 
 
 /// Reads a constant index, two bytes where OP_LONG said so.
@@ -1205,7 +1259,23 @@ begin
     // is what `Slots = Nil` tests, and it is why `Live` is set below -- the
     // machine ran the work and printed nothing because `RunLoop` reads `Live`
     // and found nil, which is False.
-    if Slots = Nil then OwnStacks ();
+    if Slots = Nil then
+    begin
+        OwnStacks ();
+
+        Wide      := False;
+        Tick      := 0;
+        SITE_FILE := '';
+        SITE_LINE := 0;
+    end
+
+    // ⚠️ EVERY TIME AND NOT ONLY THE FIRST, because a carrier runs many pieces
+    // of work and a raise that ended the last one is still recorded: the arm
+    // below swallows it without Unwind ever finding a handler.  Left set,
+    // OUT_OF_ROOM makes Unwind decline everything -- so one runaway recursion
+    // cost every later piece of work on the carrier its `except` arms, and
+    // while the flag was shared it cost the whole program them.
+    ForgetRaise ();
 
     Live := True;
 
@@ -3374,7 +3444,11 @@ end
 /// Pushes a new enumeration.
 procedure DoEnum ();
 begin
-    Push (VmEnumType (Str (Constants[ReadIndex ()])));
+    var Named := Str (Constants[ReadIndex ()]);
+
+    KnowTypeNamed (Named);
+
+    Push (VmEnumType (Named));
 end
 
 /// Adds the next member to the enumeration on top and pushes it.
@@ -3513,13 +3587,78 @@ begin
         Exit;
     end
 
-    // The String is what a host exception can carry; the value travels
-    // beside it so that a handler further out still selects on what was
-    // raised rather than on how it renders.
+    // The value travels beside the exception, because a host exception carries
+    // a String and a handler further out selects on what was raised.
     PENDING_VALUE := Value;
     PENDING_SET   := True;
 
-    raise Str (Value);
+    // ⚠️ AND AN OBJECT IS NOT RENDERED HERE, because rendering runs the
+    // program's own ToString and nobody has asked what the value says yet.  It
+    // was, and that was wrong twice over.  A ToString that raises armed these
+    // same two variables over the value being carried, so `on E : Trouble`
+    // missed a Trouble and `on E : String` took it instead -- prism's report of
+    // 0.8.5.  And a raise something CATCHES ran the ToString anyway, where the
+    // tree walker never calls it, so a method that prints printed on one
+    // processor alone.  EscapedText renders where a raise is reported.
+    //
+    // Text and numbers have no such method, and --watch matches on their text.
+    if Value is String or (Value is Char) or (Value is Integer)
+                       or (Value is Double) or (Value is Boolean) then
+        raise Str (Value);
+
+    raise TRAVELLING;
+end
+
+/// What an escaped raise says, for a driver reporting it.
+///
+/// Renders the value the raise was carrying, which RaiseValue deliberately did
+/// not.  A ToString that raises is reported as what IT raised, which is what
+/// compiled code says.  A ToString raising its own receiver has no end, so the
+/// chase is bounded and answers what following it for ever answers elsewhere.
+///
+/// The recorded site is kept, because rendering may raise and the line to
+/// report is the one the program's raise was on [ERR-003].
+function EscapedText (Said : String) : String;
+var
+    File : String;
+    Line : Integer;
+
+begin
+    if not PENDING_SET then Exit Said;
+
+    File := SITE_FILE as String;
+    Line := SITE_LINE as Integer;
+
+    for var Tries := 0; Tries < RENDERS_MOST and PENDING_SET; Tries := Tries + 1 do
+    begin
+        var Value := PENDING_VALUE;
+
+        ForgetRaise ();
+
+        try
+            Said := Str (Value);
+        except
+            on E : String do Said := E as String;
+        end
+    end
+
+    if PENDING_SET then Said := 'The call stack overflowed.';
+
+    ForgetRaise ();
+
+    SITE_FILE := File;
+    SITE_LINE := Line;
+
+    Exit Said;
+end
+
+/// Says no raise is travelling on this carrier.
+procedure ForgetRaise ();
+begin
+    OUT_OF_ROOM   := False;
+    PENDING_VALUE := Nil;
+    PENDING_SET   := False;
+    SITE_SET      := False;
 end
 
 /// Pops a value and raises it.
@@ -4626,14 +4765,6 @@ begin
 
             var Called := NameOfValueType (A);
 
-            if not TYPE_VALUES.Contains (Called) then
-            begin
-                var Fresh := VmClass (Called);
-
-                Fresh.IsType := True;
-                TYPE_VALUES.Put (Called, Fresh);
-            end
-
             Push (TYPE_VALUES.Get (Called));
             Exit;
         end
@@ -5359,10 +5490,7 @@ begin
     Base       := 0;
     FrameDepth := 0;
     TryDepth   := 0;
-    OUT_OF_ROOM := False;
-    PENDING_VALUE := Nil;
-    PENDING_SET := False;
-    SITE_SET    := False;
+    ForgetRaise ();
     Cells      := List ();
     Answer     := Nil;
     Live       := True;
@@ -5392,10 +5520,7 @@ begin
     Base       := 0;
     FrameDepth := 0;
     TryDepth   := 0;
-    OUT_OF_ROOM := False;
-    PENDING_VALUE := Nil;
-    PENDING_SET := False;
-    SITE_SET    := False;
+    ForgetRaise ();
     Cells      := List ();
     Answer     := Nil;
     Live       := True;

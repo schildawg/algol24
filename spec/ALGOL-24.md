@@ -2115,7 +2115,7 @@ of what a program must know before reaching for it. Nothing a thread owns
 belongs in one: a virtual thread moved to another carrier reads a different
 copy, and the copy it left behind is the one the next thread on that carrier
 finds. It exists for state belonging to an execution ENGINE — the bytecode
-machine keeps eighteen such variables — rather than for anything belonging to the
+machine keeps its registers in them — rather than for anything belonging to the
 work the engine runs.
 
 A processor that cannot run two carriers treats it as an ordinary global, which
@@ -8469,6 +8469,100 @@ raise 'boom';
 $ algc conformance/0059-uncaught-exits-70.a24
 before
 Uncaught: boom
+exit: 70
+```
+
+The value is rendered as `Str` renders it, so a class's own `ToString` [CLS-009]
+says how it reads. It is rendered **only there**: a raise that something catches
+runs no `ToString`, the handler being given the value itself. And where that
+`ToString` raises in its turn, what it raised is what is reported.
+
+##### conformance/0269-a-raise-carries-the-value-and-not-its-text.a24
+
+```algol24
+// STM-021: rendering belongs to the report, so a caught raise runs no ToString.
+class Quiet;
+begin
+    function ToString () : String;
+    begin
+        WriteLn ('  its ToString ran');
+
+        Exit 'quiet';
+    end
+end
+
+// Its rendering raises an object, which reaches the expression that asked for
+// it [STM-026] as that object -- whose own ToString has not run either.
+class Asks;
+begin
+    function ToString () : String;
+    begin
+        raise Quiet ();
+    end
+end
+
+// And one whose rendering raises while IT is the value being raised.
+class Never;
+begin
+    function ToString () : String;
+    begin
+        raise 'rendered';
+    end
+end
+
+try
+    WriteLn (Str (Asks ()));
+except
+    on e : Quiet  do WriteLn ('caught the Quiet');
+    on e : String do WriteLn ('caught a String: ' + e);
+end
+
+// The same raise leaving a coroutine, which carries it across a switch.
+procedure Body ();
+begin
+    raise Never ();
+end
+
+try
+    Coroutine (Body).Resume ();
+except
+    on e : Never  do WriteLn ('caught the Never');
+    on e : String do WriteLn ('caught a String: ' + e);
+end
+```
+
+```console
+$ algc conformance/0269-a-raise-carries-the-value-and-not-its-text.a24
+caught the Quiet
+caught the Never
+```
+
+##### conformance/0270-an-uncaught-value-whose-rendering-raises.a24
+
+```algol24
+// STM-021: the report is what the ToString raised, followed as far as it goes.
+class Inner;
+begin
+    function ToString () : String;
+    begin
+        raise 3;
+    end
+end
+
+class Outer;
+begin
+    function ToString () : String;
+    begin
+        raise Inner ();
+    end
+end
+
+raise Outer ();
+```
+
+```console
+$ algc conformance/0270-an-uncaught-value-whose-rendering-raises.a24
+Uncaught: 3
 exit: 70
 ```
 
