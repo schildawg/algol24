@@ -17,6 +17,20 @@ refuses to load a formula from an untrusted third-party tap —
 reader who copies two lines instead of three gets an error rather than a
 compiler. The gate is on the tap, not the formula, so it is answered once.
 
+To take a new release:
+
+```sh
+brew update
+brew upgrade algol24
+```
+
+⚠️ **`brew upgrade` ALONE MAY REPORT THE OLD VERSION AS CURRENT.** Homebrew
+updates its taps automatically before an upgrade, but skips that if it updated
+recently, so a tap fetched shortly before a release is published still lists the
+previous one. `algol24-library` met it on 0.8.5 — *0.8.4 already installed* —
+the first time it upgraded after being told the release was out. `brew update`
+first is what makes the upgrade see it.
+
 ## Why a tap rather than homebrew-core
 
 `homebrew-core` gates on **notability**, judged by the maintainers with a rough
