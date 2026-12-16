@@ -60,8 +60,11 @@ cp "$ROOT"/bootstrap/algol.c "$ROOT"/bootstrap/algol.h "$WORK/off/"
 echo "carriers:"
 
 # 1. The switch has to switch, or the two builds are one program with two names.
-on=$($CC $CFLAGS -DALG_CARRIERS -S -o - "$WORK/on/algol.c" 2>/dev/null | grep -c "TLVPPAGE\|__tls_get_addr" || true)
-off=$($CC $CFLAGS -S -o - "$WORK/off/algol.c" 2>/dev/null | grep -c "TLVPPAGE\|__tls_get_addr" || true)
+#    Each platform spells a thread-local access its own way: Mach-O, ELF on
+#    AArch64, ELF on x86-64, and the dynamic model.
+tls='TLVPPAGE\|__tls_get_addr\|tpidr_el0\|%fs:.*tpoff\|_tlv_bootstrap\|@TLVP'
+on=$($CC $CFLAGS -DALG_CARRIERS -S -o - "$WORK/on/algol.c" 2>/dev/null | grep -c "$tls" || true)
+off=$($CC $CFLAGS -S -o - "$WORK/off/algol.c" 2>/dev/null | grep -c "$tls" || true)
 
 if [ "$off" -eq 0 ] && [ "$on" -gt 0 ]; then
     ok "the switch switches ($on thread-local accesses on, $off off)"
@@ -143,8 +146,10 @@ if [ -f "$ROOT/spike/carriers/stall.a24" ] && [ -f "$ROOT/spike/carriers/stall-s
 
         if "$ROOT/bootstrap/algc" --compile --out="$WORK/stalled" "$WORK/stall.a24" \
              > /dev/null 2>&1 \
-           && ( cd "$WORK/stalled" && $CC $CFLAGS -DALG_CARRIERS -DALG_FFI \
-                  -o prog ./*.c -lpthread -lffi -lm 2>/dev/null )
+           && ( cd "$WORK/stalled" && { $CC $CFLAGS -DALG_CARRIERS -DALG_FFI \
+                  -o prog ./*.c -lpthread -lffi -lm -rdynamic 2>/dev/null \
+                || $CC $CFLAGS -DALG_CARRIERS -DALG_FFI \
+                  -o prog ./*.c -lpthread -lffi -lm 2>/dev/null; } )
         then
             if bounded "$WORK/stalled/prog"; then
                 if grep -q "collected during the read: true" "$WORK/out"; then
@@ -190,8 +195,10 @@ if [ -f "$ROOT/spike/carriers/leaving.a24" ]; then
 
         if "$ROOT/bootstrap/algc" --compile --out="$WORK/leaving" "$WORK/leaving.a24" \
              > /dev/null 2>&1 \
-           && ( cd "$WORK/leaving" && $CC $CFLAGS -DALG_CARRIERS -DALG_FFI \
-                  -o prog ./*.c -lpthread -lffi -lm 2>/dev/null )
+           && ( cd "$WORK/leaving" && { $CC $CFLAGS -DALG_CARRIERS -DALG_FFI \
+                  -o prog ./*.c -lpthread -lffi -lm -rdynamic 2>/dev/null \
+                || $CC $CFLAGS -DALG_CARRIERS -DALG_FFI \
+                  -o prog ./*.c -lpthread -lffi -lm 2>/dev/null; } )
         then
             if bounded "$WORK/leaving/prog" && grep -q "lines read      : 200" "$WORK/out"
             then
