@@ -1,0 +1,9 @@
+// Many small collections, each marked and swept by several threads.
+var Keep := []; for var I := 0; I < 2000; I := I + 1 do Keep.Add ([I, [I + 1]]);
+var Wrong := 0;
+for var R := 0; R < 40000; R := R + 1 do
+begin
+    var At := R mod 2000; Keep[At] := [At, [At + 1]]; Collect (); var J := [R, [R]];
+    if Keep[(R * 7) mod 2000][1][0] <> (R * 7) mod 2000 + 1 then Wrong := Wrong + 1;
+end
+WriteLn (Wrong, ' wrong');

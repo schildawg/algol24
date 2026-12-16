@@ -1043,4 +1043,93 @@ fi
 
 echo
 
+# Builds a probe that parks work for one carrier at a time: its name, and an
+# awk program for the runtime it is built with, which may do nothing.
+jobs_build () {
+    rm -rf "$WORK/$1" && mkdir -p "$WORK/$1"
+    sed "s|'libjobshim.so'|'$WORK/libjobshim.so'|g" \
+        "$ROOT/spike/carriers/$1.a24" > "$WORK/$1.a24"
+
+    "$ROOT/bootstrap/algc" --compile --out="$WORK/$1" "$WORK/$1.a24" > /dev/null 2>&1 || return 1
+
+    awk "$2" "$ROOT/bootstrap/algol.c" > "$WORK/$1/algol.c"
+
+    $CC $CFLAGS -DALG_FFI -DALG_CARRIERS -o "$WORK/$1/prog" "$WORK/$1"/*.c \
+        -lffi -lm -lpthread -rdynamic 2>/dev/null \
+      || $CC $CFLAGS -DALG_FFI -DALG_CARRIERS -o "$WORK/$1/prog" "$WORK/$1"/*.c \
+        -lffi -lm -lpthread 2>/dev/null
+}
+
+$CC $CFLAGS -dynamiclib -undefined dynamic_lookup \
+    -o "$WORK/libjobshim.so" "$ROOT/spike/carriers/job-shim.c" 2>/dev/null \
+  || $CC $CFLAGS -shared -fPIC \
+    -o "$WORK/libjobshim.so" "$ROOT/spike/carriers/job-shim.c" 2>/dev/null
+
+# 19. A carrier asked the length of a text another carrier made answers for the
+#     text that is there now.
+#
+# ⚠️ THE CACHE OF LENGTHS IS ONE PER CARRIER AND WAS FORGOTTEN BY ONE.  It is
+#    keyed by address, the owner's collection used the address again, and only
+#    the owner's cache was told: wrong lengths on every run, on every release
+#    that had carriers.  Nothing is raised and nothing races.
+name="a text's length is the text's, whoever collected"
+if jobs_build lengths '{ print }'; then
+    bounded "$WORK/lengths/prog" && state=0 || state=$?
+    said=$(tail -1 "$WORK/out")
+    case "$state $said" in
+        "0 lengths wrong   : 0") ok "$name" ;;
+        *) no "$name" "exit $state, $said" ;;
+    esac
+else
+    no "$name" "it did not build"
+fi
+
+echo
+
+# 20. What a carrier allocated comes back when it ends.
+#
+# ⚠️ NOT SEEN IN ANY OUTPUT, so the memory the runtime reports is compared at two
+#    scales, as `collector.sh` does.  Everything a carrier allocated was named by
+#    its own thread-locals and stayed behind: a megabyte each, 1001 MB for a
+#    thousand of them.
+name="ended carriers leave no memory behind"
+if jobs_build ended '{ print }'; then
+    few=$(ALG_MEM_REPORT=1 "$WORK/ended/prog" 30 2>&1 | sed 's/, [0-9]* sweep.*//')
+    many=$(ALG_MEM_REPORT=1 "$WORK/ended/prog" 300 2>&1 | sed 's/, [0-9]* sweep.*//')
+
+    if printf '%s' "$few" | grep -q 'arena:' && [ "$few" = "$many" ]
+    then ok "$name"
+    else no "$name" "$(printf '%s' "$few" | grep arena:) for 30, $(printf '%s' "$many" | grep arena:) for 300"
+    fi
+else
+    no "$name" "it did not build"
+fi
+
+echo
+
+# 21. Marking and sweeping shared between threads, through many short rounds.
+#
+#     A heap this small is marked alone, so the probe's runtime has the floor
+#     taken out and blocks of four, which puts forty thousand rounds and most of
+#     the handing over into a few seconds.  ⚠️ THE EDIT IS CHECKED, since a
+#     pattern that stopped matching would leave a probe that shares nothing.
+name="collections shared between threads keep what is held"
+if jobs_build rounds '/^#define MARK_ALONE/ { $3 = 0 } /^#define MARK_BLOCK / { $3 = 4 } { print }' \
+   && grep -q '^#define MARK_ALONE 0$' "$WORK/rounds/algol.c" \
+   && grep -q '^#define MARK_BLOCK 4$' "$WORK/rounds/algol.c"
+then
+    ALG_MARKERS=4; export ALG_MARKERS
+    bounded "$WORK/rounds/prog" && state=0 || state=$?
+    unset ALG_MARKERS
+
+    case "$state $(tail -1 "$WORK/out")" in
+        "0 0 wrong") ok "$name" ;;
+        *) no "$name" "exit $state, $(tail -1 "$WORK/out")" ;;
+    esac
+else
+    no "$name" "it did not build"
+fi
+
+echo
+
 [ "$failed" -eq 0 ]

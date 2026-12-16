@@ -1,0 +1,34 @@
+// A text one carrier made, measured by another, then released and its memory reused.
+procedure StartCarrier (Handle : Integer); external 'start_carrier' in 'libjobshim.so';
+procedure JoinCarrier (); external 'join_carrier' in 'libjobshim.so';
+
+var Texts := []; var Turn := 0; var Wrong := 0;
+
+procedure Measures ();
+begin
+    var Seen := 0;
+    for var Round := 1; Round <= 20; Round := Round + 1 do
+    begin
+        while Turn < Round * 2 - 1 do begin var J := 0; end
+        for var I := 0; I < Texts.Length; I := I + 1 do if Length (Texts[I]) <> Texts.Length - 160 + 39 + (Round mod 2) * 2 then Seen := Seen + 1;
+        Turn := Round * 2;
+    end
+    Wrong := Seen;
+end
+
+// 41 bytes either way: 41 letters, or 39 characters with one of three bytes.
+var Plain := 'x' + 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' + 'x';
+var Wide  := 'x' + 'aaaaaaaaaaaaaaaaaaaa—aaaaaaaaaaaaaaaaaa' + 'x';
+
+StartCarrier (Handoff (Measures));
+
+for var Round := 1; Round <= 20; Round := Round + 1 do
+begin
+    Texts := []; Collect ();
+    for var I := 0; I < 160; I := I + 1 do
+        if Round mod 2 = 1 then Texts.Add (Copy (Plain, 1, 41)); else Texts.Add (Copy (Wide, 1, 39));
+    Turn := Round * 2 - 1;
+    while Turn < Round * 2 do begin var J := 0; end
+end
+JoinCarrier ();
+WriteLn ('lengths wrong   : ', Wrong);

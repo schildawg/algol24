@@ -47,6 +47,13 @@ _Static_assert (ALG_RUNTIME_VERSION == 809,
    rather than as a signal, so one installed here would never run there. */
 #include <signal.h>
 
+#ifdef ALG_CARRIERS
+#include <sched.h>
+#ifdef __APPLE__
+#include <pthread/qos.h>
+#endif
+#endif
+
 #if !defined(_WIN32)
 #include <sys/resource.h>
 #endif
@@ -251,7 +258,6 @@ typedef struct TextChunk {
 
 /* Defined with the cache it clears, far below: the heap is declared early and
    the UTF-8 machinery is not. */
-static void text_forget_info(const char *payload);
 
 static bool text_poisoning = false;
 
@@ -272,13 +278,19 @@ static ALG_PER_CARRIER TextChunk *text_chunks = NULL;
    REUSABLE.  Exact sizing above the small bands would be tidier and would
    mean a long string released is never handed out again -- a leak for any
    program that reads a file line by line. */
-static ALG_PER_CARRIER char *text_spares[TEXT_CLASSES + 1];
-static ALG_PER_CARRIER char *text_big_spares[TEXT_BANDS];
+typedef struct {
+    char *small[TEXT_CLASSES + 1];
+    char *big[TEXT_BANDS];
+} TextLists;
+
+static ALG_PER_CARRIER TextLists text_lists;
 
 /* A statistic `ALG_MEM_REPORT` prints, about the same heap its chunk figures
    are about: the reporting carrier's own. */
 static ALG_PER_CARRIER size_t text_live_bytes = 0;
 
+/* How many collections there have been.  Every carrier's cache of text lengths
+   is dropped when this moves; see `text_info`. */
 static size_t text_sweeps = 0;
 
 /* The last text `concat` wrote, so repeated `+` can extend it in place.  A
@@ -295,13 +307,13 @@ static uint32_t text_size_of(const char *payload) {
 
 /* The free list a block of this size belongs to, or NULL if it banded to
    nothing -- which `text_take`'s rounding is what prevents. */
-static char **text_list_for(uint32_t size) {
+static char **text_list_for(TextLists *lists, uint32_t size) {
     if (size == 0) return NULL;
 
     if (size <= TEXT_DIRECT) {
         if (size % TEXT_STEP != 0) return NULL;
 
-        return &text_spares[size / TEXT_STEP];
+        return &lists->small[size / TEXT_STEP];
     }
 
     if ((size & (size - 1)) != 0) return NULL;
@@ -309,7 +321,7 @@ static char **text_list_for(uint32_t size) {
     uint32_t band = 0;
     while (band < TEXT_BANDS && ((uint64_t)1 << band) < (uint64_t)size) band++;
 
-    return band < TEXT_BANDS ? &text_big_spares[band] : NULL;
+    return band < TEXT_BANDS ? &lists->big[band] : NULL;
 }
 
 /* Rounded up to a size that bands.  Doing this in one place is what keeps
@@ -394,7 +406,7 @@ static char *text_from_chunk(uint32_t size) {
 /* A payload of at least `wants` bytes.  `flags` carries TEXT_PERM or nothing. */
 static char *text_take(int32_t wants, uint32_t flags) {
     uint32_t size  = text_banded_size(wants);
-    char   **spare = text_list_for(size);
+    char   **spare = text_list_for(&text_lists, size);
 
     if (spare != NULL && *spare != NULL) {
         char *payload = *spare;
@@ -417,26 +429,10 @@ static char *text_take(int32_t wants, uint32_t flags) {
     return payload;
 }
 
-static void text_release(char *payload) {
-    char **spare = text_list_for(text_size_of(payload));
+static void text_release(TextLists *lists, char *payload) {
+    char **spare = text_list_for(lists, text_size_of(payload));
 
     text_head(payload)->flags = TEXT_FREE;
-
-    /* ⚠️ ANY CACHE KEYED ON A TEXT ADDRESS MUST BE DROPPED HERE, because this
-       is the one thing the heap changed about an address: while text came from
-       an arena that never freed, a pointer identified its bytes for the life of
-       the process, so (pointer, length) was a safe identity and `text_info`
-       used it as one.  A recycled block breaks that -- a different string of
-       the same byte length can arrive at the same address and inherit the old
-       one's `ascii`, `chars` and resume cursor.
-
-       It surfaced as `algol24.com` D-3: one line in 27,875, a 41-byte ASCII
-       string landing where a 41-byte string with two multi-byte characters had
-       been, so `utf8_offset` took the non-ASCII branch with a stale cursor and
-       `Copy` came back exactly two characters short.  Deterministic, in the
-       tree walker only, and clean under both `ALG_COLLECT_EVERY=0` (nothing is
-       recycled) and `ALG_POISON=1` (a released block is withheld). */
-    text_forget_info(payload);
 
     /* ⚠️ POISONING SPLITS "MARKING IS WRONG" FROM "REUSE IS WRONG", which is
        the same split `ALG_POISON=1` already makes for objects and the only
@@ -486,7 +482,7 @@ static char *render_alloc(size_t bytes) {
 }
 
 static void renders_forget(void) {
-    for (size_t at = 0; at < alg_stacks()->render_count; at++) text_release(alg_stacks()->renders[at]);
+    for (size_t at = 0; at < alg_stacks()->render_count; at++) text_release(&text_lists, alg_stacks()->renders[at]);
 
     alg_stacks()->render_count = 0;
 }
@@ -511,15 +507,19 @@ static ALG_PER_CARRIER FoldSlot fold_cache[FOLD_CACHE];
 static void text_mark(const char *payload) {
     if (payload == NULL) return;
 
-    text_head(payload)->flags |= TEXT_MARK;
+    TextHead *head = text_head(payload);
+
+    /* Several markers may reach one text at once, and they write the same bit:
+       read first, so a text many things hold is not fought over. */
+    if ((__atomic_load_n(&head->flags, __ATOMIC_RELAXED) & TEXT_MARK) == 0)
+        __atomic_fetch_or(&head->flags, TEXT_MARK, __ATOMIC_RELAXED);
 }
 
-static void text_sweep(void) {
-    text_sweeps++;
-    text_live_bytes = 0;
-    alg_stacks()->text_tail_text  = NULL;
+/* Sweeps one owner's chunks, and answers how many bytes of them are live. */
+static size_t text_sweep_chunks(TextChunk *chunks, TextLists *lists) {
+    size_t live = 0;
 
-    for (TextChunk *chunk = text_chunks; chunk != NULL; chunk = chunk->previous) {
+    for (TextChunk *chunk = chunks; chunk != NULL; chunk = chunk->previous) {
         size_t at = 0;
 
         while (at + sizeof(TextHead) <= chunk->used) {
@@ -529,22 +529,31 @@ static void text_sweep(void) {
 
             if (head->flags & TEXT_PERM) {
                 head->flags &= ~TEXT_MARK;
-                text_live_bytes += head->size;
+                live += head->size;
             }
             else if (head->flags & TEXT_FREE) {
                 /* already on a list */
             }
             else if (head->flags & TEXT_MARK) {
                 head->flags = 0;
-                text_live_bytes += head->size;
+                live += head->size;
             }
             else {
-                text_release((char *)head + sizeof(TextHead));
+                text_release(lists, (char *)head + sizeof(TextHead));
             }
 
             at += (size_t)head->size + sizeof(TextHead);
         }
     }
+
+    return live;
+}
+
+static void text_sweep(void) {
+    text_sweeps++;
+    alg_stacks()->text_tail_text = NULL;
+
+    text_live_bytes = text_sweep_chunks(text_chunks, &text_lists);
 }
 
 static void close_open_files(void);
@@ -915,6 +924,7 @@ typedef struct ObjCoroutine {
     Value   current;      /* what the last `Yield` handed over */
     Value   raised;       /* a raise that escaped the body, carried out */
     bool    blew;         /* whether `raised` holds one */
+    bool    closing;      /* its next `Yield` unwinds rather than answers */
 
     CoState state;
 
@@ -957,15 +967,6 @@ typedef struct ObjCoroutine {
 static void coroutine_stack_free(ObjCoroutine *co);
 #endif
 
-/* Drops any raw pointer the runtime holds to this object, before its body can
-   be handed out again.  DEF-42; the comment at the call site is the whole of
-   why.
- *
- * ⚠️ OUTSIDE THE PLATFORM GATE, because `closing_co` is -- the sweep releases
- * a coroutine in every build, and `obj_release` calls this from outside the
- * gate too.  Declared inside it, the no-switch build failed to compile, which
- * is `as_coroutine`'s own history repeating one function along. */
-static void coroutine_forget(const Obj *obj);
 static bool coroutine_method(Value receiver, const char *name, Value *args,
                              int32_t count, Value *result);
 
@@ -1379,19 +1380,34 @@ static size_t registry_segments(void) {
     return many;
 }
 
-static void text_report(void) {
-    size_t chunks = 0, room = 0, used = 0;
+static size_t report_chunks, report_room, report_used, report_live;
 
-    for (TextChunk *chunk = text_chunks; chunk != NULL; chunk = chunk->previous) {
-        chunks++;
-        room += chunk->room;
-        used += chunk->used;
+static void report_text(const TextChunk *first, size_t live) {
+    report_live += live;
+
+    for (const TextChunk *chunk = first; chunk != NULL; chunk = chunk->previous) {
+        report_chunks++;
+        report_room += chunk->room;
+        report_used += chunk->used;
     }
+}
+
+#ifdef ALG_CARRIERS
+static void estates_report(void);
+#endif
+
+static void text_report(void) {
+    report_text(text_chunks, text_live_bytes);
+
+#ifdef ALG_CARRIERS
+    estates_report();
+#endif
 
     fprintf(stderr, "[mem] text:  %zu chunk(s), %.1f MB room, %.1f MB used, "
                     "%.1f MB live, %zu sweep(s)\n",
-            chunks, (double)room / 1048576.0, (double)used / 1048576.0,
-            (double)text_live_bytes / 1048576.0, text_sweeps);
+            report_chunks, (double)report_room / 1048576.0,
+            (double)report_used / 1048576.0, (double)report_live / 1048576.0,
+            text_sweeps);
     fprintf(stderr, "[mem] arena: %.1f MB\n", (double)arena_total / 1048576.0);
     fprintf(stderr, "[mem] registry: %zu segment(s)\n", registry_segments());
 }
@@ -1990,6 +2006,80 @@ static ObjSeq *as_sequence(Value v, const char *what) {
 
 static ALG_PER_CARRIER Value *seq_spares[SEQ_CLASSES];
 
+/* ── What a sweep frees is everybody's ────────────────────────────────────
+ *
+ * The lists a carrier takes from are its own, so that taking needs no lock.
+ * What a SWEEP frees goes round in batches instead.  It used to go on the lists
+ * of whoever collected, which is one carrier holding what all of them threw
+ * away while the rest took fresh ground: half a megabyte for every carrier that
+ * made three thousand small lists and ended.
+ *
+ * A batch is a chain through the freed blocks, as a spare list is.  A carrier
+ * with none of a size takes a whole batch, so the lock is paid once for many. */
+typedef struct {
+    void  **heads;
+    int32_t count;
+    int32_t room;
+} SparePool;
+
+typedef struct {
+    void   *head;
+    int32_t count;
+} SpareBatch;
+
+#define POOL_BATCH (16 * 1024)      /* bytes in a batch, roughly */
+
+#ifdef ALG_CARRIERS
+/* A leaf: nothing else is taken while it is held. */
+static pthread_mutex_t pool_lock = PTHREAD_MUTEX_INITIALIZER;
+#define POOL_ENTER() pthread_mutex_lock(&pool_lock)
+#define POOL_LEAVE() pthread_mutex_unlock(&pool_lock)
+#else
+#define POOL_ENTER() ((void)0)
+#define POOL_LEAVE() ((void)0)
+#endif
+
+/* Whether it was taken.  Without the memory to note it down it is not, and
+   whoever offered goes on holding it. */
+static bool pool_put(SparePool *pool, void *head) {
+    POOL_ENTER();
+
+    if (pool->count == pool->room) {
+        int32_t room  = pool->room < 16 ? 16 : pool->room * 2;
+        void  **moved = realloc(pool->heads, (size_t)room * sizeof *moved);
+
+        if (moved == NULL) { POOL_LEAVE(); return false; }
+
+        pool->heads = moved;
+        pool->room  = room;
+    }
+
+    pool->heads[pool->count] = head;
+    __atomic_store_n(&pool->count, pool->count + 1, __ATOMIC_RELAXED);
+
+    POOL_LEAVE();
+    return true;
+}
+
+static void *pool_take(SparePool *pool) {
+    void *head = NULL;
+
+    if (__atomic_load_n(&pool->count, __ATOMIC_RELAXED) == 0) return NULL;
+
+    POOL_ENTER();
+
+    if (pool->count > 0) {
+        __atomic_store_n(&pool->count, pool->count - 1, __ATOMIC_RELAXED);
+        head = pool->heads[pool->count];
+    }
+
+    POOL_LEAVE();
+    return head;
+}
+
+static SparePool                  seq_pool[SEQ_CLASSES];
+static ALG_PER_CARRIER SpareBatch seq_batch[SEQ_CLASSES];
+
 static int seq_class(int32_t capacity) {
     int     band = 0;
     int32_t size  = 8;
@@ -2007,9 +2097,36 @@ static void seq_recycle(Value *block, int32_t capacity) {
     seq_spares[band] = block;
 }
 
+/* The same, from a sweep. */
+static void seq_release(Value *block, int32_t capacity) {
+    int band = seq_class(capacity);
+    if (band < 0) return;
+
+    SpareBatch *batch = &seq_batch[band];
+
+    block[0].pointer = batch->head;
+    batch->head      = block;
+    batch->count++;
+
+    if ((size_t)batch->count * (size_t)capacity * sizeof(Value) >= POOL_BATCH
+        && pool_put(&seq_pool[band], batch->head)) *batch = (SpareBatch){ NULL, 0 };
+}
+
 static Value *seq_spare(int32_t capacity) {
     int band = seq_class(capacity);
-    if (band < 0 || seq_spares[band] == NULL) return NULL;
+    if (band < 0) return NULL;
+
+    if (seq_spares[band] == NULL) {
+        seq_spares[band] = pool_take(&seq_pool[band]);
+
+        /* Then what this carrier's own last sweep had left over. */
+        if (seq_spares[band] == NULL) {
+            seq_spares[band] = seq_batch[band].head;
+            seq_batch[band]  = (SpareBatch){ NULL, 0 };
+        }
+
+        if (seq_spares[band] == NULL) return NULL;
+    }
 
     Value *block = seq_spares[band];
     seq_spares[band] = (Value *)block[0].pointer;
@@ -5612,10 +5729,11 @@ static void mark_execution(AlgExecution *own) {
  * ⚠️ RUNNING OUT OF ROOM FOR IT ABANDONS THE COLLECTION.  Objects still to be
  * looked inside would reach others unmarked, and sweeping those frees what the
  * program holds; freeing nothing this time is always safe. */
-static Obj   **mark_waiting = NULL;
-static size_t  mark_count   = 0;
-static size_t  mark_room    = 0;
-static bool    mark_short   = false;
+static ALG_PER_CARRIER Obj   **mark_waiting = NULL;
+static ALG_PER_CARRIER size_t  mark_base    = 0;   /* below it was given away */
+static ALG_PER_CARRIER size_t  mark_count   = 0;
+static ALG_PER_CARRIER size_t  mark_room    = 0;
+static bool                    mark_short   = false;
 
 /* What a live object is stamped with by the collection in hand: 1 and 2 by
  * turns, so the last one's stamp reads as unmarked and nobody has to walk the
@@ -5627,15 +5745,20 @@ static bool    mark_short   = false;
 static uint8_t mark_now = 2;
 
 static void mark_obj(Obj *obj) {
-    if (obj == NULL || obj->marked == mark_now) return;
+    if (obj == NULL) return;
 
-    obj->marked = mark_now;
+    /* ⚠️ ONE MARKER WINS EACH OBJECT, by the exchange: looked inside twice it
+       would only cost time, but two of them would both be writing to a
+       suspended execution.  The read before it is what makes an object many
+       things hold cheap. */
+    if (__atomic_load_n(&obj->marked, __ATOMIC_RELAXED) == mark_now) return;
+    if (__atomic_exchange_n(&obj->marked, mark_now, __ATOMIC_RELAXED) == mark_now) return;
 
     if (mark_count == mark_room) {
         size_t  wider = mark_room == 0 ? 4096 : mark_room * 2;
         Obj   **moved = realloc(mark_waiting, wider * sizeof *moved);
 
-        if (moved == NULL) { mark_short = true; return; }
+        if (moved == NULL) { __atomic_store_n(&mark_short, true, __ATOMIC_RELAXED); return; }
 
         mark_waiting = moved;
         mark_room    = wider;
@@ -5732,10 +5855,254 @@ static void mark_inside(Obj *obj) {
     }
 }
 
-/* Looks inside everything waiting, and everything that finds. */
-static void mark_drain(void) {
-    while (mark_count > 0) mark_inside(mark_waiting[--mark_count]);
+/* Looks inside what this marker has waiting, and what that finds. */
+static void mark_mine(int32_t most) {
+    while (mark_count > mark_base && most-- > 0) mark_inside(mark_waiting[--mark_count]);
 }
+
+#ifdef ALG_CARRIERS
+
+/* ── Helpers ──────────────────────────────────────────────────────────────
+ *
+ * Marking, and then sweeping, shared between the collector and a few threads of
+ * the runtime's own, because between them they are the whole time a program is
+ * stopped for.
+ *
+ * ⚠️ NOT THE CARRIERS THAT ARE STOPPED, which was the first design.  A program
+ * with one busy carrier is the ordinary one, and everybody else in it is inside
+ * a blocking call where nothing can ask them.  These run no guest code, are on
+ * no roster, and own nothing but the stack they mark with.
+ *
+ * ⚠️ FOUR AT MOST, COUNTING THE COLLECTOR.  Past that it gained a few percent
+ * on one heap and lost half on another, once the slow cores had joined.
+ *
+ * Work goes between them in blocks, and a marker gives some away only while
+ * another has none.  It gives the OLDEST it has, which are nearest the roots
+ * and lead to the most.
+ *
+ * ⚠️ A HELPER IS NEVER WAITED FOR UNTIL IT HAS JOINED.  One the system is slow
+ * to wake finds the round over and goes back to sleep. */
+#define MARKERS_MOST 4
+#define MARK_BLOCK   128
+#define MARK_BLOCKS  256
+
+/* A heap with fewer objects than this is marked before anyone could wake. */
+#define MARK_ALONE   20000
+
+static pthread_mutex_t share_lock = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t  share_wake = PTHREAD_COND_INITIALIZER;
+
+static Obj     *share_blocks[MARK_BLOCKS][MARK_BLOCK];
+static int32_t  share_count   = 0;       /* blocks waiting to be taken */
+static int32_t  share_joined  = 0;       /* markers in this round */
+static int32_t  share_idle    = 0;       /* of them, how many have nothing */
+static bool     share_open    = false;
+static uint64_t share_round   = 0;
+static bool     share_sweeps  = false;   /* what the round is for */
+static int32_t  share_helpers = -1;      /* threads made, or -1 for not asked */
+
+/* What the last collection kept, which is how big this one will be. */
+static size_t mark_kept = 0;
+
+/* Gives the oldest block away.  Called with more than a block in hand. */
+static void share_give(void) {
+    pthread_mutex_lock(&share_lock);
+
+    if (share_count < MARK_BLOCKS) {
+        memcpy(share_blocks[share_count], mark_waiting + mark_base, sizeof share_blocks[0]);
+        mark_base += MARK_BLOCK;
+        __atomic_store_n(&share_count, share_count + 1, __ATOMIC_RELAXED);
+    }
+
+    pthread_mutex_unlock(&share_lock);
+}
+
+/* Marks until there is nothing left anywhere, in a round already joined.
+ *
+ * The round is asked for by number because one can end and the next begin while
+ * a marker is looking for work with the lock put down.  Going on into a round
+ * it never joined would come out right, its idling and its working cancelling,
+ * but only by an argument nobody should have to make again. */
+static void mark_round(uint64_t round) {
+    for (;;) {
+        while (mark_count > mark_base) {
+            if (mark_count - mark_base > 2 * MARK_BLOCK
+                && __atomic_load_n(&share_idle, __ATOMIC_RELAXED)
+                       > __atomic_load_n(&share_count, __ATOMIC_RELAXED)) share_give();
+
+            mark_mine(64);
+        }
+
+        mark_base = mark_count = 0;
+
+        /* Nothing in hand: take a block, or find that nobody has any.  Both are
+           settled under the lock; the reads outside it only say when to ask. */
+        pthread_mutex_lock(&share_lock);
+        __atomic_store_n(&share_idle, share_idle + 1, __ATOMIC_RELAXED);
+
+        for (int32_t spins = 0;; spins++) {
+            if (!share_open || share_round != round) { pthread_mutex_unlock(&share_lock); return; }
+
+            if (share_count > 0) {
+                if (mark_room < MARK_BLOCK) {
+                    Obj **moved = realloc(mark_waiting, 4096 * sizeof *moved);
+
+                    /* Left for somebody who has room, the collector if nobody
+                       else.  Having none itself, it abandons the round. */
+                    if (moved == NULL) {
+                        __atomic_store_n(&mark_short, true, __ATOMIC_RELAXED);
+                        __atomic_store_n(&share_count, 0, __ATOMIC_RELAXED);
+                        continue;
+                    }
+
+                    mark_waiting = moved;
+                    mark_room    = 4096;
+                }
+
+                __atomic_store_n(&share_count, share_count - 1, __ATOMIC_RELAXED);
+                __atomic_store_n(&share_idle, share_idle - 1, __ATOMIC_RELAXED);
+                memcpy(mark_waiting, share_blocks[share_count], sizeof share_blocks[0]);
+                mark_count = MARK_BLOCK;
+                break;
+            }
+
+            if (share_idle == share_joined) {
+                __atomic_store_n(&share_open, false, __ATOMIC_RELAXED);
+                pthread_mutex_unlock(&share_lock);
+                return;
+            }
+
+            pthread_mutex_unlock(&share_lock);
+
+            /* Off the processor before long: whoever has the work may be
+               waiting for this one. */
+            for (int32_t i = 0; i < 2000; i++) {
+                if (__atomic_load_n(&share_count, __ATOMIC_RELAXED) > 0
+                    || !__atomic_load_n(&share_open, __ATOMIC_RELAXED)
+                    || __atomic_load_n(&share_idle, __ATOMIC_RELAXED)
+                           == __atomic_load_n(&share_joined, __ATOMIC_RELAXED)) break;
+            }
+
+            if (spins > 4) sched_yield();
+
+            pthread_mutex_lock(&share_lock);
+        }
+
+        pthread_mutex_unlock(&share_lock);
+    }
+}
+
+static void sweep_part(void);
+
+static void *mark_helper(void *unused) {
+    uint64_t seen = 0;
+
+    (void)unused;
+
+#ifdef __APPLE__
+    /* Or the scheduler may put it on a slow core, and the pause waits. */
+    pthread_set_qos_class_self_np(QOS_CLASS_USER_INTERACTIVE, 0);
+#endif
+
+    pthread_mutex_lock(&share_lock);
+
+    for (;;) {
+        while (!share_open || share_round == seen) pthread_cond_wait(&share_wake, &share_lock);
+
+        seen = share_round;
+        __atomic_store_n(&share_joined, share_joined + 1, __ATOMIC_RELAXED);
+
+        bool sweeps = share_sweeps;
+
+        pthread_mutex_unlock(&share_lock);
+        if (sweeps) sweep_part(); else mark_round(seen);
+        pthread_mutex_lock(&share_lock);
+
+        /* The collector waits for every sweeper that joined. */
+        if (sweeps) __atomic_store_n(&share_idle, share_idle + 1, __ATOMIC_RELAXED);
+    }
+
+    return NULL;
+}
+
+/* Makes the helpers, the first time a heap is worth them.  ALG_MARKERS says how
+   many may mark, the collector included: 1 for it alone. */
+static void share_start(void) {
+    const char *set  = getenv("ALG_MARKERS");
+    long        want = set != NULL ? strtol(set, NULL, 10) : MARKERS_MOST;
+
+#if defined(_WIN32)
+    SYSTEM_INFO about;
+    GetSystemInfo(&about);
+    long have = (long)about.dwNumberOfProcessors;
+#else
+    long have = sysconf(_SC_NPROCESSORS_ONLN);
+#endif
+
+    if (want > have) want = have;
+    if (want > 16)   want = 16;
+
+    share_helpers = 0;
+
+    /* ⚠️ NO SIGNAL IS FOR THESE.  A program's handler, or the runtime's own,
+       must run on a thread that is the program's. */
+#if !defined(_WIN32)
+    sigset_t all, before;
+    sigfillset(&all);
+    pthread_sigmask(SIG_SETMASK, &all, &before);
+#endif
+
+    for (long i = 1; i < want; i++) {
+        pthread_t made;
+
+        if (pthread_create(&made, NULL, mark_helper, NULL) != 0) break;
+
+        pthread_detach(made);
+        share_helpers++;
+    }
+
+#if !defined(_WIN32)
+    pthread_sigmask(SIG_SETMASK, &before, NULL);
+#endif
+}
+
+/* Opens a round to the helpers, with the lock held, and answers its number.
+   The counts are written atomically because a marker late out of the last round
+   may still be looking at them. */
+static uint64_t share_open_round(bool sweeps) {
+    __atomic_store_n(&share_count, 0, __ATOMIC_RELAXED);
+    __atomic_store_n(&share_idle, 0, __ATOMIC_RELAXED);
+    __atomic_store_n(&share_joined, 1, __ATOMIC_RELAXED);
+    __atomic_store_n(&share_open, true, __ATOMIC_RELAXED);
+
+    share_sweeps = sweeps;
+    share_round++;
+
+    pthread_cond_broadcast(&share_wake);
+
+    return share_round;
+}
+
+static void mark_drain(void) {
+    if (mark_kept >= MARK_ALONE && share_helpers < 0) share_start();
+
+    if (mark_kept < MARK_ALONE || share_helpers == 0) {
+        while (mark_count > mark_base) mark_mine(INT32_MAX);
+        return;
+    }
+
+    pthread_mutex_lock(&share_lock);
+    uint64_t round = share_open_round(false);
+
+    pthread_mutex_unlock(&share_lock);
+
+    mark_round(round);
+}
+#else
+static void mark_drain(void) {
+    while (mark_count > mark_base) mark_mine(INT32_MAX);
+}
+#endif
 
 static void mark_value(Value v) {
     /* ⚠️ TEXT IS NOT VAL_OBJ AND STILL OWNS MEMORY, so it has to be named
@@ -5774,7 +6141,9 @@ static void mark_value(Value v) {
    out quietly. */
 #define OBJ_CLASSES 64
 
-static ALG_PER_CARRIER Obj *obj_spares[OBJ_CLASSES];
+static ALG_PER_CARRIER Obj       *obj_spares[OBJ_CLASSES];
+static SparePool                  obj_pool[OBJ_CLASSES];
+static ALG_PER_CARRIER SpareBatch obj_batch[OBJ_CLASSES];
 
 static int obj_class_of(size_t bytes) {
     size_t step = (bytes + 7u) / 8u;
@@ -5898,18 +6267,18 @@ static void obj_release(Obj *obj) {
     switch (obj->type) {
     case OBJ_LIST: case OBJ_SET: case OBJ_STACK: case OBJ_ARRAY: {
         ObjSeq *seq = (ObjSeq *)obj;
-        if (seq->items != NULL) seq_recycle(seq->items, seq->capacity);
+        if (seq->items != NULL) seq_release(seq->items, seq->capacity);
         break;
     }
     case OBJ_MAP: {
         ObjMap *map = (ObjMap *)obj;
         if (map->entries != NULL && map->capacity <= INT32_MAX / 2)
-            seq_recycle((Value *)map->entries, map->capacity * 2);
+            seq_release((Value *)map->entries, map->capacity * 2);
         break;
     }
     case OBJ_ENUM_TYPE: {
         ObjEnumType *type = (ObjEnumType *)obj;
-        if (type->members != NULL) seq_recycle(type->members, type->capacity);
+        if (type->members != NULL) seq_release(type->members, type->capacity);
         break;
     }
 
@@ -5962,23 +6331,6 @@ static void obj_release(Obj *obj) {
     case OBJ_COROUTINE: {
         ObjCoroutine *co = (ObjCoroutine *)obj;
 
-        /* ⚠️ AND THE RUNTIME MUST FORGET IT BY ADDRESS, which is DEF-42.
-           `closing_co` is a raw `ObjCoroutine *` compared by IDENTITY, and
-           `alg_coroutine_close` saves and restores it around the resume -- so
-           a cleanup that RAISES during a close longjmps past the restore and
-           leaves it naming a coroutine that is over.  That is harmless until
-           the body is handed out again: the next coroutine at that address
-           answers `closing_co == co` and its first `Yield` reports
-           `A coroutine cannot yield while closing.` about a close that
-           finished long before it existed.
-
-           It is the same rule the text cache already carries one layer down --
-           any cache keyed on an ADDRESS must be dropped when the block is
-           released -- and it is why marking looked complete while the fault
-           was real: nothing was unmarked, a dangling pointer was being
-           compared. */
-        coroutine_forget(obj);
-
 #ifdef ALG_COROUTINES
         coroutine_stack_free(co);
 #endif
@@ -6025,18 +6377,173 @@ static void obj_release(Obj *obj) {
 
        Every object has at least one pointer after its header, so there is
        always room here. */
-    *(Obj **)((char *)obj + sizeof(Obj)) = obj_spares[band];
-    obj_spares[band] = obj;
+    SpareBatch *batch = &obj_batch[band];
+
+    *(Obj **)((char *)obj + sizeof(Obj)) = batch->head;
+    batch->head = obj;
+    batch->count++;
+
+    if ((size_t)batch->count * (size_t)band * 8 >= POOL_BATCH
+        && pool_put(&obj_pool[band], batch->head)) *batch = (SpareBatch){ NULL, 0 };
 }
 
 static Obj *obj_spare(size_t bytes) {
     int band = obj_class_of(bytes);
-    if (band < 0 || obj_spares[band] == NULL) return NULL;
+    if (band < 0) return NULL;
+
+    if (obj_spares[band] == NULL) {
+        obj_spares[band] = pool_take(&obj_pool[band]);
+
+        if (obj_spares[band] == NULL) {
+            obj_spares[band] = obj_batch[band].head;
+            obj_batch[band]  = (SpareBatch){ NULL, 0 };
+        }
+
+        if (obj_spares[band] == NULL) return NULL;
+    }
 
     Obj *obj = obj_spares[band];
     obj_spares[band] = *(Obj **)((char *)obj + sizeof(Obj));
 
     return obj;
+}
+
+/* ── The sweep ────────────────────────────────────────────────────────────
+Sweep AND compact, in one pass.  A released object leaves the registry
+       and is re-entered by obj_alloc if it is ever handed out again.
+
+       ⚠️ Keeping dead objects registered made every collection cost O(all
+       objects ever allocated) rather than O(live): clearing marks and sweeping
+       both walked the whole history, so collection grew steadily slower and
+       the Dew Drop Inn could not finish 120 frames.  Compacting is what makes
+       the cost proportional to what is alive. */
+#ifdef ALG_CARRIERS
+static pthread_mutex_t sweep_lock = PTHREAD_MUTEX_INITIALIZER;
+#endif
+
+static RegistrySegment *sweep_next  = NULL;   /* the next nobody has taken */
+static int32_t          sweep_freed = 0;
+static size_t           sweep_kept  = 0;
+
+/* Sweeps segments until there are none left to take.  Any number may be at it,
+   a segment being one sweeper's from the moment it is taken. */
+static void sweep_part(void) {
+    RegistrySegment *roomy = NULL, *roomy_last = NULL;
+    int32_t          freed = 0;
+    size_t           kept_here = 0;
+
+    for (;;) {
+        RegistrySegment *seg = __atomic_load_n(&sweep_next, __ATOMIC_ACQUIRE);
+
+        while (seg != NULL
+               && !__atomic_compare_exchange_n(&sweep_next, &seg, seg->next, true,
+                                               __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE)) { }
+
+        if (seg == NULL) break;
+
+        size_t kept = 0;
+
+        for (size_t i = 0; i < seg->count; i++) {
+            Obj *obj = seg->objects[i];
+
+            /* A TextFile is never swept, because it is on `all_files` -- a list
+               `close_open_files` WALKS at exit -- and `obj_release` writes its
+               free-list link over the body, `next` included.  Releasing one left
+               it linked into a list whose `next` then said whatever the body's
+               new owner wrote there, so `close_open_files` walked in a circle:
+               every pass found the handle already NULL, did nothing, and went
+               round again.  Twenty-six minutes of spin on one run, and invisible
+               under `ALG_POISON=1`, where a body is never handed back out and
+               the list stays intact.
+
+               The price is that an abandoned TextFile is not reclaimed until the
+               process ends.  Unlinking it on release instead would both reclaim
+               it and close it early, which wants a predecessor pointer and is a
+               change to WHEN a file is closed -- observable, since an unflushed
+               write is lost if the close is skipped.
+
+               ⚠️ A BUFFER USED TO BE EXEMPT HERE TOO AND IS NOT ANY MORE.  Its
+               list had no reader, so there was nothing to walk into a circle --
+               see `obj_release`, which frees its bytes. */
+            if (obj->marked == mark_now || obj->type == OBJ_FILE) {
+                obj->marked = mark_now;
+                seg->objects[kept++] = obj;
+                continue;
+            }
+
+            /* Dropped from the registry whether or not there was anything left to
+               do, which is what keeps it holding each object exactly once.
+
+               ⚠️ Keeping a DEAD one -- it was in this condition, next to the
+               Buffer -- was the registry's slow leak: `obj_spare` hands a released
+               body back out and `obj_alloc` registers it again, so one body
+               accumulated an entry per reuse.  Clearing marks and sweeping both
+               walk the registry, so the cost crept back to O(every allocation
+               ever) by a different road than the one already fixed here. */
+            if (!obj->dead) {
+                obj_release(obj);
+                freed++;
+            }
+        }
+
+        seg->count = kept;
+        kept_here += kept;
+
+        /* Every carrier goes on filling the segment it was filling, the
+           collecting one included, and takes its next from here. */
+        if (!seg->filling && kept <= REGISTRY_ROOM / 2) {
+            seg->roomy = roomy;
+            roomy      = seg;
+            if (roomy_last == NULL) roomy_last = seg;
+        }
+    }
+
+#ifdef ALG_CARRIERS
+    pthread_mutex_lock(&sweep_lock);
+#endif
+    sweep_freed += freed;
+    sweep_kept  += kept_here;
+
+    if (roomy != NULL) {
+        roomy_last->roomy = obj_roomy;
+        obj_roomy         = roomy;
+    }
+#ifdef ALG_CARRIERS
+    pthread_mutex_unlock(&sweep_lock);
+#endif
+}
+
+static void sweep_all(void) {
+#ifdef ALG_CARRIERS
+    bool shared = mark_kept >= MARK_ALONE && share_helpers > 0;
+
+    if (shared) {
+        pthread_mutex_lock(&share_lock);
+        share_open_round(true);
+        pthread_mutex_unlock(&share_lock);
+    }
+#endif
+
+    sweep_part();
+
+#ifdef ALG_CARRIERS
+    if (shared) {
+        pthread_mutex_lock(&share_lock);
+
+        /* Closed first, so that nobody joins one that is nearly over. */
+        __atomic_store_n(&share_open, false, __ATOMIC_RELAXED);
+
+        while (share_idle < share_joined - 1) {
+            pthread_mutex_unlock(&share_lock);
+            sched_yield();
+            pthread_mutex_lock(&share_lock);
+        }
+
+        pthread_mutex_unlock(&share_lock);
+    }
+
+    mark_kept = sweep_kept;
+#endif
 }
 
 /* ── Collect ──────────────────────────────────────────────────────────────
@@ -6637,6 +7144,123 @@ ALG_EXPORTED int32_t alg_interlocked_swap(void *cell, int64_t expect, int64_t wa
 static void fault_carrier_enter(void);
 static void fault_carrier_leave(void);
 
+/* ── What a carrier leaves behind ─────────────────────────────────────────
+ *
+ * A carrier allocates from memory of its own: a block it bumps through, the
+ * chunks its text is in, and the lists of what has been freed back to it.  All
+ * of it is named by thread-locals, so a thread that ended took the names with
+ * it and the memory stayed -- about a megabyte each.  A thousand carriers, one
+ * after another, read 1001 MB of arena.
+ *
+ * So one that leaves puts the lot aside, and the next to arrive takes it up.  A
+ * program then holds as many as it ever had carriers at once, however many come
+ * and go.  The lists of freed objects go to the pools, which are everybody's.
+ * Text stays with the chunks it is in, which are swept by whoever owns them and,
+ * put aside, by whoever collects: a carrier that does one short job never gets
+ * as far as a collection of its own, nor does the next to take them up. */
+typedef struct Estate {
+    struct Estate *next;
+
+    char      *bump;
+    size_t     bump_left;
+    TextChunk *chunks;
+    size_t     live_bytes;
+    TextLists  texts;
+} Estate;
+
+static Estate *estates = NULL;      /* under the heap lock */
+
+/* ⚠️ UNDER THE LOCK THOUGH THE WORLD IS STOPPED, because a carrier arriving is
+   not on the roster yet and takes one of these up before it parks. */
+static void estates_sweep(void) {
+    heap_enter();
+
+    for (Estate *left = estates; left != NULL; left = left->next)
+        left->live_bytes = text_sweep_chunks(left->chunks, &left->texts);
+
+    heap_leave();
+}
+
+static void estates_report(void) {
+    heap_enter();
+
+    for (Estate *left = estates; left != NULL; left = left->next)
+        report_text(left->chunks, left->live_bytes);
+
+    heap_leave();
+}
+
+/* Both with the heap lock held. */
+static void estate_leave(void) {
+    AlgStacks *mine = alg_stacks();
+
+    /* ⚠️ THE FOLD CACHE GOES WHOLE, because its text is in the chunks put aside
+       and nothing marks it once this thread is off the roster.  The thread may
+       come back, and would read freed memory out of it. */
+    memset(fold_cache, 0, sizeof fold_cache);
+    mine->text_tail_text = NULL;
+
+    for (int band = 0; band < SEQ_CLASSES; band++) {
+        if (seq_spares[band] != NULL && pool_put(&seq_pool[band], seq_spares[band])) seq_spares[band] = NULL;
+        if (seq_batch[band].head != NULL && pool_put(&seq_pool[band], seq_batch[band].head))
+            seq_batch[band] = (SpareBatch){ NULL, 0 };
+    }
+
+    for (int band = 0; band < OBJ_CLASSES; band++) {
+        if (obj_spares[band] != NULL && pool_put(&obj_pool[band], obj_spares[band])) obj_spares[band] = NULL;
+        if (obj_batch[band].head != NULL && pool_put(&obj_pool[band], obj_batch[band].head))
+            obj_batch[band] = (SpareBatch){ NULL, 0 };
+    }
+
+    Estate *left = malloc(sizeof *left);
+    if (left == NULL) return;           /* it keeps what it has */
+
+    left->bump       = arena_next;
+    left->bump_left  = arena_left;
+    left->chunks     = text_chunks;
+    left->live_bytes = text_live_bytes;
+
+    left->texts      = text_lists;
+
+    left->next = estates;
+    estates    = left;
+
+    arena_next      = NULL;
+    arena_left      = 0;
+    text_chunks     = NULL;
+    text_live_bytes = 0;
+
+    memset(&text_lists, 0, sizeof text_lists);
+
+    /* Its stacks of roots and temporaries, if nothing is using them: a thread
+       may leave with a caller's frames still on them, and then they stay. */
+    if (mine->root_top == 0) { free(mine->root_stack); mine->root_stack = NULL; mine->root_room = 0; }
+    if (mine->hold_top == 0) { free(mine->holds);      mine->holds      = NULL; mine->hold_room = 0; }
+
+    mine->render_count = 0;
+    free(mine->renders);
+    mine->renders     = NULL;
+    mine->render_room = 0;
+}
+
+static void estate_take(void) {
+    Estate *left = estates;
+
+    /* One that allocated before it registered has its own already. */
+    if (left == NULL || text_chunks != NULL || arena_left != 0) return;
+
+    estates = left->next;
+
+    arena_next      = left->bump;
+    arena_left      = left->bump_left;
+    text_chunks     = left->chunks;
+    text_live_bytes = left->live_bytes;
+
+    text_lists      = left->texts;
+
+    free(left);
+}
+
 ALG_EXPORTED int32_t alg_carrier_enter(void) {
     int32_t mine;
 
@@ -6700,14 +7324,19 @@ ALG_EXPORTED int32_t alg_carrier_enter(void) {
     carrier_slot  = mine;
     carrier_depth = 1;
 
+    estate_take();
+
     /* ⚠️ `stacks` IS WRITTEN LAST, because it is what PUBLISHES the slot.
        `carriers_running` tests exactly that field and reads it under
        `world_lock` where this writes under `heap_lock` -- two different locks,
        so a reader may arrive between any two of these stores.  With `stacks`
        first, a reused slot counts toward a stop while its heap and its span
        count still belong to the carrier that left. */
-    carriers[mine].heap       = alg_heap();
-    carriers[mine].span_count = 0;
+    carriers[mine].heap = alg_heap();
+
+    /* Its span count is zero already, `alg_carrier_leave` having cleared it,
+       and is not written here: a collection may be reading this slot's, nobody
+       being stopped who is not on the roster yet. */
 
     carrier_publish(mine, alg_stacks());
 
@@ -6816,14 +7445,21 @@ ALG_EXPORTED void alg_carrier_leave(int32_t which) {
 
         obj_appending = NULL;
 
+        /* What it marked with, if it ever collected. */
+        free(mark_waiting);
+        mark_waiting = NULL;
+        mark_room    = 0;
+
+        estate_leave();
+
         fault_carrier_leave();
     }
 
     /* ⚠️ ITS SPANS GO BEFORE THE SLOT DOES.  They name this thread's own copies
        of every `carrier var`, in storage the system frees when the thread ends,
        and a collection walks the spans of every slot -- an empty one included.
-       `alg_carrier_enter` clears the count too, but only for the NEXT carrier
-       to take the slot, so until one did each collection read freed memory. */
+       Left to the next carrier to take the slot, as it once was, each
+       collection until then read freed memory. */
     carriers[which].span_count = 0;
 
     carrier_publish(which, NULL);
@@ -7077,73 +7713,12 @@ int32_t alg_collect(void) {
         return 0;
     }
 
-    /* Sweep AND compact, in one pass.  A released object leaves the registry
-       and is re-entered by obj_alloc if it is ever handed out again.
+    obj_roomy   = NULL;         /* listed again by the sweep */
+    sweep_next  = obj_segments;
+    sweep_freed = 0;
+    sweep_kept  = 0;
 
-       ⚠️ Keeping dead objects registered made every collection cost O(all
-       objects ever allocated) rather than O(live): clearing marks and sweeping
-       both walked the whole history, so collection grew steadily slower and
-       the Dew Drop Inn could not finish 120 frames.  Compacting is what makes
-       the cost proportional to what is alive. */
-    int32_t freed = 0;
-
-    obj_roomy = NULL;   /* listed again below */
-
-    for (RegistrySegment *seg = obj_segments; seg != NULL; seg = seg->next) {
-        size_t kept = 0;
-
-        for (size_t i = 0; i < seg->count; i++) {
-            Obj *obj = seg->objects[i];
-
-            /* A TextFile is never swept, because it is on `all_files` -- a list
-               `close_open_files` WALKS at exit -- and `obj_release` writes its
-               free-list link over the body, `next` included.  Releasing one left
-               it linked into a list whose `next` then said whatever the body's
-               new owner wrote there, so `close_open_files` walked in a circle:
-               every pass found the handle already NULL, did nothing, and went
-               round again.  Twenty-six minutes of spin on one run, and invisible
-               under `ALG_POISON=1`, where a body is never handed back out and
-               the list stays intact.
-
-               The price is that an abandoned TextFile is not reclaimed until the
-               process ends.  Unlinking it on release instead would both reclaim
-               it and close it early, which wants a predecessor pointer and is a
-               change to WHEN a file is closed -- observable, since an unflushed
-               write is lost if the close is skipped.
-
-               ⚠️ A BUFFER USED TO BE EXEMPT HERE TOO AND IS NOT ANY MORE.  Its
-               list had no reader, so there was nothing to walk into a circle --
-               see `obj_release`, which frees its bytes. */
-            if (obj->marked == mark_now || obj->type == OBJ_FILE) {
-                obj->marked = mark_now;
-                seg->objects[kept++] = obj;
-                continue;
-            }
-
-            /* Dropped from the registry whether or not there was anything left to
-               do, which is what keeps it holding each object exactly once.
-
-               ⚠️ Keeping a DEAD one -- it was in this condition, next to the
-               Buffer -- was the registry's slow leak: `obj_spare` hands a released
-               body back out and `obj_alloc` registers it again, so one body
-               accumulated an entry per reuse.  Clearing marks and sweeping both
-               walk the registry, so the cost crept back to O(every allocation
-               ever) by a different road than the one already fixed here. */
-            if (!obj->dead) {
-                obj_release(obj);
-                freed++;
-            }
-        }
-
-        seg->count = kept;
-
-        /* Every carrier goes on filling the segment it was filling, the
-           collecting one included, and takes its next from here. */
-        if (!seg->filling && kept <= REGISTRY_ROOM / 2) {
-            seg->roomy = obj_roomy;
-            obj_roomy  = seg;
-        }
-    }
+    sweep_all();
 
     /* Text is swept after the objects, because an object's slots are what
        marked much of it. */
@@ -7151,10 +7726,11 @@ int32_t alg_collect(void) {
     text_sweep();
 
 #ifdef ALG_CARRIERS
+    estates_sweep();
     world_go();
 #endif
 
-    return freed;
+    return sweep_freed;
 }
 
 
@@ -7779,16 +8355,31 @@ static size_t text_info_slot(const char *text) {
     return ((uintptr_t)text >> 4) & (TEXT_CACHE_SLOTS - 1);
 }
 
-/* Drops what was cached for a payload, called where a block is released.  The
-   entry may belong to a different address that maps to the same slot, in which
-   case clearing it costs one recomputation and nothing else. */
-static void text_forget_info(const char *payload) {
-    TextInfo *entry = &text_cache[text_info_slot(payload)];
+/* ⚠️ ANY CACHE KEYED ON A TEXT ADDRESS MUST BE DROPPED BY A COLLECTION, which is
+   the one thing the text heap changed about an address: while text came from an
+   arena that never freed, a pointer identified its bytes for the life of the
+   process.  A recycled block breaks that -- a different string of the same byte
+   length arrives at the same address and inherits the old one's `ascii`,
+   `chars` and resume cursor.
 
-    if (entry->text != payload) return;
+   It surfaced as `algol24.com` D-3: one line in 27,875, a 41-byte ASCII string
+   landing where a 41-byte string with two multi-byte characters had been, so
+   `Copy` came back exactly two characters short.
 
-    entry->text  = NULL;
-    entry->bytes = -1;
+   ⚠️ AND BY EVERYBODY'S COLLECTION, NOT ONLY ONE'S OWN.  The entry used to be
+   dropped where the block was released, which reaches the cache of the carrier
+   doing the releasing and no other: one carrier measured a text another had
+   made, the owner collected and used the block again, and the first went on
+   answering the old length.  `spike/carriers/lengths.a24`.  So each carrier
+   compares a count of collections instead and drops its whole table, which is
+   64 entries and refills in as many lookups. */
+static ALG_PER_CARRIER size_t text_cache_sweeps = 0;
+
+static void text_cache_renew(void) {
+    if (text_cache_sweeps == text_sweeps) return;
+
+    memset(text_cache, 0, sizeof text_cache);
+    text_cache_sweeps = text_sweeps;
 }
 
 /* ── ALG_TEXT_CHECK ───────────────────────────────────────────────────────
@@ -7834,6 +8425,8 @@ static void text_info_check(const TextInfo *entry, const char *text, int32_t byt
 static TextInfo *text_info(const char *text, int32_t bytes) {
     size_t    slot  = text_info_slot(text);
     TextInfo *entry = &text_cache[slot];
+
+    text_cache_renew();
 
     if (entry->text == text && entry->bytes == bytes) {
         if (!text_checking_asked) {
@@ -8716,7 +9309,7 @@ void alg_execution_swap(AlgExecution *with) {
  * the same change and the same bill.
  *
  * ⚠️ AND IT IS THE ONE OF THESE THREE INSIDE THE PLATFORM GATE, because only
- * the switch reads it: `closing_co` and `close_answered` below are set or read
+ * the switch reads it: `closing` and `close_answered` below are set or read
  * by code outside, so they stay out.  A build without a switch has nothing on
  * any stack but the main execution, and leaving this out there is the
  * difference between a clean build and `-Wunused-variable`. */
@@ -8724,7 +9317,7 @@ void alg_execution_swap(AlgExecution *with) {
  * HANDOVER NEEDED IT NOT TO BE.  Each of the four below is a statement about
  * ONE execution -- which coroutine is running on it, which one it is closing,
  * whether that close was answered, which one it is about to start -- and
- * `closing_co`'s own comment already said "THIS execution's Yield" while the
+ * the comment on what was then `closing_co` already said "THIS execution's Yield" while the
  * storage said otherwise.  One carrier's `Yield` would have walked another's
  * resumer chain, which is a wrong answer rather than a crash.
  *
@@ -8735,24 +9328,6 @@ void alg_execution_swap(AlgExecution *with) {
 #ifdef ALG_COROUTINES
 static ALG_PER_CARRIER ObjCoroutine *running = NULL;
 #endif
-
-/* WHICH execution a `Close` is now asking to unwind, or NULL.
- *
- * ⚠️ WHICH ONE AND NOT WHETHER, because a cleanup may resume a DIFFERENT
- * coroutine.  A bool said "a close is in progress" and the yield path read it
- * as "this yield is the close arriving", so closing A while A's cleanup drives
- * B would have had B's perfectly ordinary yield unwinding too.
- *
- * ⚠️ AND THIS IS NOT WHAT A HANDLER ASKS.  A handler asks about the VALUE in
- * flight -- `alg_closing(frame.raised)` -- because a mode made every handler
- * decline for the duration of a close, including the ones the tree walker uses
- * as ordinary control flow.  This says only "the next thing THIS execution's
- * Yield does is unwind rather than answer", and is read at exactly one place. */
-static ALG_PER_CARRIER ObjCoroutine *closing_co = NULL;
-
-static void coroutine_forget(const Obj *obj) {
-    if ((const Obj *)closing_co == obj) closing_co = NULL;
-}
 
 /* Whether a close is ANSWERED by the yield it interrupts rather than raised
    at it.
@@ -8791,7 +9366,7 @@ static Value close_sentinel(void);
 /* What a yield's switch came back to: nothing gave way because there was no
    resumer, an ordinary resume, or a close asking this execution to unwind.
    Three answers rather than a Boolean and a flag, so the one function that
-   switches stacks says everything it knows and nothing reads `closing_co`
+   switches stacks says everything it knows and nothing reads `closing`
    afterwards. */
 #define CO_GAVE_ALONE   0
 #define CO_GAVE_RESUMED 1
@@ -9110,7 +9685,7 @@ static int32_t coroutine_gave(Value value) {
        whoever called `Close`, which then reported success over a coroutine
        suspended part way through its own cleanups with `Done` false.  Both
        processors agreed about that, which is why no comparison caught it. */
-    if (closing_co == co) alg_error("A coroutine cannot yield while closing.");
+    if (co->closing) alg_error("A coroutine cannot yield while closing.");
 
     co->current = value;
     co->state   = CO_SUSPENDED;
@@ -9128,7 +9703,7 @@ static int32_t coroutine_gave(Value value) {
 
        Said and not done: how it unwinds is the back end's, which is what
        `close_answered` decides one level up. */
-    return closing_co == co ? CO_GAVE_CLOSING : CO_GAVE_RESUMED;
+    return co->closing ? CO_GAVE_CLOSING : CO_GAVE_RESUMED;
 }
 
 #else  /* no stack switch for this platform */
@@ -9190,6 +9765,7 @@ Value alg_coroutine(Value body) {
     co->raised    = alg_nil();
     co->blew      = false;
     co->state     = CO_FRESH;
+    co->closing   = false;
     co->resumer   = NULL;
     co->region     = NULL;
     co->sp         = NULL;
@@ -9310,22 +9886,23 @@ bool alg_coroutine_close(Value v) {
        installed, which is what keeps a close from surfacing to whoever called
        it.
 
-       Saved and restored rather than merely cleared, because a cleanup this
-       close runs may itself close a THIRD coroutine, and the inner one
-       finishing must not tell this one it is no longer closing. */
+       ⚠️ THE MARK IS ON THE COROUTINE AND NEVER COMES OFF.  It was a pointer to
+       whichever was closing, saved and put back around the resume, and a
+       cleanup that raised jumped past the putting back -- leaving an address
+       that a later coroutine could be made at, whose first `Yield` was then
+       refused [DEF-42].  Forgetting it as the body was released closed that for
+       the carrier doing the releasing, the pointer being one per carrier.  A
+       mark on the body goes when the body does.  And a cleanup that drives or
+       closes a different coroutine has nothing to disturb. */
     /* Forgotten BEFORE the unwind, because a cleanup may raise and that raise
        replaces the close [STM-025] -- so anything after the resume below is on
        the happy path only.  `handoff_forget` is idempotent and a coroutine that
        was never parked is simply not found. */
     handoff_forget (v);
 
-    ObjCoroutine *was = closing_co;
-
-    closing_co = (ObjCoroutine *)v.obj;
+    co->closing = true;
 
     alg_coroutine_resume(v);
-
-    closing_co = was;
 
     return true;
 }

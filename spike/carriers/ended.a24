@@ -1,0 +1,7 @@
+// Carriers that make lists and text and end, one after another.  What each took
+// must come back: the peak is to be the same for ten times as many.
+procedure StartCarrier (Handle : Integer); external 'start_carrier' in 'libjobshim.so';
+procedure JoinCarrier (); external 'join_carrier' in 'libjobshim.so';
+procedure Builds (); begin var L := []; for var I := 0; I < 3000; I := I + 1 do L.Add (['item ' + Str (I)]); end
+for var R := 0; R < Val (ParamStr (1)); R := R + 1 do begin StartCarrier (Handoff (Builds)); JoinCarrier (); Collect (); end
+WriteLn ('done');
