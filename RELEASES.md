@@ -14,10 +14,14 @@ go stale.
 
 ---
 
-## v0.8.10 — unreleased
+## v0.8.10 — collections shared between threads
 
 Nothing in the language changed. Two faults in programs that use carriers, both
-as old as carriers themselves, and collections that take half the time.
+as old as carriers themselves, and collections that take about half the time.
+Both formulae still bundle `algol24-library` v0.5.3.
+
+**Upgrade if your program uses carriers.** The first fault below is a wrong
+answer with nothing to say so.
 
 - **A text's length could be wrong on a carrier.** Each carrier remembers the
   lengths it has worked out, by address. When the carrier that made a text

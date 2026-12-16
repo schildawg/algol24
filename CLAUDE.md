@@ -16,7 +16,7 @@ an old thing, when the old-looking surface is the deliberate part and the
 capability behind it is the point. Pascal may be named as the *syntax's*
 lineage, never as the language's identity.
 
-**v0.8.9.** The language is **stable, not closed**: it changes only on measured
+**v0.8.10.** The language is **stable, not closed**: it changes only on measured
 demand from a project using it, and the measurement goes in the proposal. That
 is the whole policy, and it replaces the sentence this file used to carry about
 the language being done — which had to be rewritten at every release that
@@ -32,7 +32,28 @@ as a figure that never changes.
 `EmitGlobal`, so a global's read does not ask which kind it is. An annotation the
 parser records and one back end ignores is silent: grep every back end for it.
 
-v0.8.9 is **the machine letting go of the syntax tree**, and nothing in the
+v0.8.10 is **collections shared between threads**, and nothing in the language
+changed. Marking and sweeping go to up to four threads of the runtime's own,
+which are on no roster and run no guest code. NOT the stopped carriers: in the
+ordinary program everybody but one is inside a blocking call.
+
+⚠️ **A CACHE KEYED ON AN ADDRESS IS DROPPED BY EVERYBODY'S COLLECTION, not only
+by the carrier that collected.** `text_release` told its own carrier's cache of
+lengths and no other, so a carrier that had measured another's text went on
+answering the old length once the memory was used again: wrong answers from
+0.8.0 to 0.8.9. Each compares a count of collections now. Ask of every
+thread-local cache WHOSE collection can make it wrong.
+
+⚠️ **WHAT A THREAD-LOCAL NAMES IS LOST WITH THE THREAD.** An ended carrier left
+its arena block, text chunks and free lists behind, a megabyte each. `Estate`
+hands them to the next. And what a sweep frees goes to pools, where it used to
+stay with whoever collected while the rest took fresh ground.
+
+⚠️ **PROBE A SMALL-WORK PATH BY TAKING ITS FLOOR OUT.** A heap under 20,000
+objects is collected alone, so `carriers.sh` edits `MARK_ALONE` and `MARK_BLOCK`
+in the probe's own runtime, and checks that the edit took.
+
+v0.8.9 was **the machine letting go of the syntax tree**, and nothing in the
 language changed. The emitter's tables and the resolver's unused `Interpreter`,
 held by the `SetInstanceShown` hook, kept all of it: 173,000 of 313,000 live
 objects in `prism`'s game, marked by every collection. `ForgetProgram` empties
@@ -589,7 +610,7 @@ is the library's to do. Its **third and fourth are Algol-24**, and they ask the
 only question the first two cannot: whether the BINARY THAT SHIPS can reach the
 primitives at all.
 
-⚠️ **PARALLEL MARKING IS NOT HERE.** A collection marks on one carrier, so the
+⚠️ **PARALLEL MARKING WAS NOT HERE; v0.8.10 HAS IT.** A collection marked on one carrier, so the
 serial fraction is the whole mark rather than the mark divided by N — about 3.3x
 against 3.9x at four carriers on `prism`'s profile. It needs no language change
 and no library change, and the part that would help a live-heavy program is the
@@ -4250,10 +4271,8 @@ the life of the process — so (pointer, byte length) was a safe identity, and
 `text_info` cached a string's character count and its all-ASCII flag under
 exactly that key. A recycled block breaks it: a different string of the same
 BYTE length arrives at the same address and is answered with the old one's
-count. `text_release` calls `text_forget_info`, and `text_info_slot` is one
-function so the cache and its invalidation cannot disagree about where an
-entry lives — a wrong slot there is a cache miss rather than a failure, so it
-would never surface.
+count. `text_cache_renew` drops the whole table when a collection has happened since,
+whoever's it was [v0.8.10].
 
 ⚠️ **IT TAKES A MULTI-BYTE CHARACTER TO SHOW AT ALL**, which is why one
 program found it and no gate did. In all-ASCII text the character count IS the
