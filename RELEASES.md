@@ -14,10 +14,13 @@ go stale.
 
 ---
 
-## v0.8.8 — unreleased
+## v0.8.8 — collections that stay level
 
-Nothing in the language changed. `prism` reported three defects while measuring
+Nothing in the language changed. Both formulae bundle **`algol24-library`
+v0.5.3**, which fixes a deadlock between an idle pool and a collection. `prism` reported three defects while measuring
 how long a collection stops a program, and checking the fixes found two more.
+
+**Upgrade if you use carriers: a program could hang on 0.8.7.**
 
 - **Collections got slower the longer a program ran.** The collector keeps a
   list of every object, in segments, and a segment it emptied was never filled
@@ -30,7 +33,6 @@ how long a collection stops a program, and checking the fixes found two more.
 - **A long chain of objects ended the program when it was collected**, with
   `The call stack overflowed.` A linked list of 100,000 was enough. The
   collector follows a chain of any length now.
-
 - **A program could hang when a carrier ended while another was collecting.**
   The collector waits until no other carrier is running, and one that ended
   instead of stopping did not wake it. This is in 0.8.7, where our own check met

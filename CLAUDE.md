@@ -16,7 +16,7 @@ an old thing, when the old-looking surface is the deliberate part and the
 capability behind it is the point. Pascal may be named as the *syntax's*
 lineage, never as the language's identity.
 
-**v0.8.7.** The language is **stable, not closed**: it changes only on measured
+**v0.8.8.** The language is **stable, not closed**: it changes only on measured
 demand from a project using it, and the measurement goes in the proposal. That
 is the whole policy, and it replaces the sentence this file used to carry about
 the language being done — which had to be rewritten at every release that
@@ -32,7 +32,22 @@ as a figure that never changes.
 `EmitGlobal`, so a global's read does not ask which kind it is. An annotation the
 parser records and one back end ignores is silent: grep every back end for it.
 
-v0.8.7 is **a carrier that has left is not read again**, and nothing in the
+v0.8.8 is **collections that stay level, and a collector that is always woken**,
+and nothing in the language changed. `prism` reported a registry that only grew,
+a `carrier var` the machine shared, and a mark phase that overflowed the stack.
+
+⚠️ **A CARRIER THAT ENDS MUST WAKE THE COLLECTOR, as one that parks does.** A stop
+waits for a COUNT, so everything that lowers the count has to signal, and
+`alg_carrier_leave` did not. The check that could meet it had been green for
+releases and hung one run in seventeen: loop a carrier check before calling a
+single hang a fluke, and loop the RELEASED runtime beside it.
+
+⚠️ **A SETTING READ AT THE FIRST USE MAY BE READ TOO LATE.** `ALG_COLLECT_EVERY`
+was read at the first tick, a whole default interval in, so short programs
+ignored it and any probe relying on it tested nothing. `tick_policy` reads it at
+start-up.
+
+v0.8.7 was **a carrier that has left is not read again**, and nothing in the
 language changed. `alg_carrier_leave` gave the slot back and left its span count
 standing, so every collection until the slot was reused read `carrier var`s in
 storage the thread had taken with it. `prism` found it under AddressSanitizer.
