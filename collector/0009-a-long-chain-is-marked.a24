@@ -1,0 +1,34 @@
+// Marking follows a chain of any length. It called itself for everything an
+// object holds, so a list linked a hundred thousand deep ended the program with
+// "The call stack overflowed." at its first collection.
+class Link;
+public:
+    var Next := nil;
+    var Number := 0;
+
+begin
+    constructor Init (Next, Number);
+    begin
+        this.Next   := Next;
+        this.Number := Number;
+    end
+end
+
+var Head := nil;
+for var K := 0; K < 300000; K := K + 1 do Head := Link (Head, K);
+
+Collect ();
+
+// Every one is still there, and still itself.
+var Seen := 0;
+var Wrong := 0;
+var At := Head;
+
+while At <> nil do
+begin
+    if At.Number <> 299999 - Seen then Wrong := Wrong + 1;
+    Seen := Seen + 1;
+    At := At.Next;
+end
+
+WriteLn (Seen, ' seen, ', Wrong, ' wrong');

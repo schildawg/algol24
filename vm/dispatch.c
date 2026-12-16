@@ -56,6 +56,7 @@ Value f_doclass(Value *cells, Value *args, int32_t count);
 Value f_doclosure(Value *cells, Value *args, int32_t count);
 Value f_doconstant(Value *cells, Value *args, int32_t count);
 Value f_dodeclareproperty(Value *cells, Value *args, int32_t count);
+Value f_dodefinecarrier(Value *cells, Value *args, int32_t count);
 Value f_dodefineglobal(Value *cells, Value *args, int32_t count);
 Value f_dodefinegloballong(Value *cells, Value *args, int32_t count);
 Value f_dodiv(Value *cells, Value *args, int32_t count);
@@ -69,6 +70,7 @@ Value f_doextend(Value *cells, Value *args, int32_t count);
 Value f_dofalse(Value *cells, Value *args, int32_t count);
 Value f_dofield(Value *cells, Value *args, int32_t count);
 Value f_dogetbox(Value *cells, Value *args, int32_t count);
+Value f_dogetcarrier(Value *cells, Value *args, int32_t count);
 Value f_dogetcell(Value *cells, Value *args, int32_t count);
 Value f_dogetglobal(Value *cells, Value *args, int32_t count);
 Value f_dogetgloballong(Value *cells, Value *args, int32_t count);
@@ -104,6 +106,7 @@ Value f_doprint(Value *cells, Value *args, int32_t count);
 Value f_doraise(Value *cells, Value *args, int32_t count);
 Value f_doreturn(Value *cells, Value *args, int32_t count);
 Value f_dosetbox(Value *cells, Value *args, int32_t count);
+Value f_dosetcarrier(Value *cells, Value *args, int32_t count);
 Value f_dosetcell(Value *cells, Value *args, int32_t count);
 Value f_dosetfield(Value *cells, Value *args, int32_t count);
 Value f_dosetglobal(Value *cells, Value *args, int32_t count);
@@ -291,6 +294,9 @@ ALG_VM_EXPORTED void alg_vm_dispatch(void) {
             case  79: /* OP_GREATER_EQUAL */      f_dogreaterequal(NULL, NULL, 0); break;
             case  80: /* OP_MORE */               f_domore(NULL, NULL, 0); break;
             case  81: /* OP_ELEMENT */            f_doelement(NULL, NULL, 0); break;
+            case  82: /* OP_GET_CARRIER */        f_dogetcarrier(NULL, NULL, 0); break;
+            case  83: /* OP_DEFINE_CARRIER */     f_dodefinecarrier(NULL, NULL, 0); break;
+            case  84: /* OP_SET_CARRIER */        f_dosetcarrier(NULL, NULL, 0); break;
 
             /* Every byte that is not an instruction, named by the same
                handler the Algol-24 table gives it -- so a bad byte reports

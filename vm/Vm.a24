@@ -669,6 +669,13 @@ var GlobalCells : Array := Nil;
 /// the chunk's GlobalNames, which is the only thing that reads them.
 var WasDefined : Array := Nil;
 
+/// The running carrier's own copies of the program's `carrier var`s [VAR-019].
+///
+/// Indexed by global slot, so most of it is never used: a slot means one thing
+/// program-wide and this keeps it so.  Nil until the carrier first touches
+/// one, which is every carrier but the one that ran the declarations.
+carrier var CarrierCells : Any := Nil;
+
 /// Whether the loop should keep going.
 carrier var Live : Boolean := False;
 
@@ -1506,6 +1513,66 @@ begin
         raise 'Undefined variable ' + QUOTE + Str (GlobalNames[Slot]) + QUOTE + '.';
 
     GlobalCells[Slot] := PeekAt (0);
+end
+
+/// Answers this carrier's own cells, made the first time it asks.
+function OwnCells () : Any;
+begin
+    if CarrierCells = Nil then CarrierCells := Array (GlobalNames.Length);
+
+    Exit CarrierCells;
+end
+
+/// Answers a `carrier var`'s slot from the operand, once it is declared.
+///
+/// Whether it is declared is the PROGRAM's question and one answer serves every
+/// carrier; what it holds is each carrier's own, nil until assigned there.
+///
+/// # Raises
+///
+/// Undefined variable, for a use above the declaration.
+function CarrierSlot () : Integer;
+begin
+    var Slot := ReadShort ();
+
+    if not WasDefined[Slot] then
+        raise 'Undefined variable ' + QUOTE + Str (GlobalNames[Slot]) + QUOTE + '.';
+
+    Exit Slot;
+end
+
+/// Pushes this carrier's copy of a `carrier var`.
+///
+/// # Satisfies
+/// [VAR-019]
+procedure DoGetCarrier ();
+begin
+    var Slot := CarrierSlot ();
+
+    Push (OwnCells ()[Slot]);
+end
+
+/// Pops a value into this carrier's copy and declares the variable.
+///
+/// # Satisfies
+/// [VAR-019]
+procedure DoDefineCarrier ();
+begin
+    var Slot := ReadShort ();
+
+    OwnCells ()[Slot] := Pop ();
+    WasDefined[Slot] := True;
+end
+
+/// Stores the top into this carrier's copy, leaving it on the stack.
+///
+/// # Satisfies
+/// [VAR-019]
+procedure DoSetCarrier ();
+begin
+    var Slot := CarrierSlot ();
+
+    OwnCells ()[Slot] := PeekAt (0);
 end
 
 /// Pushes whether the top two values are equal.
@@ -5409,6 +5476,9 @@ begin
     Table[OP_ITER]          := DoIter;
     Table[OP_MORE]          := DoMore;
     Table[OP_ELEMENT]       := DoElement;
+    Table[OP_GET_CARRIER]    := DoGetCarrier;
+    Table[OP_DEFINE_CARRIER] := DoDefineCarrier;
+    Table[OP_SET_CARRIER]    := DoSetCarrier;
     Table[OP_CELL]          := DoCell;
     Table[OP_GET_BOX]       := DoGetBox;
     Table[OP_SET_BOX]       := DoSetBox;
@@ -5481,6 +5551,7 @@ begin
 
     GlobalCells := Array (Slots);
     WasDefined := Array (Slots);
+    CarrierCells := Nil;
 
     for var Slot : Integer := 0; Slot < Slots; Slot := Slot + 1 do
         WasDefined[Slot] := False;
@@ -6288,6 +6359,15 @@ begin
     // a short -- so they are measured the same way and prove the operand
     // width changed nothing about the effect.
     AssertStackEffect (OP_DEFINE_GLOBAL_LONG, [0, 0], 0);
+
+    // A carrier's own copy, defined first for the reason a global is.
+    AssertStackEffect (OP_DEFINE_CARRIER, [0, 0], 0);
+    AssertStackEffectOn (OP_GET_CARRIER, [0, 0], 0,
+                         [OP_CONSTANT, SEED_ONE, OP_DEFINE_CARRIER, 0, 0], 0);
+    AssertStackEffectOn (OP_SET_CARRIER, [0, 0], 0,
+                         [OP_CONSTANT, SEED_ONE, OP_DEFINE_CARRIER, 0, 0,
+                          OP_CONSTANT, SEED_ONE], 1);
+
 
     AssertStackEffectOn (OP_GET_GLOBAL_LONG, [0, 0], 0,
                          [OP_CONSTANT, SEED_ONE, OP_DEFINE_GLOBAL, 0], 0);

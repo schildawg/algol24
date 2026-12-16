@@ -118,6 +118,59 @@ case "$state" in
 esac
 
 
+#    And carriers that END while another is collecting must not leave it waiting.
+#
+# ⚠️ THE CHECK ABOVE MET THIS ONE RUN IN SEVENTEEN, so it went green for
+#    releases with the fault in it.  A carrier ending is what matters and there
+#    were four of them a run; here there are two thousand, started together.
+cat > "$WORK/on/ending.c" <<'EOF'
+#include <pthread.h>
+#include <sched.h>
+#include <stdio.h>
+#include "algol.h"
+static volatile int here = 0;
+static void *carrier(void *arg) {
+    int me = alg_carrier_enter();
+    /* Together, and ending at different moments. */
+    __atomic_add_fetch(&here, 1, __ATOMIC_SEQ_CST);
+    alg_carrier_blocking(1);
+    while (__atomic_load_n(&here, __ATOMIC_SEQ_CST) < 4) sched_yield();
+    alg_carrier_blocking(0);
+    for (long i = 0; i < 200 + 100 * (long)arg; i++) {
+        (void)alg_list();
+        alg_safe_point();
+        if (i % 50 == 49) (void)alg_collected();
+    }
+    alg_carrier_leave(me);
+    return NULL;
+}
+int main(int argc, char **argv) {
+    pthread_t t[4];
+    alg_set_arguments(argc, argv);
+    (void)alg_carrier_enter();
+    for (int round = 0; round < 500; round++) {
+        here = 0;
+        for (int i = 0; i < 4; i++) pthread_create(&t[i], NULL, carrier, (void *)(long)i);
+        alg_carrier_blocking(1);
+        for (int i = 0; i < 4; i++) pthread_join(t[i], NULL);
+        alg_carrier_blocking(0);
+    }
+    printf("2000 ended\n");
+    return 0;
+}
+EOF
+
+( cd "$WORK/on" && $CC $CFLAGS -DALG_CARRIERS -o ending ending.c algol.c -lpthread 2>/dev/null )
+
+bounded "$WORK/on/ending" && state=0 || state=$?
+
+case "$state" in
+    0) ok "a carrier that ends does not leave a collection waiting" ;;
+    2) no "a carrier that ends does not leave a collection waiting" "HUNG" ;;
+    *) no "a carrier that ends does not leave a collection waiting" "$(tail -1 "$WORK/out")" ;;
+esac
+
+
 # 3. A collection makes progress while a carrier sits in the runtime's OWN I/O.
 #
 #    The runtime declares itself blocking around its file and console calls, so
@@ -806,7 +859,7 @@ echo
 
 # 15. What the machine keeps ONE of per carrier, and what it keeps one of in all.
 #
-# ⚠️ SIX FAULTS IN ONE PROGRAM, and 0.8.5 fails four of its lines on the
+# ⚠️ SEVEN FAULTS IN ONE PROGRAM, and 0.8.5 fails five of its lines on the
 #    machine and another compiled.  A register, a raise in flight and the
 #    out-of-room flag were one per PROCESS where each carrier needs its own;
 #    how a close is answered was one per CARRIER where the process has one.
@@ -827,8 +880,8 @@ if [ -f "$ROOT/spike/carriers/machine.a24" ] && [ -f "$WORK/libpoolshim.so" ]; t
     widened True > "$WORK/machine.a24"
     widened False > "$WORK/compiled.a24"
 
-    # Every line must end in ok, and all six must be there.
-    all_ok () { [ "$(grep -c ' ok$' "$1")" = 6 ] && [ "$(grep -vc ' ok$' "$1")" = 0 ]; }
+    # Every line must end in ok, and all seven must be there.
+    all_ok () { [ "$(grep -c ' ok$' "$1")" = 7 ] && [ "$(grep -vc ' ok$' "$1")" = 0 ]; }
 
     printf '#!/bin/sh\nexec "%s" "%s"\n' "$ROOT/vm/algvm" "$WORK/machine.a24" > "$WORK/onvm"
     chmod +x "$WORK/onvm"

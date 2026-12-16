@@ -580,7 +580,22 @@ const OP_MORE := 80;
 /// element may take -- nil being one a program may yield.
 const OP_ELEMENT := 81;
 
-const OP_COUNT := 82;
+/// Pushes the running carrier's own copy of a `carrier var` [VAR-019].
+///
+/// An instruction of its own, so that an ordinary global's read does not ask
+/// whether it is one of these: that read is in the dispatch loop and a
+/// `carrier var` is rare.  The slot is always a short for the same reason.
+const OP_GET_CARRIER := 82;
+
+/// Pops a value into the running carrier's own copy of a `carrier var`.
+///
+/// Only this carrier's: an initializer runs on one carrier [VAR-019].
+const OP_DEFINE_CARRIER := 83;
+
+/// Stores the top into the running carrier's own copy, leaving it there.
+const OP_SET_CARRIER := 84;
+
+const OP_COUNT := 85;
 
 /// The method name a constructor's BODY is registered under, holding a space.
 ///
@@ -695,6 +710,9 @@ begin
     if Op = OP_ITER          then Exit 'OP_ITER';
     if Op = OP_MORE          then Exit 'OP_MORE';
     if Op = OP_ELEMENT       then Exit 'OP_ELEMENT';
+    if Op = OP_GET_CARRIER    then Exit 'OP_GET_CARRIER';
+    if Op = OP_DEFINE_CARRIER then Exit 'OP_DEFINE_CARRIER';
+    if Op = OP_SET_CARRIER    then Exit 'OP_SET_CARRIER';
     if Op = OP_CELL          then Exit 'OP_CELL';
     if Op = OP_GET_BOX       then Exit 'OP_GET_BOX';
     if Op = OP_SET_BOX       then Exit 'OP_SET_BOX';
@@ -801,6 +819,9 @@ begin
     if Op = OP_GET_GLOBAL_LONG    then Exit 's';
     if Op = OP_DEFINE_GLOBAL_LONG then Exit 's';
     if Op = OP_SET_GLOBAL_LONG    then Exit 's';
+    if Op = OP_GET_CARRIER        then Exit 's';
+    if Op = OP_DEFINE_CARRIER     then Exit 's';
+    if Op = OP_SET_CARRIER        then Exit 's';
 
     // The name's index, then a WIDE slot -- an extension may live anywhere in
     // a program's globals, so its operand cannot be the narrow one.
@@ -924,6 +945,9 @@ begin
     if Op = OP_SET_LOCAL            then Exit '0 0 1';
     if Op = OP_SET_GLOBAL           then Exit '0 0 1';
     if Op = OP_SET_GLOBAL_LONG      then Exit '0 0 1';
+    if Op = OP_GET_CARRIER          then Exit '0 1 0';
+    if Op = OP_DEFINE_CARRIER       then Exit '1 0 1';
+    if Op = OP_SET_CARRIER          then Exit '0 0 1';
     if Op = OP_SET_BOX              then Exit '0 0 1';
     if Op = OP_SET_CELL             then Exit '0 0 1';
     if Op = OP_JUMP_IF_FALSE        then Exit '0 0 1';

@@ -109,6 +109,12 @@ var CLASS_PARENTS := Map ();
 /// else -- so the emitter has to know which names are which.
 var ENUM_NAMES := List ();
 
+/// The global slots a `carrier var` was declared in [VAR-019].
+///
+/// Read by EmitGlobal, the one place a global's instruction is chosen, so that
+/// no reader or writer of a name has to ask which kind it is.
+var CARRIER_SLOTS := Set ();
+
 /// The enumeration that bound each member name first, keyed `unit:name`.
 ///
 /// Kept so that an ambiguity can NAME both types in the order they were
@@ -750,6 +756,16 @@ end
 /// Whatever EmitWide raises, for a slot a short cannot hold.
 procedure EmitGlobal (Narrow : Integer, Wide : Integer, Slot : Integer);
 begin
+    // Each carrier's own copy, which only these three reach [VAR-019].
+    if CARRIER_SLOTS.Contains (Slot) then
+    begin
+        if Narrow = OP_GET_GLOBAL         then Into.EmitWide (OP_GET_CARRIER, Slot);
+        else if Narrow = OP_DEFINE_GLOBAL then Into.EmitWide (OP_DEFINE_CARRIER, Slot);
+        else Into.EmitWide (OP_SET_CARRIER, Slot);
+
+        Exit;
+    end
+
     if Slot < 256 then Into.EmitWith (Narrow, Slot);
     else Into.EmitWide (Wide, Slot);
 end
@@ -4009,10 +4025,11 @@ begin
             continue;
         end
 
-        if Kind = 'VarStmt' then ClaimVariable (Unit, Mine, TheStmt.Name);
+        if Kind = 'VarStmt' then ClaimVariable (Unit, Mine, TheStmt.Name, TheStmt.PerCarrier);
 
         if Kind = 'VarGroupStmt' then
-            for var TheName in TheStmt.Names do ClaimVariable (Unit, Mine, TheName);
+            for var TheName in TheStmt.Names do
+                ClaimVariable (Unit, Mine, TheName, TheStmt.PerCarrier);
 
         // An ObjectStmt is refused when it is EMITTED, and emission stops the
         // compile -- so claiming its name here cannot produce a wrong answer,
@@ -4164,10 +4181,12 @@ end
 ///
 /// # Satisfies
 ///
-/// [CLS-019]
-procedure ClaimVariable (Unit : String, Mine : Set, Name : Any);
+/// [CLS-019], [VAR-019]
+procedure ClaimVariable (Unit : String, Mine : Set, Name : Any, PerCarrier : Any);
 begin
     ClaimTotal (Unit, Mine, Name);
+
+    if PerCarrier then CARRIER_SLOTS.Add (Script.QualifiedSlot (Unit, Name.Lexeme));
 
     if not UNIT_VARIABLES.Contains (Unit) then UNIT_VARIABLES.Put (Unit, Set ());
 
@@ -4709,6 +4728,7 @@ begin
     CurrentUnit := '';
 
     ENUM_NAMES    := List ();
+    CARRIER_SLOTS := Set ();
     CLASS_PARENTS := Map ();
     CLASS_FIELDS  := Map ();
     CLASS_NODES   := Map ();

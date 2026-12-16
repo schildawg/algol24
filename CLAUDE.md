@@ -22,6 +22,16 @@ is the whole policy, and it replaces the sentence this file used to carry about
 the language being done — which had to be rewritten at every release that
 disproved it.
 
+⚠️ **THE COLLECTOR'S REGISTRY IS CHECKED BY COUNTING ITS SEGMENTS**, under
+`ALG_MEM_REPORT=1`, because neither output nor the arena shows it growing. And
+`collector.sh` had been comparing the arena alone for releases: it looked for
+`room` where the report prints `room,`, and a pattern that never matches reads
+as a figure that never changes.
+
+⚠️ **A `carrier var` ON THE MACHINE HAS INSTRUCTIONS OF ITS OWN**, chosen in
+`EmitGlobal`, so a global's read does not ask which kind it is. An annotation the
+parser records and one back end ignores is silent: grep every back end for it.
+
 v0.8.7 is **a carrier that has left is not read again**, and nothing in the
 language changed. `alg_carrier_leave` gave the slot back and left its span count
 standing, so every collection until the slot was reused read `carrier var`s in

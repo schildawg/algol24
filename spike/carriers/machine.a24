@@ -70,6 +70,38 @@ begin
     end
 end
 
+/// What each carrier keeps a copy of.
+carrier var Own_Copy : Any := 0;
+
+/// Writes its own number to the carrier's copy and reads it back.
+class Keeper;
+var
+    /// The number it writes.
+    Number : Integer;
+
+    /// Reads that answered another's, or -1 where it never finished.
+    Wrong : Integer := -1;
+
+begin
+    constructor Init (Number : Integer);
+    begin
+        this.Number := Number;
+    end
+
+    /// Writes once and reads many times.
+    procedure Run ();
+    begin
+        var Bad := 0;
+
+        Own_Copy := this.Number;
+
+        for var I : Integer := 0; I < 50000; I := I + 1 do
+            if Own_Copy <> this.Number then Bad := Bad + 1;
+
+        this.Wrong := Bad;
+    end
+end
+
 /// A value whose rendering raises.
 class Loud;
 var
@@ -166,3 +198,18 @@ end
 Says ('a wide operand is read by its own carrier', Reads = 0);
 Says ('every raise reached its own job', Wrong = 0);
 Says ('a type is one value on every carrier', Types = 0);
+
+// Each carrier's own copy [VAR-019], which the machine gave all of them one of.
+Own_Copy := 1000;
+var KEEPERS := List ();
+for var N : Integer := 0; N < 8; N := N + 1 do
+begin
+    var K := Keeper (N);
+    KEEPERS.Add (K);
+    AddJob (Handoff (K.Run));
+end
+RunAll (8);
+
+var Others := 0;
+for var K in KEEPERS do if K.Wrong <> 0 then Others := Others + 1;
+Says ('a carrier var is the carrier''s own', Others = 0 and Own_Copy = 1000);

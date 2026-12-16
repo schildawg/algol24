@@ -14,6 +14,36 @@ go stale.
 
 ---
 
+## v0.8.8 — unreleased
+
+Nothing in the language changed. `prism` reported three defects while measuring
+how long a collection stops a program, and checking the fixes found two more.
+
+- **Collections got slower the longer a program ran.** The collector keeps a
+  list of every object, in segments, and a segment it emptied was never filled
+  again, so each collection walked more of them. `prism` measured a stop growing
+  from 5 ms to 49 with the same 105,000 objects alive. It stays level now.
+- **On `algvm`, every carrier shared one copy of a `carrier var`** [VAR-019],
+  where each should have its own. Compiled programs were right. The machine has
+  three instructions for them now: `OP_GET_CARRIER`, `OP_DEFINE_CARRIER` and
+  `OP_SET_CARRIER`.
+- **A long chain of objects ended the program when it was collected**, with
+  `The call stack overflowed.` A linked list of 100,000 was enough. The
+  collector follows a chain of any length now.
+
+- **A program could hang when a carrier ended while another was collecting.**
+  The collector waits until no other carrier is running, and one that ended
+  instead of stopping did not wake it. This is in 0.8.7, where our own check met
+  it about one run in seventeen. A carrier that ends wakes it now.
+- **`ALG_COLLECT_EVERY` did nothing for a program's first 100,000 loop
+  iterations.** It is read at start-up now.
+
+**For authors of shims:** `algol.h` now says that a carrier must not come out of
+`alg_carrier_blocking` holding a lock another carrier may want. It can deadlock
+with a collection.
+
+---
+
 ## v0.8.7 — a carrier that has left is not read again
 
 One fix, and nothing in the language changed. Both formulae still bundle

@@ -230,6 +230,11 @@ check_flat () {
     # one scale down, which is what made the figure worth checking rather than
     # copying.
     check_scale flat-cells       collector/flat-cells.a24       200000 2000000
+
+    # The registry's SEGMENTS, which neither output nor the arena shows: a sweep
+    # emptied them and nothing filled them again, so every collection walked one
+    # more of them for each thousand objects ever made.
+    check_scale flat-registry    collector/flat-registry.a24       2000 20000
 }
 
 check_scale () {
@@ -266,20 +271,22 @@ check_scale () {
         fi
     done
 
-    _got_small=$(awk '/\[mem\] text:/ { for (i = 1; i < NF; i++) if ($(i + 1) == "MB" && $(i + 2) == "room") print $i }
-                      /\[mem\] arena:/ { print $3 }' "$_dir/run-$_small" | tr '\n' ' ')
-    _got_large=$(awk '/\[mem\] text:/ { for (i = 1; i < NF; i++) if ($(i + 1) == "MB" && $(i + 2) == "room") print $i }
-                      /\[mem\] arena:/ { print $3 }' "$_dir/run-$_large" | tr '\n' ' ')
+    _got_small=$(awk '/\[mem\] text:/ { for (i = 1; i < NF; i++) if ($(i + 1) == "MB" && $(i + 2) == "room,") print $i }
+                      /\[mem\] arena:/ { print $3 }
+                      /\[mem\] registry:/ { print $3 }' "$_dir/run-$_small" | tr '\n' ' ')
+    _got_large=$(awk '/\[mem\] text:/ { for (i = 1; i < NF; i++) if ($(i + 1) == "MB" && $(i + 2) == "room,") print $i }
+                      /\[mem\] arena:/ { print $3 }
+                      /\[mem\] registry:/ { print $3 }' "$_dir/run-$_large" | tr '\n' ' ')
 
     if [ -z "$_got_small" ] || [ "$_got_small" != "$_got_large" ]; then
         echo "  FAIL  $_name -- ten times the work cost more memory"
-        echo "           $_small rounds: text room and arena, in MB: $_got_small"
-        echo "          $_large rounds: text room and arena, in MB: $_got_large"
+        echo "           $_small rounds: text room and arena in MB, registry segments: $_got_small"
+        echo "          $_large rounds: text room and arena in MB, registry segments: $_got_large"
         FAIL=$((FAIL + 1))
         return
     fi
 
-    echo "  PASS  $_name -- text room and arena unchanged at ${_got_large}MB, 10x the work"
+    echo "  PASS  $_name -- text MB, arena MB and segments unchanged at ${_got_large% }, 10x the work"
     PASS=$((PASS + 1))
 }
 

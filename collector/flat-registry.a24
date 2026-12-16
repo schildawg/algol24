@@ -1,0 +1,11 @@
+// Objects made and dropped: the registry that lists them must not grow with how
+// many there have ever been. Takes the number of rounds, a thousand each.
+var Rounds := Val (ParamStr (1)) as Integer;
+
+for var R := 0; R < Rounds; R := R + 1 do
+    for var K := 0; K < 1000; K := K + 1 do
+    begin
+        var X := [K];
+    end
+
+WriteLn ('done');

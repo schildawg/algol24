@@ -149,10 +149,11 @@ Entries are grouped by what an instruction is for, which is how
 `OP_ADD`  `OP_BIT_AND`  `OP_BIT_NOT`  `OP_BIT_OR`  
 `OP_BIT_XOR`  `OP_BUILTIN`  `OP_CALL`  `OP_CALL_NAMED`  
 `OP_CAST`  `OP_CELL`  `OP_CLASS`  `OP_CLOSURE`  
-`OP_CONSTANT`  `OP_DECLARE_PROPERTY`  `OP_DEFINE_GLOBAL`  `OP_DEFINE_GLOBAL_LONG`  
+`OP_CONSTANT`  `OP_DECLARE_PROPERTY`  `OP_DEFINE_CARRIER`  
+`OP_DEFINE_GLOBAL`  `OP_DEFINE_GLOBAL_LONG`  
 `OP_DIV`  `OP_DIVIDE`  `OP_DUP`  `OP_ELEMENT`  `OP_ENUM`  
 `OP_ENUM_MEMBER`  `OP_EQUAL`  `OP_EXTEND`  `OP_FALSE`  
-`OP_FIELD`  `OP_GET_BOX`  `OP_GET_CELL`  `OP_GET_FIELD`  
+`OP_FIELD`  `OP_GET_BOX`  `OP_GET_CARRIER`  `OP_GET_CELL`  `OP_GET_FIELD`  
 `OP_GET_GLOBAL`  `OP_GET_GLOBAL_LONG`  `OP_GET_LOCAL`  `OP_GET_MEMBER`  
 `OP_GREATER`  `OP_GREATER_EQUAL`  `OP_IN`  `OP_INHERIT`  
 `OP_INVOKE_EXT`  `OP_INVOKE_EXT_NAMED`  `OP_INVOKE_NAMED`  `OP_IS`  
@@ -162,7 +163,7 @@ Entries are grouped by what an instruction is for, which is how
 `OP_METHOD`  `OP_MOD`  `OP_MORE`  `OP_MULTIPLY`  
 `OP_NEGATE`  `OP_NIL`  `OP_NOT`  `OP_OVERLOADS`  
 `OP_POP`  
-`OP_PRINT`  `OP_RAISE`  `OP_RETURN`  `OP_SET_BOX`  
+`OP_PRINT`  `OP_RAISE`  `OP_RETURN`  `OP_SET_BOX`  `OP_SET_CARRIER`  
 `OP_SET_CELL`  `OP_SET_FIELD`  `OP_SET_GLOBAL`  `OP_SET_GLOBAL_LONG`  
 `OP_SET_LOCAL`  `OP_SHIFT_LEFT`  `OP_SHIFT_RIGHT`  `OP_SINGLETON`  
 `OP_SUBRANGE`  `OP_SUBSCRIPT_GET`  `OP_SUBSCRIPT_SET`  `OP_SUBTRACT`  
@@ -764,6 +765,105 @@ so that the one written to is slot 299.
 
 **See also** — `OP_SET_GLOBAL`, `OP_GET_GLOBAL_LONG`,
 `OP_DEFINE_GLOBAL_LONG`.
+
+## OP_GET_CARRIER — Push A Carrier's Own Copy
+
+```
+Encoding    [ 82 ][ s ]                       3 bytes
+
+            s    the slot, as a short
+```
+
+**Stack** — pops 0, pushes 1, needs 0.
+
+**Operation** — Pushes the running carrier's copy of a `carrier var`, which is
+nil until something on that carrier assigns it. It is an instruction of its own
+so that `OP_GET_GLOBAL`, which is in the dispatch loop, need not ask.
+
+**Example**
+
+```algol24
+carrier var Depth := 1;
+
+WriteLn (Depth);
+```
+
+```
+8  OP_DEFINE_CARRIER 0
+11  OP_GET_CARRIER 0
+14  OP_PRINT
+```
+
+**Satisfies** — [VAR-019].
+
+**Raises** — `Undefined variable '<name>'.` above the declaration. Once that has
+run on any carrier the variable is declared for all of them.
+
+**See also** — `OP_SET_CARRIER`, `OP_DEFINE_CARRIER`, `OP_GET_GLOBAL`.
+
+## OP_DEFINE_CARRIER — Define A Carrier Variable
+
+```
+Encoding    [ 83 ][ s ]                       3 bytes
+
+            s    the slot, as a short
+```
+
+**Stack** — pops 1, pushes 0, needs 1.
+
+**Operation** — Pops a value into the running carrier's copy and records the
+variable as declared. Only that one copy is set: an initializer runs on one
+carrier.
+
+**Example**
+
+```algol24
+carrier var Depth := 1;
+```
+
+```
+6  OP_CONSTANT 3
+8  OP_DEFINE_CARRIER 0
+```
+
+**Satisfies** — [VAR-019].
+
+**See also** — `OP_GET_CARRIER`, `OP_SET_CARRIER`, `OP_DEFINE_GLOBAL`.
+
+## OP_SET_CARRIER — Store A Carrier's Own Copy
+
+```
+Encoding    [ 84 ][ s ]                       3 bytes
+
+            s    the slot, as a short
+```
+
+**Stack** — pops 0, pushes 0, needs 1.
+The value stays.
+
+**Operation** — Stores the top into the running carrier's copy and leaves it
+there.
+
+**Example**
+
+```algol24
+carrier var Depth := 1;
+
+Depth := 2;
+```
+
+```
+8  OP_DEFINE_CARRIER 0
+11  OP_CONSTANT 4
+13  OP_SET_CARRIER 0
+16  OP_POP
+```
+
+**Satisfies** — [EXP-017], [VAR-019].
+
+**Raises** — `Undefined variable '<name>'.` above the declaration.
+
+**See also** — `OP_GET_CARRIER`, `OP_DEFINE_CARRIER`, `OP_SET_GLOBAL`.
 
 ---
 

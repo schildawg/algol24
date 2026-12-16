@@ -9,7 +9,7 @@
 /* The header this body was written against.  See ALG_RUNTIME_VERSION there for
    why a mismatched pair is worth one line of diagnostic rather than twenty of
    symptom. */
-_Static_assert (ALG_RUNTIME_VERSION == 807,
+_Static_assert (ALG_RUNTIME_VERSION == 808001,
                 "algol.c and algol.h are from different releases");
 
 #include <float.h>
@@ -991,13 +991,17 @@ static bool coroutine_method(Value receiver, const char *name, Value *args,
 #define REGISTRY_ROOM 1024
 
 typedef struct RegistrySegment {
-    /* Which carrier fills this one.  A carrier must append only to a
-       segment of its own: the sweep runs on one carrier while the others
-       are parked, and a scan for room that ignored this would hand the
-       collector a segment another carrier is still filling -- two of them
-       writing one `count` and the same slots. */
-    int32_t                 owner;
+    /* Whether some carrier is filling this one.  A carrier appends only to a
+       segment nobody else is filling, or two of them write one `count` and the
+       same slots.
+
+       This named the carrier's SLOT, and a slot comes back: two threads that
+       had held one number in turn could both think a segment theirs.  Whether
+       anybody is filling it is the whole question. */
+    bool                    filling;
+
     struct RegistrySegment *next;
+    struct RegistrySegment *roomy;     /* the next with room; see `obj_roomy` */
     size_t                  count;
     Obj                    *objects[REGISTRY_ROOM];
 } RegistrySegment;
@@ -1219,23 +1223,57 @@ static inline void heap_enter(void) { }
 static inline void heap_leave(void) { }
 #endif
 
+/* The segments a sweep left at least half empty that no carrier is filling.
+ * Each sweep lists them afresh, and `obj_register` takes one under `heap_lock`
+ * before it makes another.
+ *
+ * ⚠️ WITHOUT IT THE REGISTRY GREW WITH EVERYTHING EVER ALLOCATED.  A sweep
+ * moved its carrier back to one segment with room, and once that filled every
+ * later segment was new, whatever the sweep had emptied -- and both walks of a
+ * collection visit them all.  `prism` measured 185,000 segments over a steady
+ * 105,000 live objects, and a stop of 49 ms that should have been 6.
+ *
+ * ⚠️ HALF EMPTY AND NOT MERELY ROOM, so that taking one is worth its lock: it
+ * holds 512 objects or more before the next. */
+static RegistrySegment *obj_roomy = NULL;
+
 static void obj_register(Obj *obj) {
     if (obj_appending == NULL || obj_appending->count == REGISTRY_ROOM) {
-        RegistrySegment *fresh = malloc(sizeof *fresh);
-
-        /* Out of memory here is not fatal to the PROGRAM, only to collection:
-           an unregistered object is simply one a sweep will never free, which
-           is the behaviour every object had before this existed. */
-        if (fresh == NULL) return;
-
-        fresh->owner  = carrier_slot;
-        fresh->count  = 0;
         heap_enter();
-        fresh->next   = obj_segments;
-        obj_segments  = fresh;
+
+        RegistrySegment *fresh = obj_roomy;
+
+        if (fresh != NULL) {
+            obj_roomy      = fresh->roomy;
+            fresh->filling = true;
+        }
+
+        if (obj_appending != NULL) obj_appending->filling = false;
+
         heap_leave();
 
         obj_appending = fresh;
+
+        if (fresh == NULL) {
+            fresh = malloc(sizeof *fresh);
+
+            /* Out of memory here is not fatal to the PROGRAM, only to
+               collection: an unregistered object is simply one a sweep will
+               never free, which is the behaviour every object had before this
+               existed. */
+            if (fresh == NULL) return;
+
+            fresh->filling = true;
+            fresh->roomy   = NULL;
+            fresh->count   = 0;
+
+            heap_enter();
+            fresh->next  = obj_segments;
+            obj_segments = fresh;
+            heap_leave();
+
+            obj_appending = fresh;
+        }
     }
 
     obj_appending->objects[obj_appending->count++] = obj;
@@ -1332,6 +1370,15 @@ void alg_roots(Value **slots, int32_t count) {
    It earns its place: `Str` on something already text was copying rather
    than widening a tag, and this is what showed it -- 8,975 MB of chunks
    holding 21.7 MB of live text.  No cost but one counter per CHUNK. */
+/* How many segments the registry has, counted only where somebody asks. */
+static size_t registry_segments(void) {
+    size_t many = 0;
+
+    for (RegistrySegment *seg = obj_segments; seg != NULL; seg = seg->next) many++;
+
+    return many;
+}
+
 static void text_report(void) {
     size_t chunks = 0, room = 0, used = 0;
 
@@ -1346,8 +1393,7 @@ static void text_report(void) {
             chunks, (double)room / 1048576.0, (double)used / 1048576.0,
             (double)text_live_bytes / 1048576.0, text_sweeps);
     fprintf(stderr, "[mem] arena: %.1f MB\n", (double)arena_total / 1048576.0);
-
-
+    fprintf(stderr, "[mem] registry: %zu segment(s)\n", registry_segments());
 }
 
 static void alg_shutdown(void) {
@@ -4429,6 +4475,8 @@ static void libm_anchor(void) {
    has to recognise the guard page of. */
 static void fault_install(void);
 
+static void tick_policy(void);
+
 void alg_set_arguments(int argc, char **argv) {
 #ifdef ALG_FFI
     libm_anchor();
@@ -4439,6 +4487,7 @@ void alg_set_arguments(int argc, char **argv) {
        calls this before anything else, which is what makes that address the
        right one to measure from. */
     fault_install();
+    tick_policy();
 
     /* ⚠️ AND THE MAIN EXECUTION IS A CARRIER LIKE ANY OTHER, which it was not
        until a carrier collected while main held something.  The roster is the
@@ -5553,11 +5602,41 @@ static void mark_execution(AlgExecution *own) {
     own->text_tail_text = NULL;
 }
 
+/* What has been marked and not yet looked inside.
+ *
+ * ⚠️ A STACK OF OUR OWN AND NOT THE C STACK'S RECURSION, which ended the
+ * program with `The call stack overflowed.` at a chain of 100,000 objects, each
+ * holding the next.  A linked list is an ordinary thing to build, and whether
+ * it survived a collection depended on which thread ran one.
+ *
+ * ⚠️ RUNNING OUT OF ROOM FOR IT ABANDONS THE COLLECTION.  Objects still to be
+ * looked inside would reach others unmarked, and sweeping those frees what the
+ * program holds; freeing nothing this time is always safe. */
+static Obj   **mark_waiting = NULL;
+static size_t  mark_count   = 0;
+static size_t  mark_room    = 0;
+static bool    mark_short   = false;
+
 static void mark_obj(Obj *obj) {
     if (obj == NULL || obj->marked) return;
 
     obj->marked = true;
 
+    if (mark_count == mark_room) {
+        size_t  wider = mark_room == 0 ? 4096 : mark_room * 2;
+        Obj   **moved = realloc(mark_waiting, wider * sizeof *moved);
+
+        if (moved == NULL) { mark_short = true; return; }
+
+        mark_waiting = moved;
+        mark_room    = wider;
+    }
+
+    mark_waiting[mark_count++] = obj;
+}
+
+/* Marks what one object holds. */
+static void mark_inside(Obj *obj) {
     switch (obj->type) {
     case OBJ_LIST: case OBJ_SET: case OBJ_STACK: case OBJ_ARRAY: {
         ObjSeq *seq = (ObjSeq *)obj;
@@ -5642,6 +5721,11 @@ static void mark_obj(Obj *obj) {
     case OBJ_RELEASED:
         break;
     }
+}
+
+/* Looks inside everything waiting, and everything that finds. */
+static void mark_drain(void) {
+    while (mark_count > 0) mark_inside(mark_waiting[--mark_count]);
 }
 
 static void mark_value(Value v) {
@@ -5969,21 +6053,22 @@ Value alg_collected(void) {
 
 int32_t alg_tick_every = ALG_TICK_DEFAULT;
 
-void alg_tick_over(void) {
-    static bool asked = false;
+/* Takes the interval from ALG_COLLECT_EVERY, once, before any guest code.
 
-    if (!asked) {
-        const char *set = getenv("ALG_COLLECT_EVERY");
+   ⚠️ AT START-UP AND NOT AT THE FIRST TICK, which came a whole DEFAULT interval
+   late: a program of fewer than 100,000 iterations ignored the setting, and two
+   carriers reaching their first tick together raced to read it. */
+static void tick_policy(void) {
+    const char *set = getenv("ALG_COLLECT_EVERY");
 
-        asked = true;
+    if (set != NULL) {
+        alg_tick_every = (int32_t)strtol(set, NULL, 10);
 
-        if (set != NULL) {
-            alg_tick_every = (int32_t)strtol(set, NULL, 10);
-
-            if (alg_tick_every <= 0) { alg_tick_every = 0; return; }
-        }
+        if (alg_tick_every < 0) alg_tick_every = 0;
     }
+}
 
+void alg_tick_over(void) {
     alg_tick = 0;
     alg_collect();
 }
@@ -6672,10 +6757,8 @@ ALG_EXPORTED int32_t alg_carrier_enter(void) {
  *
  * Its objects stay registered in the segments it filled, which is where they
  * belong: the collector walks every segment whoever owns it, so they are
- * marked and swept exactly as before.  A later carrier that takes this slot
- * inherits those segments as somewhere to append -- the sweep's own search for
- * room matches on the owner -- so the slot coming back brings the registry
- * space with it.
+ * marked and swept exactly as before.  The segment it was filling is given up,
+ * for the next sweep to list if it is half empty.
  *
  * ⚠️ WHAT DOES NOT COME BACK IS THE DEPARTED THREAD'S OWN HEAP: its free
  * lists and the unused tail of its arena block are `ALG_PER_CARRIER`, so they
@@ -6716,22 +6799,12 @@ ALG_EXPORTED void alg_carrier_leave(int32_t which) {
         carrier_depth = 0;
         carrier_slot  = -1;
 
-        /* ⚠️ AND IT GIVES UP THE SEGMENT IT WAS FILLING, which only became
-           necessary when the slot started coming back.  A segment records the
-           SLOT that appends to it, and that named one thread for the whole run
-           while a slot was never reused -- so a thread keeping `obj_appending`
-           across a leave was harmless, the segment being stamped with a number
-           nobody would hold again.
+        /* ⚠️ AND IT GIVES UP THE SEGMENT IT WAS FILLING, so that the next
+           sweep can list it for anyone.  Keeping it was a use-after-free while
+           a segment was stamped with a SLOT: the slot came back, and two
+           threads appended to one segment. */
+        if (obj_appending != NULL) obj_appending->filling = false;
 
-           Reused, the same habit is a use-after-free: a thread that left slot 2
-           and came back as slot 1 still appended to the owner-2 segment, and
-           the carrier now holding slot 2 adopts that same segment at the next
-           sweep -- two threads writing one `count`, so one object is registered
-           twice, released twice, and its body handed to two owners.  Seen as a
-           60-element List answering `Index 59 out of range 0..0`: another
-           carrier had been given the same body and made a one-element list of
-           it.  Dropping it here costs the slack in one segment and the next
-           allocation stamps a fresh one. */
         obj_appending = NULL;
 
         fault_carrier_leave();
@@ -6749,6 +6822,19 @@ ALG_EXPORTED void alg_carrier_leave(int32_t which) {
     carriers[which].heap = NULL;
 
     heap_leave();
+
+    /* ⚠️ LEAVING FINISHES A STOP AS PARKING DOES, so it has to say so.  A
+       collector waits until nobody else is running, and where the last carrier
+       it was waiting for left instead of parking, nothing woke it: it slept for
+       good, with every other carrier gone or parked behind it.  Seven runs in
+       120 of four carriers that collect and end, on 0.8.7.
+
+       AFTER THE HEAP LOCK, because neither lock is ever held across the other.
+       The collector counts the roster under `world_lock`, so it has either
+       seen this slot empty or is waiting when the signal comes. */
+    pthread_mutex_lock(&world_lock);
+    if (world_stopping) pthread_cond_signal(&world_still);
+    pthread_mutex_unlock(&world_lock);
 }
 
 #else
@@ -6965,6 +7051,19 @@ int32_t alg_collect(void) {
         text_mark(fold_cache[i].answer);
     }
 
+    /* Everything above only LISTS what the roots reach; this follows it. */
+    mark_drain();
+
+    if (mark_short) {
+        mark_short = false;
+
+#ifdef ALG_CARRIERS
+        world_go();
+#endif
+
+        return 0;
+    }
+
     /* Sweep AND compact, in one pass.  A released object leaves the registry
        and is re-entered by obj_alloc if it is ever handed out again.
 
@@ -6974,6 +7073,8 @@ int32_t alg_collect(void) {
        the Dew Drop Inn could not finish 120 frames.  Compacting is what makes
        the cost proportional to what is alive. */
     int32_t freed = 0;
+
+    obj_roomy = NULL;   /* listed again below */
 
     for (RegistrySegment *seg = obj_segments; seg != NULL; seg = seg->next) {
         size_t kept = 0;
@@ -7021,21 +7122,14 @@ int32_t alg_collect(void) {
         }
 
         seg->count = kept;
+
+        /* Every carrier goes on filling the segment it was filling, the
+           collecting one included, and takes its next from here. */
+        if (!seg->filling && kept <= REGISTRY_ROOM / 2) {
+            seg->roomy = obj_roomy;
+            obj_roomy  = seg;
+        }
     }
-
-    /* Where the next object goes.  A segment the sweep emptied is room to
-       reuse, so the appending point moves to the first with any -- without
-       this, holes opened by a sweep are never filled and a churning program
-       keeps allocating segments.  Segments themselves are not returned, as
-       the array this replaced never shrank either. */
-    obj_appending = NULL;
-
-    for (RegistrySegment *seg = obj_segments; seg != NULL; seg = seg->next) {
-        if (seg->owner != carrier_slot) continue;   /* another carrier fills it */
-
-        if (seg->count < REGISTRY_ROOM) { obj_appending = seg; break; }
-    }
-
 
     /* Text is swept after the objects, because an object's slots are what
        marked much of it. */

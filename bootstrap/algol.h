@@ -24,7 +24,7 @@
    three to each other instead, so bumping the release bumps this too or the
    gate goes red -- which is the whole point, since a version in two places
    with nothing comparing them is what Release.a24 was created to end. */
-#define ALG_RUNTIME_VERSION 807
+#define ALG_RUNTIME_VERSION 808001
 
 /* glibc hides POSIX behind a feature test, and -std=c11 asks for it to: the
    flag defines __STRICT_ANSI__, which suppresses the _DEFAULT_SOURCE glibc
@@ -1032,6 +1032,14 @@ ALG_EXPORTED int32_t alg_carrier_slot(void);
  * consuming program.  A header that hides what the runtime defines is a header
  * that makes its own callers guess. */
 ALG_EXPORTED void alg_carrier_park(void);
+
+/* Declares a wait: 1 before it, 0 after.
+ *
+ * ⚠️ NEVER ANSWER 0 WHILE HOLDING A LOCK ANOTHER CARRIER MAY WANT.  Coming out
+ * waits for a collection in progress to end, and the collection waits for every
+ * carrier that is running -- so one queued for that lock, which is neither
+ * parked nor declared, stops all three for good.  After `pthread_cond_wait`
+ * give the mutex up, come out, and take it again. */
 ALG_EXPORTED void alg_carrier_blocking(int32_t entering);
 
 /* How many declared blocking spans the calling carrier is inside, and the
