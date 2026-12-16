@@ -1094,8 +1094,9 @@ echo
 #    thousand of them.
 name="ended carriers leave no memory behind"
 if jobs_build ended '{ print }'; then
-    few=$(ALG_MEM_REPORT=1 "$WORK/ended/prog" 30 2>&1 | sed 's/, [0-9]* sweep.*//')
-    many=$(ALG_MEM_REPORT=1 "$WORK/ended/prog" 300 2>&1 | sed 's/, [0-9]* sweep.*//')
+    # Less what counts collections, there being ten times as many.
+    few=$(ALG_MEM_REPORT=1 "$WORK/ended/prog" 30 2>&1 | sed 's/, [0-9]* sweep.*//; /^.gc. /d')
+    many=$(ALG_MEM_REPORT=1 "$WORK/ended/prog" 300 2>&1 | sed 's/, [0-9]* sweep.*//; /^.gc. /d')
 
     if printf '%s' "$few" | grep -q 'arena:' && [ "$few" = "$many" ]
     then ok "$name"
@@ -1126,6 +1127,25 @@ then
         "0 0 wrong") ok "$name" ;;
         *) no "$name" "exit $state, $(tail -1 "$WORK/out")" ;;
     esac
+else
+    no "$name" "it did not build"
+fi
+
+echo
+
+# 22. A program can read what its collections cost, on the machine and compiled.
+#
+#     Here and not in the corpus because an `external` needs libffi, which the
+#     corpus's `algc` has not got [INI-008].
+cp "$ROOT/spike/carriers/figures.a24" "$WORK/figures-vm.a24"
+name="a program reads what collections cost, on the machine"
+said=$("$ROOT/vm/algvm" "$WORK/figures-vm.a24" 2>&1 | tr '\n' ' ')
+if [ "$said" = "counted timed live held returned " ]; then ok "$name"; else no "$name" "$said"; fi
+
+name="and the same program, compiled"
+if jobs_build figures '{ print }'; then
+    said=$("$WORK/figures/prog" 2>&1 | tr '\n' ' ')
+    if [ "$said" = "counted timed live held returned " ]; then ok "$name"; else no "$name" "$said"; fi
 else
     no "$name" "it did not build"
 fi

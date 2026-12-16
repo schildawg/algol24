@@ -9,7 +9,7 @@
 /* The header this body was written against.  See ALG_RUNTIME_VERSION there for
    why a mismatched pair is worth one line of diagnostic rather than twenty of
    symptom. */
-_Static_assert (ALG_RUNTIME_VERSION == 810,
+_Static_assert (ALG_RUNTIME_VERSION == 811001,
                 "algol.c and algol.h are from different releases");
 
 #include <float.h>
@@ -17,6 +17,7 @@ _Static_assert (ALG_RUNTIME_VERSION == 810,
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #ifdef ALG_CARRIERS
 #  include <pthread.h>
@@ -213,6 +214,15 @@ typedef struct ArenaChunk {
 static ArenaChunk *arena_chunks = NULL;
 static size_t      arena_total  = 0;
 
+/* What the heap holds from the system: the arena, the chunks of text, and the
+   bytes of every Buffer.  Every carrier adds to it, so it is atomic, which is
+   paid once for a chunk and once for each time a Buffer grows. */
+static int64_t memory_held = 0;
+
+static void memory_took(int64_t bytes) {
+    __atomic_fetch_add(&memory_held, bytes, __ATOMIC_RELAXED);
+}
+
 /* ── The text heap ────────────────────────────────────────────────────────
    Text used to live in the arena, which never frees, so every String a
    program made was held for the life of the process.  It now lives in a heap
@@ -352,6 +362,8 @@ static TextChunk *text_chunk_for(size_t room) {
 
     chunk->room = room;
     chunk->used = 0;
+
+    memory_took((int64_t)(sizeof(TextChunk) + room));
 
     return chunk;
 }
@@ -1380,6 +1392,57 @@ static size_t registry_segments(void) {
     return many;
 }
 
+/* ── What collections have cost ───────────────────────────────────────────
+   Written by whoever collects, before anybody else runs again, and read by any
+   thread at any time: a carrier inside a blocking call is not stopped. */
+static int64_t collections_made     = 0;
+static int64_t collections_nanos    = 0;    /* all of them together */
+static int64_t collections_longest  = 0;
+static int64_t collections_live     = 0;    /* objects the last one kept */
+
+/* A clock that only goes forward, in nanoseconds from nowhere in particular. */
+static int64_t nanos_now(void) {
+#if defined(_WIN32)
+    LARGE_INTEGER ticks, each;
+
+    QueryPerformanceCounter(&ticks);
+    QueryPerformanceFrequency(&each);
+
+    return (int64_t)((double)ticks.QuadPart * 1e9 / (double)each.QuadPart);
+#else
+    struct timespec now;
+
+    clock_gettime(CLOCK_MONOTONIC, &now);
+
+    return (int64_t)now.tv_sec * 1000000000 + now.tv_nsec;
+#endif
+}
+
+static void collection_over(int64_t since) {
+    int64_t took = nanos_now() - since;
+
+    if (took > collections_longest) collections_longest = took;
+
+    __atomic_fetch_add(&collections_nanos, took, __ATOMIC_RELAXED);
+    __atomic_fetch_add(&collections_made, 1, __ATOMIC_RELAXED);
+}
+
+ALG_EXPORTED int64_t alg_collections(void) {
+    return __atomic_load_n(&collections_made, __ATOMIC_RELAXED);
+}
+
+ALG_EXPORTED int64_t alg_collection_micros(void) {
+    return __atomic_load_n(&collections_nanos, __ATOMIC_RELAXED) / 1000;
+}
+
+ALG_EXPORTED int64_t alg_live_objects(void) {
+    return __atomic_load_n(&collections_live, __ATOMIC_RELAXED);
+}
+
+ALG_EXPORTED int64_t alg_memory_bytes(void) {
+    return __atomic_load_n(&memory_held, __ATOMIC_RELAXED);
+}
+
 static size_t report_chunks, report_room, report_used, report_live;
 
 static void report_text(const TextChunk *first, size_t live) {
@@ -1410,6 +1473,12 @@ static void text_report(void) {
             text_sweeps);
     fprintf(stderr, "[mem] arena: %.1f MB\n", (double)arena_total / 1048576.0);
     fprintf(stderr, "[mem] registry: %zu segment(s)\n", registry_segments());
+    fprintf(stderr, "[mem] held: %.1f MB, Buffers included\n",
+            (double)alg_memory_bytes() / 1048576.0);
+    fprintf(stderr, "[gc] %lld collection(s), %.1f ms stopped in all, %.2f ms the "
+                    "longest, %lld live object(s) after the last\n",
+            (long long)alg_collections(), (double)collections_nanos / 1e6,
+            (double)collections_longest / 1e6, (long long)alg_live_objects());
 }
 
 static void alg_shutdown(void) {
@@ -1440,6 +1509,7 @@ static void *arena_alloc(size_t bytes) {
         arena_left = body;
 
         arena_total += ARENA_HEADER + body;
+        memory_took((int64_t)(ARENA_HEADER + body));
         heap_leave();
     }
 
@@ -1851,6 +1921,8 @@ static void buffer_reserve(ObjBuffer *buffer, size_t needed) {
 
     char *grown = realloc(buffer->bytes, capacity);
     if (grown == NULL) alg_error("Out of memory.");
+
+    memory_took((int64_t)capacity - (int64_t)buffer->capacity);
 
     buffer->bytes    = grown;
     buffer->capacity = capacity;
@@ -4985,6 +5057,7 @@ static bool buffer_method(Value receiver, const char *name, Value *args, int32_t
         ObjBuffer *buffer = (ObjBuffer *)receiver.obj;
 
         free(buffer->bytes);
+        memory_took(-(int64_t)buffer->capacity);
         buffer->bytes    = NULL;
         buffer->length   = 0;
         buffer->capacity = 0;
@@ -6310,7 +6383,10 @@ static void obj_release(Obj *obj) {
     case OBJ_BUFFER: {
         ObjBuffer *buffer = (ObjBuffer *)obj;
 
-        if (buffer->bytes != NULL) free(buffer->bytes);
+        if (buffer->bytes != NULL) {
+            free(buffer->bytes);
+            memory_took(-(int64_t)buffer->capacity);
+        }
 
         buffer->bytes    = NULL;
         buffer->capacity = 0;
@@ -7555,6 +7631,8 @@ int32_t alg_collect(void) {
 
     if (collect_disabled) return 0;
 
+    int64_t since = nanos_now();
+
 #ifdef ALG_CARRIERS
     /* Every other carrier is parked at a safe point from here to `world_go`,
        which is what makes reading their records below sound.
@@ -7706,6 +7784,8 @@ int32_t alg_collect(void) {
             for (size_t i = 0; i < seg->count; i++) seg->objects[i]->marked = 0;
         }
 
+        collection_over(since);
+
 #ifdef ALG_CARRIERS
         world_go();
 #endif
@@ -7727,6 +7807,12 @@ int32_t alg_collect(void) {
 
 #ifdef ALG_CARRIERS
     estates_sweep();
+#endif
+
+    __atomic_store_n(&collections_live, (int64_t)sweep_kept, __ATOMIC_RELAXED);
+    collection_over(since);
+
+#ifdef ALG_CARRIERS
     world_go();
 #endif
 

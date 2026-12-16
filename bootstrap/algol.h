@@ -24,7 +24,7 @@
    three to each other instead, so bumping the release bumps this too or the
    gate goes red -- which is the whole point, since a version in two places
    with nothing comparing them is what Release.a24 was created to end. */
-#define ALG_RUNTIME_VERSION 810
+#define ALG_RUNTIME_VERSION 811001
 
 /* glibc hides POSIX behind a feature test, and -std=c11 asks for it to: the
    flag defines __STRICT_ANSI__, which suppresses the _DEFAULT_SOURCE glibc
@@ -1023,6 +1023,29 @@ ALG_EXPORTED void alg_handoff_discard(int64_t handle);
 /* Which carrier the caller is, or -1 where it is not one.  A processor keeping
  * state of its own compares this so it can refuse rather than corrupt. */
 ALG_EXPORTED int32_t alg_carrier_slot(void);
+
+/* What collections have cost this program, for a program to ask.  Each is reached
+ * by name, as the carrier functions are:
+ *
+ *     function Collections () : Integer; external 'alg_collections';
+ *
+ *   alg_collections         how many there have been
+ *   alg_collection_micros   how long the program was stopped for all of them
+ *                           together, in microseconds
+ *   alg_live_objects        how many objects the last one kept
+ *   alg_memory_bytes        what the heap holds from the system: objects, text
+ *                           and the bytes of every Buffer
+ *
+ * The first two only go up, so what one frame paid is the difference between two
+ * readings, however many collections fell in it.  `alg_memory_bytes` counts
+ * neither coroutines' stacks nor what a foreign library took for itself.
+ *
+ * A runtime without them raises at the call, as for any name it has not got, and
+ * a `try` around the first one is how a program finds out. */
+ALG_EXPORTED int64_t alg_collections(void);
+ALG_EXPORTED int64_t alg_collection_micros(void);
+ALG_EXPORTED int64_t alg_live_objects(void);
+ALG_EXPORTED int64_t alg_memory_bytes(void);
 
 /* ⚠️ DECLARED IN EVERY BUILD, BECAUSE THEY ARE DEFINED IN EVERY BUILD.  These
  * sat inside the carrier guard while `algol.c` defined them unconditionally, so

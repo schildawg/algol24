@@ -14,6 +14,20 @@ go stale.
 
 ---
 
+## v0.8.11 — unreleased
+
+Nothing in the language changed.
+
+- **A program can read what its collections cost.** Four functions in the
+  runtime, reached as `external` with no library: `alg_collections`,
+  `alg_collection_micros`, `alg_live_objects` and `alg_memory_bytes`. The first
+  two only go up, so the difference between two frames is what that frame paid.
+  On a runtime without them the call raises, which a `try` can catch. An emitted
+  program on Linux must be linked with `-rdynamic`, as for any name of its own.
+- **`ALG_MEM_REPORT=1` reports the same figures**, and the longest stop.
+
+---
+
 ## v0.8.10 — collections shared between threads
 
 Nothing in the language changed. Two faults in programs that use carriers, both

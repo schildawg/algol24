@@ -1,0 +1,37 @@
+// What a program can ask about its own collections.  Each line is written only
+// where the figure is what it should be, and the figure itself where it is not.
+function Collections () : Integer; external 'alg_collections';
+function Stopped     () : Integer; external 'alg_collection_micros';
+function Alive       () : Integer; external 'alg_live_objects';
+function Held        () : Integer; external 'alg_memory_bytes';
+
+procedure Says (What : String, Right : Boolean, Figure : Integer);
+begin
+    if Right then WriteLn (What); else WriteLn (What, ' WRONG: ', Figure);
+end
+
+var Count := Collections ();
+var Time  := Stopped ();
+var Keep  := [];
+
+for var I := 0; I < 50000; I := I + 1 do Keep.Add ([I]);
+
+var Began := clock ();
+for var I := 0; I < 20; I := I + 1 do Collect ();
+var Took := (clock () - Began) * 1000000.0;
+
+// The machine may have collected on its own account as well.
+Says ('counted', Collections () - Count >= 20, Collections () - Count);
+
+// No longer than it took, give or take the clock, and not nothing.
+var Paid := Stopped () - Time;
+Says ('timed', Paid > 0 and Paid < Took * 2.0 + 20000.0, Paid);
+
+Says ('live', Alive () > 50000 and Alive () < 60000, Alive ());
+
+var Before := Held ();
+var Big    := Buffer (8000000);
+Says ('held', Held () - Before >= 8000000, Held () - Before);
+
+Big.Free ();
+Says ('returned', Held () - Before < 1000000, Held () - Before);
