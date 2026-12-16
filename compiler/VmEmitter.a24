@@ -4682,6 +4682,32 @@ begin
     Exit Kind = 'FunctionStmt' or Kind = 'ClassStmt' or Kind = 'EnumStmt';
 end
 
+/// Empties every table a compile fills about the program it is compiling.
+///
+/// Asked before a compile and again once the program is ready to run, because
+/// the tables lead to its syntax tree: more than half of what a program run
+/// from source kept alive, and marked again by every collection.  The tests a
+/// compile found are kept, the driver reading those afterwards.
+procedure ForgetProgram ();
+begin
+    AMBIGUOUS_MEMBERS := Map ();
+    MEMBER_OWNER      := Map ();
+    DECLARED_NAMES  := Map ();
+    UNIT_VARIABLES  := Map ();
+    HIDDEN_NAMES    := Map ();
+    UNIT_IMPORTS   := Map ();
+    UNIT_SPELLING   := Map ();
+    UNITS_SURVEYED  := Set ();
+    ENUM_NAMES    := List ();
+    CARRIER_SLOTS := Set ();
+    CLASS_PARENTS := Map ();
+    CLASS_FIELDS  := Map ();
+    CLASS_NODES   := Map ();
+    CLASS_METHODS := Map ();
+    CLASS_UNIT    := Map ();
+    CLASS_ABOVE   := Map ();
+end
+
 /// Compiles a parsed program into a chunk ending in OP_RETURN.
 ///
 /// # Raises
@@ -4709,32 +4735,17 @@ begin
     OVERLOAD_COUNTS := Map ();
     OVERLOADS_SEEN  := Map ();
 
+    ForgetProgram ();
+
     // Cleared per compile, where TESTS_WANTED is NOT: the driver asks for
     // tests before compiling, and clearing the switch here would answer it
     // with silence.
     TESTS_FOUND     := [];
-    AMBIGUOUS_MEMBERS := Map ();
-    MEMBER_OWNER      := Map ();
     TryNesting    := 0;
     VM_ENDINGS    := List ();
     VM_UNTRIES    := List ();
-    DECLARED_NAMES  := Map ();
-    UNIT_VARIABLES  := Map ();
-    HIDDEN_NAMES    := Map ();
-    UNIT_IMPORTS   := Map ();
-    UNIT_SPELLING   := Map ();
-    UNITS_SURVEYED  := Set ();
 
     CurrentUnit := '';
-
-    ENUM_NAMES    := List ();
-    CARRIER_SLOTS := Set ();
-    CLASS_PARENTS := Map ();
-    CLASS_FIELDS  := Map ();
-    CLASS_NODES   := Map ();
-    CLASS_METHODS := Map ();
-    CLASS_UNIT    := Map ();
-    CLASS_ABOVE   := Map ();
 
     CurrentClass := '';
 

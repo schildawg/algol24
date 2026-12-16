@@ -14,6 +14,18 @@ go stale.
 
 ---
 
+## v0.8.9 — unreleased
+
+Nothing in the language changed. Collections stop a program for less time.
+
+- **`algvm` lets go of a program's syntax tree once it has compiled it.** A
+  program run from source kept the whole tree alive, and every collection
+  marked it again. In `prism`'s game that was 173,000 of 313,000 live objects.
+- **A collection no longer walks the heap to clear its marks.** About 11% off a
+  pause where objects are scattered through memory.
+
+---
+
 ## v0.8.8 — collections that stay level
 
 Nothing in the language changed. Both formulae bundle **`algol24-library`

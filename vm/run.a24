@@ -182,6 +182,12 @@ begin
 
     Took ('emit   ', At);
 
+    // NOTHING READS THE SYNTAX TREE FROM HERE, and two things held all of it:
+    // the emitter's tables, and the Interpreter above, which keeps an entry for
+    // every name in the program and was kept itself by the hook it installs.
+    ForgetProgram ();
+    SetInstanceShown (Nil);
+
     Exit Made;
 end
 
