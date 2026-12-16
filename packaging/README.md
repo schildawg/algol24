@@ -51,8 +51,9 @@ installs from source exactly as Sonoma does. 0.8.4's `arm64_sequoia` bottle
 stays published.
 
 **Nobody developing here lost anything by it**, which was checked: this project
-and `algol24-library` are both developed on Sonoma, which never had a bottle. The
-cost is an outside Sequoia user's two-second build.
+and `algol24-library` are both developed on Sonoma, whose `arm64_sonoma` bottle
+already went when `macos-14` was retired — 0.1.6 shipped one beside
+`arm64_sequoia`. The cost is an outside Sequoia user's two-second build.
 
 ⚠️ **IT WAS NOT A FREE-TIER THROTTLE, which is the natural guess and was made
 here.** An account-level limit cannot spare two labels of three in the same run

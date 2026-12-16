@@ -77,8 +77,9 @@ jobs:
         # What it costs: arm64_sequoia has no bottle from 0.8.5 on and installs
         # from source, which is what arm64_sonoma has done since macos-14 went.
         # Nobody developing this project or its library was using it -- both run
-        # on Sonoma, which never had a bottle -- so the cost falls on an outside
-        # Sequoia user, at about 2.4 seconds of build.  0.8.4's arm64_sequoia
+        # on Sonoma, whose arm64_sonoma bottle went when macos-14 was retired --
+        # so the cost falls on an outside Sequoia user, at about 2.4 seconds of
+        # build.  0.8.4's arm64_sequoia
         # bottle stays published and still installs.
         #
         # ⚠️ A BOTTLE'S TAG COMES FROM THE OS THAT BUILT IT, so this list is
