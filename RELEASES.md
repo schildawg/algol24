@@ -14,6 +14,24 @@ go stale.
 
 ---
 
+## v0.8.10 — unreleased
+
+Nothing in the language changed. Two faults in programs that use carriers, both
+as old as carriers themselves, and collections that take half the time.
+
+- **A text's length could be wrong on a carrier.** Each carrier remembers the
+  lengths it has worked out, by address. When the carrier that made a text
+  collected it and used the memory again, the others went on answering the old
+  length. Only text with characters beyond ASCII shows it.
+- **A carrier that ended kept its memory.** A thousand carriers, one after
+  another, held 780 MB; they hold under 4 now. What a collection frees also goes
+  to whichever carrier needs it, where it stayed with the one that collected.
+- **Collections are shared between up to four threads.** On a heap the shape of
+  `prism`'s game, 12.4 ms became 6.2. Small heaps are still collected by one.
+  `ALG_MARKERS=1` turns it off.
+
+---
+
 ## v0.8.9 — the machine lets go of the syntax tree
 
 Nothing in the language changed. Collections stop a program for less time. Both
