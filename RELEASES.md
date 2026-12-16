@@ -14,9 +14,13 @@ go stale.
 
 ---
 
-## v0.8.9 — unreleased
+## v0.8.9 — the machine lets go of the syntax tree
 
-Nothing in the language changed. Collections stop a program for less time.
+Nothing in the language changed. Collections stop a program for less time. Both
+formulae still bundle `algol24-library` v0.5.3.
+
+**Upgrade if you run programs from source on `algvm`.** Loading `prism`'s engine
+that way, a collection went from 2.25 ms to 0.73.
 
 - **`algvm` lets go of a program's syntax tree once it has compiled it.** A
   program run from source kept the whole tree alive, and every collection

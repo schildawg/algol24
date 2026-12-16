@@ -16,7 +16,7 @@ an old thing, when the old-looking surface is the deliberate part and the
 capability behind it is the point. Pascal may be named as the *syntax's*
 lineage, never as the language's identity.
 
-**v0.8.8.** The language is **stable, not closed**: it changes only on measured
+**v0.8.9.** The language is **stable, not closed**: it changes only on measured
 demand from a project using it, and the measurement goes in the proposal. That
 is the whole policy, and it replaces the sentence this file used to carry about
 the language being done — which had to be rewritten at every release that
@@ -32,7 +32,22 @@ as a figure that never changes.
 `EmitGlobal`, so a global's read does not ask which kind it is. An annotation the
 parser records and one back end ignores is silent: grep every back end for it.
 
-v0.8.8 is **collections that stay level, and a collector that is always woken**,
+v0.8.9 is **the machine letting go of the syntax tree**, and nothing in the
+language changed. The emitter's tables and the resolver's unused `Interpreter`,
+held by the `SetInstanceShown` hook, kept all of it: 173,000 of 313,000 live
+objects in `prism`'s game, marked by every collection. `ForgetProgram` empties
+them once the chunk is made.
+
+⚠️ **COUNT WHAT IS ALIVE BY CLASS BEFORE MAKING THE MARKING FASTER.** A pause is
+the live set, and over half of this one was ours.
+
+⚠️ **A MARK IS A STAMP, 1 AND 2 BY TURNS, so nothing clears it.** Everything
+registered must leave a collection with the current stamp or 0, an ABANDONED one
+included -- which `collector.sh` forces, no ordinary run reaching it. And the
+failure has to be KEPT UP as a real one would be: dropping one object left the
+check green with the safeguard removed.
+
+v0.8.8 was **collections that stay level, and a collector that is always woken**,
 and nothing in the language changed. `prism` reported a registry that only grew,
 a `carrier var` the machine shared, and a mark phase that overflowed the stack.
 
