@@ -20,9 +20,10 @@ Nothing in the language changed. `prism` moved its world build onto carriers and
 reported five faults, with a patch; all five reproduced on 0.8.5 and are fixed
 here, along with others found while checking them.
 
-Both formulae bundle **`algol24-library` v0.5.1**, where `CriticalSection`,
+Both formulae bundle **`algol24-library` v0.5.2**, where `CriticalSection`,
 `Gate` and `Sleep` work across carriers. A section did not exclude two
-offloaded jobs from each other before it.
+offloaded jobs from each other before it. And a job that runs out of stack under
+`algvm` finishes, with a `Failure` saying so, where `WaitFor` used to time out.
 
 **Upgrade if you run `Offload` under `algvm`.** On 0.8.5 that could give wrong
 answers or stop the program:
@@ -73,9 +74,9 @@ A program on one carrier is no slower. Each carrier's table of literals is about
 - A call inside an imported unit could draw a warning about a subprogram of
   that name in *your* program, which the unit cannot see.
 
-**Still open:** under `algvm`, an offloaded job that runs out of stack never
-reports that it finished, so `WaitFor` on it times out. That is the library's,
-and v0.5.1 documents it.
+**Still true of running out of stack:** no `finally` runs, so a `CriticalSection`
+the job held stays held. In a compiled program it ends the whole program, as
+does recursion through a `ToString` under `algvm`.
 
 ---
 

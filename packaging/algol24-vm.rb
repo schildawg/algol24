@@ -44,8 +44,8 @@ class Algol24Vm < Formula
   # repository with its own release events and its own defect record, where
   # algc and algvm are two binaries from one tree and so share a version.
   resource "library" do
-    url "https://github.com/schildawg/algol24-library/archive/refs/tags/v0.5.1.tar.gz"
-    sha256 "47f4ade10f3e0c243302ff13addf3b11b0fe78ecd99024ac7098b3f5efe1e6d2"
+    url "https://github.com/schildawg/algol24-library/archive/refs/tags/v0.5.2.tar.gz"
+    sha256 "32dfd9c7a8c313b9a0847c78f5dea0543f6acca73de026547df93c902ab3aedb"
   end
 
   def install
