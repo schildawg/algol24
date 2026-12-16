@@ -141,10 +141,10 @@ typedef enum {
 
 /* Every heap object begins with one of these.
 
-   Both bools cost nothing: ObjType is an enum and every object that follows it
+   Both bytes cost nothing: ObjType is an enum and every object that follows it
    holds a pointer, so there were already four bytes of padding here for them
-   to sit in.  `marked` is the collector's bit -- see `obj_registry` in
-   algol.c, which is how a sweep finds the objects to clear it on.
+   to sit in.  `marked` is the number of the collection that last reached it --
+   see `mark_now` in algol.c.
 
    `dead` says the object is on a free list.  A released object KEEPS its place
    in the registry, because it keeps its place in the arena and may be handed
@@ -153,7 +153,7 @@ typedef enum {
    handing it to two owners. */
 typedef struct {
     ObjType type;
-    bool    marked;
+    uint8_t marked;
     bool    dead;
 } Obj;
 

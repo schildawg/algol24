@@ -235,6 +235,38 @@ check_flat () {
     # emptied them and nothing filled them again, so every collection walked one
     # more of them for each thousand objects ever made.
     check_scale flat-registry    collector/flat-registry.a24       2000 20000
+
+    check_abandoned
+}
+
+# A collection that cannot get room for its mark stack gives up, and no ordinary
+# run ever does.  So this builds a runtime where every third one fails, and KEEPS
+# failing as a real one would: dropping a single object proved nothing, the rest
+# of the heap being marked all the same.
+check_abandoned () {
+    _dir=$WORK/abandoned
+
+    mkdir -p "$_dir"
+    "$ALGC" --compile --out="$_dir" collector/abandoned.a24 > "$WORK/emit" 2>&1
+
+    awk '{ if ($0 == "    if (mark_count == mark_room) {") {
+               print "    static uint8_t last; static int nth;"
+               print "    if (last != mark_now) { last = mark_now; nth++; }"
+               print "    if (nth % 3 == 0) { mark_short = true; return; }"
+               found++
+           } print }
+         END { exit found == 1 ? 0 : 1 }' "$_dir/algol.c" > "$_dir/forced" \
+        && mv "$_dir/forced" "$_dir/algol.c" \
+        && cc -std=c11 -O2 -o "$_dir/prog" "$_dir"/*.c > "$WORK/cc" 2>&1 \
+        && run_bounded "$_dir/run" "$_dir/prog"
+
+    if [ $? -eq 0 ] && [ "$(cat "$_dir/run")" = "0 wrong" ]; then
+        echo "  PASS  abandoned -- a collection that gives up leaves nothing behind"
+        PASS=$((PASS + 1))
+    else
+        echo "  FAIL  abandoned -- $(tail -1 "$_dir/run" 2>/dev/null)"
+        FAIL=$((FAIL + 1))
+    fi
 }
 
 check_scale () {

@@ -1,0 +1,15 @@
+// Every holder is given a new child each round, and some collections are made to
+// give up part way. The next must not take a stamp from before for its own: it
+// would pass over the holder and free the child.
+class Holder; public: var Child := nil; begin constructor Init (C); begin this.Child := C; end end
+var All := [];
+for var I := 0; I < 1000; I := I + 1 do All.Add (Holder ([I]));
+var Wrong := 0;
+for var R := 1; R < 200; R := R + 1 do
+begin
+    for var I := 0; I < 1000; I := I + 1 do All[I].Child := [R * 1000 + I];
+    Collect ();
+    for var I := 0; I < 1000; I := I + 1 do begin var Junk := [0]; end
+    for var I := 0; I < 1000; I := I + 1 do if All[I].Child[0] <> R * 1000 + I then Wrong := Wrong + 1;
+end
+WriteLn (Wrong, ' wrong');

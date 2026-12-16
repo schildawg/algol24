@@ -1290,7 +1290,7 @@ static void *obj_alloc(size_t bytes, ObjType type) {
 
     if (obj != NULL) {
         obj->type   = type;
-        obj->marked = false;
+        obj->marked = 0;
         obj->dead   = false;
 
         /* Re-entered, because the sweep that released it also dropped it from
@@ -1304,7 +1304,7 @@ static void *obj_alloc(size_t bytes, ObjType type) {
     obj = arena_alloc(bytes);
 
     obj->type   = type;
-    obj->marked = false;
+    obj->marked = 0;
     obj->dead   = false;
 
     obj_register(obj);
@@ -5617,10 +5617,19 @@ static size_t  mark_count   = 0;
 static size_t  mark_room    = 0;
 static bool    mark_short   = false;
 
-static void mark_obj(Obj *obj) {
-    if (obj == NULL || obj->marked) return;
+/* What a live object is stamped with by the collection in hand: 1 and 2 by
+ * turns, so the last one's stamp reads as unmarked and nobody has to walk the
+ * heap wiping it off.  A new object carries 0, which neither ever is.
+ *
+ * ⚠️ EVERYTHING REGISTERED MUST LEAVE A COLLECTION WITH THIS STAMP OR 0.  One
+ * that kept an older stamp would read as marked two collections on, and be
+ * passed over with nothing it holds followed. */
+static uint8_t mark_now = 2;
 
-    obj->marked = true;
+static void mark_obj(Obj *obj) {
+    if (obj == NULL || obj->marked == mark_now) return;
+
+    obj->marked = mark_now;
 
     if (mark_count == mark_room) {
         size_t  wider = mark_room == 0 ? 4096 : mark_room * 2;
@@ -6956,9 +6965,7 @@ int32_t alg_collect(void) {
        discarded strings and not one collection: `obj_registry == NULL` was
        the early return, and a program doing nothing but build text allocates
        no object at all. */
-    for (RegistrySegment *seg = obj_segments; seg != NULL; seg = seg->next) {
-        for (size_t i = 0; i < seg->count; i++) seg->objects[i]->marked = false;
-    }
+    mark_now = mark_now == 1 ? 2 : 1;
 
     for (int32_t t = 0; t < root_count; t++)
         for (int32_t i = 0; i < root_tables[t].count; i++)
@@ -7057,6 +7064,12 @@ int32_t alg_collect(void) {
     if (mark_short) {
         mark_short = false;
 
+        /* Half the heap has this collection's stamp and half the last one's,
+           which the NEXT collection would take for its own. */
+        for (RegistrySegment *seg = obj_segments; seg != NULL; seg = seg->next) {
+            for (size_t i = 0; i < seg->count; i++) seg->objects[i]->marked = 0;
+        }
+
 #ifdef ALG_CARRIERS
         world_go();
 #endif
@@ -7101,7 +7114,8 @@ int32_t alg_collect(void) {
                ⚠️ A BUFFER USED TO BE EXEMPT HERE TOO AND IS NOT ANY MORE.  Its
                list had no reader, so there was nothing to walk into a circle --
                see `obj_release`, which frees its bytes. */
-            if (obj->marked || obj->type == OBJ_FILE) {
+            if (obj->marked == mark_now || obj->type == OBJ_FILE) {
+                obj->marked = mark_now;
                 seg->objects[kept++] = obj;
                 continue;
             }
