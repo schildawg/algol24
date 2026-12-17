@@ -1,0 +1,36 @@
+// The eighth warning: a bare name in a method that a visible variable answers
+// where the class has a field of that name [CLS-019].
+//
+// A fixture of its own because it is raised while NAMES are resolved, ahead of
+// every warning in spec/warning.a24, and those are compared in order.
+//
+// ⚠️ NOTHING ABOVE THIS MAY MOVE: the [WARN] lines ERR-010 quotes carry these
+// line numbers.
+var Kind := 'the file''s';
+
+class Parcel;
+public:
+    var Kind : String;
+    var Size : Integer := 1;
+
+begin
+    constructor Init (Given : String);
+    begin
+        Kind := Given;
+
+        // Not this one, which says which is meant.
+        this.Kind := Given;
+    end
+
+    // Nor these: a parameter comes first, and nothing visible is called Size.
+    function Named (Kind : String) : String;  begin Exit Kind; end
+    function Width () : Integer;              begin Exit Size as Integer; end
+end
+
+// A field of an ancestor is a field too.
+class Crate (Parcel);
+begin
+    function Label () : String; begin Exit Kind as String; end
+end
+
+WriteLn (Crate ('glass').Label ());

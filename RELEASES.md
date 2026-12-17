@@ -14,10 +14,14 @@ go stale.
 
 ---
 
-## v0.8.12 — unreleased
+## v0.8.12 — a hidden field is reported
 
-Nothing in the language changed.
+Nothing in the language changed, and there is one more warning.
 
+- **A warning where a file's variable hides a field.** In a method a bare `Kind`
+  is the file's variable before it is the class's field [CLS-019], so a
+  constructor could set the wrong one and leave the field nil without a word.
+  `this.Kind` reaches the field. `prism` asked about it.
 - **An untyped name no longer takes an outer variable's type.** A loop variable,
   a parameter, a local or a handler's name without a written type was checked
   as an outer variable of the same name, even one in another file, and a correct

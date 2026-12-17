@@ -7,6 +7,7 @@ uses Expr;
 uses Interpreter;
 uses Parser;
 uses Scanner;
+uses SourceCode;
 uses Stmt;
 uses Token;
 
@@ -139,6 +140,12 @@ var
    /// included, folded.  Empty outside a class.
    CurrentFields : Set;
 
+   /// That class as it was written, which WarnIfFieldHidden names.
+   CurrentClassName : String;
+
+   /// The lines WarnIfFieldHidden has spoken about, so each is named once.
+   Warned : Set;
+
    /// The extensions visible in the file being resolved, each mapped to the
    /// unit that declared it -- '' for this file's own.
    ///
@@ -227,6 +234,8 @@ begin
         this.ClassFields := Map();
         this.ClassParents := Map();
         this.CurrentFields := Set();
+        this.CurrentClassName := '';
+        this.Warned := Set();
         this.Extensions := Map();
         this.Exported := Map();
     end
@@ -497,6 +506,7 @@ begin
     var
         EnclosingClass  : ClassType;
         EnclosingFields : Set;
+        EnclosingName   : String;
 
     begin
         EnclosingClass := CurrentClass;
@@ -506,6 +516,9 @@ begin
         // class's method and its own fields are what its own body reads.
         EnclosingFields := CurrentFields;
         CurrentFields := FieldsOfChain (Str (Stmt.Name.Lexeme));
+
+        EnclosingName := CurrentClassName;
+        CurrentClassName := Str (Stmt.Name.Lexeme);
 
         Declare (Stmt.Name);
         Define (Stmt.Name);
@@ -546,6 +559,7 @@ begin
 
         CurrentClass  := EnclosingClass;
         CurrentFields := EnclosingFields;
+        CurrentClassName := EnclosingName;
     end
 
     /// Resolves an object, which is a class in every respect the resolver cares
@@ -889,6 +903,8 @@ begin
         // this file cannot see is the field's own name and nothing else.
         TheExpr.FieldFirst := FieldFirstFor (TheExpr.Name);
 
+        WarnIfFieldHidden (TheExpr.Name);
+
         if not TheExpr.FieldFirst and IsConstant (TheExpr.Name) then
             raise Fail (TheExpr.Name, 'Can''t assign to constant ''' + TheExpr.Name.Lexeme + '''.');
 
@@ -1087,7 +1103,12 @@ begin
            raise Fail (TheExpr.Name, 'Can''t read local variable in its own initializer.');
         end
 
-        if not AsCallee then TheExpr.FieldFirst := FieldFirstFor (TheExpr.Name);
+        if not AsCallee then
+        begin
+            TheExpr.FieldFirst := FieldFirstFor (TheExpr.Name);
+
+            WarnIfFieldHidden (TheExpr.Name);
+        end
 
         ResolveLocal (TheExpr, TheExpr.Name);
     end
@@ -1694,6 +1715,37 @@ begin
         if InAScope (Name)           then Exit False;
 
         Exit not GlobalVariables.Contains (FoldCase (Name.Lexeme));
+    end
+
+    /// Warns where a bare name in a method is a visible variable and the class
+    /// has a field of that name.
+    ///
+    /// The variable wins [CLS-019], and nothing else says so: a constructor
+    /// assigning `Kind` sets the file's variable and leaves the field nil.
+    /// `prism` found it by the nil.
+    ///
+    /// # Satisfies
+    ///
+    /// [ERR-010]
+    procedure WarnIfFieldHidden (Name : Token);
+    begin
+        if CurrentClass = CLASS_NONE then Exit;
+
+        var Folded := FoldCase (Name.Lexeme);
+
+        if not CurrentFields.Contains (Folded)   then Exit;
+        if not GlobalVariables.Contains (Folded) then Exit;
+        if InAScope (Name)                       then Exit;
+
+        var Where := SourceCode.Named (Str (Name.File)) + ':' + Str (Name.LineNumber);
+        var Key   := Where + ':' + Str (Folded);
+
+        if Warned.Contains (Key) then Exit;
+        Warned.Add (Key);
+
+        Console.Warn (Where + ': ''' + Str (Name.Lexeme) + ''' is a field of '
+                    + CurrentClassName + ', so the visible variable of that '
+                    + 'name is used instead.');
     end
 
     /// Marks a declared name as finished, so it may now be read.

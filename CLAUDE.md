@@ -16,7 +16,7 @@ an old thing, when the old-looking surface is the deliberate part and the
 capability behind it is the point. Pascal may be named as the *syntax's*
 lineage, never as the language's identity.
 
-**v0.8.11.** The language is **stable, not closed**: it changes only on measured
+**v0.8.12.** The language is **stable, not closed**: it changes only on measured
 demand from a project using it, and the measurement goes in the proposal. That
 is the whole policy, and it replaces the sentence this file used to carry about
 the language being done — which had to be rewritten at every release that
@@ -32,7 +32,18 @@ as a figure that never changes.
 `EmitGlobal`, so a global's read does not ask which kind it is. An annotation the
 parser records and one back end ignores is silent: grep every back end for it.
 
-v0.8.11 is **collecting when the heap has grown**, and nothing in the language
+v0.8.12 is **a hidden field is reported**: an eighth [ERR-010] warning, and two
+fixes. Nothing in the language changed.
+
+⚠️ **A NAME BOUND WITHOUT A TYPE MUST STILL HIDE AN OUTER ONE'S.** The checker
+keeps deduced types in a table of their own, so a loop variable, a parameter, a
+local or a handler's name with none fell through to a global of the name, in any
+file. `TypeLookup.Bind` is how a body binds a name; `SetType` alone is the bug.
+
+⚠️ **A WARNING IS COMPARED IN THE ORDER IT IS RAISED.** The resolver speaks before
+the checker, so this one has a fixture of its own, `spec/warning-field.a24`.
+
+v0.8.11 was **collecting when the heap has grown**, and nothing in the language
 changed. One rule for all three processors: collect once the heap has grown by
 what was alive after the last collection, and by 4 MB at least.
 

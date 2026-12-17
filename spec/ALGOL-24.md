@@ -18795,7 +18795,7 @@ version — able to narrate into the output of a program that had done nothing
 wrong. Standard output is flushed first [RT-030], so a warning never appears
 ahead of output already written.
 
-**Seven warnings are raised.** The first: a call that will select among
+**Eight warnings are raised.** The first: a call that will select among
 overloads **at run time** [FUN-013] says so.
 
 ```
@@ -18975,6 +18975,27 @@ would warn about every unit that has tests.
 
 Because it is raised while emitting, an interpreted run cannot provoke it: it
 has a fixture of its own, `spec/warning-emitted.a24`, compiled rather than run.
+
+**The eighth: a visible variable hides a field of the class** [CLS-019].
+
+```
+[WARN] spec/warning-field.a24:19: 'Kind' is a field of Parcel, so the visible variable of that name is used instead.
+[WARN] spec/warning-field.a24:33: 'Kind' is a field of Crate, so the visible variable of that name is used instead.
+```
+
+A visible variable comes before a field in a method, so a constructor writing
+`Kind := Given;` sets the file's variable and leaves the field nil, and nothing
+else says so. `prism` found it by the nil.
+
+`this.Kind` is how to say the field is meant. Nothing is said about a local or a
+parameter of the name, which the reader can see beside the use, and nothing
+about a call, which is the fifth warning's question.
+
+**It was counted before it was added**: 141 files of three projects and this
+compiler raised it once, and that one was a mistake.
+
+It is raised while names are resolved, ahead of the others, so its fixture is
+`spec/warning-field.a24`.
 
 `and`, `or` and `not` test truthiness and yield an *operand* [EXP-010]; `&`,
 `|` and `~` combine bits. A reader arriving from Pascal — where `and` on
