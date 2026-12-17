@@ -910,6 +910,41 @@ else
 fi
 echo
 
+# VM-1: the machine made Lists at every call that nothing ever wrote to, nine
+# in ten of the objects `prism`'s mesher made.  Output cannot show it, so this
+# counts collections over calls that keep nothing.
+cat > "$D/calls.a24" <<'EOF'
+class Counter;
+var
+    N : Integer := 0;
+begin
+    procedure Up (By : Integer);
+    begin
+        this.N := (this.N as Integer) + By;
+    end
+end
+
+function Plus (A : Integer, B : Integer) : Integer;
+begin
+    Exit A + B;
+end
+
+var C := Counter ();
+
+for var I := 0; I < 300000; I := I + 1 do C.Up (Plus (I, 1));
+
+WriteLn (C.N);
+EOF
+_vm1=$(ALG_MEM_REPORT=1 "$ALGVM" "$D/calls.a24" 2>&1 || true)
+
+if printf '%s' "$_vm1" | grep -q '^45000150000$' \
+   && printf '%s' "$_vm1" | grep -q '^\[gc\] 0 collection'; then
+    report VM-1 "the machine makes objects to call a subprogram" fixed ''
+else
+    report VM-1 "the machine makes objects to call a subprogram" open \
+        "$(printf '%s' "$_vm1" | grep '^\[gc\]' || echo 'no report')"
+fi
+echo
 
 echo "----------------------------------------------------------------"
 printf '%s reproducing, %s fixed, of %s checked\n' "$OPEN" "$FIXED" "$((OPEN + FIXED))"

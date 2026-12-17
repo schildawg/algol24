@@ -16,7 +16,7 @@ an old thing, when the old-looking surface is the deliberate part and the
 capability behind it is the point. Pascal may be named as the *syntax's*
 lineage, never as the language's identity.
 
-**v0.8.10.** The language is **stable, not closed**: it changes only on measured
+**v0.8.11.** The language is **stable, not closed**: it changes only on measured
 demand from a project using it, and the measurement goes in the proposal. That
 is the whole policy, and it replaces the sentence this file used to carry about
 the language being done — which had to be rewritten at every release that
@@ -32,7 +32,24 @@ as a figure that never changes.
 `EmitGlobal`, so a global's read does not ask which kind it is. An annotation the
 parser records and one back end ignores is silent: grep every back end for it.
 
-v0.8.10 is **collections shared between threads**, and nothing in the language
+v0.8.11 is **collecting when the heap has grown**, and nothing in the language
+changed. One rule for all three processors: collect once the heap has grown by
+what was alive after the last collection, and by 4 MB at least.
+
+⚠️ **GIVE BACK WHAT AN OBJECT OWNS, not only its body.** An instance's fields, a
+Map's index and a large Integer's digits were dropped by every sweep there had
+ever been. `flat-owned` in `collector.sh` is the check, and a new kind of object
+that owns a block wants a case in it.
+
+⚠️ **NOTHING MAY BE ADDED TO `NO_VALUES` IN `Vm.a24`.** It is one empty List for
+every carrier and every call, where each call used to make up to five objects
+nobody wrote to. `for ... in` walks a COPY, so a List looked through at every
+call is walked by index. `defects.sh`'s VM-1 counts collections to hold it.
+
+⚠️ **HISTOGRAM THE ALLOCATIONS BEFORE TUNING WHEN TO COLLECT THEM.** The rule
+halved `prism`'s collections; not making the Lists left a sixth of those.
+
+v0.8.10 was **collections shared between threads**, and nothing in the language
 changed. Marking and sweeping go to up to four threads of the runtime's own,
 which are on no roster and run no guest code. NOT the stopped carriers: in the
 ordinary program everybody but one is inside a blocking call.
@@ -3892,53 +3909,20 @@ arrays are module-level variables of `Vm.a24`. A program may depend on neither
 the count nor on anything being freed: `Collect` changes how much memory a
 correct program uses and never what it computes.
 
-⚠️ **The tree walker collects automatically too, every `INTERP_COLLECT_EVERY`
-statements (200,000).** Its safe point is a STATEMENT BOUNDARY, the walker's
-equivalent of the machine's top-of-dispatch-loop. Measured on
-`algc --test slotmath.a24`, the heaviest interpreted run there is: **5.57 GB and
-32.42 s without, 2.01 GB and 35.22 s with** — about 2.8× less memory for about
-9% more time. That is R-13, which was reported as the interpreter running away
-with memory the compiler does not need.
+⚠️ **GROWTH DECIDES WHEN, FOR ALL THREE PROCESSORS, since v0.8.11.** A
+collection runs once the heap has grown by what was alive after the last one,
+and by `COLLECT_FLOOR` (4 MB) at least. The walker's 200,000 statements, the
+machine's 2,000,000 instructions and compiled code's 100,000 iterations are
+gone: a count cannot control a heap whose size is what the program holds.
+`alg_safe_point` still says WHERE, and is the only place a collection happens.
 
-⚠️ **AUTOMATIC collection is ON by default on the machine, at 2,000,000
-instructions, and `--collect 0` is how to turn it off.** `Vm.a24` collects at a
-safe point: the top of the dispatch loop, after an instruction has finished,
-where every live guest value is on `Slots` or in a module-level variable.
+⚠️ **THE FLOOR TRADES HOW OFTEN AGAINST HOW LONG.** On `prism`'s benchmark at six
+carriers 4 MB stopped 655 times for 3.2 ms each, and 16 MB 238 times for 6.5.
 
-⚠️ **AND SINCE v0.7.5 THAT IS THE ONLY DRIVER, where it used to be the
-minority one.** `algvm` is itself a compiled Algol-24 program, so the emitter's
-own safe points fired inside it at `ALG_COLLECT_EVERY`'s 100,000 iterations —
-four fifths of the machine's collections, on a schedule chosen for compiled
-programs rather than for a machine with an instruction boundary of its own.
-`alg_own_collection` hands that over at the run. The loop tick is kept for the
-COMPILE, where the machine's interval does not apply at all: compiling
-`prism`'s engine peaks at 86 MB with it and 185 without.
-
-⚠️ **The interval is a MEASUREMENT, and the figures this replaces measured the
-OTHER driver.** Compiling the compiler on the machine, one driver: off is
-38.78 s and 2256 MB; 5,000,000 is 39.21 s and 242 MB; **2,000,000 is 39.91 s
-and 150 MB**; 1,000,000 is 40.85 s and 112 MB; 200,000 is 46.90 s and 90 MB.
-Below the knee the time climbs faster than the memory falls — 1,000,000 costs
-2% more time for 25% less memory and 200,000 costs 17% for 40%.
-
-⚠️ **A KNOB WHOSE WHOLE RANGE MOVES THE NUMBER BY 7% IS A KNOB CONNECTED TO
-NOTHING.** The old figures read 780 MB at 5,000,000 against 658 at 200,000 and
-were quoted for releases as the measurement that put the default where it is.
-One driver spans 242 MB against 90 over the same range. Read a flat response as
-evidence about the instrument.
-
-⚠️ **AND WHAT IT BUYS DEPENDS ON THE WORKLOAD, a compile being the favourable
-case.** It discards its ASTs and its strings; a program whose peak is LIVE data
-does not answer the knob at all — `prism`'s world build reads 319 MB at
-2,000,000 and 358 at 500,000, flat to noisy while the time climbs 19%. An
-instruction count cannot control a heap whose size is what the program is
-holding, which is `prism`'s argument for a rule measured against the live set.
-
-⚠️ **The DEFAULT is the machine's, not the driver's — and the split is
-deliberate.** `COLLECT_EVERY` stays 0 in `Vm.a24`, so an embedder that sets
-nothing collects nothing; `vm/run.a24` supplies the policy. The right number is
-a measurement rather than a fact, which is why it does not belong in the
-machine.
+⚠️ **`ALG_COLLECT_EVERY=N` AND `--collect N` STILL ASK FOR AN INTERVAL, and 0 for
+none.** That is for asking whether the collector is involved in a fault, where
+the schedule has to repeat. `--collect` calls `alg_own_collection`, so there is
+one driver and not two.
 
 The claim this replaces said automatic collection was UNSAFE and named the Inn
 failing as `Only instances have properties.` Disproven, most likely by the
@@ -4016,12 +4000,6 @@ compiles. Comparing gen1 against gen2 compares two binaries that both lack
 them. After a reseed the real comparison is available and goes the other way.
 Anything measuring a change to CEmitter must reach the generation that
 contains it.
-
-⚠️ **`alg_tick_every` IS THE POLICY and `ALG_COLLECT_EVERY` overrides it**,
-default 100,000 iterations. The three processors now each state their own
-interval over one shared mechanism — the machine in `vm/run.a24`, the walker
-in `Interpreter.a24`, and a compiled program here — where before this one had
-nowhere to state anything.
 
 ⚠️ **The Inn is 81% better and not flat.** Growth over 1000 frames falls from
 229 KB a frame to **43**, and peak drops about 540 MB, measured interleaved.
@@ -4136,12 +4114,6 @@ to a spare list. The claim this replaces — that an object the language can
 already release is not the collector's business — was true of nothing: it meant
 a body per Buffer was permanent, which `collector.sh`'s `flat-text` now
 catches.
-
-**Two kinds of memory the sweep cannot return yet.** An instance's `slots` is
-allocated at exactly its field count rather than a size class, so
-`seq_recycle` declines it — 206 MB of the compiler's arena. And a Map's `index`
-is an `int32_t` array, a different element size from the `Value` blocks the
-spare lists keep.
 
 ⚠️ **A SUSPENDED EXECUTION'S RENDERS MUST BE MARKED, AND EXCHANGING THEM WAS
 NOT ENOUGH.** A render is text no Value owns, so nothing marks it and

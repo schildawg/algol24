@@ -14,7 +14,7 @@ go stale.
 
 ---
 
-## v0.8.11 — unreleased
+## v0.8.11 — collecting when the heap has grown
 
 Nothing in the language changed.
 
@@ -24,6 +24,11 @@ Nothing in the language changed.
   two only go up, so the difference between two frames is what that frame paid.
   On a runtime without them the call raises, which a `try` can catch. An emitted
   program on Linux must be linked with `-rdynamic`, as for any name of its own.
+- **The machine makes no object to call a subprogram.** Each call made up to five
+  Lists that nothing ever wrote to: the cells of a callee that captured nothing,
+  the names of a call that named nothing, and copies made to walk the two and to
+  look through a method's candidates. A foreign call made one for its
+  arguments. `prism` found it.
 - **`ALG_MEM_REPORT=1` reports the same figures**, and the longest stop.
 - **What an object owns is given back with it.** An instance's fields, a Map's
   index and the digits of a large Integer were never used again, though the
@@ -39,10 +44,11 @@ Nothing in the language changed.
 | | before | now |
 | --- | --- | --- |
 | `prism`'s benchmark, six jobs, three passes | 130 MB, 4,118 collections | 97 MB, 1,933 |
+| the same, one pass, with the calls fixed as well | 1,407 collections, 2,222 ms stopped | 100, 210 ms |
 | `algc --test compiler/Parser.a24` | 192 MB | 39 MB |
 | `algc --compile compiler/Main.a24` | 52 MB, 20 collections | 58 MB, 12 |
 
-The last line is the trade: a program that keeps most of what it makes holds a
+The last line of the table is the trade: a program that keeps most of what it makes holds a
 little more, and is stopped less often.
 
 ---

@@ -603,6 +603,20 @@ begin
     TriesMade := Room;
 end
 
+/// The empty List, for a frame that captured nothing and a call that names
+/// nothing.
+///
+/// One for every carrier and every call, so NOTHING MAY BE ADDED TO IT.  Each
+/// call made two of its own, only ever read: nine in ten of the objects
+/// `prism`'s mesher made.
+var NO_VALUES : List := List ();
+
+/// The arguments of the foreign call being made, or Nil before the first.
+///
+/// One List a carrier, filled again each time.  `alg_foreign_call` has copied
+/// them out before the C runs, so a call made from inside that C may have it.
+carrier var ForeignGiven : Any := Nil;
+
 /// The cells the running frame captured, or an empty List.
 ///
 /// Held out of FrameCells for the reason CodeBytes is held out of the chunk: a
@@ -759,11 +773,11 @@ begin
     Exit High * 256 + ReadByte ();
 end
 
-/// How many instructions between collections.  Zero is off.
+/// How many instructions between collections, where `--collect N` asked for an
+/// interval.  Zero otherwise, and then the heap's growth decides.
 ///
 /// Zero here and a live interval on the driver, which is the split the policy
-/// wants: the machine holds no opinion about when to collect, and `algvm`
-/// supplies one.  An embedder that sets nothing collects nothing.
+/// wants, and the runtime's own rule serves until it does.
 ///
 /// This said automatic collection was NOT SAFE, and named the Dew Drop Inn
 /// failing as `Only instances have properties.` for a root the corpus never
@@ -1127,7 +1141,7 @@ begin
     // Arity ZERO is what makes this unary minus rather than subtraction.
     if AnswersOperator (V, '-', 0) then
     begin
-        Push (CallNested (V, '-', List ()));
+        Push (CallNested (V, '-', NO_VALUES));
 
         Exit;
     end
@@ -1201,7 +1215,7 @@ begin
         for var Each in Args do Push (Each);
 
         if Name = Nil then CallValue (Receiver, Args.Length);
-        else InvokeMember (Name, Args.Length, List ());
+        else InvokeMember (Name, Args.Length, NO_VALUES);
 
         // ⚠️ RUNLOOP MUST NOT BE ENTERED WHERE NOTHING WAS, or it goes on
         // running the CALLER's bytecode from wherever IP stands.  A class
@@ -1355,7 +1369,7 @@ begin
     if V is VmSingleton then
     begin
         if DeclaresShape (V.Klass, 'tostring', 0) then
-            Exit CallNested (V, 'ToString', List ());
+            Exit CallNested (V, 'ToString', NO_VALUES);
 
         Exit Str (V.Klass.Name);
     end
@@ -1369,7 +1383,7 @@ begin
     // failing selection -- which is why the test is ChosenMethod at arity
     // ZERO and not FindMethod [0165].
     if DeclaresShape (V.Klass, 'tostring', 0) then
-        Exit CallNested (V, 'ToString', List ());
+        Exit CallNested (V, 'ToString', NO_VALUES);
 
     Exit Str (V.Klass.Name) + ' instance';
 end
@@ -1859,7 +1873,7 @@ begin
 
     if AnswersOperator (V, '~', 0) then
     begin
-        Push (CallNested (V, '~', List ()));
+        Push (CallNested (V, '~', NO_VALUES));
 
         Exit;
     end
@@ -2368,7 +2382,7 @@ begin
     end
     else
     begin
-        Cells   := List ();
+        Cells   := NO_VALUES;
         Running := Callee.Body as Chunk;
     end
 
@@ -2489,15 +2503,24 @@ begin
 
     // Read off the stack by INDEX and in order; popping would hand the
     // foreign call its arguments backwards.
-    var Given := List ();
+    if ForeignGiven = Nil then ForeignGiven := List ();
+
+    var Given := ForeignGiven as List;
+
+    Given.Clear ();
 
     for var I : Integer := 0; I < Count; I := I + 1 do
         Given.Add (Slots[SP - Count + I]);
 
+    // The arguments STAY on the stack until it answers.  The C may run guest
+    // code that makes a foreign call of its own and fills Given again, and
+    // then nothing else would keep this call's text from being collected.
+    var Answered := Foreign (Declared.Symbol, Declared.Library,
+                             Declared.Types, Declared.Returns, Given);
+
     SP := SP - Count - 1;
 
-    Push (Foreign (Declared.Symbol, Declared.Library,
-                   Declared.Types, Declared.Returns, Given));
+    Push (Answered);
 
     Exit True;
 end
@@ -2558,7 +2581,7 @@ begin
             Exit;
         end
 
-        InvokeMember (Callee.Written, Count, List ());
+        InvokeMember (Callee.Written, Count, NO_VALUES);
 
         Exit;
     end
@@ -2869,7 +2892,7 @@ begin
         // A PROPERTY answers on a read by being CALLED [CLS-017], which is the
         // one way a member read differs from reading a method as a value.
         if Self.Klass.HasPropertyFolded (Named) then
-            Exit CallNested (Self, Written, List ());
+            Exit CallNested (Self, Written, NO_VALUES);
 
         // ONE Map lookup where the field holds anything but nil, which is
         // the common case.  Get answers nil for a key the Map lacks as well
@@ -3110,7 +3133,7 @@ begin
     // value decides it, and the type system is gradual [EXP-022].
     if RespondsTo (PeekAt (Count), Written) then
     begin
-        InvokeMember (Written, Count, List ());
+        InvokeMember (Written, Count, NO_VALUES);
 
         Exit;
     end
@@ -3208,7 +3231,7 @@ begin
     Written := Constants[ReadIndex ()];
     Count   := ReadByte ();
 
-    InvokeMember (Written, Count, List ());
+    InvokeMember (Written, Count, NO_VALUES);
 end
 
 /// Calls a member of the receiver sitting under Count arguments.
@@ -3763,7 +3786,7 @@ begin
     // not implement the protocol, and such a class is not iterable at all
     // rather than a selection failure.
     while Over is VmInstance and DeclaresShape (Over.Klass, 'elements', 0) do
-        Over := CallNested (Over, 'Elements', List ());
+        Over := CallNested (Over, 'Elements', NO_VALUES);
 
     // A lazy walk IS its own cursor, so there is nothing to materialize and
     // nothing to hold but the value [TYP-018].  Asked AFTER the Elements
@@ -3827,7 +3850,7 @@ begin
 
     if Over is VmInstance then
     begin
-        Push (Truthy (CallNested (Over, 'Next', List ())));
+        Push (Truthy (CallNested (Over, 'Next', NO_VALUES)));
         Exit;
     end
 
@@ -4006,8 +4029,10 @@ end
 /// the count is never the question -- whether any was written is.
 function AnyWritten (Names : List) : Boolean;
 begin
-    for var Each in Names do
-        if Str (Each) <> '' then Exit True;
+    // By index, because `for ... in` walks a copy of the List and this is
+    // asked at every member call.
+    for var I : Integer := 0; I < Names.Length; I := I + 1 do
+        if Str (Names[I]) <> '' then Exit True;
 
     Exit False;
 end
@@ -4273,9 +4298,14 @@ begin
     begin
         var Candidates := Where.CandidatesFor (Wanted);
 
+        // By index, for the reason AnyWritten gives.
         if Candidates <> Nil then
-            for var TheCandidate in Candidates as List do
-                if AnswersOn (TheCandidate, Count, Pass) then Exit TheCandidate;
+        begin
+            var Among := Candidates as List;
+
+            for var I : Integer := 0; I < Among.Length; I := I + 1 do
+                if AnswersOn (Among[I], Count, Pass) then Exit Among[I];
+        end
 
         Where := Where.Parent;
     end
@@ -4669,7 +4699,7 @@ begin
         // until this line [RT-039].
         OwnStacks ();
 
-        CallNested (Body, Nil, List ());
+        CallNested (Body, Nil, NO_VALUES);
     end
 
     Exit Coroutine (Enter);
@@ -5227,7 +5257,7 @@ begin
     Only.Made := Made;
 
     if ChosenMethod (Only.Klass, 'init', 0) <> Nil then
-        CallNested (Made, 'Init', List ());
+        CallNested (Made, 'Init', NO_VALUES);
 
     Exit Made;
 end

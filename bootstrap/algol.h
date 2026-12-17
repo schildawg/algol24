@@ -24,7 +24,7 @@
    three to each other instead, so bumping the release bumps this too or the
    gate goes red -- which is the whole point, since a version in two places
    with nothing comparing them is what Release.a24 was created to end. */
-#define ALG_RUNTIME_VERSION 811001
+#define ALG_RUNTIME_VERSION 811
 
 /* glibc hides POSIX behind a feature test, and -std=c11 asks for it to: the
    flag defines __STRICT_ANSI__, which suppresses the _DEFAULT_SOURCE glibc
@@ -953,8 +953,9 @@ static inline AlgStacks *alg_stacks(void) { return &alg_the_only_stacks; }
  * Inline, and a counter rather than a call, for the reason `alg_root_top` is
  * touched directly: this runs once per iteration of every loop a program has.
  *
- * `alg_tick_every` is the POLICY and 0 turns it off.  The default is a
- * measurement rather than a fact, and ALG_COLLECT_EVERY overrides it. */
+ * `alg_tick_every` is how many of these pass before the runtime is asked
+ * whether the heap has grown enough to collect, and 0 turns it off.
+ * ALG_COLLECT_EVERY makes it a fixed interval between collections instead. */
 extern int32_t alg_tick_every;
 
 void alg_tick_over(void);
