@@ -17,8 +17,8 @@
 class Algol24Vm < Formula
   desc "Bytecode machine for Algol-24, with the Algol-24 runtime library"
   homepage "https://github.com/schildawg/algol24"
-  url "https://github.com/schildawg/algol24/archive/refs/tags/v0.8.10.tar.gz"
-  sha256 "962ecb583a364a6248733b620e4e80cfc33125f67ffd14f4d29a14737354ef2d"
+  url "https://github.com/schildawg/algol24/archive/refs/tags/v0.8.11.tar.gz"
+  sha256 "23a8e13dc65d04c6908704ec49d4c3710cf5c421ff1b2a51222df9dbceb36b2d"
   license "MIT"
 
   head "https://github.com/schildawg/algol24.git", branch: "main"
