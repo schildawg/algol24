@@ -1585,6 +1585,20 @@ static double as_double(Value v);
    defined with the collector, which is where the poison is set. */
 static void check_live(Value v, const char *where);
 
+/* ── Blocks an object owns ─────────────────────────────────────────────────
+   An instance's fields, a Map's index, the digits of a large Integer and the
+   entries of an overload set.  `block_recycle` gives one back where the program
+   drops it, `block_release` where a sweep does; both need the bytes it was
+   asked for.  Defined with the free lists they draw on.
+
+   ⚠️ THESE CAME FROM THE ARENA AND WERE NEVER GIVEN BACK, so an object's own
+   body was used again and what it owned was not: 48 bytes for every instance of
+   three fields a program ever discarded.  Anything an object owns must be
+   released where the object is. */
+static void *block_take(size_t bytes);
+static void  block_recycle(void *block, size_t bytes);
+static void  block_release(void *block, size_t bytes);
+
 static bool is_obj(Value v, ObjType type) {
     return v.type == VAL_OBJ && v.obj->type == type;
 }
@@ -1596,6 +1610,7 @@ typedef struct {
 
     bool      negative;
     int32_t   count;
+    int32_t   room;          /* limbs it was made with; `count` is trimmed */
     uint32_t *limbs;
 } ObjBigInt;
 
@@ -1604,7 +1619,8 @@ static ObjBigInt *big_alloc(int32_t count) {
 
     b->negative = false;
     b->count    = count;
-    b->limbs    = count == 0 ? NULL : arena_alloc((size_t)count * sizeof(uint32_t));
+    b->room     = count;
+    b->limbs    = count == 0 ? NULL : block_take((size_t)count * sizeof(uint32_t));
 
     for (int32_t i = 0; i < count; i++) b->limbs[i] = 0;
     return b;
@@ -1849,13 +1865,14 @@ static const char *big_to_text(const ObjBigInt *value) {
 
     ObjBigInt *work   = big_copy(value);
     int32_t    room   = value->count * 2 + 2;
-    uint32_t  *chunk  = arena_alloc((size_t)room * sizeof(uint32_t));
+    size_t     bytes  = (size_t)room * sizeof(uint32_t);
+    uint32_t  *chunk  = block_take(bytes);
     int32_t    chunks = 0;
 
     while (work->count > 0 && chunks < room)
         chunk[chunks++] = mag_divmod_small(work, 1000000000u);
 
-    char   *text = arena_alloc((size_t)chunks * 9 + 2);
+    char   *text = render_alloc((size_t)chunks * 9 + 16);
     int32_t at   = 0;
 
     if (value->negative) text[at++] = '-';
@@ -1866,6 +1883,7 @@ static const char *big_to_text(const ObjBigInt *value) {
         at += snprintf(text + at, 11, "%09u", chunk[i]);
 
     text[at] = '\0';
+    block_recycle(chunk, bytes);
     return text;
 }
 
@@ -2388,10 +2406,19 @@ static uint32_t hash_value(Value v) {
     return hash;
 }
 
+static void map_index_drop(ObjMap *map) {
+    if (map->index != NULL)
+        block_recycle(map->index, (size_t)(map->index_mask + 1) * sizeof(int32_t));
+
+    map->index      = NULL;
+    map->index_mask = 0;
+}
+
 static void map_reindex(ObjMap *map, int32_t slots) {
 
     if (map->index == NULL || slots != map->index_mask + 1) {
-        map->index = arena_alloc((size_t)slots * sizeof(int32_t));
+        map_index_drop(map);
+        map->index = block_take((size_t)slots * sizeof(int32_t));
     }
     map->index_mask = slots - 1;
 
@@ -2620,9 +2647,7 @@ Value alg_clear(Value receiver) {
         ObjMap *map = (ObjMap *)receiver.obj;
 
         map->count = 0;
-
-        map->index      = NULL;
-        map->index_mask = 0;
+        map_index_drop(map);
 
         return alg_nil();
     }
@@ -3691,11 +3716,17 @@ static int32_t parameter_at(const char **types, int32_t arity, const char *name)
     return -1;
 }
 
-static Value *arrange_args(const char **types, int32_t arity,
+/* ── Arguments put in another order, or gathered ─────────────────────────────
+   Each helper below fills an array its CALLER declares, with room for what
+   `ARGS_ROOM` answers, so the array goes when the call does, raise or not.
+   They took it from the arena, which never frees: every named, variadic and
+   extension call in a compiled program left its arguments behind for good. */
+#define ARGS_ROOM(count) ((count) > 0 ? (count) : 1)
+
+static Value *arrange_args(Value *slots, const char **types, int32_t arity,
                            Value *args, int32_t count, const char **names) {
     if (arity < 0 || arity > 255) return NULL;
 
-    Value *slots  = arena_alloc((size_t)(arity > 0 ? arity : 1) * sizeof(Value));
     bool   filled[256];
 
     for (int32_t i = 0; i < arity; i++) filled[i] = false;
@@ -3725,9 +3756,8 @@ static bool should_absorb(const char **types, int32_t arity, Value *args, int32_
     return types_absorb(types, arity, args, count);
 }
 
-static Value *absorb_args(int32_t arity, Value *args, int32_t count) {
-    Value  *gathered = arena_alloc((size_t)arity * sizeof(Value));
-    int32_t fixed    = arity - 1;
+static Value *absorb_args(Value *gathered, int32_t arity, Value *args, int32_t count) {
+    int32_t fixed = arity - 1;
 
     for (int32_t i = 0; i < fixed; i++) gathered[i] = args[i];
 
@@ -3881,7 +3911,10 @@ Value alg_new(Value value, Value *args, int32_t count) {
     instance->klass    = klass;
     int32_t slots = total_fields(klass);
 
-    instance->slots = slots == 0 ? NULL : arena_alloc((size_t)slots * sizeof(Value));
+    if (slots > UINT16_MAX) alg_error("A class may have at most 65535 fields.");
+
+    instance->obj.fields = (uint16_t)slots;
+    instance->slots      = slots == 0 ? NULL : block_take((size_t)slots * sizeof(Value));
 
     for (int32_t i = 0; i < slots; i++) instance->slots[i] = alg_nil();
 
@@ -3909,7 +3942,9 @@ Value alg_new(Value value, Value *args, int32_t count) {
            method and on a top-level function gathered. */
         if (should_absorb(init->types, init->arity, args, count)) {
 
-            init->fn(self, absorb_args(init->arity, args, count), init->arity);
+            Value gathered[ARGS_ROOM(init->arity)];
+
+            init->fn(self, absorb_args(gathered, init->arity, args, count), init->arity);
         }
         /* A VARIADIC constructor at the WRONG count that did not absorb
            reports a SELECTION failure and not a count, because its element
@@ -5365,18 +5400,14 @@ Value alg_extension(Value receiver, Value target) {
    One array, built here, so that the receiver expression is evaluated once
    however many arguments follow [EXP-022] -- it arrives as a Value and cannot
    be evaluated again. */
-static Value *with_receiver(Value receiver, Value *args, int32_t count) {
-    Value *all = arena_alloc((size_t)(count + 1) * sizeof(Value));
-
+static Value *with_receiver(Value *all, Value receiver, Value *args, int32_t count) {
     all[0] = receiver;
     for (int32_t i = 0; i < count; i++) all[i + 1] = args[i];
 
     return all;
 }
 
-static const char **with_no_name(const char **names, int32_t count) {
-    const char **all = arena_alloc((size_t)(count + 1) * sizeof(const char *));
-
+static const char **with_no_name(const char **all, const char **names, int32_t count) {
     all[0] = "";
     for (int32_t i = 0; i < count; i++) all[i + 1] = names[i];
 
@@ -5388,7 +5419,9 @@ Value alg_invoke_or(Value receiver, const char *name, Value *args, int32_t count
 
     if (alg_responds(receiver, name)) return alg_invoke(receiver, name, args, count);
 
-    return alg_call(extension, with_receiver(receiver, args, count), count + 1);
+    Value all[ARGS_ROOM(count + 1)];
+
+    return alg_call(extension, with_receiver(all, receiver, args, count), count + 1);
 }
 
 Value alg_invoke_or_named(Value receiver, const char *name, Value *args, int32_t count,
@@ -5397,8 +5430,11 @@ Value alg_invoke_or_named(Value receiver, const char *name, Value *args, int32_t
     if (alg_responds(receiver, name))
         return alg_invoke_named(receiver, name, args, count, names);
 
-    return alg_call_named(extension, with_receiver(receiver, args, count), count + 1,
-                          with_no_name(names, count));
+    Value       all[ARGS_ROOM(count + 1)];
+    const char *named[ARGS_ROOM(count + 1)];
+
+    return alg_call_named(extension, with_receiver(all, receiver, args, count), count + 1,
+                          with_no_name(named, names, count));
 }
 
 Value alg_property_or(Value receiver, const char *name, Value extension) {
@@ -5452,8 +5488,11 @@ static bool collection_method(Value receiver, const char *name, Value *args, int
 
 static Value invoke_found(MethodEntry *method, Value receiver, Value *args, int32_t count) {
 
-    if (should_absorb(method->types, method->arity, args, count))
-        return method->fn(receiver, absorb_args(method->arity, args, count), method->arity);
+    if (should_absorb(method->types, method->arity, args, count)) {
+        Value gathered[ARGS_ROOM(method->arity)];
+
+        return method->fn(receiver, absorb_args(gathered, method->arity, args, count), method->arity);
+    }
 
     /* A METHOD REPORTS THE COUNTS WHERE IT IS UNAMBIGUOUS, which is what a
        subprogram and a constructor already did [0049].  find_method answers
@@ -6328,6 +6367,63 @@ static void check_live(Value v, const char *where) {
     alg_error(said);
 }
 
+/* Puts a body, or a block of the same size, with what this sweep has freed. */
+static void body_release(Obj *obj, int band) {
+    SpareBatch *batch = &obj_batch[band];
+
+    *(Obj **)((char *)obj + sizeof(Obj)) = batch->head;
+    batch->head = obj;
+    batch->count++;
+
+    if ((size_t)batch->count * (size_t)band * 8 >= POOL_BATCH
+        && pool_put(&obj_pool[band], batch->head)) *batch = (SpareBatch){ NULL, 0 };
+}
+
+/* The room a block of so many bytes has: an object's size class up to the last,
+   and past it a sequence's, which doubles. */
+static size_t block_room(size_t bytes) {
+    if (bytes < 2 * sizeof(Obj)) bytes = 2 * sizeof(Obj);      /* for its link */
+
+    if (obj_class_of(bytes) >= 0) return (bytes + 7u) & ~(size_t)7u;
+
+    size_t room = 8 * sizeof(Value);
+    while (room < bytes) room *= 2;
+
+    return room;
+}
+
+static void *block_take(size_t bytes) {
+    size_t room  = block_room(bytes);
+    void  *block = obj_class_of(room) >= 0 ? (void *)obj_spare(room)
+                 : room / sizeof(Value) <= INT32_MAX
+                     ? (void *)seq_spare((int32_t)(room / sizeof(Value))) : NULL;
+
+    return block != NULL ? block : arena_alloc(room);
+}
+
+static void block_recycle(void *block, size_t bytes) {
+    size_t room = block_room(bytes);
+    int    band = obj_class_of(room);
+
+    if (band >= 0) {
+        *(Obj **)((char *)block + sizeof(Obj)) = obj_spares[band];
+        obj_spares[band] = block;
+    }
+    else if (room / sizeof(Value) <= INT32_MAX) seq_recycle(block, (int32_t)(room / sizeof(Value)));
+}
+
+static void block_release(void *block, size_t bytes) {
+    size_t room = block_room(bytes);
+    int    band = obj_class_of(room);
+
+    /* Withheld as a body is, and filled, so that a stale reader sees neither
+       what was there nor something plausible. */
+    if (poisoning) { memset(block, 0xDD, room); return; }
+
+    if (band >= 0) body_release(block, band);
+    else if (room / sizeof(Value) <= INT32_MAX) seq_release(block, (int32_t)(room / sizeof(Value)));
+}
+
 static void obj_release(Obj *obj) {
 
     /* Set FIRST, and whatever follows.  The owned block is handed back below,
@@ -6347,6 +6443,29 @@ static void obj_release(Obj *obj) {
         ObjMap *map = (ObjMap *)obj;
         if (map->entries != NULL && map->capacity <= INT32_MAX / 2)
             seq_release((Value *)map->entries, map->capacity * 2);
+        if (map->index != NULL)
+            block_release(map->index, (size_t)(map->index_mask + 1) * sizeof(int32_t));
+        break;
+    }
+    case OBJ_INSTANCE: {
+        ObjInstance *instance = (ObjInstance *)obj;
+
+        if (instance->slots != NULL)
+            block_release(instance->slots, (size_t)instance->obj.fields * sizeof(Value));
+        break;
+    }
+    case OBJ_BIGINT: {
+        ObjBigInt *big = (ObjBigInt *)obj;
+
+        if (big->limbs != NULL)
+            block_release(big->limbs, (size_t)big->room * sizeof(uint32_t));
+        break;
+    }
+    case OBJ_OVERLOADS: {
+        ObjOverloads *set = (ObjOverloads *)obj;
+
+        if (set->entries != NULL)
+            block_release(set->entries, (size_t)set->count * sizeof(OverloadEntry));
         break;
     }
     case OBJ_ENUM_TYPE: {
@@ -6453,14 +6572,7 @@ static void obj_release(Obj *obj) {
 
        Every object has at least one pointer after its header, so there is
        always room here. */
-    SpareBatch *batch = &obj_batch[band];
-
-    *(Obj **)((char *)obj + sizeof(Obj)) = batch->head;
-    batch->head = obj;
-    batch->count++;
-
-    if ((size_t)batch->count * (size_t)band * 8 >= POOL_BATCH
-        && pool_put(&obj_pool[band], batch->head)) *batch = (SpareBatch){ NULL, 0 };
+    body_release(obj, band);
 }
 
 static Obj *obj_spare(size_t bytes) {
@@ -7836,8 +7948,12 @@ void alg_overload(Value value, AlgFunction fn, int32_t arity, const char **types
 
     ObjOverloads *set = (ObjOverloads *)value.obj;
 
-    OverloadEntry *entries = arena_alloc((size_t)(set->count + 1) * sizeof(OverloadEntry));
-    if (set->count > 0) memcpy(entries, set->entries, (size_t)set->count * sizeof(OverloadEntry));
+    OverloadEntry *entries = block_take((size_t)(set->count + 1) * sizeof(OverloadEntry));
+
+    if (set->count > 0) {
+        memcpy(entries, set->entries, (size_t)set->count * sizeof(OverloadEntry));
+        block_recycle(set->entries, (size_t)set->count * sizeof(OverloadEntry));
+    }
 
     entries[set->count].fn    = fn;
     entries[set->count].arity = arity;
@@ -7854,8 +7970,11 @@ static Value call_overload(ObjOverloads *set, Value *args, int32_t count) {
             OverloadEntry *entry = &set->entries[i];
 
             if (pass == 2) {
-                if (types_absorb(entry->types, entry->arity, args, count))
-                    return entry->fn(NULL, absorb_args(entry->arity, args, count), entry->arity);
+                if (types_absorb(entry->types, entry->arity, args, count)) {
+                    Value gathered[ARGS_ROOM(entry->arity)];
+
+                    return entry->fn(NULL, absorb_args(gathered, entry->arity, args, count), entry->arity);
+                }
 
                 continue;
             }
@@ -7903,7 +8022,9 @@ Value alg_call(Value callee, Value *args, int32_t count) {
     if (is_obj(callee, OBJ_EXTENSION)) {
         ObjExtension *bound = (ObjExtension *)callee.obj;
 
-        return alg_call(bound->target, with_receiver(bound->receiver, args, count),
+        Value all[ARGS_ROOM(count + 1)];
+
+        return alg_call(bound->target, with_receiver(all, bound->receiver, args, count),
                         count + 1);
     }
 
@@ -7911,8 +8032,11 @@ Value alg_call(Value callee, Value *args, int32_t count) {
 
     ObjClosure *closure = (ObjClosure *)callee.obj;
 
-    if (should_absorb(closure->types, closure->arity, args, count))
-        return closure->fn(closure->cells, absorb_args(closure->arity, args, count), closure->arity);
+    if (should_absorb(closure->types, closure->arity, args, count)) {
+        Value gathered[ARGS_ROOM(closure->arity)];
+
+        return closure->fn(closure->cells, absorb_args(gathered, closure->arity, args, count), closure->arity);
+    }
 
     /* An arity of -1 means ANY count, and the callee checks for itself.  It is
        the interpreter's own convention -- Native ('Str', -1) -- and it exists
@@ -7939,7 +8063,8 @@ Value alg_call_named(Value callee, Value *args, int32_t count, const char **name
 
         for (int32_t i = 0; i < set->count; i++) {
             OverloadEntry *entry = &set->entries[i];
-            Value *arranged = arrange_args(entry->types, entry->arity, args, count, names);
+            Value  room[ARGS_ROOM(entry->arity)];
+            Value *arranged = arrange_args(room, entry->types, entry->arity, args, count, names);
 
             if (arranged != NULL) return alg_call(callee, arranged, entry->arity);
         }
@@ -7952,7 +8077,8 @@ Value alg_call_named(Value callee, Value *args, int32_t count, const char **name
 
     if (is_obj(callee, OBJ_CLOSURE)) {
         ObjClosure *closure = (ObjClosure *)callee.obj;
-        Value *arranged = arrange_args(closure->types, closure->arity, args, count, names);
+        Value  room[ARGS_ROOM(closure->arity)];
+        Value *arranged = arrange_args(room, closure->types, closure->arity, args, count, names);
 
         if (arranged == NULL) no_match(NULL, closure->name, 0, -1, count);
 
@@ -7974,7 +8100,8 @@ Value alg_invoke_named(Value receiver, const char *name, Value *args, int32_t co
             for (int32_t i = 0; i < at->method_count; i++) {
                 if (alg_stricmp(at->methods[i].name, name) != 0) continue;
 
-                Value *arranged = arrange_args(at->methods[i].types, at->methods[i].arity,
+                Value  room[ARGS_ROOM(at->methods[i].arity)];
+                Value *arranged = arrange_args(room, at->methods[i].types, at->methods[i].arity,
                                                args, count, names);
 
                 if (arranged != NULL)
@@ -8004,7 +8131,8 @@ Value alg_new_named(Value klass, Value *args, int32_t count, const char **names)
         for (int32_t i = 0; i < at->method_count; i++) {
             if (alg_stricmp(at->methods[i].name, "init") != 0) continue;
 
-            Value *arranged = arrange_args(at->methods[i].types, at->methods[i].arity,
+            Value  room[ARGS_ROOM(at->methods[i].arity)];
+            Value *arranged = arrange_args(room, at->methods[i].types, at->methods[i].arity,
                                            args, count, names);
 
             if (arranged != NULL) return alg_new(klass, arranged, at->methods[i].arity);

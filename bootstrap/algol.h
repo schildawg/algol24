@@ -155,6 +155,11 @@ typedef struct {
     ObjType type;
     uint8_t marked;
     bool    dead;
+
+    /* How many fields an instance has, in the last two bytes of the padding:
+       a sweep needs it and may have taken the class first.  Nothing else sets
+       it. */
+    uint16_t fields;
 } Obj;
 
 typedef struct {
