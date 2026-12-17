@@ -1,0 +1,41 @@
+// What an object owns goes back when it does: an instance's fields, a Map's
+// index, the digits of a large Integer. And the arguments of a call that puts
+// them in another order are nobody's once it returns. Takes a number of rounds.
+class Point;
+var
+    Across : Integer;
+    Down   : Integer;
+    Name   : String;
+begin
+    constructor Init (Across : Integer, Down : Integer);
+    begin
+        this.Across := Across;
+        this.Down   := Down;
+    end
+end
+
+extension function Plus (N : Integer, By : Integer) : Integer;
+begin
+    Exit N + By;
+end
+
+function Many (All : List of Integer) : Integer;
+begin
+    Exit All.Length;
+end
+
+var Rounds := Val (ParamStr (1)) as Integer;
+var Large  := 1 << 200;
+var Total  := 0;
+
+for var R := 0; R < Rounds; R := R + 1 do
+begin
+    var At := Point (Down: R, Across: 1);
+    var M  := Map ();
+
+    for var K := 0; K < 40; K := K + 1 do M.Put (K, At);
+
+    Total := Total + R.Plus (1) + Many (1, 2, 3) + Length (Str (Large + R));
+end
+
+WriteLn ('done');

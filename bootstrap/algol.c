@@ -223,6 +223,46 @@ static void memory_took(int64_t bytes) {
     __atomic_fetch_add(&memory_held, bytes, __ATOMIC_RELAXED);
 }
 
+/* ── When to collect ───────────────────────────────────────────────────────
+   Once the heap has grown by as much as was alive after the last collection,
+   and by at least a floor.  A collection costs what is ALIVE, so this makes a
+   program pay in proportion to what it allocates, and bounds what it holds at
+   about twice what it needs.  Counting iterations or instructions, which is
+   what all three processors did, makes a large heap pay over and over for
+   little garbage, and lets a small one run far ahead of itself.
+
+   `heap_bytes` is what objects and all they own come to, for every carrier
+   together, because a collection sweeps them all.  Text is each carrier's own,
+   because a collection sweeps the text of the carrier that makes it and no
+   other's, so each has to come to its own.
+
+   Nothing collects HERE: a value part way through an expression is registered
+   nowhere.  What is due is done at the next safe point, which is told by
+   putting the carrier's tick at its end. */
+/* The floor decides only for a small heap, and is a measurement.  On `prism`'s
+   benchmark, six jobs at once: 4 MB stopped 655 times, 3.2 ms each, and main was
+   held past 8 ms once; 16 MB stopped 238 times, 6.5 ms each, and held it 125
+   times.  A compile and an interpreted run took the same time with either. */
+#ifndef COLLECT_FLOOR
+#define COLLECT_FLOOR ((int64_t)4 * 1024 * 1024)
+#endif
+
+#define HEAP_BATCH ((int64_t)64 * 1024)     /* what a carrier counts alone */
+
+static bool    collect_by_growth = true;    /* unless an interval was asked for */
+static int64_t heap_bytes        = 0;
+static int64_t heap_due          = COLLECT_FLOOR;
+
+static ALG_PER_CARRIER int64_t text_due       = COLLECT_FLOOR;
+
+static int64_t due_after(int64_t alive) {
+    return alive + (alive > COLLECT_FLOOR ? alive : COLLECT_FLOOR);
+}
+
+static void collect_soon(void) {
+    if (collect_by_growth && alg_tick_every > 0) alg_tick = alg_tick_every;
+}
+
 /* ── The text heap ────────────────────────────────────────────────────────
    Text used to live in the arena, which never frees, so every String a
    program made was held for the life of the process.  It now lives in a heap
@@ -429,6 +469,7 @@ static char *text_take(int32_t wants, uint32_t flags) {
 
         text_head(payload)->flags = flags;
         text_live_bytes += size;
+        if ((int64_t)text_live_bytes >= text_due) collect_soon();
 
         return payload;
     }
@@ -437,6 +478,7 @@ static char *text_take(int32_t wants, uint32_t flags) {
 
     text_head(payload)->flags = flags;
     text_live_bytes += size;
+    if ((int64_t)text_live_bytes >= text_due) collect_soon();
 
     return payload;
 }
@@ -566,6 +608,7 @@ static void text_sweep(void) {
     alg_stacks()->text_tail_text = NULL;
 
     text_live_bytes = text_sweep_chunks(text_chunks, &text_lists);
+    text_due        = due_after((int64_t)text_live_bytes);
 }
 
 static void close_open_files(void);
@@ -937,6 +980,7 @@ typedef struct ObjCoroutine {
     Value   raised;       /* a raise that escaped the body, carried out */
     bool    blew;         /* whether `raised` holds one */
     bool    closing;      /* its next `Yield` unwinds rather than answers */
+    int64_t counted;      /* what it has added to `heap_bytes` beside its body */
 
     CoState state;
 
@@ -1039,6 +1083,7 @@ typedef struct {
     char            *arena_next;   /* the bump pointer into its own block */
     size_t           arena_left;
     RegistrySegment *appending;    /* the registry segment it fills */
+    int64_t          uncounted;    /* bytes not yet in `heap_bytes` */
 } AlgHeap;
 
 #ifdef ALG_CARRIERS
@@ -1064,6 +1109,21 @@ static inline AlgHeap *alg_heap(void) { return &alg_the_only_heap; }
 #define arena_next    (alg_heap()->arena_next)
 #define arena_left    (alg_heap()->arena_left)
 #define obj_appending (alg_heap()->appending)
+#define heap_uncounted (alg_heap()->uncounted)
+
+static void heap_count(void) {
+    int64_t now = __atomic_add_fetch(&heap_bytes, heap_uncounted, __ATOMIC_RELAXED);
+
+    heap_uncounted = 0;
+
+    if (now >= __atomic_load_n(&heap_due, __ATOMIC_RELAXED)) collect_soon();
+}
+
+static inline void heap_grew(int64_t bytes) {
+    heap_uncounted += bytes;
+
+    if (heap_uncounted >= HEAP_BATCH || heap_uncounted <= -HEAP_BATCH) heap_count();
+}
 
 /* ── The carriers ─────────────────────────────────────────────────────────
  *
@@ -1297,6 +1357,8 @@ static void obj_register(Obj *obj) {
 static Obj *obj_spare(size_t bytes);
 
 static void *obj_alloc(size_t bytes, ObjType type) {
+    heap_grew((int64_t)bytes);
+
     /* A swept object of this size, if the collector left one -- which is the
        whole point of sweeping: the memory comes back here or nowhere. */
     Obj *obj = obj_spare(bytes);
@@ -1941,6 +2003,7 @@ static void buffer_reserve(ObjBuffer *buffer, size_t needed) {
     if (grown == NULL) alg_error("Out of memory.");
 
     memory_took((int64_t)capacity - (int64_t)buffer->capacity);
+    heap_grew((int64_t)capacity - (int64_t)buffer->capacity);
 
     buffer->bytes    = grown;
     buffer->capacity = capacity;
@@ -2230,6 +2293,8 @@ static void seq_append(ObjSeq *seq, Value item) {
         size_t  had      = (size_t)seq->capacity * sizeof(Value);
         size_t  wants    = (size_t)capacity * sizeof(Value);
 
+        heap_grew((int64_t)(wants - had));
+
         /* If this block is the last thing the arena handed out, it can be made
            longer where it stands: no copy, and nothing left behind. The same
            bargain `concat` strikes when a string is extended in place. */
@@ -2465,6 +2530,8 @@ static void map_put(ObjMap *map, Value key, Value item) {
         int32_t capacity = map->capacity < 8 ? 8 : map->capacity * 2;
         size_t  had      = (size_t)map->capacity * sizeof(MapEntry);
         size_t  wants    = (size_t)capacity * sizeof(MapEntry);
+
+        heap_grew((int64_t)(wants - had));
 
         /* If this table is the last thing the arena handed out, it can be made
            longer where it stands -- no copy, and nothing left behind. The same
@@ -2973,6 +3040,10 @@ typedef struct {
     ObjClass *klass;
     Value    *slots;
 } ObjInstance;
+
+/* What a coroutine counts for toward the next collection: its body, the arrays
+   beside it and the pages of its stack it is likely to have touched. */
+#define COROUTINE_BYTES ((int64_t)48 * 1024)
 
 static ObjClass *as_class(Value v, const char *what) {
     if (!is_obj(v, OBJ_CLASS)) alg_error(what);
@@ -5093,6 +5164,7 @@ static bool buffer_method(Value receiver, const char *name, Value *args, int32_t
 
         free(buffer->bytes);
         memory_took(-(int64_t)buffer->capacity);
+        heap_grew(-(int64_t)buffer->capacity);
         buffer->bytes    = NULL;
         buffer->length   = 0;
         buffer->capacity = 0;
@@ -5755,6 +5827,7 @@ Value alg_closure(const char *name, AlgFunction fn, Value *cells, int32_t cell_c
         if (closure->cells == NULL) alg_error("Out of memory making a closure.");
 
         memcpy(closure->cells, cells, (size_t)cell_count * sizeof(Value));
+        heap_grew((int64_t)cell_count * (int64_t)sizeof(Value));
     }
     return object((Obj *)closure);
 }
@@ -6394,6 +6467,9 @@ static size_t block_room(size_t bytes) {
 
 static void *block_take(size_t bytes) {
     size_t room  = block_room(bytes);
+
+    heap_grew((int64_t)room);
+
     void  *block = obj_class_of(room) >= 0 ? (void *)obj_spare(room)
                  : room / sizeof(Value) <= INT32_MAX
                      ? (void *)seq_spare((int32_t)(room / sizeof(Value))) : NULL;
@@ -6405,6 +6481,8 @@ static void block_recycle(void *block, size_t bytes) {
     size_t room = block_room(bytes);
     int    band = obj_class_of(room);
 
+    heap_grew(-(int64_t)room);
+
     if (band >= 0) {
         *(Obj **)((char *)block + sizeof(Obj)) = obj_spares[band];
         obj_spares[band] = block;
@@ -6415,6 +6493,8 @@ static void block_recycle(void *block, size_t bytes) {
 static void block_release(void *block, size_t bytes) {
     size_t room = block_room(bytes);
     int    band = obj_class_of(room);
+
+    heap_grew(-(int64_t)room);
 
     /* Withheld as a body is, and filled, so that a stale reader sees neither
        what was there nor something plausible. */
@@ -6432,17 +6512,20 @@ static void obj_release(Obj *obj) {
        free list.  Without the bit set by then, the next collection would hand
        that same block back a second time and two owners would share it. */
     obj->dead = true;
+    heap_grew(-(int64_t)obj_size_of(obj));
 
     switch (obj->type) {
     case OBJ_LIST: case OBJ_SET: case OBJ_STACK: case OBJ_ARRAY: {
         ObjSeq *seq = (ObjSeq *)obj;
         if (seq->items != NULL) seq_release(seq->items, seq->capacity);
+        heap_grew(-(int64_t)seq->capacity * (int64_t)sizeof(Value));
         break;
     }
     case OBJ_MAP: {
         ObjMap *map = (ObjMap *)obj;
         if (map->entries != NULL && map->capacity <= INT32_MAX / 2)
             seq_release((Value *)map->entries, map->capacity * 2);
+        heap_grew(-(int64_t)map->capacity * (int64_t)sizeof(MapEntry));
         if (map->index != NULL)
             block_release(map->index, (size_t)(map->index_mask + 1) * sizeof(int32_t));
         break;
@@ -6483,6 +6566,7 @@ static void obj_release(Obj *obj) {
         ObjClosure *closure = (ObjClosure *)obj;
 
         if (closure->cells != NULL) {
+            heap_grew(-(int64_t)closure->cell_count * (int64_t)sizeof(Value));
             free(closure->cells);
             closure->cells      = NULL;
             closure->cell_count = 0;
@@ -6505,6 +6589,7 @@ static void obj_release(Obj *obj) {
         if (buffer->bytes != NULL) {
             free(buffer->bytes);
             memory_took(-(int64_t)buffer->capacity);
+            heap_grew(-(int64_t)buffer->capacity);
         }
 
         buffer->bytes    = NULL;
@@ -6529,6 +6614,9 @@ static void obj_release(Obj *obj) {
 #ifdef ALG_COROUTINES
         coroutine_stack_free(co);
 #endif
+        heap_grew(-co->counted);
+        co->counted = 0;
+
         if (co->own.root_stack != NULL) free(co->own.root_stack);
         if (co->own.holds      != NULL) free(co->own.holds);
         if (co->own.renders    != NULL) free(co->own.renders);
@@ -6686,6 +6774,9 @@ static void sweep_part(void) {
         }
     }
 
+    /* A helper's count is lost with the sweep if it is not handed in. */
+    heap_count();
+
 #ifdef ALG_CARRIERS
     pthread_mutex_lock(&sweep_lock);
 #endif
@@ -6750,9 +6841,9 @@ Value alg_collected(void) {
     return alg_int(alg_collect());
 }
 
-/* How many loop iterations between collections.  The tree walker uses 200,000
-   statements and the machine 2,000,000 instructions; an iteration is coarser
-   than either, so this starts lower and is a measurement rather than a fact. */
+/* How many iterations between looks at whether a collection is due.  What is due
+   puts the tick at its end and is seen at the next safe point, so this is only a
+   long stop; see `collect_soon`.  Under ALG_COLLECT_EVERY it is the interval. */
 #define ALG_TICK_DEFAULT 100000
 
 int32_t alg_tick_every = ALG_TICK_DEFAULT;
@@ -6769,23 +6860,36 @@ static void tick_policy(void) {
         alg_tick_every = (int32_t)strtol(set, NULL, 10);
 
         if (alg_tick_every < 0) alg_tick_every = 0;
+
+        collect_by_growth = false;
     }
 }
 
-void alg_tick_over(void) {
-    alg_tick = 0;
-    alg_collect();
+static bool collect_due(void) {
+    return (int64_t)text_live_bytes >= text_due
+        || __atomic_load_n(&heap_bytes, __ATOMIC_RELAXED)
+           >= __atomic_load_n(&heap_due, __ATOMIC_RELAXED);
 }
 
-/* THE CALLER OWNS COLLECTION FROM HERE, which a processor with a safe point of
-   its OWN says before it starts running a guest program.
+/* Set while a carrier collects only because it found one due. */
+static ALG_PER_CARRIER bool only_if_due = false;
 
-   `alg_tick_every` is a policy for a compiled program, whose only boundary is
-   the top of a loop body.  A processor that interprets has a better one -- the
-   machine's instruction boundary, the tree walker's statement boundary -- and
-   states its own interval over it, so the loop tick is then a SECOND driver on
-   a schedule nobody chose.  On `prism`'s world build the two together ran at
-   about four times the machine's stated rate and cost 32% of the build.
+void alg_tick_over(void) {
+    alg_tick = 0;
+
+    if (!collect_by_growth) { alg_collect(); return; }
+    if (!collect_due()) return;
+
+    only_if_due = true;
+    alg_collect();
+    only_if_due = false;
+}
+
+/* THE CALLER OWNS COLLECTION FROM HERE, which the machine says where somebody
+   asked it for an interval with `--collect`, and not otherwise.
+
+   Growth decides for all three processors, and an interval replaces it: with
+   both on there are two drivers, and the schedule is not the one asked for.
 
    ⚠️ AN EXPLICIT `ALG_COLLECT_EVERY` STANDS, and that is what keeps every
    instrument working.  Debugging this class means sweeping the interval --
@@ -7407,6 +7511,7 @@ static void estate_leave(void) {
     left->bump_left  = arena_left;
     left->chunks     = text_chunks;
     left->live_bytes = text_live_bytes;
+    heap_count();
 
     left->texts      = text_lists;
 
@@ -7443,6 +7548,7 @@ static void estate_take(void) {
     arena_left      = left->bump_left;
     text_chunks     = left->chunks;
     text_live_bytes = left->live_bytes;
+    text_due        = due_after((int64_t)text_live_bytes);
 
     text_lists      = left->texts;
 
@@ -7770,6 +7876,13 @@ int32_t alg_collect(void) {
        that is set only when the collector guessed that company existed is a
        flag an arriving carrier cannot trust. */
     world_stop();
+
+    /* Several carriers find one collection due together, and the rest wait out
+       the first's: then it has been done. */
+    if (only_if_due && !collect_due()) {
+        world_go();
+        return 0;
+    }
 #endif
 
     /* ⚠️ ASKED HERE RATHER THAN AT THE TOP, because every allocation READS
@@ -7922,6 +8035,8 @@ int32_t alg_collect(void) {
 #endif
 
     __atomic_store_n(&collections_live, (int64_t)sweep_kept, __ATOMIC_RELAXED);
+    __atomic_store_n(&heap_due, due_after(__atomic_load_n(&heap_bytes, __ATOMIC_RELAXED)),
+                     __ATOMIC_RELAXED);
     collection_over(since);
 
 #ifdef ALG_CARRIERS
@@ -9980,6 +10095,7 @@ Value alg_coroutine(Value body) {
     co->blew      = false;
     co->state     = CO_FRESH;
     co->closing   = false;
+    co->counted   = 0;
     co->resumer   = NULL;
     co->region     = NULL;
     co->sp         = NULL;
@@ -10005,8 +10121,12 @@ Value alg_coroutine(Value body) {
     co->own.text_tail_len   = 0;
     co->own.text_scratch    = co->scratch;
     co->own.text_scratch_at = 0;
+    co->own.tick            = 0;
 
     if (!coroutine_stack_make(co)) alg_error("A coroutine's stack could not be reserved.");
+
+    co->counted = COROUTINE_BYTES;
+    heap_grew(co->counted);
 
     Value v;
     v.type   = VAL_OBJ;

@@ -348,7 +348,7 @@ begin
     WriteLn ('  algvm --list <file>           disassemble every chunk');
     WriteLn ('  algvm --time <file.a24>       report what compiling and running cost');
     WriteLn ('  algvm --stop <file.a24>       compile and stop, without running');
-    WriteLn ('  algvm --collect N <file>      collect every N instructions, 0 for never');
+    WriteLn ('  algvm --collect N <file>      collect every N instructions rather than by growth, 0 for never');
     WriteLn ('  algvm --trace N <file>        keep the last N instructions and dump them on a raise');
     WriteLn ('  algvm --watch TEXT <file>     dump the trace where TEXT is raised, caught or not');
     WriteLn ('  algvm --algol-loop <file>     dispatch in Algol-24 rather than through the C loop');
@@ -405,8 +405,7 @@ var Watch : String := '';
 /// Whether the next argument is that text.
 var WantsWatch := False;
 
-/// Hands collection to the machine's own interval, turning the host's loop
-/// tick off.
+/// Turns the host's own collecting off, for `--collect`.
 ///
 /// A no-library `external` like the dispatch loop's, and a question about this
 /// binary rather than about the program.  Answers 0 where `ALG_COLLECT_EVERY`
@@ -414,47 +413,19 @@ var WantsWatch := False;
 /// machine.
 function OwnCollection () : Integer; external 'alg_own_collection';
 
-/// How many instructions between collections.  `--collect N` overrides it,
-/// and `--collect 0` turns collection off.
+/// How many instructions between collections, for `--collect N`, or -1 where
+/// nobody asked.  `--collect 0` never collects.
 ///
-/// A knob on the driver rather than a constant in the machine, because the
-/// right number is a measurement and not a fact: marking costs O(live heap),
-/// so a program holding a lot pays more per collection and wants fewer of
-/// them.
+/// WITHOUT IT THE HEAP'S GROWTH DECIDES, as it does for a compiled program and
+/// for the tree walker: the dispatch loop passes the host's safe point at every
+/// call, return and backward jump.  An interval is for asking whether the
+/// collector is involved in a fault, where the schedule has to be the same on
+/// every run.
 ///
-/// ON BY DEFAULT, and this is the ONLY driver once `OwnCollection` has been
-/// called.  Compiling the compiler on the machine:
-///
-///       off          38.78 s   2256 MB
-///       5,000,000    39.21 s    242 MB
-///   --> 2,000,000    39.91 s    150 MB
-///       1,000,000    40.85 s    112 MB
-///         200,000    46.90 s     90 MB
-///
-/// So below the knee the time climbs faster than the memory falls: 1,000,000
-/// costs 2% more time for 25% less memory, and 200,000 costs 17% for 40%.
-///
-/// WHAT THE KNOB BUYS DEPENDS ON THE WORKLOAD, and the table above is the
-/// favourable case.  That run is garbage-heavy -- a compile discards its
-/// ASTs and its strings -- so collecting more often reclaims more.  A
-/// program whose peak is LIVE data does not answer the knob at all:
-/// `prism`'s world build reads 319 MB at 2,000,000 and 358 at 500,000, flat
-/// to noisy in a 320-390 MB band while the time climbs 19%.  An instruction
-/// count cannot control a heap whose size is what the program is holding,
-/// which is the argument for a rule measured against the live set instead.
-///
-/// THE FIGURES THIS REPLACES WERE BOTH STALE AND CONTAMINATED, and the
-/// second is the lesson. They read 707 MB here at 2,000,000 and 658 at
-/// 200,000 -- a 25x change in the interval moving the memory by 7% -- which
-/// should have been read as the knob not being connected to anything. It was
-/// not: the host's loop tick was collecting whatever this said, so every row
-/// measured that driver plus a little of this one.  A knee measured over a
-/// contaminated range is a knee in the wrong place.
-///
-/// Every interval emitted byte-identical C, which is what [RT-029] asks of a
-/// request: collection changes how much memory a correct program uses and
-/// never what it computes.
-var Every := 2000000;
+/// It was 2,000,000 for everybody, which a count of instructions cannot make
+/// right: a large heap paid to be marked again and again for little garbage,
+/// and nothing said how far a small one might run.
+var Every := -1;
 
 /// Whether to compile and stop, for `--stop`.
 ///
@@ -673,20 +644,14 @@ if Stopping then Halt (0);
 
 SetArguments (Given);
 
+// An interval asked for replaces the heap's growth rather than joining it, or
+// there would be two policies at once and neither would be what was asked for.
 // Before the run, so the first collection honours it.
-if Every >= 0 then SetCollectEvery (Every);
-
-// AND THE MACHINE OWNS IT FROM HERE.  The host's loop tick is a policy for a
-// COMPILED program, whose only boundary is the top of a loop body; this
-// machine has a better one and an interval of its own over it, so leaving
-// both on runs two drivers at once -- measured at about four times the rate
-// stated above, and 32% of `prism`'s world build.
-//
-// Said HERE and not earlier because the two cover different work: the loop
-// tick is what collects while a program is being COMPILED, where the interval
-// above does not apply at all.  Compiling `prism`'s engine peaks at 86 MB with
-// it and 185 without.
-OwnCollection ();
+if Every >= 0 then
+begin
+    SetCollectEvery (Every);
+    OwnCollection ();
+end
 
 // And before the run for the same reason: a trace of the instructions after
 // the failure would be no use.

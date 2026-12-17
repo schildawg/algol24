@@ -1,0 +1,12 @@
+// A program that holds a good deal and drops as much again many times over. How
+// often it is collected has to answer to what it holds, not to how long it runs.
+var Held := [];
+
+for var I := 0; I < 400000; I := I + 1 do Held.Add ([I]);
+
+for var R := 0; R < 4000000; R := R + 1 do
+begin
+    var X := [R];
+end
+
+WriteLn (Held.Length);

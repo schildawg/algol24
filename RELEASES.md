@@ -25,6 +25,25 @@ Nothing in the language changed.
   On a runtime without them the call raises, which a `try` can catch. An emitted
   program on Linux must be linked with `-rdynamic`, as for any name of its own.
 - **`ALG_MEM_REPORT=1` reports the same figures**, and the longest stop.
+- **What an object owns is given back with it.** An instance's fields, a Map's
+  index and the digits of a large Integer were never used again, though the
+  object itself was: a compiled program kept 48 bytes for every three-field
+  instance it ever discarded. Nor were the arguments of a compiled extension,
+  named or variadic call.
+- **A collection happens when the heap has grown** by as much as was alive after
+  the last one, and by at least 4 MB. It was every 100,000 loop iterations,
+  200,000 interpreted statements or 2,000,000 instructions. The same rule now
+  serves all three processors. `ALG_COLLECT_EVERY` and `--collect N` still ask
+  for a fixed interval, and 0 for none.
+
+| | before | now |
+| --- | --- | --- |
+| `prism`'s benchmark, six jobs, three passes | 130 MB, 4,118 collections | 97 MB, 1,933 |
+| `algc --test compiler/Parser.a24` | 192 MB | 39 MB |
+| `algc --compile compiler/Main.a24` | 52 MB, 20 collections | 58 MB, 12 |
+
+The last line is the trade: a program that keeps most of what it makes holds a
+little more, and is stopped less often.
 
 ---
 

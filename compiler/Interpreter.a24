@@ -168,26 +168,6 @@ begin
     Exit Str (Value);
 end
 
-/// How many statements the tree walker runs between automatic collections, or
-/// 0 for none.
-///
-/// The walker's safe point is a STATEMENT BOUNDARY, which is its equivalent of
-/// the machine's top-of-dispatch-loop: every Algol-24 local of the evaluator is
-/// a registered root by then, so a collection sees every live guest value.
-///
-/// Measured on `algc --test slotmath.a24`, the heaviest interpreted run
-/// available: **5.57 GB and 32.42 s without, 2.01 GB and 35.22 s with** -- so
-/// about 2.8x less memory for about 9% more time.  200,000 is where that sits;
-/// collecting far more often buys little and costs steadily, which is the same
-/// shape the machine's own interval has.
-///
-/// The underscores are deliberate: a module-level table needs a name no local
-/// would reach for, since identifiers fold [SRC-011].
-var INTERP_COLLECT_EVERY := 200000;
-
-/// Statements executed since the last automatic collection.
-var INTERP_TICK := 0;
-
 /// One synthetic class per built-in type name, so that TypeOf answers the
 /// same value twice and `TypeOf (1) = TypeOf (2)` is true [VAL-011].
 ///
@@ -2424,22 +2404,6 @@ begin
         begin
             INTERP_SITE_FILE := Str (TheStmt.File);
             INTERP_SITE_LINE := TheStmt.Line;
-        end
-
-        // Collection happens HERE and nowhere else in this walker: between
-        // statements, where the evaluator holds no half-built value of its own.
-        // Mid-expression would also be safe -- every local is registered --
-        // but a statement boundary is the cheapest place to test a counter and
-        // the easiest to reason about.
-        if INTERP_COLLECT_EVERY > 0 then
-        begin
-            INTERP_TICK := INTERP_TICK + 1;
-
-            if INTERP_TICK >= INTERP_COLLECT_EVERY then
-            begin
-                INTERP_TICK := 0;
-                Collect ();
-            end
         end
 
         TheStmt.Accept (this);

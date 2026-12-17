@@ -236,7 +236,37 @@ check_flat () {
     # more of them for each thousand objects ever made.
     check_scale flat-registry    collector/flat-registry.a24       2000 20000
 
+    # What an object OWNS, which came from the arena and never went back while
+    # its body did: 48 bytes for every three-field instance ever discarded.
+    check_scale flat-owned       collector/flat-owned.a24         20000 200000
+
+    check_growth
     check_abandoned
+}
+
+# WHEN a program is collected, which changes only what it costs.  It holds some
+# 60 MB and drops ten times that.  Too few collections and memory runs away; too
+# many and it is marked over and over for nothing, as it was when iterations were
+# counted: forty-four for this program, where growth asks for about ten.
+check_growth () {
+    _dir=$WORK/growth
+
+    mkdir -p "$_dir"
+    "$ALGC" --compile --out="$_dir" collector/growth.a24 > "$WORK/emit" 2>&1 \
+        && cc -std=c11 -O2 -o "$_dir/prog" "$_dir"/*.c > "$WORK/cc" 2>&1 \
+        && ALG_MEM_REPORT=1 run_bounded "$_dir/run" "$_dir/prog"
+
+    _state=$?
+    _said=$(awk '/^\[gc\]/ { n = $2 } /\[mem\] held:/ { m = $3 }
+                 END { print n + 0, m + 0 }' "$_dir/run")
+
+    if [ "$_state" -eq 0 ] && echo "$_said" | awk '{ exit !($1 >= 4 && $1 <= 20 && $2 > 0 && $2 <= 220) }'; then
+        echo "  PASS  growth -- collections and MB held: $_said"
+        PASS=$((PASS + 1))
+    else
+        echo "  FAIL  growth -- collections and MB held: $_said"
+        FAIL=$((FAIL + 1))
+    fi
 }
 
 # A collection that cannot get room for its mark stack gives up, and no ordinary
