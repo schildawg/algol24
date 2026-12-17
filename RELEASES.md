@@ -25,7 +25,9 @@ Nothing in the language changed, and there is one more warning.
 - **An untyped name no longer takes an outer variable's type.** A loop variable,
   a parameter, a local or a handler's name without a written type was checked
   as an outer variable of the same name, even one in another file, and a correct
-  program could be refused. `prism` found it.
+  program could be refused. `prism` found it. A parameter without a type that
+  shares a field's name was taken for the field in the same way, so storing it
+  in a typed field now warns.
 - **AddressSanitizer no longer reports a coroutine's stack** made at the address
   of one that is over. Nothing was overrun. `algol24-library` found it.
 

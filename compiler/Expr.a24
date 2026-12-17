@@ -36,7 +36,7 @@ var
 
 begin
     /// Makes a binary expression.
-    constructor Init(Left, Op, Right);
+    constructor Init (Left : Expr, Op : Token, Right : Expr);
     begin
         this.Left := Left;
         this.Op := Op;
@@ -65,7 +65,7 @@ var
 
 begin
     /// Makes a logical expression.
-    constructor Init(Left, Op, Right);
+    constructor Init (Left : Expr, Op : Token, Right : Expr);
     begin
         this.Left := Left;
         this.Op := Op;

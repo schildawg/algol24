@@ -4,10 +4,10 @@
 
 Value k_expr;
 Value k_binaryexpr;
-static const char *t_binaryexpr_init_3[] = { "Left : Any", "Op : Any", "Right : Any" };
+static const char *t_binaryexpr_init_3_expr_token_expr[] = { "Left : Expr", "Op : Token", "Right : Expr" };
 static const char *t_binaryexpr_accept_1[] = { "Visitor : Any" };
 Value k_logicalexpr;
-static const char *t_logicalexpr_init_3[] = { "Left : Any", "Op : Any", "Right : Any" };
+static const char *t_logicalexpr_init_3_expr_token_expr[] = { "Left : Expr", "Op : Token", "Right : Expr" };
 static const char *t_logicalexpr_accept_1[] = { "Visitor : Any" };
 Value k_groupingexpr;
 static const char *t_groupingexpr_init_1_expr[] = { "Expression : Expr" };
@@ -72,26 +72,26 @@ static Value i_binaryexpr(Value v_this, Value *args, int32_t count) {
     return alg_nil();
 }
 
-static Value m_binaryexpr_init_3(Value v_this, Value *args, int32_t count) {
+static Value m_binaryexpr_init_3_expr_token_expr(Value v_this, Value *args, int32_t count) {
     (void)v_this; (void)args; (void)count;
     int32_t rt_base = alg_root_top;
     alg_root(&v_this, 1);
     alg_root(args, count);
-    Value v_left = args[0];
+    Value v_left = alg_widen(args[0], "Expr");
     (void)v_left;
     alg_root(&v_left, 1);
-    Value v_op = args[1];
+    Value v_op = alg_widen(args[1], "Token");
     (void)v_op;
     alg_root(&v_op, 1);
-    Value v_right = args[2];
+    Value v_right = alg_widen(args[2], "Expr");
     (void)v_right;
     alg_root(&v_right, 1);
     int32_t rh_14 = alg_hold_top;
-    (void)(alg_hold(alg_set_property(v_this, "Left", alg_widen(v_left, "Expr"))));
+    (void)(alg_hold(alg_set_property(v_this, "Left", v_left)));
     alg_hold_top = rh_14;
-    (void)(alg_hold(alg_set_property(v_this, "Op", alg_widen(v_op, "Token"))));
+    (void)(alg_hold(alg_set_property(v_this, "Op", v_op)));
     alg_hold_top = rh_14;
-    (void)(alg_hold(alg_set_property(v_this, "Right", alg_widen(v_right, "Expr"))));
+    (void)(alg_hold(alg_set_property(v_this, "Right", v_right)));
     alg_hold_top = rh_14;
     Value ret_0 = alg_nil();
     alg_root_top = rt_base;
@@ -127,26 +127,26 @@ static Value i_logicalexpr(Value v_this, Value *args, int32_t count) {
     return alg_nil();
 }
 
-static Value m_logicalexpr_init_3(Value v_this, Value *args, int32_t count) {
+static Value m_logicalexpr_init_3_expr_token_expr(Value v_this, Value *args, int32_t count) {
     (void)v_this; (void)args; (void)count;
     int32_t rt_base = alg_root_top;
     alg_root(&v_this, 1);
     alg_root(args, count);
-    Value v_left = args[0];
+    Value v_left = alg_widen(args[0], "Expr");
     (void)v_left;
     alg_root(&v_left, 1);
-    Value v_op = args[1];
+    Value v_op = alg_widen(args[1], "Token");
     (void)v_op;
     alg_root(&v_op, 1);
-    Value v_right = args[2];
+    Value v_right = alg_widen(args[2], "Expr");
     (void)v_right;
     alg_root(&v_right, 1);
     int32_t rh_16 = alg_hold_top;
-    (void)(alg_hold(alg_set_property(v_this, "Left", alg_widen(v_left, "Expr"))));
+    (void)(alg_hold(alg_set_property(v_this, "Left", v_left)));
     alg_hold_top = rh_16;
-    (void)(alg_hold(alg_set_property(v_this, "Op", alg_widen(v_op, "Token"))));
+    (void)(alg_hold(alg_set_property(v_this, "Op", v_op)));
     alg_hold_top = rh_16;
-    (void)(alg_hold(alg_set_property(v_this, "Right", alg_widen(v_right, "Expr"))));
+    (void)(alg_hold(alg_set_property(v_this, "Right", v_right)));
     alg_hold_top = rh_16;
     Value ret_3 = alg_nil();
     alg_root_top = rt_base;
@@ -926,14 +926,14 @@ void init_Expr(void) {
     alg_class_field(k_binaryexpr, "Op", "Token");
     alg_class_field(k_binaryexpr, "Right", "Expr");
     alg_class_initializer(k_binaryexpr, i_binaryexpr);
-    alg_class_method(k_binaryexpr, "Init", m_binaryexpr_init_3, 3, t_binaryexpr_init_3);
+    alg_class_method(k_binaryexpr, "Init", m_binaryexpr_init_3_expr_token_expr, 3, t_binaryexpr_init_3_expr_token_expr);
     alg_class_method(k_binaryexpr, "Accept", m_binaryexpr_accept_1, 1, t_binaryexpr_accept_1);
     alg_class_super(k_logicalexpr, k_expr);
     alg_class_field(k_logicalexpr, "Left", "Expr");
     alg_class_field(k_logicalexpr, "Op", "Token");
     alg_class_field(k_logicalexpr, "Right", "Expr");
     alg_class_initializer(k_logicalexpr, i_logicalexpr);
-    alg_class_method(k_logicalexpr, "Init", m_logicalexpr_init_3, 3, t_logicalexpr_init_3);
+    alg_class_method(k_logicalexpr, "Init", m_logicalexpr_init_3_expr_token_expr, 3, t_logicalexpr_init_3_expr_token_expr);
     alg_class_method(k_logicalexpr, "Accept", m_logicalexpr_accept_1, 1, t_logicalexpr_accept_1);
     alg_class_super(k_groupingexpr, k_expr);
     alg_class_field(k_groupingexpr, "Expression", "Expr");

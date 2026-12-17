@@ -857,6 +857,17 @@ if [ -x bootstrap/algc ]; then
     else
         echo "  ERR-010 matches the $(wc -l < "$WORK/warn_actual" | tr -d ' ') warning(s) algc raises"
     fi
+
+    # And this repository's own sources raise none, which CLAUDE.md promises.
+    for own in compiler/Main.a24 vm/run.a24; do
+        mkdir -p "$WORK/own"
+        raised=$(bootstrap/algc --compile --out="$WORK/own" "$own" 2>&1 | grep 'WARN' | head -3 || true)
+
+        if [ -n "$raised" ]; then problem "$own raises a warning:
+      $raised"
+        else echo "  $own raises no warning"
+        fi
+    done
 fi
 
 # ⚠️ Annex A repeats every production the chapters state.  A repetition that
