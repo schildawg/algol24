@@ -82,6 +82,20 @@ begin
         else Scopes[Scopes.Length - 1].Put (Symbol, TheType);
     end
 
+    /// Records the type of a name a BODY binds: a local, a parameter, a loop's
+    /// variable or a handler's.
+    ///
+    /// Its written type may be '', which still has to hide a type deduced for
+    /// an outer variable of the name.  A loop's `O` was otherwise typed as the
+    /// `var O := 'text';` of a file the unit had never heard of, and a correct
+    /// program was refused [DCL-003].
+    procedure Bind (Symbol : String, TheType : String);
+    begin
+        SetType (Symbol, TheType);
+
+        if Inferred <> Nil and not Scopes.IsEmpty then Inferred.SetType (Symbol, '');
+    end
+
     /// Gets the type of a symbol, innermost scope first, or '' when unknown.
     function GetType (Symbol : String) : String;
     begin
@@ -1055,7 +1069,7 @@ begin
 
         if Kind = 'VarStmt' then
         begin
-            Lookup.SetType (TheStmt.Name.Lexeme, TheStmt.TypeName);
+            Lookup.Bind (Str (TheStmt.Name.Lexeme), Str (TheStmt.TypeName));
             Lookup.Generics.SetType (Str (TheStmt.Name.Lexeme), TheStmt.Generic);
 
             if TheStmt.Initializer <> Nil and TheStmt.TypeName = '' then
@@ -1080,7 +1094,7 @@ begin
         begin
             for var TheName in TheStmt.Names do
             begin
-                Lookup.SetType (TheName.Lexeme, TheStmt.TypeName);
+                Lookup.Bind (Str (TheName.Lexeme), Str (TheStmt.TypeName));
                 Lookup.Generics.SetType (Str (TheName.Lexeme), TheStmt.Generic);
             end
 
@@ -1131,7 +1145,7 @@ begin
             if TheStmt.Iterable is VariableExpr then
                 Element := Lookup.Generics.GetType (Str (TheStmt.Iterable.Name.Lexeme));
 
-            Lookup.SetType (TheStmt.Name.Lexeme, Element);
+            Lookup.Bind (Str (TheStmt.Name.Lexeme), Element);
 
             Check (TheStmt.Body);
             Lookup.EndScope();
@@ -1194,7 +1208,19 @@ begin
 
             var Keys := TheStmt.Handlers.Keys();
             for var Key in Keys do
-                Check (TheStmt.Handlers.Get (Key).Body);
+            begin
+                var Arm := TheStmt.Handlers.Get (Key);
+
+                // A scope each, as the Resolver gives them [STM-017].  The bare
+                // form writes no name, so it binds none.
+                Lookup.BeginScope ();
+
+                if Arm.NameToken <> Nil then Lookup.Bind (Str (Arm.NameToken.Lexeme), '');
+
+                Check (Arm.Body);
+
+                Lookup.EndScope ();
+            end
 
             if TheStmt.Ending <> Nil then Check (TheStmt.Ending);
 
@@ -1315,7 +1341,7 @@ begin
 
         for var I := 0; I < TheFunction.Params.Length; I := I + 1 do
         begin
-            Lookup.SetType (TheFunction.Params[I].Lexeme, Str (TheFunction.ParamTypes[I]));
+            Lookup.Bind (Str (TheFunction.Params[I].Lexeme), Str (TheFunction.ParamTypes[I]));
 
             if I < TheFunction.ParamGenerics.Length then
                 Lookup.Generics.SetType (Str (TheFunction.Params[I].Lexeme),
@@ -1324,8 +1350,8 @@ begin
 
         for var Statement in TheFunction.Body do
             if ClassNameOf (Statement) = 'FunctionStmt' then
-                Lookup.SetType (Statement.Name.Lexeme,
-                                Statement.ReturnType);
+                Lookup.Bind (Str (Statement.Name.Lexeme),
+                             Str (Statement.ReturnType));
 
         for var Statement in TheFunction.Body do
             Check (Statement);

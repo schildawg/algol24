@@ -14,6 +14,19 @@ go stale.
 
 ---
 
+## v0.8.12 — unreleased
+
+Nothing in the language changed.
+
+- **An untyped name no longer takes an outer variable's type.** A loop variable,
+  a parameter, a local or a handler's name without a written type was checked
+  as an outer variable of the same name, even one in another file, and a correct
+  program could be refused. `prism` found it.
+- **AddressSanitizer no longer reports a coroutine's stack** made at the address
+  of one that is over. Nothing was overrun. `algol24-library` found it.
+
+---
+
 ## v0.8.11 — collecting when the heap has grown
 
 Nothing in the language changed.

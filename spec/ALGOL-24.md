@@ -5135,6 +5135,76 @@ of its scope. The outer binding is untouched and reappears when the scope ends.
 
     unit         Resolve Same Level
 
+**Shadowing hides the outer TYPE as well as the outer value.** A parameter, a
+local, a `for … in` variable or a handler's name written without a type is
+untyped, whatever an outer variable of the name was deduced to be. Each was
+typed as the outer one where its own type was not known, so a unit's loop over
+`O` was refused for a `var O := 'text';` in the file that used it.
+
+##### conformance/0271-an-untyped-name-hides-an-outer-type.a24
+
+```algol24
+class Thing;
+public:
+    var N : Integer := 1;
+begin
+end
+
+// A String, and none of the names below is this one.
+var O := 'text';
+
+function Looped (All : List) : Thing;
+begin
+    for var O in All do
+        if O.N = 1 then Exit O;
+
+    Exit Nil;
+end
+
+function Passed (O) : Thing;
+begin
+    Exit O;
+end
+
+function Held (Given) : Thing;
+begin
+    var O;
+
+    O := Given;
+
+    Exit O;
+end
+
+function Caught () : Thing;
+begin
+    try
+        raise Thing ();
+    except
+        on O : Thing do Exit O;
+    end
+
+    Exit Nil;
+end
+
+WriteLn (Looped ([Thing ()]).N);
+WriteLn (Passed (Thing ()).N);
+WriteLn (Held (Thing ()).N);
+WriteLn (Caught ().N);
+
+// The outer one is untouched, and still a String.
+var Kept : String := O;
+WriteLn (Kept);
+```
+
+```console
+$ algc conformance/0271-an-untyped-name-hides-an-outer-type.a24
+1
+1
+1
+1
+text
+```
+
 ##### conformance/0040-shadowing.a24
 
 ```algol24

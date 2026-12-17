@@ -1036,6 +1036,52 @@ A24
         no "a carrier that has left is not read again" "it did not build"
     fi
 
+    # And a coroutine's stack at the address of one that is over.  Each is left
+    # with frames nobody returned from, whose marks were read as an overrun.
+    cat > "$WORK/stacks.a24" <<'A24'
+procedure Deep (N : Integer);
+begin
+    if N > 0 then Deep (N - 1); else Yield (N);
+end
+
+procedure Body ();
+begin
+    Deep (20);
+end
+
+for var R := 0; R < 50; R := R + 1 do
+begin
+    var C := Coroutine (Body);
+
+    C.Resume ();
+
+    if R mod 2 = 0 then C.Resume (); else C.Close ();
+
+    C := Nil;
+    Collect ();
+end
+
+WriteLn ('collected');
+A24
+    name="a coroutine's stack is reused under AddressSanitizer"
+    mkdir -p "$WORK/stacks"
+
+    if ! { $CC -fsanitize=address -o "$WORK/asan" "$WORK/asan.c" && "$WORK/asan"; } > /dev/null 2>&1
+    then
+        echo "  $name   NOT RUN -- no AddressSanitizer here"
+    elif "$ROOT/bootstrap/algc" --compile --out="$WORK/stacks" "$WORK/stacks.a24" > "$WORK/stacks.log" 2>&1 \
+       && $CC -std=c11 -O1 -g -fsanitize=address \
+              -o "$WORK/stacks/prog" "$WORK"/stacks/*.c -lm >> "$WORK/stacks.log" 2>&1
+    then
+        if bounded "$WORK/stacks/prog" && grep -q '^collected$' "$WORK/out"; then
+            ok "$name"
+        else
+            no "$name" "a new stack was reported as overrun"
+        fi
+    else
+        no "$name" "it did not build"
+    fi
+
     unset ASAN_OPTIONS
 else
     no "a carrier that has left is not read again" "the shim is missing"

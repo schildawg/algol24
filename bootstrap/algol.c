@@ -9,7 +9,7 @@
 /* The header this body was written against.  See ALG_RUNTIME_VERSION there for
    why a mismatched pair is worth one line of diagnostic rather than twenty of
    symptom. */
-_Static_assert (ALG_RUNTIME_VERSION == 811,
+_Static_assert (ALG_RUNTIME_VERSION == 812001,
                 "algol.c and algol.h are from different releases");
 
 #include <float.h>
@@ -9876,8 +9876,29 @@ static void coroutine_region_free(ObjCoroutine *co) {
 
 #endif
 
+/* Whether this is built with AddressSanitizer. */
+#if defined(__SANITIZE_ADDRESS__)
+#  define ALG_ADDRESS_CHECKED 1
+#elif defined(__has_feature)
+#  if __has_feature(address_sanitizer)
+#    define ALG_ADDRESS_CHECKED 1
+#  endif
+#endif
+
+#if defined(ALG_ADDRESS_CHECKED)
+extern void __asan_unpoison_memory_region(void const volatile *, size_t);
+#endif
+
 static bool coroutine_stack_make(ObjCoroutine *co) {
     if (!coroutine_region_make(co)) return false;
+
+    /* AddressSanitizer marks the edges of every frame's locals, and unmapping a
+       stack does not take its marks away.  A frame nobody returned from leaves
+       them, so the next stack at this address was reported as overrun. */
+#if defined(ALG_ADDRESS_CHECKED)
+    __asan_unpoison_memory_region(co->stack_low,
+        (size_t)((char *)co->stack_high - (char *)co->stack_low));
+#endif
 
     /* The frame a switch will pop: every callee-saved register zero, and the
        return slot holding the trampoline, so the switch's own `ret` enters it
