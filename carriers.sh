@@ -109,7 +109,14 @@ EOF
 
 ( cd "$WORK/on" && $CC $CFLAGS -DALG_CARRIERS -o many many.c algol.c -lpthread 2>/dev/null )
 
-ALG_COLLECT_EVERY=5000 bounded "$WORK/on/many" && state=0 || state=$?
+# ⚠️ IN A SUBSHELL, because `bounded` is a FUNCTION: in a POSIX shell an
+#    assignment written before a function call stays set after it, and
+#    exported.  Written bare, this set every later check collecting every 5,000
+#    iterations, which nothing chose: counted, it gave checks 7 and 13 tens of
+#    thousands of collections their own comments say they do not need, and
+#    gave 14 and 15 theirs, which now ask for it.  Check 23 found it, by
+#    collecting in one stop where it had to mark in slices.
+( ALG_COLLECT_EVERY=5000 bounded "$WORK/on/many" ) && state=0 || state=$?
 
 case "$state" in
     0) ok "four carriers allocating and collecting" ;;
@@ -841,7 +848,9 @@ int main(int argc/' -e 's/^    init_handoff();$/    init_handoff();\
 
     if ( cd "$WORK/on/handoff" && $CC $CFLAGS -DALG_CARRIERS -o handoff *.c -lpthread 2>/dev/null )
     then
-        bounded "$WORK/on/handoff/handoff" && state=0 || state=$?
+        # Collecting as it goes, because parked work is a root and the
+        # marking walk reads the table.
+        ( ALG_COLLECT_EVERY=5000 bounded "$WORK/on/handoff/handoff" ) && state=0 || state=$?
 
         case "$state" in
             0) ok "several carriers park and run handed work ($(tail -1 "$WORK/out"))" ;;
@@ -867,6 +876,10 @@ echo
 #    variable that was not `carrier var` -- which is the sweep to repeat.
 #
 # ⚠️ RUN THREE TIMES, because the raised values are a race.
+#
+# ⚠️ AND COLLECTING EVERY 5,000 ITERATIONS, which it was seen red under: one
+#    of the seven is the machine's collection tick, and growth alone collects
+#    five times in a run where this collects nearly four hundred.
 if [ -f "$ROOT/spike/carriers/machine.a24" ] && [ -f "$WORK/libpoolshim.so" ]; then
     # $1 is whether a job runs out of room: the machine reports that and goes
     # on, where compiled code has spent its C stack.
@@ -888,7 +901,7 @@ if [ -f "$ROOT/spike/carriers/machine.a24" ] && [ -f "$WORK/libpoolshim.so" ]; t
 
     why=""
     for go in 1 2 3; do
-        bounded "$WORK/onvm" || true
+        ( ALG_COLLECT_EVERY=5000 bounded "$WORK/onvm" ) || true
         all_ok "$WORK/out" || { why="$(grep -v ' ok$' "$WORK/out" | head -1) (run $go)"; break; }
     done
     [ -z "$why" ] && ok "the machine's state is each carrier's own" \
@@ -902,7 +915,7 @@ if [ -f "$ROOT/spike/carriers/machine.a24" ] && [ -f "$WORK/libpoolshim.so" ]; t
          || $CC $CFLAGS -DALG_FFI -DALG_CARRIERS -o "$WORK/compiled/prog" \
               "$WORK"/compiled/*.c -lffi -lm -lpthread >> "$WORK/compiled.log" 2>&1; }
     then
-        bounded "$WORK/compiled/prog" || true
+        ( ALG_COLLECT_EVERY=5000 bounded "$WORK/compiled/prog" ) || true
         all_ok "$WORK/out" && ok "and the same program compiled" \
             || no "and the same program compiled" "$(grep -v ' ok$' "$WORK/out" | head -1)"
     else
@@ -1212,11 +1225,8 @@ echo
 #     a collection that finishes in one stop needs no barrier either, so as
 #     few stops as collections is a failure of the check, and said as one.
 #
-#     ⚠️ AND IT FIRST FAILED THAT WAY, because check 2 writes
-#     `ALG_COLLECT_EVERY=5000 bounded ...` and `bounded` is a FUNCTION: in a
-#     POSIX shell an assignment before a function call stays set after it, and
-#     exported, so every check from the third on runs collecting at that
-#     interval -- which collects in one stop.  So this one clears it.
+#     ⚠️ AND IT FIRST FAILED THAT WAY, because check 2's interval leaked into
+#     every later check, and an interval collects in one stop.  See check 2.
 cat > "$WORK/on/moved.c" <<'EOF'
 #include <pthread.h>
 #include <stdio.h>
@@ -1280,7 +1290,6 @@ EOF
 ( cd "$WORK/on" && $CC $CFLAGS -DALG_CARRIERS -o moved moved.c algol.c -lpthread 2>/dev/null )
 
 name="values moved between lists while marking in slices are kept"
-unset ALG_COLLECT_EVERY
 ALG_COLLECT_FLOOR=262144 ALG_SLICE_US=1 ALG_SLICE_GAP_US=0 ALG_INCREMENTAL_CHECK=1
 export ALG_COLLECT_FLOOR ALG_SLICE_US ALG_SLICE_GAP_US ALG_INCREMENTAL_CHECK
 bounded "$WORK/on/moved" && state=0 || state=$?

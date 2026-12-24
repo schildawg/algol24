@@ -4236,11 +4236,14 @@ ends, which holds what the program made meanwhile.
 4 ms slice whatever the budget. Resuming partway would skip an item a removal
 shifts below the cursor.
 
-⚠️ **IN `carriers.sh`, `ALG_COLLECT_EVERY=5000 bounded ...` LEAKS.** `bounded`
-is a function, and `/bin/sh` keeps an assignment before a function call set,
-and exported, after it. So every check from the third on runs at that
-interval, which collects in one stop; check 23 unsets it and found it by
-reporting as few stops as collections.
+⚠️ **AN ASSIGNMENT BEFORE A SHELL FUNCTION CALL OUTLIVES THE CALL.** `/bin/sh`
+keeps it set, and exported, so `carriers.sh`'s check 2 wrote
+`ALG_COLLECT_EVERY=5000 bounded ...` and every later check collected at that
+interval, chosen by nobody. Check 23 found it by marking in one stop. Counting
+each probe's collections both ways decided the repair: 7 and 13 lost tens of
+thousands they say they do not need, and 14 and 15, which hold a root table and
+the machine's collection tick, ask for the interval now. Put such an assignment
+in a subshell.
 
 ## The text heap
 
