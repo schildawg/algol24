@@ -1,8 +1,10 @@
 # Proposal: a sampling profiler in the runtime
 
 **Status:** accepted for 0.9.0 on 2026-12-24, with the changes in the review at
-the end. **Built so far: §4, the collector's account, and the five entry
-points.** §1 and §3 are not. Written 2026-12-22 out of the `prism` port, after a week of finding
+the end. **Built so far: §4, the collector's account; the five entry points; and §1,
+time sampling on the machine.** §3, allocation sampling, is not. A method is
+named with its class where a global holds the class, and a period is reported
+as the clock measured it. Written 2026-12-22 out of the `prism` port, after a week of finding
 where the time goes by guessing and printing; copied here from `prism`'s vendored
 copy of the core, where it was filed. The unit in §2 is `algol24-library`'s to
 write, over entry points the runtime exports.

@@ -4259,10 +4259,30 @@ kind before timing them.
 ⚠️ **`ALG_PROFILE=path` WRITES A LINE FOR EACH STOP**, with what it spent
 reaching the stop, on its roots, marking, and sweeping objects and text, and a
 line for each sweep that ran after one. That is the collector's part of
-`PROPOSAL-PROFILER.md`; time and allocation sampling are not built. The five
+`PROPOSAL-PROFILER.md`; allocation sampling is not built. The five
 `alg_profile_*` entry points give a window of a run, and `algol24-library`'s
 unit finds them BY NAME at run time, so they are never renamed. Off, it is one
 relaxed load per stop and no clock read. `carriers.sh` holds both.
+
+⚠️ **ON THE MACHINE A PROFILE SAMPLES THE PROGRAM'S OWN STACK**, which no native
+profiler can: it sees `alg_add` and `f_push`. The runtime counts periods and
+the machine OFFERS a walker (`alg_profile_offer`, from `vm/entry.c`), so the
+runtime still knows nothing of the machine. Compiled code offers none and has
+no samples, its subprograms being C functions a native profiler names.
+
+⚠️ **THE REQUEST TRAVELS IN `alg_carrier_stop`, bit 2**, the word a safe point
+already loads, so a run that does not profile pays no new load. `world_stop`
+and `world_go` set and clear bit 1 alone now. Measured at nothing on a 4.3 s
+run, on and off interleaved.
+
+⚠️ **A CARRIER COUNTS THE PERIODS IT MISSED**, and gives them to its stack under
+`[foreign: symbol]`, `[blocked]`, `[stopped]` or `[collecting]` on its way
+back. So with the sampler's bit never raised, a program that prints still has
+every period, all under `[blocked]`: the check for stacks is the one that names
+a FUNCTION, and the other stays green.
+
+⚠️ **A PERIOD IS WHAT THE CLOCK SAYS IT WAS.** A sleep of 1 ms measured 1.5 on a
+loaded machine, so the report multiplies by the measured period and prints both.
 
 ⚠️ **A SLICE CANNOT STOP INSIDE ONE OBJECT**, so a List of 400,000 items is a
 4 ms slice whatever the budget. Resuming partway would skip an item a removal

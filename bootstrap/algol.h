@@ -663,6 +663,26 @@ ALG_EXPORTED int32_t alg_profile_mark(const char *label);
 ALG_EXPORTED int32_t alg_profile_write(const char *path);
 ALG_EXPORTED int32_t alg_profile_reset(void);
 
+/* What a processor that interprets offers, so that a profile can count ITS
+ * program's call stack and not the processor's own.
+ *
+ * `walk` fills `into` with the calling carrier's frames, outermost first, and
+ * answers how many -- the innermost `room` of them where there are more.  It
+ * runs on that carrier, at a safe point or on its way back from a call that
+ * reached none, and it must not allocate.  `where` is whatever identifies a
+ * function: an object, which the profile keeps alive.  `at` is a place in it.
+ *
+ * `name` is asked when a report is written, on whichever thread writes it:
+ * the function's name into `name`, and for an `at` of 0 or more where that is
+ * in the source into `place`, each within `room`. */
+typedef struct { Value where; int64_t at; } AlgProfileFrame;
+
+typedef int32_t (*AlgProfileWalk)(AlgProfileFrame *into, int32_t room);
+typedef void    (*AlgProfileName)(Value where, int64_t at, char *name, char *place,
+                                  int32_t room);
+
+void alg_profile_offer(AlgProfileWalk walk, AlgProfileName name);
+
 /* Registers the CALLING thread as a carrier: a slot, -1 where there is no room,
  * -2 in a build without carriers.
  *

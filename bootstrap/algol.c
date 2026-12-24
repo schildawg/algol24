@@ -1777,6 +1777,613 @@ static void profile_text(int64_t since, size_t live) {
     profile_add(event);
 }
 
+/* ── Time samples ─────────────────────────────────────────────────────────
+ *
+ * Where a program's time goes, by its OWN call stack.  A native profiler sees
+ * the machine's handlers and never the guest's functions, which only the
+ * machine knows -- so a processor that interprets OFFERS a walker
+ * (`alg_profile_offer`), and this counts what it answers.  Compiled code offers
+ * none and has no samples: its subprograms are C functions, which a native
+ * profiler names already [ERR-003].
+ *
+ * A thread of the runtime's own counts periods.  Each period it raises a bit in
+ * `alg_carrier_stop` for a short WINDOW, and a carrier that meets it at a safe
+ * point records its own stack: no thread reads another's, so a sample is exact
+ * and takes no lock but the one the counts are kept under.
+ *
+ * ⚠️ IN THE WORD THE SAFE POINT ALREADY LOADS, so a run that does not profile
+ * pays nothing new.  A flag of its own would be a load an instruction.
+ *
+ * ⚠️ A CARRIER COUNTS THE PERIODS IT MISSED, which is what makes time away
+ * add up.  One inside a foreign call, a blocking span or a stop of the world
+ * reaches no safe point, so on its way back it gives the periods it was gone to
+ * its stack with a frame saying where: `[foreign: symbol]`, `[blocked]`,
+ * `[stopped]` or `[collecting]`.  One that was simply inside a long instruction
+ * gives them to the stack it has, which is where it was.
+ *
+ * ⚠️ WHAT A SAMPLE NAMES IS KEPT ALIVE, the counts being keyed on its address
+ * and resolved to a name only when a report is written: `profile_marked` is a
+ * root.  An address a sweep had handed to something else would be counted as
+ * the function that used to be there.
+ */
+#ifdef ALG_CARRIERS
+
+/* Deeper than this, the innermost are kept: they are where the time is. */
+#define PROFILE_DEPTH 256
+
+typedef struct {
+    int32_t     parent;
+    Obj        *where;          /* what the walker named, or NULL */
+    const char *label;          /* ours, where there is no `where` */
+    int64_t     self;           /* periods that ended exactly here */
+    int64_t     total;          /* worked out for a report */
+} ProfileNode;
+
+typedef struct { Obj *where; int64_t at; int64_t count; } ProfileLine;
+
+static ProfileNode *profile_nodes  = NULL;
+static size_t       node_count     = 0, node_room = 0;
+static int32_t     *node_slots     = NULL;      /* open addressing, -1 empty */
+static size_t       node_slot_room = 0;
+
+static ProfileLine *profile_lines  = NULL;      /* open addressing, where NULL empty */
+static size_t       line_count     = 0, line_room = 0;
+
+static Obj        **profile_held   = NULL;      /* each `where`, once */
+static size_t       held_count     = 0, held_room = 0;
+
+static char       **profile_labels = NULL;
+static size_t       label_count    = 0, label_room = 0;
+
+static int64_t      sample_tick    = 0;         /* periods counted */
+static int64_t      samples_taken  = 0;         /* times a stack was walked */
+static int64_t      sample_period  = 1000000;   /* nanoseconds, as asked for */
+static int64_t      sample_nanos   = 0;         /* what the periods really took */
+static bool         sampler_made   = false;
+
+static AlgProfileWalk profile_walk = NULL;
+static AlgProfileName profile_name = NULL;
+
+/* The last period this carrier accounted for. */
+static ALG_PER_CARRIER int64_t sampled_tick = 0;
+
+static void mark_obj(Obj *obj);
+
+/* Everything a sample named, for the collector.  With the world stopped. */
+static void profile_marked(void) {
+    profile_enter();
+    for (size_t i = 0; i < held_count; i++) mark_obj(profile_held[i]);
+    profile_leave();
+}
+
+static size_t node_hash(int32_t parent, const Obj *where, const char *label) {
+    uintptr_t mixed = (uintptr_t)where ^ ((uintptr_t)label * 31u) ^ ((uintptr_t)parent * 0x9E3779B1u);
+
+    mixed ^= mixed >> 17;
+    mixed *= 0x85EBCA6Bu;
+    mixed ^= mixed >> 13;
+
+    return (size_t)mixed;
+}
+
+static void node_place(int32_t which) {
+    const ProfileNode *node = &profile_nodes[which];
+    size_t at = node_hash(node->parent, node->where, node->label) & (node_slot_room - 1);
+
+    while (node_slots[at] >= 0) at = (at + 1) & (node_slot_room - 1);
+
+    node_slots[at] = which;
+}
+
+/* A label of ours, one copy of each: nodes compare them by address. */
+static const char *label_kept(const char *label) {
+    for (size_t i = 0; i < label_count; i++)
+        if (strcmp(profile_labels[i], label) == 0) return profile_labels[i];
+
+    if (label_count == label_room) {
+        size_t wider = label_room == 0 ? 32 : label_room * 2;
+        char **moved = realloc(profile_labels, wider * sizeof(char *));
+
+        if (moved == NULL) return NULL;
+
+        profile_labels = moved;
+        label_room     = wider;
+    }
+
+    char *copy = malloc(strlen(label) + 1);
+
+    if (copy == NULL) return NULL;
+
+    strcpy(copy, label);
+    profile_labels[label_count++] = copy;
+
+    return copy;
+}
+
+/* The child of `parent` for a frame, made where there is none; -1 where there
+   is no memory for one.  Under the lock. */
+static int32_t node_child(int32_t parent, Obj *where, const char *label) {
+    if (node_slot_room > 0) {
+        size_t at = node_hash(parent, where, label) & (node_slot_room - 1);
+
+        for (; node_slots[at] >= 0; at = (at + 1) & (node_slot_room - 1)) {
+            const ProfileNode *node = &profile_nodes[node_slots[at]];
+
+            if (node->parent == parent && node->where == where && node->label == label)
+                return node_slots[at];
+        }
+    }
+
+    if (node_count == node_room) {
+        size_t       wider = node_room == 0 ? 256 : node_room * 2;
+        ProfileNode *moved = realloc(profile_nodes, wider * sizeof(ProfileNode));
+
+        if (moved == NULL) return -1;
+
+        profile_nodes = moved;
+        node_room     = wider;
+    }
+
+    /* Half full at most, so a probe is short. */
+    if ((node_count + 1) * 2 > node_slot_room) {
+        size_t   wider = node_slot_room == 0 ? 1024 : node_slot_room * 2;
+        int32_t *moved = realloc(node_slots, wider * sizeof(int32_t));
+
+        if (moved == NULL) return -1;
+
+        node_slots     = moved;
+        node_slot_room = wider;
+
+        for (size_t i = 0; i < wider; i++) node_slots[i] = -1;
+        for (size_t i = 0; i < node_count; i++) node_place((int32_t)i);
+    }
+
+    if (where != NULL) {
+        bool known = false;
+
+        for (size_t i = 0; i < held_count && !known; i++) known = profile_held[i] == where;
+
+        if (!known) {
+            if (held_count == held_room) {
+                size_t wider = held_room == 0 ? 64 : held_room * 2;
+                Obj  **moved = realloc(profile_held, wider * sizeof(Obj *));
+
+                if (moved == NULL) return -1;
+
+                profile_held = moved;
+                held_room    = wider;
+            }
+
+            profile_held[held_count++] = where;
+        }
+    }
+
+    profile_nodes[node_count] = (ProfileNode){ parent, where, label, 0, 0 };
+    node_place((int32_t)node_count);
+
+    return (int32_t)node_count++;
+}
+
+static size_t line_hash(const Obj *where, int64_t at) {
+    uintptr_t mixed = (uintptr_t)where ^ ((uintptr_t)at * 0x9E3779B1u);
+
+    mixed ^= mixed >> 15;
+    mixed *= 0x85EBCA6Bu;
+    mixed ^= mixed >> 13;
+
+    return (size_t)mixed;
+}
+
+/* Counts periods against one place in one function.  Under the lock. */
+static void line_add(Obj *where, int64_t at, int64_t periods) {
+    if ((line_count + 1) * 2 > line_room) {
+        size_t       wider = line_room == 0 ? 1024 : line_room * 2;
+        ProfileLine *moved = calloc(wider, sizeof(ProfileLine));
+
+        if (moved == NULL) return;
+
+        for (size_t i = 0; i < line_room; i++) {
+            if (profile_lines[i].where == NULL) continue;
+
+            size_t to = line_hash(profile_lines[i].where, profile_lines[i].at) & (wider - 1);
+
+            while (moved[to].where != NULL) to = (to + 1) & (wider - 1);
+
+            moved[to] = profile_lines[i];
+        }
+
+        free(profile_lines);
+        profile_lines = moved;
+        line_room     = wider;
+    }
+
+    size_t to = line_hash(where, at) & (line_room - 1);
+
+    while (profile_lines[to].where != NULL
+           && (profile_lines[to].where != where || profile_lines[to].at != at))
+        to = (to + 1) & (line_room - 1);
+
+    if (profile_lines[to].where == NULL) {
+        profile_lines[to] = (ProfileLine){ where, at, 0 };
+        line_count++;
+    }
+
+    profile_lines[to].count += periods;
+}
+
+/* Gives the periods this carrier has not accounted for to the stack it has,
+   under `away` where it was somewhere no safe point reaches. */
+static void profile_sample(const char *away) {
+    if (carrier_slot < 0) return;
+
+    int64_t now    = __atomic_load_n(&sample_tick, __ATOMIC_RELAXED);
+    int64_t missed = now - sampled_tick;
+
+    if (missed <= 0) return;
+
+    sampled_tick = now;
+
+    AlgProfileFrame frames[PROFILE_DEPTH];
+    int32_t         count = profile_walk != NULL ? profile_walk(frames, PROFILE_DEPTH) : 0;
+    char            named[32];
+
+    snprintf(named, sizeof named, "carrier %d", (int)carrier_slot);
+
+    profile_enter();
+
+    int32_t  node  = node_child(-1, NULL, label_kept(named));
+    Obj     *last  = NULL;
+    int64_t  at    = 0;
+
+    for (int32_t i = 0; i < count && node >= 0; i++) {
+        if (frames[i].where.type != VAL_OBJ || frames[i].where.obj == NULL) continue;
+
+        last = frames[i].where.obj;
+        at   = frames[i].at;
+        node = node_child(node, last, NULL);
+    }
+
+    if (node >= 0 && last == NULL)  node = node_child(node, NULL, label_kept("[no frame]"));
+    if (node >= 0 && away != NULL)  node = node_child(node, NULL, label_kept(away));
+
+    if (node >= 0) {
+        profile_nodes[node].self += missed;
+        samples_taken++;
+
+        if (away == NULL && last != NULL) line_add(last, at, missed);
+    }
+
+    profile_leave();
+}
+
+#ifdef ALG_FFI
+/* Back from a foreign call: the periods it took are the symbol's. */
+static void profile_foreign(const char *symbol) {
+    if (__atomic_load_n(&sample_tick, __ATOMIC_RELAXED) == sampled_tick) return;
+
+    char named[96];
+
+    snprintf(named, sizeof named, "[foreign: %s]", symbol != NULL ? symbol : "?");
+    profile_sample(named);
+}
+#endif
+
+static void nanos_sleep(int64_t nanos) {
+#if defined(_WIN32)
+    Sleep((DWORD)(nanos < 1000000 ? 1 : nanos / 1000000));
+#else
+    struct timespec rest = { (time_t)(nanos / 1000000000), (long)(nanos % 1000000000) };
+
+    nanosleep(&rest, NULL);
+#endif
+}
+
+static void *sampler_main(void *unused) {
+    (void)unused;
+
+    /* How long the bit stays up: long enough for a running carrier to reach a
+       safe point, and short, since a carrier that has answered goes on asking
+       until it comes down. */
+    int64_t window = sample_period / 4 < 50000 ? sample_period / 4 : 50000;
+
+    int64_t last = 0;
+
+    for (;;) {
+        /* Until a period after the last one began, not for a period: what
+           the last sleep overslept comes off this one. */
+        int64_t rest = sample_period - window;
+
+        if (last != 0) {
+            rest = last + sample_period - nanos_now();
+
+            if (rest < sample_period / 8) rest = sample_period / 8;
+        }
+
+        nanos_sleep(rest);
+
+        if (!profiling() || profile_walk == NULL) { last = 0; continue; }
+
+        /* ⚠️ A SLEEP OVERSLEEPS, so a period is what the clock says it was:
+           a millisecond asked for measured 1.3, and a report multiplying its
+           counts by the millisecond would have read a quarter short. */
+        int64_t now = nanos_now();
+
+        __atomic_fetch_add(&sample_nanos, last != 0 ? now - last : sample_period,
+                           __ATOMIC_RELAXED);
+        last = now;
+
+        __atomic_fetch_add(&sample_tick, 1, __ATOMIC_RELAXED);
+        __atomic_fetch_or(&alg_carrier_stop, 2, __ATOMIC_RELAXED);
+
+        nanos_sleep(window);
+
+        __atomic_fetch_and(&alg_carrier_stop, ~2, __ATOMIC_RELAXED);
+    }
+
+    return NULL;
+}
+
+/* Makes the sampler once there is both something counting and something to
+   walk.  Under the lock. */
+static void sampler_wanted(void) {
+    if (sampler_made || profile_walk == NULL || !profiling()) return;
+
+    const char *period = getenv("ALG_PROFILE_PERIOD");
+
+    if (period != NULL && strtol(period, NULL, 10) >= 100)
+        sample_period = (int64_t)strtol(period, NULL, 10) * 1000;
+
+    pthread_t made;
+
+    if (pthread_create(&made, NULL, sampler_main, NULL) != 0) return;
+
+    pthread_detach(made);
+    sampler_made = true;
+}
+
+void alg_profile_offer(AlgProfileWalk walk, AlgProfileName name) {
+    profile_enter();
+
+    profile_walk = walk;
+    profile_name = name;
+
+    sampler_wanted();
+    profile_leave();
+}
+
+static void samples_forget(void) {
+    node_count = 0;
+    line_count = 0;
+    held_count = 0;
+    samples_taken = 0;
+
+    for (size_t i = 0; i < node_slot_room; i++) node_slots[i] = -1;
+    if (profile_lines != NULL) memset(profile_lines, 0, line_room * sizeof(ProfileLine));
+}
+
+/* What a function is called, asked of whoever offered the walker. */
+static void named_of(Obj *where, int64_t at, char *name, char *place, int32_t room) {
+    name[0]  = '\0';
+    place[0] = '\0';
+
+    if (profile_name != NULL) {
+        Value held = { .type = VAL_OBJ, .obj = where };
+
+        profile_name(held, at, name, place, room);
+    }
+
+    if (name[0] == '\0') snprintf(name, (size_t)room, "?");
+}
+
+typedef struct { const char *name; int64_t self, total; } ProfileRow;
+
+static int row_order(const void *left, const void *right) {
+    const ProfileRow *a = left, *b = right;
+
+    if (a->self != b->self) return a->self < b->self ? 1 : -1;
+
+    return strcmp(a->name, b->name);
+}
+
+static int line_order(const void *left, const void *right) {
+    const ProfileLine *a = left, *b = right;
+
+    return a->count < b->count ? 1 : a->count > b->count ? -1 : 0;
+}
+
+/* The samples' half of a report.  Under the lock, and it calls the namer,
+   which runs the offering processor's own code. */
+static void samples_report(FILE *out) {
+    if (profile_walk == NULL) {
+        fprintf(out, "\n## Samples\n# None: this processor offers no call stack to sample.\n");
+        return;
+    }
+
+    /* A period as it was measured, where any were counted. */
+    int64_t ticks = __atomic_load_n(&sample_tick, __ATOMIC_RELAXED);
+    double  each  = ticks > 0
+                  ? (double)__atomic_load_n(&sample_nanos, __ATOMIC_RELAXED) / 1e6 / (double)ticks
+                  : (double)sample_period / 1e6;
+
+    /* Names are found afresh for each report: a nil asks them forgotten. */
+    if (profile_name != NULL) {
+        char none[8];
+
+        profile_name(alg_nil(), -1, none, none, (int32_t)sizeof none);
+    }
+
+    /* A name for each node, a `where` asked once. */
+    char **names = calloc(node_count + 1, sizeof(char *));
+    char   name[256], place[256];
+
+    if (names == NULL) return;
+
+    for (size_t i = 0; i < node_count; i++) {
+        ProfileNode *node = &profile_nodes[i];
+
+        node->total = node->self;
+
+        if (node->where == NULL) { names[i] = (char *)node->label; continue; }
+
+        for (size_t j = 0; j < i && names[i] == NULL; j++)
+            if (profile_nodes[j].where == node->where) names[i] = names[j];
+
+        if (names[i] != NULL) continue;
+
+        named_of(node->where, -1, name, place, (int32_t)sizeof name);
+        names[i] = (char *)label_kept(name);
+    }
+
+    /* A parent comes before its children, so one pass from the end sums each
+       subtree into its root. */
+    int64_t all = 0;
+
+    for (size_t i = node_count; i-- > 0;) {
+        if (profile_nodes[i].parent >= 0)
+            profile_nodes[profile_nodes[i].parent].total += profile_nodes[i].total;
+        else
+            all += profile_nodes[i].total;
+    }
+
+    fprintf(out, "\n## Samples\n");
+    fprintf(out, "# period: %.3f ms asked, %.3f ms measured; periods counted: %lld; "
+                 "stacks walked: %lld\n",
+            (double)sample_period / 1e6, each, (long long)all, (long long)samples_taken);
+
+    if (all == 0) { free(names); return; }
+
+    fprintf(out, "\n## Carriers\n# ms and share of all periods\n");
+
+    for (size_t i = 0; i < node_count; i++)
+        if (profile_nodes[i].parent < 0)
+            fprintf(out, "%10.1f %5.1f%%  %s\n", (double)profile_nodes[i].total * each,
+                    100.0 * (double)profile_nodes[i].total / (double)all, names[i]);
+
+    /* By name: self where it is innermost, total where it is anywhere on the
+       stack -- once a stack, however many times it recurs there. */
+    ProfileRow *rows  = calloc(node_count + 1, sizeof(ProfileRow));
+    size_t      many  = 0;
+
+    if (rows != NULL) {
+        for (size_t i = 0; i < node_count; i++) {
+            const ProfileNode *node = &profile_nodes[i];
+
+            if (node->parent < 0) continue;
+
+            size_t at = 0;
+
+            while (at < many && rows[at].name != names[i]) at++;
+
+            if (at == many) rows[many++] = (ProfileRow){ names[i], 0, 0 };
+
+            rows[at].self += node->self;
+
+            bool above = false;
+
+            for (int32_t up = node->parent; up >= 0 && !above; up = profile_nodes[up].parent)
+                above = names[up] == names[i];
+
+            if (!above) rows[at].total += node->total;
+        }
+
+        qsort(rows, many, sizeof(ProfileRow), row_order);
+
+        fprintf(out, "\n## Functions\n# self ms, self share, total ms, total share\n");
+
+        for (size_t i = 0; i < many; i++)
+            fprintf(out, "%10.1f %5.1f%% %10.1f %5.1f%%  %s\n",
+                    (double)rows[i].self * each, 100.0 * (double)rows[i].self / (double)all,
+                    (double)rows[i].total * each, 100.0 * (double)rows[i].total / (double)all,
+                    rows[i].name);
+
+        free(rows);
+    }
+
+    /* The hottest places, which is where a function's self time is. */
+    ProfileLine *lines = calloc(line_count + 1, sizeof(ProfileLine));
+    size_t       found = 0;
+
+    if (lines != NULL) {
+        for (size_t i = 0; i < line_room; i++)
+            if (profile_lines[i].where != NULL) lines[found++] = profile_lines[i];
+
+        qsort(lines, found, sizeof(ProfileLine), line_order);
+
+        /* Several offsets are one line, so they are named first and summed
+           by what they are called; `where` then holds the text, ours. */
+        size_t merged = 0;
+
+        for (size_t i = 0; i < found; i++) {
+            named_of(lines[i].where, lines[i].at, name, place, (int32_t)sizeof name);
+
+            size_t size = strlen(name);
+
+            snprintf(name + size, sizeof name - size, "  %s", place);
+
+            /* Read before a row is written: the row made may be this one. */
+            const char *text  = label_kept(name);
+            int64_t     count = lines[i].count;
+            size_t      at    = 0;
+
+            while (at < merged && (const char *)lines[at].where != text) at++;
+
+            if (at == merged) { lines[merged].where = (Obj *)text; lines[merged++].count = 0; }
+
+            lines[at].count += count;
+        }
+
+        qsort(lines, merged, sizeof(ProfileLine), line_order);
+
+        fprintf(out, "\n## Lines\n# self ms, share, function and place; the hottest %d\n", 50);
+
+        for (size_t i = 0; i < merged && i < 50; i++)
+            fprintf(out, "%10.1f %5.1f%%  %s\n", (double)lines[i].count * each,
+                    100.0 * (double)lines[i].count / (double)all, (const char *)lines[i].where);
+
+        free(lines);
+    }
+
+    /* One line a distinct stack, as flame graph tools read them. */
+    fprintf(out, "\n## Folded stacks\n");
+
+    int32_t *path = malloc((PROFILE_DEPTH + 8) * sizeof(int32_t));
+
+    for (size_t i = 0; i < node_count && path != NULL; i++) {
+        if (profile_nodes[i].self == 0) continue;
+
+        int32_t depth = 0;
+
+        for (int32_t up = (int32_t)i; up >= 0 && depth < PROFILE_DEPTH + 8;
+             up = profile_nodes[up].parent)
+            path[depth++] = up;
+
+        while (depth-- > 0) fprintf(out, "%s%s", names[path[depth]], depth > 0 ? ";" : "");
+
+        fprintf(out, " %lld\n", (long long)profile_nodes[i].self);
+    }
+
+    free(path);
+    free(names);
+}
+
+#else
+
+static inline void profile_marked(void) { }
+static inline void profile_sample(const char *away) { (void)away; }
+#ifdef ALG_FFI
+static inline void profile_foreign(const char *symbol) { (void)symbol; }
+#endif
+static inline void sampler_wanted(void) { }
+static inline void samples_forget(void) { }
+
+static void samples_report(FILE *out) {
+    fprintf(out, "\n## Samples\n# None: this build has no carriers, and so no sampler.\n");
+}
+
+void alg_profile_offer(AlgProfileWalk walk, AlgProfileName name) { (void)walk; (void)name; }
+
+#endif
+
 static const char *stop_named(int32_t stop) {
     if (stop & STOP_ABANDONED)                    return "abandoned";
     if ((stop & STOP_OPENING) && (stop & STOP_LAST)) return "whole";
@@ -1877,6 +2484,8 @@ static bool profile_report(const char *path) {
         }
     }
 
+    samples_report(out);
+
     profile_leave();
 
     return fclose(out) == 0;
@@ -1901,6 +2510,7 @@ ALG_EXPORTED int32_t alg_profile_start(void) {
         __atomic_store_n(&alg_profiling, 1, __ATOMIC_RELAXED);
     }
 
+    sampler_wanted();
     profile_leave();
 
     return 1;
@@ -1964,6 +2574,8 @@ ALG_EXPORTED int32_t alg_profile_reset(void) {
 
     for (size_t i = 0; i < profile_count; i++) free(profile_events[i].label);
 
+    samples_forget();
+
     profile_count   = 0;
     profile_dropped = 0;
     profile_counted = 0;
@@ -2002,6 +2614,9 @@ static int64_t collections_stops = 0;
 
 static void collection_over(int64_t since, bool finished) {
     int64_t took = nanos_now() - since;
+
+    /* The periods a stop took are the collector's, under the stack that asked. */
+    if (profiling()) profile_sample("[collecting]");
 
     if (took > collections_longest) collections_longest = took;
 
@@ -8144,6 +8759,9 @@ ALG_EXPORTED void alg_carrier_blocking(int32_t entering) {
     }
 
     pthread_mutex_unlock(&world_lock);
+
+    /* What a span took is neither the program's nor a foreign symbol's. */
+    if (!entering && profiling()) profile_sample("[blocked]");
 }
 
 /* Which slot on the roster this carrier took, or -1 for a thread that has
@@ -8157,6 +8775,15 @@ volatile int32_t alg_carrier_stop = 0;
 ALG_EXPORTED void alg_carrier_park(void) {
     if (carrier_slot < 0) return;   /* not a carrier: nothing to wait for */
 
+    /* The word carries two requests.  A sample is this carrier's own stack,
+       taken here; and without a stop there is nothing to park for.  Read
+       relaxed, as the caller read it: a stop missed is met at the next safe
+       point, and the decision to park is made under the lock below. */
+    int32_t asked = __atomic_load_n(&alg_carrier_stop, __ATOMIC_RELAXED);
+
+    if (asked & 2) profile_sample(NULL);
+    if (!(asked & 1)) return;
+
     pthread_mutex_lock(&world_lock);
 
     world_parked++;
@@ -8168,6 +8795,8 @@ ALG_EXPORTED void alg_carrier_park(void) {
     world_parked--;
 
     pthread_mutex_unlock(&world_lock);
+
+    if (profiling()) profile_sample("[stopped]");
 }
 
 /* Asks every other carrier to stop and returns once they all have.  One
@@ -8195,7 +8824,7 @@ static void world_stop(void) {
     }
 
     world_stopping   = 1;
-    __atomic_store_n(&alg_carrier_stop, 1, __ATOMIC_RELAXED);
+    __atomic_fetch_or(&alg_carrier_stop, 1, __ATOMIC_RELAXED);    /* bit 2 is the sampler's */
 
     while (world_parked + world_blocking < carriers_to_park()) {
         pthread_cond_wait(&world_still, &world_lock);
@@ -8208,7 +8837,7 @@ static void world_go(void) {
     pthread_mutex_lock(&world_lock);
 
     world_stopping   = 0;
-    __atomic_store_n(&alg_carrier_stop, 0, __ATOMIC_RELAXED);
+    __atomic_fetch_and(&alg_carrier_stop, ~1, __ATOMIC_RELAXED);
 
     pthread_cond_broadcast(&world_wake);
     pthread_mutex_unlock(&world_lock);
@@ -8466,6 +9095,7 @@ ALG_EXPORTED int32_t alg_carrier_enter(void) {
     }
 
     carrier_slot  = mine;
+    sampled_tick  = __atomic_load_n(&sample_tick, __ATOMIC_RELAXED);
     carriers[mine].fold = fold_cache;
     carrier_depth = 1;
 
@@ -8820,6 +9450,9 @@ static void mark_roots(void) {
        was swept: `prism`'s game, on 4684765, read member names out of freed
        text on its works carriers.  `text_sweep` still marks its own, and
        `folded` marks what it overwrites while marking. */
+    CHECK_AT("what a profile's samples name");
+    profile_marked();
+
     CHECK_AT("a fold cache");
     fold_marked(fold_cache);
 
@@ -13202,6 +13835,7 @@ Value alg_foreign(const char *symbol, const char *library, const char **types,
     if (ret_type == &ffi_type_double) {
         double answer = 0;
         ffi_call(&cif, FFI_FN(fn), &answer, values);
+        if (profiling()) profile_foreign(symbol);
 
         return alg_double(answer);
     }
@@ -13212,6 +13846,7 @@ Value alg_foreign(const char *symbol, const char *library, const char **types,
     if (ret_type == &ffi_type_float) {
         float answer = 0;
         ffi_call(&cif, FFI_FN(fn), &answer, values);
+        if (profiling()) profile_foreign(symbol);
 
         return alg_double((double)answer);
     }
@@ -13219,12 +13854,14 @@ Value alg_foreign(const char *symbol, const char *library, const char **types,
     if (ret_type == &ffi_type_void) {
         ffi_arg ignored;
         ffi_call(&cif, FFI_FN(fn), &ignored, values);
+        if (profiling()) profile_foreign(symbol);
 
         return alg_nil();
     }
 
     ffi_arg answer = 0;
     ffi_call(&cif, FFI_FN(fn), &answer, values);
+    if (profiling()) profile_foreign(symbol);
 
     {
         char base[64];

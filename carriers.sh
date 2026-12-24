@@ -1465,6 +1465,75 @@ case "$head $stops" in
     *) no "$name" "'$head', $stops stop(s)" ;;
 esac
 
+# 26. A PROFILE NAMES THE PROGRAM'S OWN FUNCTIONS ON THE MACHINE, which no
+# native profiler can: it sees the machine's handlers.  The busiest function,
+# its class, its line and its folded stack are all asked for, and the shares
+# must add up -- a sampler that counted nothing would write a report too.
+cat > "$WORK/sampled.a24" <<'EOF'
+class Mesher;
+var Made : Integer := 0;
+begin
+    function Carve (N : Integer) : Integer;
+    begin
+        var T := 0;
+        for var I := 0; I < N; I := I + 1 do T := T + I mod 7;
+        Exit T;
+    end
+
+    function Make (N : Integer) : Integer;
+    begin
+        Made := Made + 1;
+        Exit Carve (N);
+    end
+end
+
+function Idle (N : Integer) : Integer;
+begin
+    var T := 0;
+    for var I := 0; I < N; I := I + 1 do T := T + 1;
+    Exit T;
+end
+
+var M := Mesher ();
+var Sum := 0;
+for var Round := 0; Round < 20; Round := Round + 1 do Sum := Sum + M.Make (60000);
+WriteLn (Sum + Idle (100000));
+EOF
+
+printf '#!/bin/sh\nexec "%s" "%s"\n' "$ROOT/vm/algvm" "$WORK/sampled.a24" > "$WORK/sampledvm"
+chmod +x "$WORK/sampledvm"
+
+name="a profile names the machine's own functions, lines and stacks"
+( ALG_PROFILE="$WORK/sampled.prof" bounded "$WORK/sampledvm" ) && state=0 || state=$?
+first=$(awk '/^## Functions/ { f = 1; next } f && !/^#/ { print $NF; exit }' "$WORK/sampled.prof" 2>/dev/null) || true
+line=$(awk '/^## Lines/ { f = 1; next } f && !/^#/ { print $3, $4; exit }' "$WORK/sampled.prof" 2>/dev/null \
+       | sed 's|.*/||') || true
+stack=$(grep -c '^carrier 0;<script>;Mesher.Make;Mesher.Carve [0-9]' "$WORK/sampled.prof" 2>/dev/null) || true
+share=$(awk '/^## Functions/ { f = 1; next } /^## Lines/ { f = 0 }
+             f && $NF == "Mesher.Carve" { sub("%", "", $2); print ($2 > 60) }' "$WORK/sampled.prof" 2>/dev/null) || true
+
+case "$state $first $line $stack $share" in
+    "0 Mesher.Carve sampled.a24:7 1 1") ok "$name" ;;
+    *) no "$name" "exit $state; busiest '$first' at '$line', $stack stack(s), over 60%: '$share'" ;;
+esac
+
+# ... and each carrier's stack apart, with what a carrier spent where no safe
+# point reaches under a frame that says where.  The program is check 15's:
+# main hands jobs to a pool and waits for it in a foreign call.
+if [ -x "$WORK/onvm" ]; then
+    name="a profile keeps the carriers apart, and names time spent away"
+    ( ALG_PROFILE="$WORK/pool.prof" bounded "$WORK/onvm" ) || true
+    many=$(awk '/^## Carriers/ { f = 1; next } /^## Functions/ { f = 0 } f && /carrier [0-9]/ { n++ } END { print n + 0 }' \
+           "$WORK/pool.prof" 2>/dev/null) || true
+    away=$(grep -c '^carrier [0-9]*;.*;\[\(foreign: [a-z_]*\|blocked\)\] [0-9]' "$WORK/pool.prof" 2>/dev/null) || true
+
+    if [ "${many:-0}" -ge 2 ] && [ "${away:-0}" -ge 1 ]; then
+        ok "$name ($many carriers)"
+    else
+        no "$name" "$many carrier(s), $away stack(s) ending away"
+    fi
+fi
+
 echo
 
 [ "$failed" -eq 0 ]

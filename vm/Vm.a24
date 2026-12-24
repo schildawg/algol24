@@ -909,6 +909,115 @@ procedure OfferHandoffEntry (); external 'alg_vm_offer_handoff';
 
 procedure AnswerClose (); external 'alg_answer_close';
 
+/// The script a profile's names are found from, set where a run begins.
+var PROFILE_SCRIPT : Chunk := Nil;
+
+/// What each chunk is called, or nil until a report asks.
+///
+/// Built for a report and forgotten before the next, so that a class made
+/// since the last one is named in this one.
+var PROFILE_NAMES : Map := Nil;
+
+/// Records what a chunk is called, and every subprogram held among its constants.
+///
+/// A subprogram's body is a constant of the chunk that declares it, so the
+/// walk from the script reaches every chunk a program has, as the lister's does.
+procedure ProfileNameAll (From : Chunk, Called : String);
+begin
+    var Queued := [From];
+    var Done   := 0;
+
+    PROFILE_NAMES.Put (From, Called);
+
+    while Done < Queued.Length do
+    begin
+        var Chunky := Queued[Done] as Chunk;
+
+        Done := Done + 1;
+
+        for var K : Integer := 0; K < Chunky.Constants.Length; K := K + 1 do
+        begin
+            var Held := Chunky.Constants[K];
+
+            if Held is VmFunction then
+            begin
+                var Inner := (Held as VmFunction).Body;
+
+                if not PROFILE_NAMES.Contains (Inner) then
+                begin
+                    PROFILE_NAMES.Put (Inner, Str ((Held as VmFunction).Name));
+                    Queued.Add (Inner);
+                end
+            end
+        end
+    end
+end
+
+/// Gives a method its class's name, for each class a global holds.
+///
+/// A method's own name is all its subprogram carries, and `Run` in a profile
+/// says nothing where six classes have one.  A class declared in a body is in
+/// no global, so its methods keep the bare name.
+procedure ProfileNameMethods ();
+begin
+    if GlobalCells = Nil then Exit;
+
+    for var G : Integer := 0; G < GlobalCells.Length; G := G + 1 do
+    begin
+        var Held := GlobalCells[G];
+
+        if Held is VmClass then
+        begin
+            var Owner := Held as VmClass;
+
+            for var Key in Owner.Methods do
+                for var Each in Owner.Methods.Get (Key) as List do
+                    if Each is VmFunction then
+                        PROFILE_NAMES.Put ((Each as VmFunction).Body,
+                                           Str (Owner.Name) + '.' + Str ((Each as VmFunction).Name));
+        end
+    end
+end
+
+/// Names a chunk for a profile's report, and the place an offset in it is at.
+///
+/// Answers the name alone for an offset below zero, and the name, a tab and
+/// `file:line` otherwise.  Nil for the chunk forgets the names, which the
+/// report asks before it begins.  It answers `?` and never raises: it runs
+/// while a report is written, at exit as well, where a raise has no handler.
+function ProfileNamed (Where : Any, At : Integer) : String;
+begin
+    try
+        if Where = Nil then
+        begin
+            PROFILE_NAMES := Nil;
+
+            Exit '';
+        end
+
+        if PROFILE_NAMES = Nil then
+        begin
+            PROFILE_NAMES := Map ();
+
+            if PROFILE_SCRIPT <> Nil then ProfileNameAll (PROFILE_SCRIPT, '<script>');
+
+            ProfileNameMethods ();
+        end
+
+        var Called : String := '?';
+
+        if PROFILE_NAMES.Contains (Where) then Called := Str (PROFILE_NAMES.Get (Where));
+
+        if At < 0 or not (Where is Chunk) then Exit Called;
+
+        var Chunky := Where as Chunk;
+
+        Exit Called + #9 + Chunky.FileAt (At) + ':' + Str (Chunky.LineAt (At));
+    except
+        Exit '?';
+    end
+end
+
 /// Whether the runtime has been told, so it is told once.
 ///
 /// ⚠️ THE MACHINE SAYS IT RATHER THAN THE DRIVER, which is the difference
@@ -5566,6 +5675,8 @@ begin
     // is where it is filled in.  Set here rather than in a unit's own
     // initializer because a unit's bare statements do not run under --test.
     SetInstanceRenderer (Rendered);
+
+    PROFILE_SCRIPT := C;
 
     Running   := C;
     CodeBytes      := C.Code;
