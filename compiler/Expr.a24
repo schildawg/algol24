@@ -426,6 +426,66 @@ begin
     end
 end
 
+/// The receiver of a '.?' -- 'A' in 'A.?B' -- which stops its chain where it
+/// is nil.
+///
+/// It is a grouping with a test: every pass that takes a parenthesized
+/// receiver takes this one the same way, and only the three evaluators know
+/// the difference.  The member read itself is an ordinary GetExpr.
+///
+/// # Satisfies
+///
+/// [EXP-025]
+class GuardExpr (Expr);
+var
+    /// The receiver, which may be nil.
+    Expression : Expr;
+
+    /// The '.?' itself, for a diagnostic's place.
+    Mark : Token;
+
+begin
+    /// Makes a guarded receiver.
+    constructor Init(Expression : Expr, Mark : Token);
+    begin
+        this.Expression := Expression;
+        this.Mark       := Mark;
+    end
+
+    /// Dispatches to the visitor method for this node.
+    function Accept(Visitor);
+    begin
+       Exit Visitor.VisitGuard(this);
+    end
+end
+
+/// A whole chain that holds a '.?', which is where a stopped one lands.
+///
+/// Everything from the primary to the last '.Name', call or subscript, so a
+/// nil met at any '.?' inside skips the rest of exactly this and answers nil.
+///
+/// # Satisfies
+///
+/// [EXP-025]
+class ChainExpr (Expr);
+var
+    /// The chain.
+    Expression : Expr;
+
+begin
+    /// Makes a chain.
+    constructor Init(Expression : Expr);
+    begin
+        this.Expression := Expression;
+    end
+
+    /// Dispatches to the visitor method for this node.
+    function Accept(Visitor);
+    begin
+       Exit Visitor.VisitChain(this);
+    end
+end
+
 /// A property write -- 'A.B := C'.
 class SetExpr (Expr);
 var

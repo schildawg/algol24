@@ -277,6 +277,11 @@
                     "match": "\\.\\."
                 },
                 {
+                    "comment": "A member access that stops at nil -- 'Grass.?Free ()' [EXP-025]. One token, TOKEN_DOT_QUERY: a '.' with a '?' directly after it, which no name can begin with.",
+                    "name": "keyword.operator.accessor.nil.algol24",
+                    "match": "\\.\\?"
+                },
+                {
                     "name": "keyword.operator.comparison.algol24",
                     "match": "<>|<=|>=|=|<|>"
                 },

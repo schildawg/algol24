@@ -227,7 +227,11 @@ begin
             '[' : AddToken(TOKEN_LEFT_BRACKET);
             ']' : AddToken(TOKEN_RIGHT_BRACKET);
             ',' : AddToken(TOKEN_COMMA);
-            '.' : if Match('.') then AddToken(TOKEN_DOT_DOT); else AddToken(TOKEN_DOT);
+            // '..' is asked first, so '.?' is a '.' with a '?' directly after
+            // it and nothing else: a name cannot begin with '?' [LEX-007].
+            '.' : if Match('.') then AddToken(TOKEN_DOT_DOT);
+                  else if Match('?') then AddToken(TOKEN_DOT_QUERY);
+                  else AddToken(TOKEN_DOT);
             '-' : AddToken(TOKEN_MINUS);
             '+' : AddToken(TOKEN_PLUS);
             ';' : AddToken(TOKEN_SEMICOLON);
@@ -1229,4 +1233,24 @@ begin
 
     AssertEqual(41, Uut.Tokens.Length);
     AssertEqual(Expected, Actual);
+end
+
+// '.?' is one token, and only where the '?' directly follows the '.': a name
+// may end in '?' and may not begin with one [LEX-007], so 'Gate?.Open' is a
+// name and a '.', and 'G.?Open' is the member access that stops at nil.
+//
+test 'Scan A Dot Query';
+begin
+    var Uut := Scanner('G.?Open Gate?.Open 1..2');
+
+    Uut.ScanTokens();
+
+    AssertEqual(TOKEN_IDENTIFIER, Uut.Tokens[0].TypeOfToken);
+    AssertEqual(TOKEN_DOT_QUERY,  Uut.Tokens[1].TypeOfToken);
+    AssertEqual(TOKEN_IDENTIFIER, Uut.Tokens[2].TypeOfToken);
+
+    AssertEqual('Gate?',          Str (Uut.Tokens[3].Lexeme));
+    AssertEqual(TOKEN_DOT,        Uut.Tokens[4].TypeOfToken);
+
+    AssertEqual(TOKEN_DOT_DOT,    Uut.Tokens[7].TypeOfToken);
 end

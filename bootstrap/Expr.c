@@ -39,6 +39,12 @@ static const char *t_callexpr_accept_1[] = { "Visitor : Any" };
 Value k_getexpr;
 static const char *t_getexpr_init_2_expr_token[] = { "Obj : Expr", "Name : Token" };
 static const char *t_getexpr_accept_1[] = { "Visitor : Any" };
+Value k_guardexpr;
+static const char *t_guardexpr_init_2_expr_token[] = { "Expression : Expr", "Mark : Token" };
+static const char *t_guardexpr_accept_1[] = { "Visitor : Any" };
+Value k_chainexpr;
+static const char *t_chainexpr_init_1_expr[] = { "Expression : Expr" };
+static const char *t_chainexpr_accept_1[] = { "Visitor : Any" };
 Value k_setexpr;
 static const char *t_setexpr_init_3_expr_token_expr[] = { "Obj : Expr", "Name : Token", "Value : Expr" };
 static const char *t_setexpr_accept_1[] = { "Visitor : Any" };
@@ -681,6 +687,98 @@ static Value m_getexpr_accept_1(Value v_this, Value *args, int32_t count) {
     return ret_35;
 }
 
+static Value i_guardexpr(Value v_this, Value *args, int32_t count) {
+    (void)v_this; (void)args; (void)count;
+    int32_t rt_base = alg_root_top;
+    alg_root(&v_this, 1);
+    alg_set_property(v_this, "Expression", alg_nil());
+    alg_set_property(v_this, "Mark", alg_nil());
+    alg_root_top = rt_base;
+    return alg_nil();
+}
+
+static Value m_guardexpr_init_2_expr_token(Value v_this, Value *args, int32_t count) {
+    (void)v_this; (void)args; (void)count;
+    int32_t rt_base = alg_root_top;
+    alg_root(&v_this, 1);
+    alg_root(args, count);
+    Value v_expression = alg_widen(args[0], "Expr");
+    (void)v_expression;
+    alg_root(&v_expression, 1);
+    Value v_mark = alg_widen(args[1], "Token");
+    (void)v_mark;
+    alg_root(&v_mark, 1);
+    int32_t rh_38 = alg_hold_top;
+    (void)(alg_hold(alg_set_property(v_this, "Expression", v_expression)));
+    alg_hold_top = rh_38;
+    (void)(alg_hold(alg_set_property(v_this, "Mark", v_mark)));
+    alg_hold_top = rh_38;
+    Value ret_36 = alg_nil();
+    alg_root_top = rt_base;
+    return ret_36;
+}
+
+static Value m_guardexpr_accept_1(Value v_this, Value *args, int32_t count) {
+    (void)v_this; (void)args; (void)count;
+    int32_t rt_base = alg_root_top;
+    alg_root(&v_this, 1);
+    alg_root(args, count);
+    Value v_visitor = args[0];
+    (void)v_visitor;
+    alg_root(&v_visitor, 1);
+    int32_t rh_39 = alg_hold_top;
+    Value ret_37 = alg_hold(alg_invoke(v_visitor, "VisitGuard", (Value[]){v_this}, 1));
+    alg_root_top = rt_base;
+    return ret_37;
+    alg_hold_top = rh_39;
+    Value ret_38 = alg_nil();
+    alg_root_top = rt_base;
+    return ret_38;
+}
+
+static Value i_chainexpr(Value v_this, Value *args, int32_t count) {
+    (void)v_this; (void)args; (void)count;
+    int32_t rt_base = alg_root_top;
+    alg_root(&v_this, 1);
+    alg_set_property(v_this, "Expression", alg_nil());
+    alg_root_top = rt_base;
+    return alg_nil();
+}
+
+static Value m_chainexpr_init_1_expr(Value v_this, Value *args, int32_t count) {
+    (void)v_this; (void)args; (void)count;
+    int32_t rt_base = alg_root_top;
+    alg_root(&v_this, 1);
+    alg_root(args, count);
+    Value v_expression = alg_widen(args[0], "Expr");
+    (void)v_expression;
+    alg_root(&v_expression, 1);
+    int32_t rh_40 = alg_hold_top;
+    (void)(alg_hold(alg_set_property(v_this, "Expression", v_expression)));
+    alg_hold_top = rh_40;
+    Value ret_39 = alg_nil();
+    alg_root_top = rt_base;
+    return ret_39;
+}
+
+static Value m_chainexpr_accept_1(Value v_this, Value *args, int32_t count) {
+    (void)v_this; (void)args; (void)count;
+    int32_t rt_base = alg_root_top;
+    alg_root(&v_this, 1);
+    alg_root(args, count);
+    Value v_visitor = args[0];
+    (void)v_visitor;
+    alg_root(&v_visitor, 1);
+    int32_t rh_41 = alg_hold_top;
+    Value ret_40 = alg_hold(alg_invoke(v_visitor, "VisitChain", (Value[]){v_this}, 1));
+    alg_root_top = rt_base;
+    return ret_40;
+    alg_hold_top = rh_41;
+    Value ret_41 = alg_nil();
+    alg_root_top = rt_base;
+    return ret_41;
+}
+
 static Value i_setexpr(Value v_this, Value *args, int32_t count) {
     (void)v_this; (void)args; (void)count;
     int32_t rt_base = alg_root_top;
@@ -709,16 +807,16 @@ static Value m_setexpr_init_3_expr_token_expr(Value v_this, Value *args, int32_t
     Value v_value = alg_widen(args[2], "Expr");
     (void)v_value;
     alg_root(&v_value, 1);
-    int32_t rh_38 = alg_hold_top;
+    int32_t rh_42 = alg_hold_top;
     (void)(alg_hold(alg_set_property(v_this, "Obj", v_obj)));
-    alg_hold_top = rh_38;
+    alg_hold_top = rh_42;
     (void)(alg_hold(alg_set_property(v_this, "Name", v_name)));
-    alg_hold_top = rh_38;
+    alg_hold_top = rh_42;
     (void)(alg_hold(alg_set_property(v_this, "Value", v_value)));
-    alg_hold_top = rh_38;
-    Value ret_36 = alg_nil();
+    alg_hold_top = rh_42;
+    Value ret_42 = alg_nil();
     alg_root_top = rt_base;
-    return ret_36;
+    return ret_42;
 }
 
 static Value m_setexpr_accept_1(Value v_this, Value *args, int32_t count) {
@@ -729,14 +827,14 @@ static Value m_setexpr_accept_1(Value v_this, Value *args, int32_t count) {
     Value v_visitor = args[0];
     (void)v_visitor;
     alg_root(&v_visitor, 1);
-    int32_t rh_39 = alg_hold_top;
-    Value ret_37 = alg_hold(alg_invoke(v_visitor, "VisitSetExpr", (Value[]){v_this}, 1));
+    int32_t rh_43 = alg_hold_top;
+    Value ret_43 = alg_hold(alg_invoke(v_visitor, "VisitSetExpr", (Value[]){v_this}, 1));
     alg_root_top = rt_base;
-    return ret_37;
-    alg_hold_top = rh_39;
-    Value ret_38 = alg_nil();
+    return ret_43;
+    alg_hold_top = rh_43;
+    Value ret_44 = alg_nil();
     alg_root_top = rt_base;
-    return ret_38;
+    return ret_44;
 }
 
 static Value i_thisexpr(Value v_this, Value *args, int32_t count) {
@@ -756,12 +854,12 @@ static Value m_thisexpr_init_1_token(Value v_this, Value *args, int32_t count) {
     Value v_keyword = alg_widen(args[0], "Token");
     (void)v_keyword;
     alg_root(&v_keyword, 1);
-    int32_t rh_40 = alg_hold_top;
+    int32_t rh_44 = alg_hold_top;
     (void)(alg_hold(alg_set_property(v_this, "Keyword", v_keyword)));
-    alg_hold_top = rh_40;
-    Value ret_39 = alg_nil();
+    alg_hold_top = rh_44;
+    Value ret_45 = alg_nil();
     alg_root_top = rt_base;
-    return ret_39;
+    return ret_45;
 }
 
 static Value m_thisexpr_accept_1(Value v_this, Value *args, int32_t count) {
@@ -772,14 +870,14 @@ static Value m_thisexpr_accept_1(Value v_this, Value *args, int32_t count) {
     Value v_visitor = args[0];
     (void)v_visitor;
     alg_root(&v_visitor, 1);
-    int32_t rh_41 = alg_hold_top;
-    Value ret_40 = alg_hold(alg_invoke(v_visitor, "VisitThisExpr", (Value[]){v_this}, 1));
+    int32_t rh_45 = alg_hold_top;
+    Value ret_46 = alg_hold(alg_invoke(v_visitor, "VisitThisExpr", (Value[]){v_this}, 1));
     alg_root_top = rt_base;
-    return ret_40;
-    alg_hold_top = rh_41;
-    Value ret_41 = alg_nil();
+    return ret_46;
+    alg_hold_top = rh_45;
+    Value ret_47 = alg_nil();
     alg_root_top = rt_base;
-    return ret_41;
+    return ret_47;
 }
 
 static Value i_superexpr(Value v_this, Value *args, int32_t count) {
@@ -803,14 +901,14 @@ static Value m_superexpr_init_2_token_token(Value v_this, Value *args, int32_t c
     Value v_method = alg_widen(args[1], "Token");
     (void)v_method;
     alg_root(&v_method, 1);
-    int32_t rh_42 = alg_hold_top;
+    int32_t rh_46 = alg_hold_top;
     (void)(alg_hold(alg_set_property(v_this, "Keyword", v_keyword)));
-    alg_hold_top = rh_42;
+    alg_hold_top = rh_46;
     (void)(alg_hold(alg_set_property(v_this, "Method", v_method)));
-    alg_hold_top = rh_42;
-    Value ret_42 = alg_nil();
+    alg_hold_top = rh_46;
+    Value ret_48 = alg_nil();
     alg_root_top = rt_base;
-    return ret_42;
+    return ret_48;
 }
 
 static Value m_superexpr_accept_1(Value v_this, Value *args, int32_t count) {
@@ -821,14 +919,14 @@ static Value m_superexpr_accept_1(Value v_this, Value *args, int32_t count) {
     Value v_visitor = args[0];
     (void)v_visitor;
     alg_root(&v_visitor, 1);
-    int32_t rh_43 = alg_hold_top;
-    Value ret_43 = alg_hold(alg_invoke(v_visitor, "VisitSuperExpr", (Value[]){v_this}, 1));
+    int32_t rh_47 = alg_hold_top;
+    Value ret_49 = alg_hold(alg_invoke(v_visitor, "VisitSuperExpr", (Value[]){v_this}, 1));
     alg_root_top = rt_base;
-    return ret_43;
-    alg_hold_top = rh_43;
-    Value ret_44 = alg_nil();
+    return ret_49;
+    alg_hold_top = rh_47;
+    Value ret_50 = alg_nil();
     alg_root_top = rt_base;
-    return ret_44;
+    return ret_50;
 }
 
 static Value i_isexpr(Value v_this, Value *args, int32_t count) {
@@ -852,14 +950,14 @@ static Value m_isexpr_init_2_expr_token(Value v_this, Value *args, int32_t count
     Value v_typename = alg_widen(args[1], "Token");
     (void)v_typename;
     alg_root(&v_typename, 1);
-    int32_t rh_44 = alg_hold_top;
+    int32_t rh_48 = alg_hold_top;
     (void)(alg_hold(alg_set_property(v_this, "Obj", v_obj)));
-    alg_hold_top = rh_44;
+    alg_hold_top = rh_48;
     (void)(alg_hold(alg_set_property(v_this, "TypeName", v_typename)));
-    alg_hold_top = rh_44;
-    Value ret_45 = alg_nil();
+    alg_hold_top = rh_48;
+    Value ret_51 = alg_nil();
     alg_root_top = rt_base;
-    return ret_45;
+    return ret_51;
 }
 
 static Value m_isexpr_accept_1(Value v_this, Value *args, int32_t count) {
@@ -870,14 +968,14 @@ static Value m_isexpr_accept_1(Value v_this, Value *args, int32_t count) {
     Value v_visitor = args[0];
     (void)v_visitor;
     alg_root(&v_visitor, 1);
-    int32_t rh_45 = alg_hold_top;
-    Value ret_46 = alg_hold(alg_invoke(v_visitor, "VisitIsExpr", (Value[]){v_this}, 1));
+    int32_t rh_49 = alg_hold_top;
+    Value ret_52 = alg_hold(alg_invoke(v_visitor, "VisitIsExpr", (Value[]){v_this}, 1));
     alg_root_top = rt_base;
-    return ret_46;
-    alg_hold_top = rh_45;
-    Value ret_47 = alg_nil();
+    return ret_52;
+    alg_hold_top = rh_49;
+    Value ret_53 = alg_nil();
     alg_root_top = rt_base;
-    return ret_47;
+    return ret_53;
 }
 
 static Value *roots_Expr[] = {
@@ -894,6 +992,8 @@ static Value *roots_Expr[] = {
     &k_unaryexpr,
     &k_callexpr,
     &k_getexpr,
+    &k_guardexpr,
+    &k_chainexpr,
     &k_setexpr,
     &k_thisexpr,
     &k_superexpr,
@@ -901,7 +1001,7 @@ static Value *roots_Expr[] = {
 };
 
 void init_Expr(void) {
-    alg_roots(roots_Expr, 17);
+    alg_roots(roots_Expr, 19);
     k_expr = alg_class("Expr", alg_nil());
     k_binaryexpr = alg_class("BinaryExpr", alg_nil());
     k_logicalexpr = alg_class("LogicalExpr", alg_nil());
@@ -915,6 +1015,8 @@ void init_Expr(void) {
     k_unaryexpr = alg_class("UnaryExpr", alg_nil());
     k_callexpr = alg_class("CallExpr", alg_nil());
     k_getexpr = alg_class("GetExpr", alg_nil());
+    k_guardexpr = alg_class("GuardExpr", alg_nil());
+    k_chainexpr = alg_class("ChainExpr", alg_nil());
     k_setexpr = alg_class("SetExpr", alg_nil());
     k_thisexpr = alg_class("ThisExpr", alg_nil());
     k_superexpr = alg_class("SuperExpr", alg_nil());
@@ -1005,6 +1107,17 @@ void init_Expr(void) {
     alg_class_initializer(k_getexpr, i_getexpr);
     alg_class_method(k_getexpr, "Init", m_getexpr_init_2_expr_token, 2, t_getexpr_init_2_expr_token);
     alg_class_method(k_getexpr, "Accept", m_getexpr_accept_1, 1, t_getexpr_accept_1);
+    alg_class_super(k_guardexpr, k_expr);
+    alg_class_field(k_guardexpr, "Expression", "Expr");
+    alg_class_field(k_guardexpr, "Mark", "Token");
+    alg_class_initializer(k_guardexpr, i_guardexpr);
+    alg_class_method(k_guardexpr, "Init", m_guardexpr_init_2_expr_token, 2, t_guardexpr_init_2_expr_token);
+    alg_class_method(k_guardexpr, "Accept", m_guardexpr_accept_1, 1, t_guardexpr_accept_1);
+    alg_class_super(k_chainexpr, k_expr);
+    alg_class_field(k_chainexpr, "Expression", "Expr");
+    alg_class_initializer(k_chainexpr, i_chainexpr);
+    alg_class_method(k_chainexpr, "Init", m_chainexpr_init_1_expr, 1, t_chainexpr_init_1_expr);
+    alg_class_method(k_chainexpr, "Accept", m_chainexpr_accept_1, 1, t_chainexpr_accept_1);
     alg_class_super(k_setexpr, k_expr);
     alg_class_field(k_setexpr, "Obj", "Expr");
     alg_class_field(k_setexpr, "Name", "Token");
@@ -1033,6 +1146,8 @@ void init_Expr(void) {
     alg_class_method(k_isexpr, "Init", m_isexpr_init_2_expr_token, 2, t_isexpr_init_2_expr_token);
     alg_class_method(k_isexpr, "Accept", m_isexpr_accept_1, 1, t_isexpr_accept_1);
     int32_t rh_13 = alg_hold_top;
+    alg_hold_top = rh_13;
+    alg_hold_top = rh_13;
     alg_hold_top = rh_13;
     alg_hold_top = rh_13;
     alg_hold_top = rh_13;

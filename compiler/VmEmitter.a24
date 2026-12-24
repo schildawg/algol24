@@ -336,6 +336,10 @@ var Captures : List := List ();
 /// analysis, and the conservative answer is always correct.
 var Boxing : Boolean := False;
 
+/// The jumps of the '.?' chain being emitted, each waiting for the chain's
+/// end [EXP-025].
+var CHAIN_HOLES : List := List ();
+
 /// Whether the subprogram being compiled is a CONSTRUCTOR.
 ///
 /// An `Exit` in one answers the INSTANCE and not its own value, so a return
@@ -1609,6 +1613,30 @@ begin
     if Kind = 'GroupingExpr' then
     begin
         EmitExpr (TheExpr.Expression);
+        Exit;
+    end
+
+    // The receiver of a '.?': where it is nil the chain ends, and the nil is
+    // left as the chain's value [EXP-025].  The receiver is the first thing a
+    // chain pushes, so one value is all there is to leave.
+    if Kind = 'GuardExpr' then
+    begin
+        EmitExpr (TheExpr.Expression);
+        CHAIN_HOLES.Add (Into.EmitJump (OP_JUMP_IF_NIL));
+        Exit;
+    end
+
+    // Saved and replaced, since a chain in an argument is a chain of its own.
+    if Kind = 'ChainExpr' then
+    begin
+        var Outer := CHAIN_HOLES;
+
+        CHAIN_HOLES := List ();
+        EmitExpr (TheExpr.Expression);
+
+        for var Hole in CHAIN_HOLES do Into.PatchJump (Hole);
+
+        CHAIN_HOLES := Outer;
         Exit;
     end
 

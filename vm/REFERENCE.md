@@ -157,7 +157,7 @@ Entries are grouped by what an instruction is for, which is how
 `OP_GET_GLOBAL`  `OP_GET_GLOBAL_LONG`  `OP_GET_LOCAL`  `OP_GET_MEMBER`  
 `OP_GREATER`  `OP_GREATER_EQUAL`  `OP_IN`  `OP_INHERIT`  
 `OP_INVOKE_EXT`  `OP_INVOKE_EXT_NAMED`  `OP_INVOKE_NAMED`  `OP_IS`  
-`OP_INVOKE`  `OP_ITER`  `OP_JUMP`  `OP_JUMP_IF_FALSE`  
+`OP_INVOKE`  `OP_ITER`  `OP_JUMP`  `OP_JUMP_IF_FALSE`  `OP_JUMP_IF_NIL`  
 `OP_LESS`  `OP_LESS_EQUAL`  
 `OP_LIST`  `OP_LONG`  `OP_LOOP`  `OP_MAP`  
 `OP_METHOD`  `OP_MOD`  `OP_MORE`  `OP_MULTIPLY`  
@@ -2130,6 +2130,49 @@ if N > 0 then WriteLn ('above');
 **Satisfies** — [EXP-009], [EXP-010], [ENU-009].
 
 **See also** — `OP_JUMP`, `OP_NOT`, `OP_POP`, `OP_LOOP`.
+
+## OP_JUMP_IF_NIL — Jump If Nil
+
+```
+Encoding    [ 85 ][ s ]                       3 bytes
+
+            s    the distance, high byte first, unsigned and forward only
+```
+
+**Stack** — pops 0, pushes 0, needs 1.
+Deliberately does not pop.
+
+**Operation** — Jumps forward when the value on top is nil, WITHOUT popping
+it.
+
+It is the whole of a `.?` on the machine. The receiver is the first thing a
+chain pushes, so where it is nil the jump lands at the end of the chain with
+that nil still on top, and the nil is the chain's value: nothing is popped or
+pushed either way and the stack balances. The arguments are past the jump, so
+they are never evaluated.
+
+Nil alone. `False`, 0 and an enumeration member of ordinal zero are falsey and
+go on, which is the difference from `OP_JUMP_IF_FALSE`: this asks identity
+with nil and consults neither truthiness nor an operator.
+
+**Example**
+
+```algol24
+var Missing : Any := Nil;
+
+WriteLn (Missing.?Length);
+```
+
+```
+9  OP_GET_GLOBAL 0
+11  OP_JUMP_IF_NIL 2
+14  OP_GET_MEMBER 3
+16  OP_PRINT
+```
+
+**Satisfies** — [EXP-025].
+
+**See also** — `OP_JUMP_IF_FALSE`, `OP_JUMP`, `OP_GET_MEMBER`, `OP_INVOKE`.
 
 ## OP_LOOP — Jump Backward
 

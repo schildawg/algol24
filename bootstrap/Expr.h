@@ -17,6 +17,8 @@ extern Value k_assignexpr;
 extern Value k_unaryexpr;
 extern Value k_callexpr;
 extern Value k_getexpr;
+extern Value k_guardexpr;
+extern Value k_chainexpr;
 extern Value k_setexpr;
 extern Value k_thisexpr;
 extern Value k_superexpr;

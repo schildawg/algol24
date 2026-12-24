@@ -4264,6 +4264,22 @@ line for each sweep that ran after one. That is the collector's part of
 unit finds them BY NAME at run time, so they are never renamed. Off, it is one
 relaxed load per stop and no clock read. `carriers.sh` holds both.
 
+⚠️ **`A.?B` STOPS ITS CHAIN WHERE `A` IS NIL** [EXP-025], and it is two nodes
+that each behave as a grouping: `GuardExpr` around the receiver and `ChainExpr`
+around the chain. A pass that takes `(A).B` takes it, so a new pass needs
+`VisitGuard` and `VisitChain` and nothing in its member read. The tree walker
+hands a private `ChainStop` up to the `ChainExpr`; the machine jumps with
+`OP_JUMP_IF_NIL`, leaving the nil; C tests a held temporary in a conditional.
+
+⚠️ **THE RECEIVER MUST BE THE FIRST THING A CHAIN PUSHES ON THE MACHINE.** The
+jump leaves one value, the nil. An emission that put anything beneath a
+receiver would leave it there.
+
+⚠️ **THE MACHINE NAMED THE MEMBER FOR A VALUE THAT HAS NONE.** Nil, a Boolean, a
+Char and a subprogram are `Only instances have properties.` on the other two;
+no case read a member of one until `.?` made a nil receiver something to write
+a case about. `NoMember` words it, `conformance/0278`.
+
 ⚠️ **ON THE MACHINE A PROFILE SAMPLES THE PROGRAM'S OWN STACK**, which no native
 profiler can: it sees `alg_add` and `f_push`. The runtime counts periods and
 the machine OFFERS a walker (`alg_profile_offer`, from `vm/entry.c`), so the

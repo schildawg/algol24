@@ -1134,7 +1134,10 @@ $ algc conformance/0018-context-sensitive-words.a24
 +    -    *    /    =    :=
 <    <=   >    >=   <>
 &    |    ^    ~    <<   >>
+..   .?
 ```
+
+`.?` is a `.` with a `?` directly after it [EXP-025], and `..` is asked first.
 
     unit         Scan Operators
     conformance  0012-operators.a24
@@ -7743,6 +7746,277 @@ $ algc conformance/0052-assignment-is-an-expression.a24
 5
 ```
 
+### 9.8 A member access that stops at nil
+
+**[EXP-025]**  `A.?B` reads the member `B` of `A` as `A.B` does, except where
+`A` is **nil**. Then the rest of the chain is skipped, its arguments are not
+evaluated, and the chain's value is nil.
+
+```
+Grass.?Free ();                          // does nothing where Grass is nil
+if Was.?Contains (E.X, E.Y) then ...     // not taken where Was is nil
+Here.On.Lot.?RefreshChunks (Meshes, Changed);
+```
+
+Plain `.` is unchanged and still raises on nil. That is the point of the
+spelling: the program shows **where it expects nil**, and a nil anywhere else is
+still reported.
+
+**A chain** is a primary followed by any run of `.Name`, `.?Name`,
+`(arguments)` and `[index]`. Where the receiver of a `.?` is nil, everything
+after it in that chain is skipped. So `A.?B.C` says *A may be nil; where it is
+not, B must not be* — each `.?` marks one nil the program expects, and a nil `B`
+still raises. Parentheses end a chain: `(A.?B).C` raises where `A` is nil. An
+argument is a chain of its own, so `F (A.?B)` still calls `F`, with nil.
+
+**It tests for nil and for nothing else.** `False`, `0` and an enumeration
+member of ordinal 0 are falsey [VAL-008] and are not nil, so `0.?ToString ()` is
+`'0'`. The test is identity with nil and goes through no operator.
+
+**The receiver is evaluated once**, where the guard it replaces — `if X <> nil
+then X.M ()` — evaluates it twice.
+
+**Its value is nil, not False.** In a condition the two behave alike.
+`Exit Root.?Holds (K)` answers nil where `Exit (Root <> nil) and Root.Holds (K)`
+answers False, and `nil = False` is false, so a caller comparing the answer sees
+the difference.
+
+**An extension is not called on a nil receiver.** An extension may take nil and
+handle it [FUN-015], and `S.?Trim ()` does not give it the chance. That is what
+`.?` means.
+
+**It is refused as an assignment target.** `A.?B := V` would drop a write
+without a word where `A` is nil, so it answers `A value cannot be assigned
+through '.?'.` wherever a `.?` appears in the target's chain. **And it is
+refused after a unit qualifier and after `super`**, neither of which is a value
+that could be nil.
+
+**It is `.?` and not `?.`** because `?` is an identifier character [LEX-007]:
+`Gate?.Open` already means the member `Open` of the name `Gate?`. A name cannot
+begin with `?`, so `.?` was an error in every program before it meant this. A
+reader arriving from another language writes `Obj?.M ()` out of habit, and that
+fails loudly as `Undefined variable 'Obj?'.` unless the program has that name.
+
+**Where its value meets `not`, `=` or `<>` it is warned about** [ERR-010]. A
+stopped chain is nil, and those three turn nil into an answer without a word:
+`not Focused.?Visible` is true where nothing is focused. The ordered comparisons
+raise on nil, so they are loud already.
+
+**There is no subscript form.** `A.?[I]` is not written; nothing measured asked
+for it.
+
+    unit         Parse A Chain That Stops At Nil
+    unit         A Chain That Stops Is No Assignment Target
+    unit         Scan A Dot Query
+    conformance  0276-a-chain-stops-at-nil.a24
+    conformance  0277-a-chain-stops-before-an-extension.a24
+    refusal      0211-assigning-through-a-chain-that-stops.a24
+    refusal      0212-a-unit-is-never-nil.a24
+    refusal      0213-super-is-never-nil.a24
+
+##### conformance/0276-a-chain-stops-at-nil.a24
+
+```algol24
+// EXP-025: 'A.?B' is 'A.B' except where A is nil, and then the rest of the
+// chain is skipped and the chain is nil.
+class Gate;
+var
+    Open  : Boolean := True;
+    Count : Integer := 0;
+    Next  : Any     := Nil;
+
+begin
+    function Swing (By : Integer) : Integer;
+    begin
+        Count := Count + By;
+        Exit Count;
+    end
+end
+
+var Asked := 0;
+
+function Loud (N : Integer) : Integer;
+begin
+    Asked := Asked + 1;
+    Exit N;
+end
+
+var Missing : Any := Nil;
+var Here := Gate ();
+
+// A member and a call, on a receiver that is there.
+WriteLn (Here.?Open);
+WriteLn (Here.?Swing (2));
+
+// On nil the chain is nil, and its arguments are never evaluated.
+WriteLn (Missing.?Open);
+WriteLn (Missing.?Swing (Loud (5)));
+WriteLn ('arguments evaluated: ', Asked);
+
+// The REST of the chain is skipped, however long it is.
+WriteLn (Missing.?Next.Next.Swing (Loud (1))[3]);
+WriteLn ('arguments evaluated: ', Asked);
+
+// As a statement it does nothing, and in a condition nil is falsey.
+Missing.?Swing (100);
+if Missing.?Open then WriteLn ('open'); else WriteLn ('not open');
+
+// Each '.?' marks ONE nil the program expects.  Here.Next is nil and guarded.
+WriteLn (Here.?Next.?Open);
+
+// A nil that is not guarded still raises.
+try
+    WriteLn (Here.?Next.Open);
+except
+    on E : String do WriteLn (E);
+end
+
+// Parentheses end a chain, so the member read outside them meets the nil.
+try
+    WriteLn ((Missing.?Next).Open);
+except
+    on E : String do WriteLn (E);
+end
+
+// Nil and nothing else: False and 0 are falsey and they are not nil.
+WriteLn (0.?ToString ());
+WriteLn ('abc'.?Length);
+
+// The receiver is evaluated once.
+function Find () : Any;
+begin
+    Asked := Asked + 1;
+    Exit Here;
+end
+
+Asked := 0;
+WriteLn (Find ().?Swing (1));
+WriteLn ('receiver evaluated: ', Asked);
+
+// The value is nil and not False.
+WriteLn (Missing.?Open = Nil);
+```
+
+```console
+$ algc conformance/0276-a-chain-stops-at-nil.a24
+true
+2
+nil
+nil
+arguments evaluated: 0
+nil
+arguments evaluated: 0
+not open
+nil
+Only instances have properties.
+Only instances have properties.
+0
+3
+3
+receiver evaluated: 1
+true
+```
+
+##### conformance/0277-a-chain-stops-before-an-extension.a24
+
+```algol24
+// EXP-025, FUN-015: an extension may take nil in the prefix spelling and in
+// the plain member spelling, and '.?' does not give it the chance.
+extension function Described (Thing : Any) : String;
+begin
+    if Thing = Nil then Exit 'nothing at all';
+
+    Exit 'something';
+end
+
+var Missing : Any := Nil;
+
+WriteLn (Described (Missing));
+WriteLn (Missing.Described ());
+WriteLn (Missing.?Described ());
+WriteLn (5.?Described ());
+
+// A chain in an argument is a chain of its own: the outer call still runs.
+WriteLn (Described (Missing.?Described ()));
+```
+
+```console
+$ algc conformance/0277-a-chain-stops-before-an-extension.a24
+nothing at all
+nothing at all
+nil
+something
+nothing at all
+```
+
+##### refusals/0211-assigning-through-a-chain-that-stops.a24
+
+```algol24
+// EXP-025: a write through '.?' would be dropped without a word where the
+// receiver is nil, so it is refused where it is written.
+class Gate;
+var
+    Open : Boolean := True;
+
+begin
+end
+
+var Here := Gate ();
+
+Here.?Open := False;
+```
+
+```console
+$ algc refusals/0211-assigning-through-a-chain-that-stops.a24
+[ERROR] refusals/0211-assigning-through-a-chain-that-stops.a24: A value cannot be assigned through '.?'.
+[ERROR] 12 | Here.?Open := False;
+[ERROR]    |            ^^
+Uncaught: A value cannot be assigned through '.?'.
+exit: 70
+```
+
+##### refusals/0212-a-unit-is-never-nil.a24
+
+```algol24
+// EXP-025: a unit qualifier is not a value, so it cannot be nil.
+WriteLn (System.?Length ('abc'));
+```
+
+```console
+$ algc refusals/0212-a-unit-is-never-nil.a24
+[ERROR] refusals/0212-a-unit-is-never-nil.a24: 'System' is a unit and never nil, so '.?' cannot follow it.
+[ERROR] 2 | WriteLn (System.?Length ('abc'));
+[ERROR]   |                ^^
+Uncaught: 'System' is a unit and never nil, so '.?' cannot follow it.
+exit: 70
+```
+
+##### refusals/0213-super-is-never-nil.a24
+
+```algol24
+// EXP-025: 'super' is not a value either.
+class Base;
+begin
+    function Named () : String; begin Exit 'base'; end
+end
+
+class Derived (Base);
+begin
+    function Named () : String; begin Exit super.?Named (); end
+end
+
+WriteLn (Derived ().Named ());
+```
+
+```console
+$ algc refusals/0213-super-is-never-nil.a24
+[ERROR] refusals/0213-super-is-never-nil.a24: 'super' is never nil, so '.?' cannot follow it.
+[ERROR] 9 |     function Named () : String; begin Exit super.?Named (); end
+[ERROR]   |                                                 ^^
+Uncaught: 'super' is never nil, so '.?' cannot follow it.
+exit: 70
+```
+
 ---
 
 ## 10. Statements
@@ -11998,6 +12272,7 @@ name** — `Can only call functions and classes.` rather than a missing member,
 because the member was found and is simply not callable.
 
     conformance  0235-a-field-holding-a-subprogram-is-called.a24
+    conformance  0278-a-value-with-no-members.a24
 
 ##### conformance/0235-a-field-holding-a-subprogram-is-called.a24
 
@@ -12057,6 +12332,56 @@ clicked
 clicked
 the method
 LOUD
+```
+
+##### conformance/0278-a-value-with-no-members.a24
+
+```algol24
+// CLS-007: a value of a kind that has no members at all is told so, where a
+// name missing from a kind that has some is named.  The machine named the
+// member for all of them until v0.9.0.
+function Answer () : Integer;
+begin
+    Exit 1;
+end
+
+procedure Probe (What : String, V : Any);
+begin
+    try
+        WriteLn (V.Flag);
+    except
+        on E : String do WriteLn (What, ' read: ', E);
+    end
+
+    try
+        WriteLn (V.Go (1));
+    except
+        on E : String do WriteLn (What, ' call: ', E);
+    end
+end
+
+Probe ('nil', Nil);
+Probe ('a Boolean', True);
+Probe ('a subprogram', Answer);
+Probe ('a Char', 'c');
+Probe ('an Integer', 5);
+Probe ('a String', 'abc');
+```
+
+```console
+$ algc conformance/0278-a-value-with-no-members.a24
+nil read: Only instances have properties.
+nil call: Only instances have properties.
+a Boolean read: Only instances have properties.
+a Boolean call: Only instances have properties.
+a subprogram read: Only instances have properties.
+a subprogram call: Only instances have properties.
+a Char read: Only instances have properties.
+a Char call: Only instances have properties.
+an Integer read: Undefined property 'Flag'.
+an Integer call: Undefined property 'Go'.
+a String read: Undefined property 'Flag'.
+a String call: Undefined property 'Go'.
 ```
 
 **[CLS-008]**  Every instance answers `ClassName`, and does so **ahead of its
@@ -19138,7 +19463,7 @@ version — able to narrate into the output of a program that had done nothing
 wrong. Standard output is flushed first [RT-030], so a warning never appears
 ahead of output already written.
 
-**Eight warnings are raised.** The first: a call that will select among
+**Nine warnings are raised.** The first: a call that will select among
 overloads **at run time** [FUN-013] says so.
 
 ```
@@ -19339,6 +19664,28 @@ compiler raised it once, and that one was a mistake.
 
 It is raised while names are resolved, ahead of the others, so its fixture is
 `spec/warning-field.a24`.
+
+**The ninth: a `.?` chain whose value meets `not`, `=` or `<>`** [EXP-025].
+
+```
+[WARN] spec/warning-chain.a24:16: 'Focused.?Visible' is nil where Focused is nil, so 'not' answers true there.
+[WARN] spec/warning-chain.a24:18: 'Focused.?Kind' is nil where Focused is nil, so '<>' answers true there.
+[WARN] spec/warning-chain.a24:20: 'Focused.?Kind' is nil where Focused is nil, so '=' answers false there.
+```
+
+A stopped chain is nil. A call and a truth read are safe with that: the call
+does nothing and the condition is not taken. These three are not, because each
+turns nil into an answer: `not nil` is true, `nil <> 2` is true and `nil = 1` is
+false. So `if not Focused.?Visible then` is taken where nothing is focused,
+which is the opposite of what the guard it replaces did.
+
+**It was counted before `.?` was added.** Of 223 nil guards in five projects, 49
+compared the member or negated it. Each is correct as written and would be
+wrong rewritten with `.?`.
+
+A comparison with a written `nil` is not reported, being the question asked
+outright. A program that means one of the others writes the nil test out, as it
+did before.
 
 `and`, `or` and `not` test truthiness and yield an *operand* [EXP-010]; `&`,
 `|` and `~` combine bits. A reader arriving from Pascal — where `and` on

@@ -1694,6 +1694,94 @@ begin
                     + 'are the bitwise operators.');
     end
 
+    /// A chain as a diagnostic quotes it: names and '.?' kept, arguments and
+    /// indices elided.
+    function ChainText (TheExpr : Any) : String;
+    begin
+        var Kind := ClassNameOf (TheExpr);
+
+        if Kind = 'ChainExpr' or Kind = 'GuardExpr' then Exit ChainText (TheExpr.Expression);
+        if Kind = 'VariableExpr' then Exit Str (TheExpr.Name.Lexeme);
+        if Kind = 'ThisExpr' then Exit 'this';
+
+        if Kind = 'GetExpr' then
+        begin
+            var Dot := '.';
+            if ClassNameOf (TheExpr.Obj) = 'GuardExpr' then Dot := '.?';
+
+            Exit ChainText (TheExpr.Obj) + Dot + Str (TheExpr.Name.Lexeme);
+        end
+
+        if Kind = 'CallExpr' then
+        begin
+            if TheExpr.Arguments.Length = 0 then Exit ChainText (TheExpr.Callee) + ' ()';
+
+            Exit ChainText (TheExpr.Callee) + ' (...)';
+        end
+
+        if Kind = 'SubscriptExpr' then Exit ChainText (TheExpr.Obj) + '[...]';
+
+        Exit '(...)';
+    end
+
+    /// The receiver of a chain's first '.?', the leftmost one.
+    function FirstGuarded (TheExpr : Any) : Any;
+    begin
+        var Found := Nil;
+        var Each  := TheExpr;
+
+        while Each <> Nil do
+        begin
+            var Kind := ClassNameOf (Each);
+
+            if Kind = 'GuardExpr' then
+            begin
+                Found := Each.Expression;
+                Each  := Each.Expression;
+            end
+            else if Kind = 'ChainExpr' then Each := Each.Expression;
+            else if Kind = 'GetExpr' or Kind = 'SubscriptExpr' then Each := Each.Obj;
+            else if Kind = 'CallExpr' then Each := Each.Callee;
+            else Each := Nil;
+        end
+
+        Exit Found;
+    end
+
+    /// Reports a '.?' chain whose value meets 'not', '=' or '<>'.
+    ///
+    /// A stopped chain is nil, and those three turn a nil into an answer
+    /// without a word: 'not' answers true, '<>' true and '=' false, where the
+    /// guard the chain replaced answered the other way.  The ordered
+    /// comparisons raise on nil, so they are loud already.  A comparison with
+    /// a written nil is left alone, being the question asked outright.
+    ///
+    /// # Satisfies
+    ///
+    /// [ERR-010], [EXP-025]
+    procedure WarnIfTurned (Op : Token, Operand : Any, Other : Any);
+    begin
+        var Chain := Operand;
+
+        while ClassNameOf (Chain) = 'GroupingExpr' do Chain := Chain.Expression;
+
+        if ClassNameOf (Chain) <> 'ChainExpr' then Exit;
+
+        if Other <> Nil and ClassNameOf (Other) = 'LiteralExpr' and Other.Value = Nil then Exit;
+
+        var Key := Str (Op.LineNumber) + ':turned:' + ChainText (Chain);
+
+        if Warned.Contains (Key) then Exit;
+        Warned.Add (Key);
+
+        var Answers := 'true';
+        if Op.TypeOfToken = TOKEN_EQUAL then Answers := 'false';
+
+        Console.Warn (SourceCode.Named (Str (Op.File)) + ':' + Str (Op.LineNumber) + ': '''
+                    + ChainText (Chain) + ''' is nil where ' + ChainText (FirstGuarded (Chain))
+                    + ' is nil, so ''' + Str (Op.Lexeme) + ''' answers ' + Answers + ' there.');
+    end
+
     /// Reports a written type that the value given to it does not establish.
     ///
     /// A declared return type and a field are assignment contexts [VAL-001]
@@ -1807,6 +1895,11 @@ begin
 
         if Kind = 'LiteralExpr' then Exit TypeOfValue (TheExpr.Value);
         if Kind = 'GroupingExpr' then Exit Reduce (TheExpr.Expression);
+
+        // A chain's type is what it would be without the '?', nil fitting
+        // every declared type [EXP-025].
+        if Kind = 'GuardExpr' or Kind = 'ChainExpr' then Exit Reduce (TheExpr.Expression);
+
         if Kind = 'VariableExpr' then
         begin
             var Written := Lookup.GetType (TheExpr.Name.Lexeme);
@@ -1872,6 +1965,7 @@ begin
         begin
             if TheExpr.Op.TypeOfToken = TOKEN_NOT then
             begin
+                WarnIfTurned (TheExpr.Op, TheExpr.Right, Nil);
                 WarnIfBitwiseMeant (TheExpr.Op, Reduce (TheExpr.Right));
 
                 Exit 'Boolean';
@@ -2071,6 +2165,12 @@ begin
         or Op = TOKEN_LESS or Op = TOKEN_LESS_EQUAL
         or Op = TOKEN_EQUAL or Op = TOKEN_NOT_EQUAL then
         begin
+            if Op = TOKEN_EQUAL or Op = TOKEN_NOT_EQUAL then
+            begin
+                WarnIfTurned (TheExpr.Op, TheExpr.Left, TheExpr.Right);
+                WarnIfTurned (TheExpr.Op, TheExpr.Right, TheExpr.Left);
+            end
+
             Reduce (TheExpr.Left);
             Reduce (TheExpr.Right);
 

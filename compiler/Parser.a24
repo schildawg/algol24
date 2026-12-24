@@ -2012,6 +2012,10 @@ begin
             else if TheExpr.ClassName = 'SubscriptExpr' then
                 Exit SetSubscriptExpr (TheExpr.Obj, TheExpr.Index, Value, TheExpr.Bracket);
 
+            // A write that a nil would drop without a word [EXP-025].
+            if TheExpr.ClassName = 'ChainExpr' then
+                raise Error (Equals, 'A value cannot be assigned through ''.?''.');
+
             raise 'Invalid assignment target.';
         end
         Exit TheExpr;
@@ -2587,6 +2591,13 @@ begin
     /// Parses a call, a property access and a subscript, left to right.
     ///
     /// The loop is what makes 'A.B (1)[2].C' read in the order written.
+    ///
+    /// A chain holding a '.?' is wrapped whole, which is what says where a
+    /// stopped one lands: at the end of this loop and no further.
+    ///
+    /// # Satisfies
+    ///
+    /// [EXP-025]
     function Call () : Expr;
     var
        TheExpr : Expr;
@@ -2594,6 +2605,8 @@ begin
 
     begin
         TheExpr := Primary();
+
+        var Stops := False;
 
         while True do
         begin
@@ -2612,9 +2625,20 @@ begin
                     Name := Consume (TOKEN_IDENTIFIER, 'Expect property name after ''.''.');
                     TheExpr := GetExpr (TheExpr, Name);
                 end
+            else if Match (TOKEN_DOT_QUERY) then
+                begin
+                    var Mark := Previous ();
+
+                    Name := Consume (TOKEN_IDENTIFIER, 'Expect property name after ''.?''.');
+                    TheExpr := GetExpr (GuardExpr (TheExpr, Mark), Name);
+                    Stops := True;
+                end
             else
                 Break;
         end
+
+        if Stops then Exit ChainExpr (TheExpr);
+
         Exit TheExpr;
     end
 
@@ -2714,6 +2738,9 @@ begin
         if Match (TOKEN_SUPER) then
         begin
            Keyword := Previous();
+           if Match (TOKEN_DOT_QUERY) then
+               raise Error (Previous (), '''super'' is never nil, so ''.?'' cannot follow it.');
+
            Consume (TOKEN_DOT, 'Expect ''.'' after ''super''.');
            Method := Consume (TOKEN_IDENTIFIER, 'Expect superclass method name.');
            Exit SuperExpr (Keyword, Method);
@@ -4371,6 +4398,45 @@ begin
             begin
                 AssertEqual ('''Single'' may be written only in an external '
                            + 'declaration.', e);
+                Exit;
+            end
+    end
+    Fail ('No exception raised.');
+end
+
+// A chain holding a '.?' is wrapped whole, and the receiver of each '.?' is
+// guarded: 'A.?B (1).C' is Chain (Get (Call (Get (Guard (A), B)), C)).
+//
+test 'Parse A Chain That Stops At Nil';
+begin
+    var TheScanner := Scanner ('A.?B (1).C');
+    var TheParser := Parser (TheScanner.ScanTokens());
+
+    var Result := TheParser.Call();
+
+    AssertEqual ('ChainExpr', Result.ClassName);
+    AssertEqual ('GetExpr',   Result.Expression.ClassName);
+    AssertEqual ('CallExpr',  Result.Expression.Obj.ClassName);
+    AssertEqual ('GuardExpr', Result.Expression.Obj.Callee.Obj.ClassName);
+
+    // And a chain without one is what it always was.
+    TheScanner := Scanner ('A.B (1).C');
+    TheParser  := Parser (TheScanner.ScanTokens());
+
+    AssertEqual ('GetExpr', TheParser.Call().ClassName);
+end
+
+test 'A Chain That Stops Is No Assignment Target';
+begin
+    var TheScanner := Scanner ('A.?B := 1');
+    var TheParser := Parser (TheScanner.ScanTokens());
+
+    try
+        TheParser.Assignment();
+    except
+        on e : String do
+            begin
+                AssertEqual ('A value cannot be assigned through ''.?''.', e);
                 Exit;
             end
     end

@@ -822,6 +822,11 @@ if [ -x bootstrap/algc ]; then
       | sed "s/$(printf '\033')\\[[0-9;]*m//g" \
       | grep '^\[WARN\]' >> "$WORK/warn_actual" || true
 
+    # A fourth, for the '.?' chain, quoted last and so run last.
+    bootstrap/algc spec/warning-chain.a24 2>&1 \
+      | sed "s/$(printf '\033')\\[[0-9;]*m//g" \
+      | grep '^\[WARN\]' >> "$WORK/warn_actual" || true
+
     awk '/\*\*\[ERR-010\]\*\*/{f=1; next}
          f && /^\*\*\[[A-Z]+-[0-9]+\]\*\*/{exit}
          f && /^\[WARN\] /{print}' "$SPEC" > "$WORK/warn_spec"

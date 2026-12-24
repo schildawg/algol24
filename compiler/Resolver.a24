@@ -980,6 +980,11 @@ begin
             Exit;
         end
 
+        // A unit is not a value, so it is never nil [EXP-025].
+        if TheExpr.Obj is GuardExpr and IsUnitQualifier (TheExpr.Obj.Expression) then
+            raise Fail (TheExpr.Obj.Mark, '''' + Str (TheExpr.Obj.Expression.Name.Lexeme)
+                      + ''' is a unit and never nil, so ''.?'' cannot follow it.');
+
         Folded := FoldCase (TheExpr.Name.Lexeme);
 
         if Extensions.Contains (Folded) then
@@ -1052,6 +1057,18 @@ begin
 
     /// Resolves the expression inside a group.
     procedure VisitGrouping (TheExpr : GroupingExpr);
+    begin
+        Resolve (TheExpr.Expression);
+    end
+
+    /// Resolves the receiver of a '.?'.
+    procedure VisitGuard (TheExpr : GuardExpr);
+    begin
+        Resolve (TheExpr.Expression);
+    end
+
+    /// Resolves a chain that holds a '.?'.
+    procedure VisitChain (TheExpr : ChainExpr);
     begin
         Resolve (TheExpr.Expression);
     end

@@ -1,0 +1,23 @@
+// ERR-010's ninth warning: a '.?' chain whose value meets 'not', '=' or '<>'.
+//
+// A stopped chain is nil, and each of the three turns that nil into an answer
+// without a word.  Lines are quoted in the rule, so nothing above them may
+// move.
+class Field;
+var
+    Visible : Boolean := True;
+    Kind    : Integer := 1;
+
+begin
+end
+
+var Focused : Field := Nil;
+
+if not Focused.?Visible then WriteLn ('not: taken with nothing focused');
+
+if Focused.?Kind <> 2 then WriteLn ('<>: taken with nothing focused');
+
+if Focused.?Kind = 1 then WriteLn ('never'); else WriteLn ('=: not taken');
+
+// The question asked outright, which is not warned about.
+if Focused.?Kind = Nil then WriteLn ('nil, as asked');

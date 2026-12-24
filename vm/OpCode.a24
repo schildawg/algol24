@@ -595,7 +595,15 @@ const OP_DEFINE_CARRIER := 83;
 /// Stores the top into the running carrier's own copy, leaving it there.
 const OP_SET_CARRIER := 84;
 
-const OP_COUNT := 85;
+/// Jumps forward by its operand when the top is nil, without popping it.
+///
+/// The end of a '.?' chain is where it lands, and the nil it leaves there is
+/// the chain's value [EXP-025]: nothing is popped or pushed either way, so
+/// the stack balances, and the arguments are past the jump.  Nil alone --
+/// `False` and 0 are falsey and go on.
+const OP_JUMP_IF_NIL := 85;
+
+const OP_COUNT := 86;
 
 /// The method name a constructor's BODY is registered under, holding a space.
 ///
@@ -713,6 +721,7 @@ begin
     if Op = OP_GET_CARRIER    then Exit 'OP_GET_CARRIER';
     if Op = OP_DEFINE_CARRIER then Exit 'OP_DEFINE_CARRIER';
     if Op = OP_SET_CARRIER    then Exit 'OP_SET_CARRIER';
+    if Op = OP_JUMP_IF_NIL    then Exit 'OP_JUMP_IF_NIL';
     if Op = OP_CELL          then Exit 'OP_CELL';
     if Op = OP_GET_BOX       then Exit 'OP_GET_BOX';
     if Op = OP_SET_BOX       then Exit 'OP_SET_BOX';
@@ -822,6 +831,7 @@ begin
     if Op = OP_GET_CARRIER        then Exit 's';
     if Op = OP_DEFINE_CARRIER     then Exit 's';
     if Op = OP_SET_CARRIER        then Exit 's';
+    if Op = OP_JUMP_IF_NIL        then Exit 's';
 
     // The name's index, then a WIDE slot -- an extension may live anywhere in
     // a program's globals, so its operand cannot be the narrow one.
@@ -951,6 +961,7 @@ begin
     if Op = OP_SET_BOX              then Exit '0 0 1';
     if Op = OP_SET_CELL             then Exit '0 0 1';
     if Op = OP_JUMP_IF_FALSE        then Exit '0 0 1';
+    if Op = OP_JUMP_IF_NIL          then Exit '0 0 1';
     if Op = OP_CAST                 then Exit '0 0 1';
     if Op = OP_FIELD                then Exit '0 0 1';
 

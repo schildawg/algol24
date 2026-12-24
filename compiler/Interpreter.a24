@@ -745,6 +745,22 @@ begin
     Exit Sign * Result;
 end
 
+/// What a chain answers inside itself once a '.?' has met nil.
+///
+/// Private to the tree walker: a ChainExpr turns it into nil, and nothing
+/// between a GuardExpr and its ChainExpr does anything with a value but hand
+/// it on, so no program can hold one.
+///
+/// # Satisfies
+///
+/// [EXP-025]
+class ChainStop;
+begin
+end
+
+/// The one stop there is.
+var CHAIN_STOPPED := ChainStop ();
+
 /// Runs a program by walking its tree.
 class Interpreter;
 var
@@ -1210,6 +1226,38 @@ begin
         Exit Evaluate (TheExpr.Expression);
     end
 
+    /// Evaluates the receiver of a '.?', answering the stop where it is nil.
+    ///
+    /// The stop is a value and not a raise, so a 'try' around the chain sees
+    /// nothing.  A member read, a call and a subscript each hand it on
+    /// untouched, and so does this, for a stop from further in.
+    ///
+    /// # Satisfies
+    ///
+    /// [EXP-025]
+    function VisitGuard (TheExpr : GuardExpr) : Any;
+    begin
+        var Receiver := Evaluate (TheExpr.Expression);
+
+        if Receiver = Nil then Exit CHAIN_STOPPED;
+
+        Exit Receiver;
+    end
+
+    /// Evaluates a chain that holds a '.?': nil where it stopped.
+    ///
+    /// # Satisfies
+    ///
+    /// [EXP-025]
+    function VisitChain (TheExpr : ChainExpr) : Any;
+    begin
+        var Answer := Evaluate (TheExpr.Expression);
+
+        if Answer is ChainStop then Exit Nil;
+
+        Exit Answer;
+    end
+
     /// Evaluates a prefix '-' or 'not', or the class's own unary operator.
     function VisitUnary (TheExpr : UnaryExpr);
     var
@@ -1285,6 +1333,9 @@ begin
 
     begin
         Target := Evaluate (TheExpr.Obj);
+
+        if Target is ChainStop then Exit Target;
+
         Index  := Evaluate (TheExpr.Index);
 
         if Target is ObjCollection then Exit Target.At (Index);
@@ -1845,6 +1896,9 @@ begin
         MemberIsCallee := False;
         BareIsCallee   := False;
 
+        // Before the arguments, which a stopped chain does not evaluate.
+        if Callee is ChainStop then Exit Callee;
+
         Arguments := List();
         for var Argument in TheExpr.Arguments do
         begin
@@ -2103,6 +2157,8 @@ begin
         if TheExpr.Unit <> '' then Exit Qualified (TheExpr.Unit, TheExpr.Name);
 
         Obj := Evaluate (TheExpr.Obj);
+
+        if Obj is ChainStop then Exit Obj;
 
         // Step 2 of [EXP-022].  The member is asked for first and wins where it
         // is there, so no reading that works today can change meaning; what is

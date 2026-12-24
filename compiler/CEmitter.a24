@@ -187,6 +187,13 @@ var
     /// into MainBody while a subprogram's body is being written into Body.
     MainOrderTemps : Integer := 0;
 
+    /// The '.?' receivers of the chain being emitted, innermost first: each a
+    /// temporary and the text it is given [EXP-025].
+    ///
+    /// Saved and replaced around a chain, since a chain in an argument is a
+    /// chain of its own.
+    ChainGuards : List := List ();
+
     /// The prefix the call being emitted must evaluate before itself.
     ///
     /// A field rather than a result, because VisitCall reaches its text down a
@@ -2667,7 +2674,8 @@ begin
     begin
         Exit not (TheExpr is LiteralExpr  or TheExpr is VariableExpr
                or TheExpr is ThisExpr     or TheExpr is IsExpr
-               or TheExpr is GroupingExpr or TheExpr is AssignExpr);
+               or TheExpr is GroupingExpr or TheExpr is AssignExpr
+               or TheExpr is GuardExpr    or TheExpr is ChainExpr);
     end
 
     /// Whether an operand is a constant, which no other operand can affect and
@@ -4519,6 +4527,60 @@ begin
     function VisitGrouping (TheExpr : GroupingExpr) : String;
     begin
         Exit '(' + Evaluate (TheExpr.Expression) + ')';
+    end
+
+    /// Emits the receiver of a '.?' as a temporary its chain will test.
+    ///
+    /// The receiver's own text goes on ChainGuards and the temporary stands in
+    /// for it, so whatever reads a member of it, calls it or indexes it is
+    /// emitted as for any other receiver.
+    ///
+    /// # Satisfies
+    ///
+    /// [EXP-025]
+    function VisitGuard (TheExpr : GuardExpr) : String;
+    begin
+        var Text := Evaluate (TheExpr.Expression);
+
+        if not NeedsHold (TheExpr.Expression) then Text := 'alg_hold(' + Text + ')';
+
+        var Temp := OrderTemp ();
+
+        ChainGuards.Add ([Temp, Text]);
+
+        Exit Temp;
+    end
+
+    /// Emits a chain that holds a '.?': each receiver tested in turn, and the
+    /// rest of the chain inside the arm where it is not nil.
+    ///
+    /// `(q = <receiver>, q.type == VAL_NIL ? alg_nil () : <the rest>)`, a
+    /// second '.?' nesting a second conditional in the rest.  The comma is
+    /// what C sequences, and the receiver is held because the rest can reach
+    /// a safe point.
+    ///
+    /// # Satisfies
+    ///
+    /// [EXP-025]
+    function VisitChain (TheExpr : ChainExpr) : String;
+    begin
+        var Outer := ChainGuards;
+
+        ChainGuards := List ();
+
+        var Text := Evaluate (TheExpr.Expression);
+
+        for var I := ChainGuards.Length - 1; I >= 0; I := I - 1 do
+        begin
+            var Temp := Str (ChainGuards[I][0]);
+
+            Text := '(' + Temp + ' = ' + Str (ChainGuards[I][1]) + ', '
+                  + Temp + '.type == VAL_NIL ? alg_nil() : ' + Text + ')';
+        end
+
+        ChainGuards := Outer;
+
+        Exit Text;
     end
 
     /// Answers whether the program declares a type of this name itself.

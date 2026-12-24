@@ -2281,6 +2281,24 @@ begin
     if not Truthy (PeekAt (0)) then IP := IP + Distance;
 end
 
+/// Jumps forward by its operand when the top is nil, without popping it.
+///
+/// Identity with nil and no operator: `False`, 0 and an enum member of
+/// ordinal 0 are falsey and are not nil, so they go on.
+///
+/// # Satisfies
+///
+/// [EXP-025]
+procedure DoJumpIfNil ();
+var
+    Distance : Integer;
+
+begin
+    Distance := ReadShort ();
+
+    if PeekAt (0) = Nil then IP := IP + Distance;
+end
+
 /// Jumps backward by its operand.
 ///
 /// The operand is read into a local first, for the reason DoJump gives.
@@ -3046,7 +3064,25 @@ begin
     if Named = 'current' then Exit Self.Current;
     if Named = 'done'    then Exit Self.Done;
 
-    raise 'Undefined property ' + QUOTE + Str (Written) + QUOTE + '.';
+    raise NoMember (Self, Written);
+end
+
+/// What a member nothing answers is reported as.
+///
+/// A value of a kind that has no members at all -- nil, a Boolean, a Char or
+/// a subprogram -- is 'Only instances have properties.', and a name missing
+/// from a kind that has some is 'Undefined property ''N''.'  Both other
+/// processors drew that line from the start and the machine named the member
+/// for all of them, which no case reached until a nil receiver was something
+/// a program writes about [EXP-025].
+function NoMember (Self : Any, Written : Any) : String;
+begin
+    if Self = Nil or Self is Boolean or Self is Char
+    or Self is VmFunction or Self is VmClosure or Self is VmBuiltin
+    or Self is VmOverloads or Self is VmExtension then
+        Exit 'Only instances have properties.';
+
+    Exit 'Undefined property ' + QUOTE + Str (Written) + QUOTE + '.';
 end
 
 /// Replaces the top with one of its members.
@@ -3561,8 +3597,7 @@ begin
     for var Known in HOST_METHODS do
         if Known = Name then Isa := True;
 
-    if not Isa then
-        raise 'Undefined property ' + QUOTE + Str (Written) + QUOTE + '.';
+    if not Isa then raise NoMember (Self, Written);
 
     raise 'No method ' + Str (Name) + ' taking ' + Str (Count) + ' arguments.';
 end
@@ -5618,6 +5653,7 @@ begin
     Table[OP_GET_CARRIER]    := DoGetCarrier;
     Table[OP_DEFINE_CARRIER] := DoDefineCarrier;
     Table[OP_SET_CARRIER]    := DoSetCarrier;
+    Table[OP_JUMP_IF_NIL]    := DoJumpIfNil;
     Table[OP_CELL]          := DoCell;
     Table[OP_GET_BOX]       := DoGetBox;
     Table[OP_SET_BOX]       := DoSetBox;
@@ -6371,6 +6407,7 @@ begin
     // A jump that does not pop is the whole of why `and` and `or` need no
     // opcodes [EXP-010], so it is worth measuring rather than asserting.
     AssertStackEffect (OP_JUMP_IF_FALSE, [0, 0], 0);
+    AssertStackEffect (OP_JUMP_IF_NIL,   [0, 0], 0);
 
     // A window of n in, one out.  Measured at two counts each, because a
     // declaration reading `n 1` is a claim about every count and a single one

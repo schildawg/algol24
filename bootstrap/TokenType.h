@@ -12,6 +12,7 @@ extern Value e_tokentype_tokenVrightVbracket;
 extern Value e_tokentype_tokenVcomma;
 extern Value e_tokentype_tokenVdot;
 extern Value e_tokentype_tokenVdotVdot;
+extern Value e_tokentype_tokenVdotVquery;
 extern Value e_tokentype_tokenVdiv;
 extern Value e_tokentype_tokenVmod;
 extern Value e_tokentype_tokenVminus;

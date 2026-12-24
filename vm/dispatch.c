@@ -88,6 +88,7 @@ Value f_dois(Value *cells, Value *args, int32_t count);
 Value f_doiter(Value *cells, Value *args, int32_t count);
 Value f_dojump(Value *cells, Value *args, int32_t count);
 Value f_dojumpiffalse(Value *cells, Value *args, int32_t count);
+Value f_dojumpifnil(Value *cells, Value *args, int32_t count);
 Value f_doless(Value *cells, Value *args, int32_t count);
 Value f_dolessequal(Value *cells, Value *args, int32_t count);
 Value f_dolist(Value *cells, Value *args, int32_t count);
@@ -297,6 +298,7 @@ ALG_VM_EXPORTED void alg_vm_dispatch(void) {
             case  82: /* OP_GET_CARRIER */        f_dogetcarrier(NULL, NULL, 0); break;
             case  83: /* OP_DEFINE_CARRIER */     f_dodefinecarrier(NULL, NULL, 0); break;
             case  84: /* OP_SET_CARRIER */        f_dosetcarrier(NULL, NULL, 0); break;
+            case  85: /* OP_JUMP_IF_NIL */        f_dojumpifnil(NULL, NULL, 0); break;
 
             /* Every byte that is not an instruction, named by the same
                handler the Algol-24 table gives it -- so a bad byte reports
