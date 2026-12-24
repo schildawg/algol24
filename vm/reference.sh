@@ -273,7 +273,12 @@ echo "Citations"
 
 # spec.sh checks the citations INSIDE the specification; it cannot see these.
 # A rule renumbered out from under this file would otherwise go quietly wrong.
-grep -ho '\[[A-Z][A-Z][A-Z]-[0-9][0-9][0-9]\]' "$REF" | tr -d '[]' | sort -u > "$WORK/cited"
+#
+# ⚠️ TWO LETTERS OR THREE, because [RT-001] is a rule as [EXP-017] is.  The
+# pattern took three alone, so the eight citations of [RT-001], [RT-012] and
+# [RT-015] here were never checked, and the count below read as all of them.
+# `algol24.com` found it, rendering these citations as links it resolves.
+grep -ho '\[[A-Z]\{2,3\}-[0-9][0-9][0-9]\]' "$REF" | tr -d '[]' | sort -u > "$WORK/cited"
 
 CITED=0
 while read -r rule; do

@@ -4548,6 +4548,7 @@ And the machine's, which `test.sh`'s default root does not reach:
 ```sh
 ./test.sh vm/Vm.a24     # the machine's own tests
 ./test.sh vm/Image.a24  # the bytecode image's own tests
+./test.sh vm/run.a24    # all of the machine's, the driver's included
 ./vm/conform.sh         # the corpus on the machine, both corpora
 ./vm/image.sh           # the corpus from an image, against the compile
 ./vm/reference.sh       # every opcode entry agrees with OpCode.a24

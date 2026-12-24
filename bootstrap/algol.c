@@ -1,5 +1,14 @@
-/* Before any header: glibc declares `pthread_getattr_np` only for it, which is
-   how a carrier's own stack bounds are found. */
+/* Before any header, and for TWO reasons on glibc.  `-std=c11`, which both
+   build scripts pass, hides everything beyond ISO C -- `readlink` and
+   `realpath` among it, which find the running binary through /proc/self/exe
+   -- and this puts POSIX back.  And `pthread_getattr_np`, how a carrier's own
+   stack bounds are found, is declared for it alone.
+
+   ⚠️ THE FIRST REASON IS THE ONE TO REMEMBER BEFORE REMOVING IT.  This said
+   only the second, so a change that stopped needing `pthread_getattr_np` would
+   have dropped the define and broken the Linux build as v0.1.6 broke it: gcc
+   14 refuses an implicit declaration, and `algol24.com`'s CI failed on
+   `readlink`. */
 #if defined(__linux__) && !defined(_GNU_SOURCE)
 #  define _GNU_SOURCE 1
 #endif

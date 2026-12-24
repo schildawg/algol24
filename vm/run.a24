@@ -385,7 +385,14 @@ begin
     Halt (0);
 end
 
-var SourcePath := ParamStr (1);
+// ⚠️ ASSIGNED IN A STATEMENT, not in the declaration, and so is `FromImage`:
+// `--test` evaluates a declaration and skips a statement [TST-003], and
+// `ParamStr (1)` is empty there, so `./test.sh vm/run.a24` ran no test and
+// ended `Load failed: cannot open ''.`  `algol24.com` found it.
+var SourcePath := '';
+
+SourcePath := ParamStr (1);
+
 var Listing := False;
 
 /// How many instructions `--trace N` should remember, or -1 for none.
@@ -529,7 +536,9 @@ end
 // WHICH KIND OF FILE THIS IS, decided by its first four bytes and not by its
 // name.  The whole file is read to ask, which costs a source file one fread it
 // would otherwise not pay and saves an image from being read twice.
-var FromImage := IsAnImage (SourcePath);
+var FromImage := False;
+
+FromImage := IsAnImage (SourcePath);
 
 if Emitting and FromImage then
 begin
