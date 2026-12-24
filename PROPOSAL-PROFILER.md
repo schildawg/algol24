@@ -225,3 +225,23 @@ and the per-stop timing P-127 brought -- then §1 on the machine, then §3.
 
 **The open questions:** a flag, carried in the existing word; marks in the
 timeline only; 1 ms by default, the period adjustable.
+
+## The entry points, agreed with `algol24-library`
+
+`int32_t alg_profile_start(void)`, `alg_profile_stop(void)`,
+`alg_profile_mark(const char *label)`, `alg_profile_write(const char *path)`
+and `alg_profile_reset(void)`, exported for `dlsym`, and **never renamed once a
+build carrying them is sent**: the unit finds them at run time so that a program
+using it still loads on a release without them, and that lookup cannot catch a
+misspelling at link time.
+
+- Each answers **1** where it did something, **0** where the build has no
+  profiler, and **2** where it failed -- a path `alg_profile_write` could not
+  write. Positive and not negative, by `alg_carrier_call`'s reasoning in
+  0.8.2: a caller testing the answer for truth must never read a failure as
+  success. The library's rule that every foreign call has a test asserting a
+  known value is why a void no-op would not do.
+- `alg_profile_mark` copies its label, a String handed to C being promised for
+  the length of the call alone.
+- A mark is a point in the timeline and appears in no folded stack, which would
+  split one stack's count across every label it ran under.
