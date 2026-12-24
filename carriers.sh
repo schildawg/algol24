@@ -1306,4 +1306,93 @@ esac
 
 echo
 
+# 24. A name folded on a carrier stays what it was, collected in one stop or
+#     in slices.
+#
+#     A fold cache is a carrier's own and hands its answers out as Values, so
+#     text held through the cache alone at a collection's start may be held
+#     anywhere after it, and its slot taken by another name before the owner
+#     sweeps.  Only the collecting carrier's cache was marked, which was
+#     enough while only the collector's text was swept; 4684765 sweeps every
+#     carrier's, and `prism`'s game read member names out of freed text on
+#     its works carriers.  ⚠️ SEEN RED AGAINST THAT COMMIT BOTH WAYS -- 495
+#     collections in one stop, 573 in slices -- by comparing what each carrier
+#     kept, since the checker walks the cache of the carrier that checks.
+cat > "$WORK/on/folds.c" <<'EOF'
+#include <pthread.h>
+#include <stdio.h>
+#include <string.h>
+#include "algol.h"
+/* Each carrier folds names from a range wider than the fold cache, and keeps
+   the answers in a list, so an answer may be held through the cache alone,
+   handed out again by a hit, and its slot taken by another name. */
+#define KEPT  2000
+#define NAMES 20000
+static volatile int wrong = 0;
+static void *carrier(void *arg) {
+    long me = (long)arg;
+    int32_t slot = alg_carrier_enter();
+    int32_t saved = alg_root_top;
+    static __thread int named[KEPT];
+    volatile Value held[1];
+    held[0] = alg_list();
+    alg_root(held, 1);
+    for (int i = 0; i < KEPT; i++) { held[0] = alg_list_keep(held[0], alg_string("x")); named[i] = -1; }
+    unsigned seed = (unsigned)me * 7919u + 1;
+    char text[32];
+    for (long round = 0; round < 300000; round++) {
+        seed = seed * 1103515245u + 12345u;
+        int at = (int)(seed % KEPT), n = (int)((seed / KEPT) % NAMES);
+        if (round % 2) n = n % 512;            /* a few names often, so hits */
+        snprintf(text, sizeof text, "Name%dOf%ld", n, me);
+        alg_subscript_set(held[0], alg_int(at), alg_to_lower(alg_string(text)));
+        named[at] = n;
+        (void)alg_list_keep(alg_list(), alg_int(round));
+        if (round % 64 == 0) alg_safe_point();
+    }
+    for (int i = 0; i < KEPT; i++) {
+        if (named[i] < 0) continue;
+        snprintf(text, sizeof text, "name%dof%ld", named[i], me);
+        Value got = alg_subscript_get(held[0], alg_int(i));
+        if (got.length != (int32_t)strlen(text) || memcmp(got.string, text, strlen(text)) != 0) wrong = 1;
+    }
+    alg_root_top = saved;
+    alg_carrier_leave(slot);
+    return NULL;
+}
+int main(int argc, char **argv) {
+    pthread_t t[4];
+    alg_set_arguments(argc, argv);
+    (void)alg_carrier_enter();
+    for (long i = 0; i < 4; i++) pthread_create(&t[i], NULL, carrier, (void *)i);
+    alg_carrier_blocking(1);
+    for (int i = 0; i < 4; i++) pthread_join(t[i], NULL);
+    alg_carrier_blocking(0);
+    printf("%s, %lld collection(s) in %lld stop(s)\n", wrong ? "WRONG" : "all correct",
+           (long long)alg_collections(), (long long)alg_collection_stops());
+    return wrong;
+}
+EOF
+
+( cd "$WORK/on" && $CC $CFLAGS -DALG_CARRIERS -o folds folds.c algol.c -lpthread 2>/dev/null )
+
+for how in whole sliced; do
+    name="names folded on four carriers are kept, collected $how"
+    if [ "$how" = whole ]; then
+        ( ALG_INCREMENTAL=0 ALG_COLLECT_FLOOR=262144 bounded "$WORK/on/folds" ) && state=0 || state=$?
+    else
+        ( ALG_SLICE_US=1 ALG_SLICE_GAP_US=0 ALG_INCREMENTAL_CHECK=1 ALG_COLLECT_FLOOR=262144 \
+              bounded "$WORK/on/folds" ) && state=0 || state=$?
+    fi
+
+    said=$(tail -1 "$WORK/out")
+
+    case "$state $said" in
+        "0 all correct"*) ok "$name (${said#all correct, })" ;;
+        *) no "$name" "exit $state, $said" ;;
+    esac
+done
+
+echo
+
 [ "$failed" -eq 0 ]

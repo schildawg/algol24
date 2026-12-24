@@ -4240,6 +4240,14 @@ cleared by one carrier is torn under another's lookup. `text_cache_renew` is
 the shape: per carrier, comparing `text_sweeps`, which every sweep moves first.
 `prism`'s per-class member caches met both halves, as `Undefined property`.
 
+⚠️ **EVERY CARRIER'S FOLD CACHE IS A ROOT, and only the collector's was.** A hit
+hands its answer out as a Value, so text held through a cache alone when a
+collection starts can be stored anywhere after, and its slot taken before the
+owner sweeps. While only the collector's text was swept, nobody else's cache
+mattered; sweeping every carrier's made it a wrong answer on `prism`'s works
+carriers. `carriers.sh`'s check 24. **SWEEPING SOMETHING NEW EXPOSES WHAT NOTHING
+MARKED**: ask what held text that was never freed before.
+
 ⚠️ **A SLICE CANNOT STOP INSIDE ONE OBJECT**, so a List of 400,000 items is a
 4 ms slice whatever the budget. Resuming partway would skip an item a removal
 shifts below the cursor.

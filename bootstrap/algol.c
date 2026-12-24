@@ -430,6 +430,10 @@ static ALG_PER_CARRIER size_t text_swept_at = 0;
 static bool checking = false;
 static void check_text(const char *payload);
 
+/* Which root the checker is walking, so a fault names it. */
+static char check_where[160] = "a root";
+#define CHECK_AT(...) do { if (checking) snprintf(check_where, sizeof check_where, __VA_ARGS__); } while (0)
+
 static inline uint32_t text_born(void) {
     return __atomic_load_n(&alg_marking, __ATOMIC_RELAXED)
         || text_swept_at != __atomic_load_n(&text_cycle, __ATOMIC_RELAXED) ? TEXT_MARK : 0u;
@@ -647,6 +651,18 @@ typedef struct {
 
 static ALG_PER_CARRIER FoldSlot fold_cache[FOLD_CACHE];
 
+static void text_mark(const char *payload);
+
+/* Marks what a fold cache's occupied slots hold. */
+static void fold_marked(FoldSlot *cache) {
+    for (int32_t i = 0; i < FOLD_CACHE; i++) {
+        if (cache[i].answer == NULL) continue;
+
+        text_mark(cache[i].key);
+        text_mark(cache[i].answer);
+    }
+}
+
 /* ⚠️ MARKING NEEDS NO SEARCH, because a Value's bytes ARE a payload and the
    header sits immediately before them.  That holds for every String and Char
    in the language precisely because a literal is copied in. */
@@ -707,12 +723,7 @@ static void text_sweep(void) {
 
     renders_forget();
 
-    for (int32_t i = 0; i < FOLD_CACHE; i++) {
-        if (fold_cache[i].answer == NULL) continue;
-
-        text_mark(fold_cache[i].key);
-        text_mark(fold_cache[i].answer);
-    }
+    fold_marked(fold_cache);
 
     text_live_bytes = text_sweep_chunks(text_chunks, &text_lists);
     text_due        = due_after((int64_t)text_live_bytes);
@@ -1291,6 +1302,10 @@ typedef struct {
        `carrier var`, which nothing today would have caught. */
     RootSpan      spans[FILLERS_MOST];
     int32_t       span_count;
+
+    /* Its fold cache, which a collection marks for every carrier: see
+       `fold_marked`. */
+    FoldSlot     *fold;
 } AlgCarrier;
 
 static AlgCarrier carriers[CARRIERS_MOST];
@@ -7913,7 +7928,9 @@ static void estate_leave(void) {
 
     /* ⚠️ THE FOLD CACHE GOES WHOLE, because its text is in the chunks put aside
        and nothing marks it once this thread is off the roster.  The thread may
-       come back, and would read freed memory out of it. */
+       come back, and would read freed memory out of it.  While marking, what
+       it held is marked first, as `folded` does for one slot. */
+    if (__atomic_load_n(&alg_marking, __ATOMIC_RELAXED)) fold_marked(fold_cache);
     memset(fold_cache, 0, sizeof fold_cache);
     mine->text_tail_text = NULL;
 
@@ -8046,6 +8063,7 @@ ALG_EXPORTED int32_t alg_carrier_enter(void) {
     }
 
     carrier_slot  = mine;
+    carriers[mine].fold = fold_cache;
     carrier_depth = 1;
 
     estate_take();
@@ -8191,6 +8209,7 @@ ALG_EXPORTED void alg_carrier_leave(int32_t which) {
        Left to the next carrier to take the slot, as it once was, each
        collection until then read freed memory. */
     carriers[which].span_count = 0;
+    carriers[which].fold       = NULL;
 
     carrier_publish(which, NULL);
 
@@ -8286,8 +8305,12 @@ ALG_EXPORTED int32_t alg_own_collection(void) {
 static void mark_roots(void) {
     for (int32_t t = 0; t < root_count; t++)
         for (int32_t i = 0; i < root_tables[t].count; i++)
-            if (root_tables[t].slots[i] != NULL)
+            if (root_tables[t].slots[i] != NULL) {
+                CHECK_AT("slot %d of the module variables registered %dth", (int)i, (int)t + 1);
                 mark_value(*root_tables[t].slots[i]);
+            }
+
+    CHECK_AT("the built-in values");
 
     /* And from the INTERNED BUILT-IN VALUES.  The table keeps a Value per name
        for as long as the program runs, so each is a root: swept, the next read
@@ -8299,13 +8322,24 @@ static void mark_roots(void) {
 
     /* And from the locals of every frame on the C stack.  A range may be a
        subprogram's argument array, which is NULL when it takes none. */
+    CHECK_AT("a local of the checking carrier");
     for (int32_t i = 0; i < alg_root_top; i++)
         if (alg_root_stack[i].slots != NULL)
             for (int32_t j = 0; j < alg_root_stack[i].count; j++)
                 mark_value(alg_root_stack[i].slots[j]);
 
     /* And from the HELD TEMPORARIES of every expression part way through. */
+    CHECK_AT("a temporary of the checking carrier");
     for (int32_t i = 0; i < alg_hold_top; i++) mark_value(alg_holds[i]);
+
+    /* And its renders, as `mark_execution` marks every other carrier's.  Its
+       own `renders_forget` frees them and no mark does, so this changes what
+       nothing frees; but left out, the carrier that began a collection in
+       slices had renders a check from another carrier found unmarked. */
+    CHECK_AT("a render of the checking carrier");
+    for (size_t i = 0; i < alg_stacks()->render_count; i++) text_mark(alg_stacks()->renders[i]);
+
+    CHECK_AT("the checking carrier's coroutine, or the type table");
 
     /* And from the COROUTINE RUNNING HERE, whose object holds its resumer's
        record -- the resumer's locals reachable through nothing else, and the
@@ -8317,8 +8351,6 @@ static void mark_roots(void) {
        built-in type name -- invisible to the collector, and an ObjClass is
        recycled by size class like anything else. */
     for (TypeEntry *at = type_entries; at != NULL; at = at->next) mark_value(at->held);
-
-    /* And from the FOLD CACHE, whose slots own their key and their answer. */
 
     /* And from every OTHER carrier's record.  The running one's roots and
        holds are marked above, where they always were; this reaches the ones
@@ -8338,6 +8370,7 @@ static void mark_roots(void) {
            handed to `mark_execution`. */
         if (theirs == NULL || theirs == alg_stacks()) continue;
 
+        CHECK_AT("the execution of carrier %d", (int)c);
         mark_execution(theirs);
     }
 
@@ -8351,6 +8384,7 @@ static void mark_roots(void) {
             RootSpan *span = &carriers[cc].spans[sp];
 
             for (int32_t i = 0; i < span->count; i++) {
+                CHECK_AT("carrier %d's copy of carrier var %d of span %d", (int)cc, (int)i, (int)sp);
                 if (span->table[i] != NULL) mark_value (*span->table[i]);
             }
         }
@@ -8367,6 +8401,7 @@ static void mark_roots(void) {
        locks, and reasoning like that is what produced every carrier defect
        this release closed. One uncontended mutex per collection. */
     handoff_enter ();
+    CHECK_AT("handed-off work");
 
     for (int32_t i = 0; i < handoff_known; i++) {
         if (handoff_live[i]) mark_value (handoff_work[i]);
@@ -8374,11 +8409,21 @@ static void mark_roots(void) {
 
     handoff_leave ();
 
-    for (int32_t i = 0; i < FOLD_CACHE; i++) {
-        if (fold_cache[i].answer == NULL) continue;
+    /* ⚠️ AND FROM EVERY CARRIER'S FOLD CACHE, not only this one's.  A hit hands
+       out its answer as a Value, so text reachable through nothing else at the
+       snapshot may be stored anywhere after it; and the slot may then be
+       overwritten before the owner's sweep marks what is left.  Only this
+       carrier's was marked, which was enough while only the collector's text
+       was swept: `prism`'s game, on 4684765, read member names out of freed
+       text on its works carriers.  `text_sweep` still marks its own, and
+       `folded` marks what it overwrites while marking. */
+    CHECK_AT("a fold cache");
+    fold_marked(fold_cache);
 
-        text_mark(fold_cache[i].key);
-        text_mark(fold_cache[i].answer);
+    for (int32_t cc = 0; cc < carriers_count(); cc++) {
+        FoldSlot *theirs = carriers[cc].fold;
+
+        if (theirs != NULL && theirs != fold_cache) fold_marked(theirs);
     }
 
 
@@ -8445,7 +8490,7 @@ static Obj    *check_from       = NULL;
 static void check_fail(const char *what) {
     fflush(stdout);
     fprintf(stderr, "[gc] A collection in slices did not mark %s held by %s.\n", what,
-            check_from != NULL ? kind_named(check_from->type) : "a root");
+            check_from != NULL ? kind_named(check_from->type) : check_where);
     exit(71);
 }
 
@@ -8507,12 +8552,28 @@ static void check_reach(Obj *obj) {
 }
 
 static void check_text(const char *payload) {
-    if ((text_head(payload)->flags & (TEXT_MARK | TEXT_PERM)) == 0) check_fail("a text");
+    TextHead *head = text_head(payload);
+
+    if ((head->flags & (TEXT_MARK | TEXT_PERM)) != 0) return;
+
+    /* Its first bytes and its flags, which say what it was for. */
+    char shown[48];
+    size_t n = 0;
+
+    for (; n < sizeof shown - 1 && n < head->size && payload[n] != 0; n++)
+        shown[n] = (payload[n] >= 32 && payload[n] < 127) ? payload[n] : '?';
+    shown[n] = 0;
+
+    char what[96];
+    snprintf(what, sizeof what, "a text '%s' (flags %u, %u bytes)", shown,
+             (unsigned)head->flags, (unsigned)head->size);
+    check_fail(what);
 }
 
 static void incremental_check(void) {
     checking   = true;
     check_from = NULL;
+    snprintf(check_where, sizeof check_where, "a root");
 
     mark_roots();
 
@@ -11970,6 +12031,13 @@ static Value folded(Value text, const char *what, bool upper) {
 
     memcpy(key, from, (size_t)text.length);
     key[text.length] = '\0';
+
+    /* What it held may be held by a Value the snapshot did not see: the
+       deletion barrier, for a store the program cannot see either. */
+    if (slot->answer != NULL && __atomic_load_n(&alg_marking, __ATOMIC_RELAXED)) {
+        text_mark(slot->key);
+        text_mark(slot->answer);
+    }
 
     slot->key    = key;
     slot->answer = result;
