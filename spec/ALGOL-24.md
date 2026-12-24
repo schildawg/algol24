@@ -7931,6 +7931,16 @@ begins its next iteration. Outside a loop either is refused **where it is
 written** — a parse-time check — with `Must be inside a loop to use 'break'.` or
 `Must be inside a loop to use 'continue'.`
 
+**A loop does not reach into a subprogram declared inside it.** A subprogram's
+body is outside every loop of the code around its declaration, so a `break` or
+`continue` there is refused as one outside any loop is, and a label naming one
+of those loops is no enclosing loop's. A `break` cannot leave a loop by way of a
+return, any more than a `goto` can reach a label in another subprogram
+[STM-024]. Until v0.9.0 the parser counted the loops straight through the
+declaration, and the three processors gave three answers: the tree walker left
+the loop from inside the call, the machine faulted, and the compiled C did not
+build.
+
 A statement may be **labelled**, by writing a name and a colon before it, and
 `break` or `continue` may then name which loop it means:
 
@@ -7971,6 +7981,8 @@ runs it after catching a `continue` and the C back end writes a real `for`.
     unit         Parse Break Inside A While
     unit         Parse Break Outside A Loop
     conformance  0054-loops.a24
+    refusals     0207-a-subprogram-is-outside-the-loop.a24
+    refusals     0208-a-label-outside-the-subprogram.a24
 
 ##### conformance/0161-continue.a24
 
@@ -8172,6 +8184,56 @@ $ algc refusals/0162-a-label-no-enclosing-loop-has.a24
 [ERROR] 4 |     break Inner;
 [ERROR]   |     ^^^^^
 Uncaught: No enclosing loop is labelled 'Inner'.
+exit: 70
+```
+
+##### refusals/0207-a-subprogram-is-outside-the-loop.a24
+
+```algol24
+// STM-010: a subprogram declared inside a loop is not inside it when it runs,
+// so its break is one outside any loop.
+
+for var I := 0; I < 3; I := I + 1 do
+begin
+    procedure Stop (); begin break; end
+
+    Stop ();
+end
+```
+
+```console
+$ algc refusals/0207-a-subprogram-is-outside-the-loop.a24
+[ERROR] refusals/0207-a-subprogram-is-outside-the-loop.a24: Must be inside a loop to use 'break'.
+[ERROR] 6 |     procedure Stop (); begin break; end
+[ERROR]   |                              ^^^^^
+Uncaught: Must be inside a loop to use 'break'.
+exit: 70
+```
+
+##### refusals/0208-a-label-outside-the-subprogram.a24
+
+```algol24
+// STM-010: a loop of its own is open inside the subprogram, and the label it
+// names is still not one of them.
+
+Outer:
+for var I := 0; I < 3; I := I + 1 do
+begin
+    procedure Skip ();
+    begin
+        for var J := 0; J < 3; J := J + 1 do continue Outer;
+    end
+
+    Skip ();
+end
+```
+
+```console
+$ algc refusals/0208-a-label-outside-the-subprogram.a24
+[ERROR] refusals/0208-a-label-outside-the-subprogram.a24: No enclosing loop is labelled 'Outer'.
+[ERROR] 9 |         for var J := 0; J < 3; J := J + 1 do continue Outer;
+[ERROR]   |                                              ^^^^^^^^
+Uncaught: No enclosing loop is labelled 'Outer'.
 exit: 70
 ```
 
@@ -8859,9 +8921,15 @@ declared inside it is ordinary, and a subprogram declared inside it may `Exit`
 as freely as any other — its jump leaves its own body. The check is the
 Resolver's, as [STM-024]'s is.
 
+**And a subprogram declared inside the `try` is not inside it when it runs**, so
+its own `Exit` runs none of the try's cleanups: they run when the try is left,
+and the call does not leave it. The machine ran them at every such `Exit` until
+v0.9.0, `prism`'s P-53.
+
     conformance  0250-finally-runs-on-every-way-out.a24
     conformance  0251-a-raise-in-finally-replaces.a24
     conformance  0252-except-then-finally.a24
+    conformance  0272-a-body-declared-in-a-try-is-not-in-it.a24
     refusals     0202-leaving-a-finally.a24
     refusals     0203-finally-is-a-keyword.a24
 
@@ -9025,6 +9093,69 @@ $ algc refusals/0202-leaving-a-finally.a24
 [ERROR]    |         ^^^^
 Uncaught: Can't leave a 'finally' by 'Exit'.
 exit: 70
+```
+
+##### conformance/0272-a-body-declared-in-a-try-is-not-in-it.a24
+
+```algol24
+// STM-025: a subprogram declared inside a try is not inside it when it runs,
+// so its own Exit runs none of the try's cleanups.  The machine ran them at
+// every call -- prism's P-53.
+
+procedure Outer ();
+begin
+    var X : Integer := 5;
+
+    try
+        function Inner () : Integer; begin Exit X + 1; end
+        class Kept; begin function Size () : Integer; begin Exit 3; end end
+
+        WriteLn ('inner ', Inner ());
+        WriteLn ('size ', Kept ().Size ());
+    finally
+        WriteLn ('outer cleanup');
+    end
+end
+
+// Two trys around a subprogram, left by an Exit of their own: each cleanup
+// runs once.
+function Twice () : Integer;
+begin
+    try
+        try
+            function One () : Integer; begin Exit 1; end
+
+            Exit One () + 1;
+        finally
+            WriteLn ('inner cleanup');
+        end
+    finally
+        WriteLn ('second cleanup');
+    end
+end
+
+Outer ();
+WriteLn ('twice ', Twice ());
+
+try
+    function Top () : Integer; begin Exit 7; end
+
+    WriteLn ('top ', Top ());
+finally
+    WriteLn ('top cleanup');
+end
+```
+
+```console
+$ algc conformance/0272-a-body-declared-in-a-try-is-not-in-it.a24
+inner 6
+size 3
+outer cleanup
+inner cleanup
+second cleanup
+twice 2
+top 7
+top cleanup
 ```
 
 **[STM-026]**  A raise leaves the subprogram it happened in and reaches the

@@ -14,6 +14,21 @@ go stale.
 
 ---
 
+## v0.9.0 — unreleased
+
+- **A subprogram declared inside a `try` no longer runs its cleanups.** On the
+  machine, an `Exit` in a function or method declared inside a `try` ran that
+  try's `finally` at every call, as well as once when the block really ended,
+  so a cleanup could free something while it was still in use. The tree walker
+  and compiled code were right. `prism` found it (P-53).
+- **`break` and `continue` in a subprogram declared inside a loop are refused**
+  [STM-010], as `goto` to a label outside its subprogram already was. They used
+  to be accepted, and then the three processors disagreed: the tree walker left
+  the loop from inside the call, the machine faulted, and the compiled C did
+  not build. Nothing in any project using the language wrote one.
+
+---
+
 ## v0.8.12 — a hidden field is reported
 
 Nothing in the language changed, and there is one more warning.

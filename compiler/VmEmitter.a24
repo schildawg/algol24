@@ -186,6 +186,12 @@ var VM_ENDINGS : List := List ();
 /// popped before any arm is emitted.
 var VM_UNTRIES : List := List ();
 
+/// The try levels of the bodies a subprogram's body is declared inside.
+///
+/// One entry for each body being compiled: the enclosing TryNesting,
+/// VM_ENDINGS and VM_UNTRIES, put back when the body is done.
+var HIDDEN_TRIES : List := List ();
+
 /// How many locals were in scope when each loop opened.
 ///
 /// A `break` out of a nested scope has to discard what that scope pushed, or
@@ -1354,6 +1360,7 @@ begin
     SavedDepth  := Depth;
     SavedReturn := Returning;
     SavedBoxing := Boxing;
+    HideTries ();
 
     Into   := Made.Body;
     Locals := List ();
@@ -1405,6 +1412,7 @@ begin
     Depths := SavedDepths;
     Depth  := SavedDepth;
     Returning := SavedReturn;
+    RestoreTries ();
     Boxing    := SavedBoxing;
     CurrentClass := Str (SavedClass);
     InInit       := SavedInit;
@@ -2768,6 +2776,7 @@ begin
     SavedDepth  := Depth;
     SavedReturn := Returning;
     SavedBoxing := Boxing;
+    HideTries ();
     SavedClass  := CurrentClass;
 
     // Saved and restored like the one above, because it is NOT cleared by the
@@ -2847,6 +2856,7 @@ begin
     Depths := SavedDepths;
     Depth  := SavedDepth;
     Returning := SavedReturn;
+    RestoreTries ();
     Boxing    := SavedBoxing;
     CurrentClass  := Str (SavedClass);
     LEXICAL_CLASS := Str (SavedLexical);
@@ -2913,6 +2923,7 @@ begin
     SavedDepth  := Depth;
     SavedReturn := Returning;
     SavedBoxing := Boxing;
+    HideTries ();
 
     Into   := Made.Body;
     Locals := List ();
@@ -2930,6 +2941,7 @@ begin
     Depths := SavedDepths;
     Depth  := SavedDepth;
     Returning := SavedReturn;
+    RestoreTries ();
     Boxing    := SavedBoxing;
 
     Exit Made;
@@ -3007,6 +3019,7 @@ begin
     SavedDepth  := Depth;
     SavedReturn := Returning;
     SavedBoxing := Boxing;
+    HideTries ();
     SavedClass  := CurrentClass;
     SavedLexical := LEXICAL_CLASS;
     SavedInit   := InInit;
@@ -3053,6 +3066,7 @@ begin
     Depths := SavedDepths;
     Depth  := SavedDepth;
     Returning := SavedReturn;
+    RestoreTries ();
     Boxing    := SavedBoxing;
     CurrentClass  := Str (SavedClass);
     LEXICAL_CLASS := Str (SavedLexical);
@@ -3099,6 +3113,7 @@ begin
     SavedDepth  := Depth;
     SavedReturn := Returning;
     SavedBoxing := Boxing;
+    HideTries ();
     SavedOuter  := Captures;
     SavedClass  := CurrentClass;
 
@@ -3159,6 +3174,7 @@ begin
     Depths    := SavedDepths;
     Depth     := SavedDepth;
     Returning := SavedReturn;
+    RestoreTries ();
     Boxing    := SavedBoxing;
     Captures  := SavedOuter;
     CurrentClass := Str (SavedClass);
@@ -4442,6 +4458,36 @@ begin
           + ', which no enclosing block declares');
 end
 
+/// Starts a subprogram's body with no try block open.
+///
+/// A body declared inside a `try` is not inside it when it runs, so its `Exit`
+/// owes that try nothing: running the enclosing 'finally' there ran it at every
+/// call, as well as once when the block really ended. `prism`'s P-53.
+///
+/// # Satisfies
+///
+/// [STM-025]
+procedure HideTries ();
+begin
+    HIDDEN_TRIES.Add ([TryNesting, VM_ENDINGS, VM_UNTRIES]);
+
+    TryNesting := 0;
+    VM_ENDINGS := List ();
+    VM_UNTRIES := List ();
+end
+
+/// Ends a subprogram's body, opening again the try blocks HideTries hid.
+procedure RestoreTries ();
+begin
+    var Outer := HIDDEN_TRIES[HIDDEN_TRIES.Length - 1] as List;
+
+    HIDDEN_TRIES.RemoveAt (HIDDEN_TRIES.Length - 1);
+
+    TryNesting := Outer[0] as Integer;
+    VM_ENDINGS := Outer[1] as List;
+    VM_UNTRIES := Outer[2] as List;
+end
+
 /// Discards the locals a `break` or `continue` leaves behind.
 ///
 /// Leaves the try levels down to a given nesting: each one's region closed and
@@ -4744,6 +4790,7 @@ begin
     TryNesting    := 0;
     VM_ENDINGS    := List ();
     VM_UNTRIES    := List ();
+    HIDDEN_TRIES  := List ();
 
     CurrentUnit := '';
 

@@ -166,9 +166,9 @@ var
    /// How many loops enclose the statement being parsed, so 'break' outside one
    /// can be rejected where it is written rather than at run time.
    ///
-   /// Not reset when a function body is entered.  A 'break' inside a function
-   /// declared inside a loop is therefore accepted, and would escape the call at
-   /// run time.  Odd, and deliberate.
+   /// Zero again inside a subprogram's body, whatever encloses the declaration
+   /// [STM-010]: a 'break' cannot leave a loop by way of a return, so one in a
+   /// subprogram declared inside a loop is refused like one outside any loop.
    LoopDepth : Integer := 0;
 
    /// Whether the body being parsed belongs to a 'procedure' rather than a
@@ -201,7 +201,44 @@ var
    /// '' for an unlabelled one, so the depth is right and no name matches it.
    LoopLabels : List := [];
 
+   /// The loops a subprogram's body hides, one entry for each body being parsed.
+   ///
+   /// Each is the enclosing LoopDepth, LoopLabels and PendingLabel, put back
+   /// when the body ends, so the statements after the declaration are inside
+   /// the loops they were inside before it.
+   OuterLoops : List := [];
+
 begin
+    /// Enters a subprogram's body, where no loop of the enclosing code is open.
+    ///
+    /// # Satisfies
+    ///
+    /// [FUN-015], [STM-010]
+    procedure EnterBody ();
+    begin
+        OuterLoops.Add ([LoopDepth, LoopLabels, PendingLabel]);
+
+        LoopDepth    := 0;
+        LoopLabels   := [];
+        PendingLabel := '';
+
+        SubprogramDepth := SubprogramDepth + 1;
+    end
+
+    /// Leaves a subprogram's body, opening again the loops EnterBody hid.
+    procedure LeaveBody ();
+    begin
+        var Outer := OuterLoops[OuterLoops.Length - 1] as List;
+
+        OuterLoops.RemoveAt (OuterLoops.Length - 1);
+
+        LoopDepth    := Outer[0] as Integer;
+        LoopLabels   := Outer[1] as List;
+        PendingLabel := Outer[2] as String;
+
+        SubprogramDepth := SubprogramDepth - 1;
+    end
+
     /// Makes a parser over a file's tokens.
     constructor Init(Tokens : List);
     begin
@@ -1322,11 +1359,11 @@ begin
         var WasInProcedure := InProcedure;
         InProcedure := False;
 
-        SubprogramDepth := SubprogramDepth + 1;
+        EnterBody ();
 
         var Rest := Block ();
 
-        SubprogramDepth := SubprogramDepth - 1;
+        LeaveBody ();
         InProcedure := WasInProcedure;
 
         for var Each in Rest do
@@ -1382,11 +1419,11 @@ begin
         var WasInProcedure := InProcedure;
         InProcedure := False;
 
-        SubprogramDepth := SubprogramDepth + 1;
+        EnterBody ();
 
         var Rest := Block ();
 
-        SubprogramDepth := SubprogramDepth - 1;
+        LeaveBody ();
         InProcedure := WasInProcedure;
 
         for var Each in Rest do
@@ -1822,11 +1859,11 @@ begin
         var WasInProcedure := InProcedure;
         InProcedure := Kind = 'procedure';
 
-        SubprogramDepth := SubprogramDepth + 1;
+        EnterBody ();
 
         var Rest := Block ();
 
-        SubprogramDepth := SubprogramDepth - 1;
+        LeaveBody ();
         InProcedure := WasInProcedure;
 
         for var Each in Rest do

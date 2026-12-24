@@ -32,6 +32,17 @@ as a figure that never changes.
 `EmitGlobal`, so a global's read does not ask which kind it is. An annotation the
 parser records and one back end ignores is silent: grep every back end for it.
 
+v0.9.0, in progress, gains `.?` (`PROPOSAL-NIL-MEMBER.md`) and closes the
+open defects.
+
+⚠️ **A SUBPROGRAM'S BODY STARTS WITH NO LOOP AND NO `try` OPEN, in every pass
+that counts them.** The parser counted loops straight through a declaration,
+so a `break` in a procedure declared inside a loop was accepted [STM-010]; the
+machine's emitter kept its open `try`s, so a nested `Exit` ran the enclosing
+`finally` at every call (`prism`'s P-53). `Parser.EnterBody` and
+`VmEmitter.HideTries` are the fixes, and anything new a pass counts by nesting
+wants the same question asked: does a body declared inside it inherit it?
+
 v0.8.12 is **a hidden field is reported**: an eighth [ERR-010] warning, and two
 fixes. Nothing in the language changed.
 
