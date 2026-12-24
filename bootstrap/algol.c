@@ -561,7 +561,19 @@ static char *text_from_chunk(uint32_t size) {
 }
 
 /* A payload of at least `wants` bytes.  `flags` carries TEXT_PERM or nothing. */
+/* Whether a profile is counting; see "The profile".  One relaxed load wherever
+   something might be worth a line, and nothing else while it is off. */
+static int32_t alg_profiling = 0;
+
+static inline bool profiling(void) {
+    return __atomic_load_n(&alg_profiling, __ATOMIC_RELAXED) != 0;
+}
+
+static void profile_made(const char *kind);
+
 static char *text_take(int32_t wants, uint32_t flags) {
+    if (profiling()) profile_made("text");
+
     uint32_t size  = text_banded_size(wants);
     char   **spare = text_list_for(&text_lists, size);
 
@@ -726,14 +738,6 @@ static size_t text_sweep_chunks(TextChunk *chunks, TextLists *lists) {
    finish.  At a safe point, where no render is live, so its renders go first;
    and its fold cache's slots are its own, which no collection marks but the
    one it makes itself. */
-/* Whether a profile is counting; see "The profile".  One relaxed load wherever
-   something might be worth a line, and nothing else while it is off. */
-static int32_t alg_profiling = 0;
-
-static inline bool profiling(void) {
-    return __atomic_load_n(&alg_profiling, __ATOMIC_RELAXED) != 0;
-}
-
 static int64_t nanos_now(void);
 static void    profile_text(int64_t since, size_t live);
 
@@ -1511,7 +1515,12 @@ static void obj_register(Obj *obj) {
    constructor goes through, so that nothing can be allocated and forgotten. */
 static Obj *obj_spare(size_t bytes);
 
+static const char *made_named(ObjType type);
+
 static void *obj_alloc(size_t bytes, ObjType type) {
+    /* An instance is counted where its class is known, a line below its call. */
+    if (profiling() && type != OBJ_INSTANCE) profile_made(made_named(type));
+
     heap_grew((int64_t)bytes);
 
     /* A swept object of this size, if the collector left one -- which is the
@@ -1544,6 +1553,24 @@ static void *obj_alloc(size_t bytes, ObjType type) {
     obj_register(obj);
 
     return obj;
+}
+
+/* What a profile calls a kind of object; an instance is called by its class. */
+static const char *made_named(ObjType type) {
+    switch (type) {
+        case OBJ_LIST:      return "List";
+        case OBJ_SET:       return "Set";
+        case OBJ_STACK:     return "Stack";
+        case OBJ_ARRAY:     return "Array";
+        case OBJ_MAP:       return "Map";
+        case OBJ_BUFFER:    return "Buffer";
+        case OBJ_FILE:      return "TextFile";
+        case OBJ_BIGINT:    return "Integer";
+        case OBJ_CELL:      return "cell";
+        case OBJ_CLOSURE:   return "closure";
+        case OBJ_COROUTINE: return "Coroutine";
+        default:            return "other";
+    }
 }
 
 /* ── Roots ────────────────────────────────────────────────────────────────
@@ -1817,6 +1844,8 @@ typedef struct {
     const char *label;          /* ours, where there is no `where` */
     int64_t     self;           /* periods that ended exactly here */
     int64_t     total;          /* worked out for a report */
+    int64_t     made;           /* objects made here, on a node that is a kind */
+    bool        kind;           /* a kind of object under its maker, not a frame */
 } ProfileNode;
 
 typedef struct { Obj *where; int64_t at; int64_t count; } ProfileLine;
@@ -1958,7 +1987,7 @@ static int32_t node_child(int32_t parent, Obj *where, const char *label) {
         }
     }
 
-    profile_nodes[node_count] = (ProfileNode){ parent, where, label, 0, 0 };
+    profile_nodes[node_count] = (ProfileNode){ parent, where, label, 0, 0, 0, false };
     node_place((int32_t)node_count);
 
     return (int32_t)node_count++;
@@ -2056,6 +2085,73 @@ static void profile_sample(const char *away) {
     profile_leave();
 }
 
+/* ── Allocation samples ───────────────────────────────────────────────────
+ *
+ * Who makes the garbage.  Every Nth thing a carrier makes -- an object or a
+ * piece of text -- is counted against the stack that made it and what kind it
+ * was, and a report multiplies back up by N.  `ALG_PROFILE_ALLOC=N` sets it,
+ * 4096 where nothing does and 0 for none.
+ *
+ * ⚠️ A KIND IS A NODE UNDER ITS MAKER'S STACK that carries `made` and no time,
+ * so the two kinds of count share one tree and neither reads the other's:
+ * every table of time skips a node that is a kind.
+ *
+ * ⚠️ AN INSTANCE IS NAMED BY THE CLASS THE RUNTIME KNOWS, which on the machine
+ * is the machine's own: a guest object is a `VmInstance` whatever class the
+ * program gave it.  The stack beside it names the function that made it.
+ *
+ * Off, an allocation pays the one relaxed load that asks. */
+static int32_t alloc_every = 4096;
+
+/* How many more this carrier makes before one is counted. */
+static ALG_PER_CARRIER int32_t alloc_left = 0;
+
+/* This carrier's own sequence of intervals. */
+static ALG_PER_CARRIER uint32_t alloc_seed = 0;
+
+static void profile_made(const char *kind) {
+    if (alloc_every <= 0 || profile_walk == NULL || carrier_slot < 0) return;
+    if (--alloc_left > 0) return;
+
+    /* ⚠️ A RANDOM INTERVAL THAT AVERAGES N, never N itself.  A loop making a
+       List and a piece of text each pass makes them in step, and every
+       4096th thing was the text: 800,000 pieces of text and not one List,
+       from a loop that made as many of each.  Anywhere from 1 to 2N - 1,
+       evenly, so each count still stands for N. */
+    if (alloc_seed == 0) alloc_seed = 0x9E3779B9u ^ ((uint32_t)carrier_slot + 1) * 2654435761u;
+
+    alloc_seed ^= alloc_seed << 13;
+    alloc_seed ^= alloc_seed >> 17;
+    alloc_seed ^= alloc_seed << 5;
+
+    alloc_left = alloc_every > 1 ? 1 + (int32_t)(alloc_seed % (uint32_t)(2 * alloc_every - 1)) : 1;
+
+    AlgProfileFrame frames[PROFILE_DEPTH];
+    int32_t         count = profile_walk(frames, PROFILE_DEPTH);
+    char            named[32];
+
+    snprintf(named, sizeof named, "carrier %d", (int)carrier_slot);
+
+    profile_enter();
+
+    int32_t node = node_child(-1, NULL, label_kept(named));
+
+    for (int32_t i = 0; i < count && node >= 0; i++) {
+        if (frames[i].where.type != VAL_OBJ || frames[i].where.obj == NULL) continue;
+
+        node = node_child(node, frames[i].where.obj, NULL);
+    }
+
+    if (node >= 0) node = node_child(node, NULL, label_kept(kind != NULL ? kind : "?"));
+
+    if (node >= 0) {
+        profile_nodes[node].kind  = true;
+        profile_nodes[node].made += alloc_every;
+    }
+
+    profile_leave();
+}
+
 #ifdef ALG_FFI
 /* Back from a foreign call: the periods it took are the symbol's. */
 static void profile_foreign(const char *symbol) {
@@ -2129,6 +2225,9 @@ static void sampler_wanted(void) {
     if (sampler_made || profile_walk == NULL || !profiling()) return;
 
     const char *period = getenv("ALG_PROFILE_PERIOD");
+    const char *every  = getenv("ALG_PROFILE_ALLOC");
+
+    if (every != NULL) alloc_every = (int32_t)strtol(every, NULL, 10);
 
     if (period != NULL && strtol(period, NULL, 10) >= 100)
         sample_period = (int64_t)strtol(period, NULL, 10) * 1000;
@@ -2191,126 +2290,159 @@ static int line_order(const void *left, const void *right) {
     return a->count < b->count ? 1 : a->count > b->count ? -1 : 0;
 }
 
-/* The samples' half of a report.  Under the lock, and it calls the namer,
-   which runs the offering processor's own code. */
+/* A report's own copy of each text it prints, one of each: rows compare them
+   by address. */
+typedef struct { char **items; size_t count, room; } ReportTexts;
+
+static const char *report_kept(ReportTexts *texts, const char *text) {
+    for (size_t i = 0; i < texts->count; i++)
+        if (strcmp(texts->items[i], text) == 0) return texts->items[i];
+
+    if (texts->count == texts->room) {
+        size_t wider = texts->room == 0 ? 64 : texts->room * 2;
+        char **moved = realloc(texts->items, wider * sizeof(char *));
+
+        if (moved == NULL) return "?";
+
+        texts->items = moved;
+        texts->room  = wider;
+    }
+
+    char *copy = malloc(strlen(text) + 1);
+
+    if (copy == NULL) return "?";
+
+    strcpy(copy, text);
+    texts->items[texts->count++] = copy;
+
+    return copy;
+}
+
+/* The samples' half of a report.
+ *
+ * ⚠️ COPIED UNDER THE LOCK AND NAMED WITHOUT IT, because naming runs the
+ * offering processor's own code.  That code allocates and reaches safe points:
+ * a sample taken there would ask for the lock this thread held, and a
+ * collection that stopped it there would wait for the same lock to mark what
+ * the samples name.  What the copy names stays alive, `profile_held` being a
+ * root until a reset. */
 static void samples_report(FILE *out) {
     if (profile_walk == NULL) {
         fprintf(out, "\n## Samples\n# None: this processor offers no call stack to sample.\n");
         return;
     }
 
-    /* A period as it was measured, where any were counted. */
-    int64_t ticks = __atomic_load_n(&sample_tick, __ATOMIC_RELAXED);
-    double  each  = ticks > 0
-                  ? (double)__atomic_load_n(&sample_nanos, __ATOMIC_RELAXED) / 1e6 / (double)ticks
-                  : (double)sample_period / 1e6;
+    profile_enter();
 
-    /* Names are found afresh for each report: a nil asks them forgotten. */
-    if (profile_name != NULL) {
-        char none[8];
+    size_t       many  = node_count, found = 0;
+    ProfileNode *nodes = malloc((many + 1) * sizeof(ProfileNode));
+    ProfileLine *lines = malloc((line_count + 1) * sizeof(ProfileLine));
 
-        profile_name(alg_nil(), -1, none, none, (int32_t)sizeof none);
+    if (nodes != NULL && lines != NULL) {
+        if (many > 0) memcpy(nodes, profile_nodes, many * sizeof(ProfileNode));
+
+        for (size_t i = 0; i < line_room; i++)
+            if (profile_lines[i].where != NULL) lines[found++] = profile_lines[i];
     }
 
+    int64_t ticks  = __atomic_load_n(&sample_tick, __ATOMIC_RELAXED);
+    int64_t nanos  = __atomic_load_n(&sample_nanos, __ATOMIC_RELAXED);
+    int64_t walked = samples_taken;
+    int32_t every  = alloc_every;
+
+    profile_leave();
+
+    char      **names = calloc(many + 1, sizeof(char *));
+    ProfileRow *rows  = calloc(many + 1, sizeof(ProfileRow));
+    int32_t    *path  = malloc((PROFILE_DEPTH + 8) * sizeof(int32_t));
+
+    if (nodes == NULL || lines == NULL || names == NULL || rows == NULL || path == NULL) {
+        free(nodes); free(lines); free(names); free(rows); free(path);
+        return;
+    }
+
+    ReportTexts texts = { NULL, 0, 0 };
+    char        name[256], place[256];
+
+    /* A period as it was measured, where any were counted. */
+    double each = ticks > 0 ? (double)nanos / 1e6 / (double)ticks : (double)sample_period / 1e6;
+
+    /* Names are found afresh for each report: a nil asks them forgotten. */
+    if (profile_name != NULL) profile_name(alg_nil(), -1, name, place, (int32_t)sizeof name);
+
     /* A name for each node, a `where` asked once. */
-    char **names = calloc(node_count + 1, sizeof(char *));
-    char   name[256], place[256];
+    for (size_t i = 0; i < many; i++) {
+        nodes[i].total = nodes[i].self;
 
-    if (names == NULL) return;
-
-    for (size_t i = 0; i < node_count; i++) {
-        ProfileNode *node = &profile_nodes[i];
-
-        node->total = node->self;
-
-        if (node->where == NULL) { names[i] = (char *)node->label; continue; }
+        if (nodes[i].where == NULL) { names[i] = (char *)report_kept(&texts, nodes[i].label); continue; }
 
         for (size_t j = 0; j < i && names[i] == NULL; j++)
-            if (profile_nodes[j].where == node->where) names[i] = names[j];
+            if (nodes[j].where == nodes[i].where) names[i] = names[j];
 
         if (names[i] != NULL) continue;
 
-        named_of(node->where, -1, name, place, (int32_t)sizeof name);
-        names[i] = (char *)label_kept(name);
+        named_of(nodes[i].where, -1, name, place, (int32_t)sizeof name);
+        names[i] = (char *)report_kept(&texts, name);
     }
 
     /* A parent comes before its children, so one pass from the end sums each
        subtree into its root. */
     int64_t all = 0;
 
-    for (size_t i = node_count; i-- > 0;) {
-        if (profile_nodes[i].parent >= 0)
-            profile_nodes[profile_nodes[i].parent].total += profile_nodes[i].total;
-        else
-            all += profile_nodes[i].total;
+    for (size_t i = many; i-- > 0;) {
+        if (nodes[i].parent >= 0) nodes[nodes[i].parent].total += nodes[i].total;
+        else                      all += nodes[i].total;
     }
 
     fprintf(out, "\n## Samples\n");
     fprintf(out, "# period: %.3f ms asked, %.3f ms measured; periods counted: %lld; "
                  "stacks walked: %lld\n",
-            (double)sample_period / 1e6, each, (long long)all, (long long)samples_taken);
+            (double)sample_period / 1e6, each, (long long)all, (long long)walked);
 
-    if (all == 0) { free(names); return; }
+    if (all > 0) {
+        fprintf(out, "\n## Carriers\n# ms and share of all periods\n");
 
-    fprintf(out, "\n## Carriers\n# ms and share of all periods\n");
+        for (size_t i = 0; i < many; i++)
+            if (nodes[i].parent < 0)
+                fprintf(out, "%10.1f %5.1f%%  %s\n", (double)nodes[i].total * each,
+                        100.0 * (double)nodes[i].total / (double)all, names[i]);
 
-    for (size_t i = 0; i < node_count; i++)
-        if (profile_nodes[i].parent < 0)
-            fprintf(out, "%10.1f %5.1f%%  %s\n", (double)profile_nodes[i].total * each,
-                    100.0 * (double)profile_nodes[i].total / (double)all, names[i]);
+        /* By name: self where it is innermost, total where it is anywhere on
+           the stack -- once a stack, however many times it recurs there. */
+        size_t shown = 0;
 
-    /* By name: self where it is innermost, total where it is anywhere on the
-       stack -- once a stack, however many times it recurs there. */
-    ProfileRow *rows  = calloc(node_count + 1, sizeof(ProfileRow));
-    size_t      many  = 0;
-
-    if (rows != NULL) {
-        for (size_t i = 0; i < node_count; i++) {
-            const ProfileNode *node = &profile_nodes[i];
-
-            if (node->parent < 0) continue;
+        for (size_t i = 0; i < many; i++) {
+            if (nodes[i].parent < 0 || nodes[i].kind) continue;
 
             size_t at = 0;
 
-            while (at < many && rows[at].name != names[i]) at++;
+            while (at < shown && rows[at].name != names[i]) at++;
 
-            if (at == many) rows[many++] = (ProfileRow){ names[i], 0, 0 };
+            if (at == shown) rows[shown++] = (ProfileRow){ names[i], 0, 0 };
 
-            rows[at].self += node->self;
+            rows[at].self += nodes[i].self;
 
             bool above = false;
 
-            for (int32_t up = node->parent; up >= 0 && !above; up = profile_nodes[up].parent)
+            for (int32_t up = nodes[i].parent; up >= 0 && !above; up = nodes[up].parent)
                 above = names[up] == names[i];
 
-            if (!above) rows[at].total += node->total;
+            if (!above) rows[at].total += nodes[i].total;
         }
 
-        qsort(rows, many, sizeof(ProfileRow), row_order);
+        qsort(rows, shown, sizeof(ProfileRow), row_order);
 
         fprintf(out, "\n## Functions\n# self ms, self share, total ms, total share\n");
 
-        for (size_t i = 0; i < many; i++)
+        for (size_t i = 0; i < shown; i++)
             fprintf(out, "%10.1f %5.1f%% %10.1f %5.1f%%  %s\n",
                     (double)rows[i].self * each, 100.0 * (double)rows[i].self / (double)all,
                     (double)rows[i].total * each, 100.0 * (double)rows[i].total / (double)all,
                     rows[i].name);
 
-        free(rows);
-    }
-
-    /* The hottest places, which is where a function's self time is. */
-    ProfileLine *lines = calloc(line_count + 1, sizeof(ProfileLine));
-    size_t       found = 0;
-
-    if (lines != NULL) {
-        for (size_t i = 0; i < line_room; i++)
-            if (profile_lines[i].where != NULL) lines[found++] = profile_lines[i];
-
-        qsort(lines, found, sizeof(ProfileLine), line_order);
-
-        /* Several offsets are one line, so they are named first and summed
-           by what they are called; `where` then holds the text, ours. */
+        /* The hottest places.  Several offsets are one line, so each is named
+           and they are summed by what they are called; `where` then holds
+           the text, the report's own. */
         size_t merged = 0;
 
         for (size_t i = 0; i < found; i++) {
@@ -2321,7 +2453,7 @@ static void samples_report(FILE *out) {
             snprintf(name + size, sizeof name - size, "  %s", place);
 
             /* Read before a row is written: the row made may be this one. */
-            const char *text  = label_kept(name);
+            const char *text  = report_kept(&texts, name);
             int64_t     count = lines[i].count;
             size_t      at    = 0;
 
@@ -2340,33 +2472,81 @@ static void samples_report(FILE *out) {
             fprintf(out, "%10.1f %5.1f%%  %s\n", (double)lines[i].count * each,
                     100.0 * (double)lines[i].count / (double)all, (const char *)lines[i].where);
 
-        free(lines);
+        /* One line a distinct stack, as flame graph tools read them. */
+        fprintf(out, "\n## Folded stacks\n");
+
+        for (size_t i = 0; i < many; i++) {
+            if (nodes[i].self == 0 || nodes[i].kind) continue;
+
+            int32_t depth = 0;
+
+            for (int32_t up = (int32_t)i; up >= 0 && depth < PROFILE_DEPTH + 8; up = nodes[up].parent)
+                path[depth++] = up;
+
+            while (depth-- > 0) fprintf(out, "%s%s", names[path[depth]], depth > 0 ? ";" : "");
+
+            fprintf(out, " %lld\n", (long long)nodes[i].self);
+        }
     }
 
-    /* One line a distinct stack, as flame graph tools read them. */
-    fprintf(out, "\n## Folded stacks\n");
+    /* Who made what: a kind under the function that made it, summed over
+       every stack that function was on. */
+    int64_t made  = 0;
+    size_t  kinds = 0;
 
-    int32_t *path = malloc((PROFILE_DEPTH + 8) * sizeof(int32_t));
+    for (size_t i = 0; i < many; i++) {
+        if (!nodes[i].kind || nodes[i].made == 0 || nodes[i].parent < 0) continue;
 
-    for (size_t i = 0; i < node_count && path != NULL; i++) {
-        if (profile_nodes[i].self == 0) continue;
+        snprintf(name, sizeof name, "%-12s %s", names[i], names[nodes[i].parent]);
 
-        int32_t depth = 0;
+        const char *text = report_kept(&texts, name);
+        size_t      at   = 0;
 
-        for (int32_t up = (int32_t)i; up >= 0 && depth < PROFILE_DEPTH + 8;
-             up = profile_nodes[up].parent)
-            path[depth++] = up;
+        while (at < kinds && rows[at].name != text) at++;
 
-        while (depth-- > 0) fprintf(out, "%s%s", names[path[depth]], depth > 0 ? ";" : "");
+        if (at == kinds) rows[kinds++] = (ProfileRow){ text, 0, 0 };
 
-        fprintf(out, " %lld\n", (long long)profile_nodes[i].self);
+        rows[at].self += nodes[i].made;
+        made          += nodes[i].made;
     }
 
-    free(path);
-    free(names);
+    if (made > 0) {
+        qsort(rows, kinds, sizeof(ProfileRow), row_order);
+
+        fprintf(out, "\n## Allocation\n");
+        fprintf(out, "# One in %d counted and multiplied back; text is each piece made.\n",
+                (int)every);
+        fprintf(out, "# made, share, kind, and the function that made it\n");
+
+        for (size_t i = 0; i < kinds; i++)
+            fprintf(out, "%12lld %5.1f%%  %s\n", (long long)rows[i].self,
+                    100.0 * (double)rows[i].self / (double)made, rows[i].name);
+
+        fprintf(out, "\n## Folded allocation stacks\n");
+
+        for (size_t i = 0; i < many; i++) {
+            if (!nodes[i].kind || nodes[i].made == 0) continue;
+
+            int32_t depth = 0;
+
+            for (int32_t up = (int32_t)i; up >= 0 && depth < PROFILE_DEPTH + 8; up = nodes[up].parent)
+                path[depth++] = up;
+
+            while (depth-- > 0) fprintf(out, "%s%s", names[path[depth]], depth > 0 ? ";" : "");
+
+            fprintf(out, " %lld\n", (long long)nodes[i].made);
+        }
+    }
+
+    for (size_t i = 0; i < texts.count; i++) free(texts.items[i]);
+
+    free(texts.items);
+    free(nodes); free(lines); free(names); free(rows); free(path);
 }
 
 #else
+
+static inline void profile_made(const char *kind) { (void)kind; }
 
 static inline void profile_marked(void) { }
 static inline void profile_sample(const char *away) { (void)away; }
@@ -2484,9 +2664,10 @@ static bool profile_report(const char *path) {
         }
     }
 
-    samples_report(out);
-
     profile_leave();
+
+    /* After the lock is given back: see `samples_report`. */
+    samples_report(out);
 
     return fclose(out) == 0;
 }
@@ -5161,6 +5342,8 @@ Value alg_new(Value value, Value *args, int32_t count) {
                  klass->name);
         alg_error(message);
     }
+
+    if (profiling()) profile_made(klass->name);
 
     ObjInstance *instance = obj_alloc(sizeof(ObjInstance), OBJ_INSTANCE);
     instance->klass    = klass;

@@ -4259,7 +4259,7 @@ kind before timing them.
 ⚠️ **`ALG_PROFILE=path` WRITES A LINE FOR EACH STOP**, with what it spent
 reaching the stop, on its roots, marking, and sweeping objects and text, and a
 line for each sweep that ran after one. That is the collector's part of
-`PROPOSAL-PROFILER.md`; allocation sampling is not built. The five
+`PROPOSAL-PROFILER.md`. The five
 `alg_profile_*` entry points give a window of a run, and `algol24-library`'s
 unit finds them BY NAME at run time, so they are never renamed. Off, it is one
 relaxed load per stop and no clock read. `carriers.sh` holds both.
@@ -4283,6 +4283,19 @@ a FUNCTION, and the other stays green.
 
 ⚠️ **A PERIOD IS WHAT THE CLOCK SAYS IT WAS.** A sleep of 1 ms measured 1.5 on a
 loaded machine, so the report multiplies by the measured period and prints both.
+
+⚠️ **AN ALLOCATION IS SAMPLED AT A RANDOM INTERVAL THAT AVERAGES N, never at N.**
+A loop making a List and a piece of text each pass makes them in step, so
+every 4096th thing was the text: 800,000 pieces of text and not one List.
+`ALG_PROFILE_ALLOC=N`, 4096 by default, 0 for none. Off, an allocation pays one
+relaxed load: `algc --compile compiler/Main.a24` reads 1.59-1.60 s before and
+1.60-1.62 after, interleaved. On the machine a guest object is a `VmInstance`,
+the runtime knowing no other class for it; the stack names what made it.
+
+⚠️ **A REPORT COPIES UNDER `profile_lock` AND NAMES WITHOUT IT.** Naming runs the
+machine's own code, which allocates and reaches safe points: a sample there
+asks for the lock, and a collection there waits for it to mark what the
+samples name. The first version held it across both and no gate met it.
 
 ⚠️ **A SLICE CANNOT STOP INSIDE ONE OBJECT**, so a List of 400,000 items is a
 4 ms slice whatever the budget. Resuming partway would skip an item a removal

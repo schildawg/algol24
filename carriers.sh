@@ -1517,6 +1517,43 @@ case "$state $first $line $stack $share" in
     *) no "$name" "exit $state; busiest '$first' at '$line', $stack stack(s), over 60%: '$share'" ;;
 esac
 
+# 27. AND WHO MAKES THE GARBAGE, by kind.  The maker here makes a List and a
+# piece of text each pass, IN STEP, which is what a fixed interval cannot
+# count: every Nth thing was the text, and the report held 800,000 pieces of
+# text and not one List.  Both must be there and near half each.
+cat > "$WORK/made.a24" <<'EOF'
+function Garbage (N : Integer) : Integer;
+begin
+    var Kept := List ();
+    for var I := 0; I < N; I := I + 1 do
+    begin
+        var Row := [I, Str (I)];
+        if I mod 50 = 0 then Kept.Add (Row);
+    end
+    Exit Kept.Length;
+end
+
+WriteLn (Garbage (200000));
+EOF
+
+printf '#!/bin/sh\nexec "%s" "%s"\n' "$ROOT/vm/algvm" "$WORK/made.a24" > "$WORK/madevm"
+chmod +x "$WORK/madevm"
+
+name="a profile counts what a function makes, by kind"
+( ALG_PROFILE="$WORK/made.prof" ALG_PROFILE_ALLOC=512 bounded "$WORK/madevm" ) && state=0 || state=$?
+kinds=$(awk '/^## Allocation/ { f = 1; next } /^## Folded/ { f = 0 }
+             f && $4 == "Garbage" && ($3 == "List" || $3 == "text") {
+                 sub("%", "", $2); if ($2 > 30 && $2 < 70 && $1 > 120000 && $1 < 280000) n++ }
+             END { print n + 0 }' "$WORK/made.prof" 2>/dev/null) || true
+folded=$(grep -c '^carrier 0;<script>;Garbage;List [0-9]' "$WORK/made.prof" 2>/dev/null) || true
+( ALG_PROFILE="$WORK/none.prof" ALG_PROFILE_ALLOC=0 bounded "$WORK/madevm" ) || true
+none=$(grep -c '^## Allocation' "$WORK/none.prof" 2>/dev/null) || true
+
+case "$state $kinds $folded $none" in
+    "0 2 1 0") ok "$name" ;;
+    *) no "$name" "exit $state; $kinds kind(s) near half for 2, $folded folded, $none section(s) with none asked" ;;
+esac
+
 # ... and each carrier's stack apart, with what a carrier spent where no safe
 # point reaches under a frame that says where.  The program is check 15's:
 # main hands jobs to a pool and waits for it in a foreign call.
