@@ -1393,6 +1393,78 @@ for how in whole sliced; do
     esac
 done
 
+# 25. THE PROFILE'S ENTRY POINTS ANSWER WHAT A UNIT IS WRITTEN AGAINST, and
+# its report holds a line for each stop.  `algol24-library` finds these five
+# by name at run time, so nothing at a link would notice one renamed or
+# answering otherwise: 1 where it did something and 2 where it failed.
+cat > "$WORK/on/profiled.c" <<'EOF'
+#include <stdio.h>
+#include <stdlib.h>
+#include "algol.h"
+static int wrong = 0;
+static void expect(const char *what, int32_t got, int32_t want) {
+    if (got != want) { printf("%s answered %d, not %d\n", what, (int)got, (int)want); wrong++; }
+}
+static void churn(void) {
+    volatile Value held[1];
+    int32_t saved = alg_root_top;
+    held[0] = alg_list();
+    alg_root(held, 1);
+    for (int i = 0; i < 20000; i++) {
+        Value made = alg_list_keep(alg_list(), alg_int(i));
+        if (i % 50 == 0) held[0] = alg_list_keep(held[0], made);
+    }
+    alg_collect();
+    alg_root_top = saved;
+}
+int main(int argc, char **argv) {
+    alg_set_arguments(argc, argv);
+    /* The whole run, with nothing asked of the entry points. */
+    if (getenv("PROFILED_WHOLE") != NULL) { churn(); churn(); printf("all correct\n"); return 0; }
+    expect("mark before a start", alg_profile_mark("before"), 1);
+    expect("start", alg_profile_start(), 1);
+    expect("start again", alg_profile_start(), 1);
+    churn();
+    expect("mark", alg_profile_mark("landed\nhere"), 1);
+    churn();
+    expect("write nowhere", alg_profile_write("/no/such/folder/at/all.prof"), 2);
+    expect("write nothing", alg_profile_write(""), 2);
+    expect("stop", alg_profile_stop(), 1);
+    churn();                                    /* not counted */
+    expect("write", alg_profile_write(getenv("PROFILED_FIRST")), 1);
+    expect("reset", alg_profile_reset(), 1);
+    expect("write after a reset", alg_profile_write(getenv("PROFILED_RESET")), 1);
+    if (wrong == 0) printf("all correct\n");
+    return wrong != 0;
+}
+EOF
+
+( cd "$WORK/on" && $CC $CFLAGS -DALG_CARRIERS -o profiled profiled.c algol.c -lpthread 2>/dev/null )
+
+name="the profile's entry points answer, and its report has a line for each stop"
+( PROFILED_FIRST="$WORK/first.prof" PROFILED_RESET="$WORK/reset.prof" \
+      bounded "$WORK/on/profiled" ) && state=0 || state=$?
+said=$(tail -1 "$WORK/out")
+stops=$(grep -c '^stop  at=.* kind=whole took=.* roots=.* mark=.* sweep=.* text=' "$WORK/first.prof" 2>/dev/null) || true
+marks=$(grep -c '^mark  at=.* label=landed here$' "$WORK/first.prof" 2>/dev/null) || true
+after=$(grep -c '^stop \|^mark ' "$WORK/reset.prof" 2>/dev/null) || true
+
+case "$state $said $stops $marks $after" in
+    "0 all correct 2 1 0") ok "$name" ;;
+    *) no "$name" "exit $state, $said; $stops stop(s) for 2, $marks mark(s) for 1, $after line(s) after a reset" ;;
+esac
+
+# ... and ALG_PROFILE needs none of them: the whole run, written at exit.
+name="ALG_PROFILE profiles a whole run and writes at exit"
+( ALG_PROFILE="$WORK/whole.prof" PROFILED_WHOLE=1 bounded "$WORK/on/profiled" ) || true
+head=$(head -1 "$WORK/whole.prof" 2>/dev/null) || true
+stops=$(grep -c '^stop ' "$WORK/whole.prof" 2>/dev/null) || true
+
+case "$head $stops" in
+    "# Algol-24 profile "[1-9]*) ok "$name" ;;
+    *) no "$name" "'$head', $stops stop(s)" ;;
+esac
+
 echo
 
 [ "$failed" -eq 0 ]

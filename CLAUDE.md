@@ -4248,6 +4248,22 @@ mattered; sweeping every carrier's made it a wrong answer on `prism`'s works
 carriers. `carriers.sh`'s check 24. **SWEEPING SOMETHING NEW EXPOSES WHAT NOTHING
 MARKED**: ask what held text that was never freed before.
 
+⚠️ **THE OPENING STOP COSTS THE SIZE OF THE ROOT SET, and a hold stack that only
+grows is paid there.** `mark_roots` is not sliced. `prism`'s hand-written
+dispatch loop called the selection functions straight from C and never put
+`alg_hold_top` back, about 8 holds a call: 8.5 million after four minutes, and
+an opening stop of 42 ms where every slice kept its 2 ms. Ours has no such
+path, a handler resetting its own holds at each statement. Count the roots by
+kind before timing them.
+
+⚠️ **`ALG_PROFILE=path` WRITES A LINE FOR EACH STOP**, with what it spent
+reaching the stop, on its roots, marking, and sweeping objects and text, and a
+line for each sweep that ran after one. That is the collector's part of
+`PROPOSAL-PROFILER.md`; time and allocation sampling are not built. The five
+`alg_profile_*` entry points give a window of a run, and `algol24-library`'s
+unit finds them BY NAME at run time, so they are never renamed. Off, it is one
+relaxed load per stop and no clock read. `carriers.sh` holds both.
+
 ⚠️ **A SLICE CANNOT STOP INSIDE ONE OBJECT**, so a List of 400,000 items is a
 4 ms slice whatever the budget. Resuming partway would skip an item a removal
 shifts below the cursor.

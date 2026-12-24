@@ -726,7 +726,20 @@ static size_t text_sweep_chunks(TextChunk *chunks, TextLists *lists) {
    finish.  At a safe point, where no render is live, so its renders go first;
    and its fold cache's slots are its own, which no collection marks but the
    one it makes itself. */
+/* Whether a profile is counting; see "The profile".  One relaxed load wherever
+   something might be worth a line, and nothing else while it is off. */
+static int32_t alg_profiling = 0;
+
+static inline bool profiling(void) {
+    return __atomic_load_n(&alg_profiling, __ATOMIC_RELAXED) != 0;
+}
+
+static int64_t nanos_now(void);
+static void    profile_text(int64_t since, size_t live);
+
 static void text_sweep(void) {
+    int64_t began = profiling() ? nanos_now() : 0;
+
     __atomic_fetch_add(&text_sweeps, 1, __ATOMIC_RELAXED);
     alg_stacks()->text_tail_text = NULL;
 
@@ -737,6 +750,8 @@ static void text_sweep(void) {
     text_live_bytes = text_sweep_chunks(text_chunks, &text_lists);
     text_due        = due_after((int64_t)text_live_bytes);
     text_swept_at   = __atomic_load_n(&text_cycle, __ATOMIC_RELAXED);
+
+    if (began != 0) profile_text(began, text_live_bytes);
 }
 
 static void close_open_files(void);
@@ -1624,6 +1639,363 @@ static int64_t nanos_now(void) {
 #endif
 }
 
+/* ── The profile ──────────────────────────────────────────────────────────
+ *
+ * What a run cost, written as text where it is asked for: `ALG_PROFILE=path`
+ * profiles a whole run and writes at exit, and the five `alg_profile_*` entry
+ * points give a program a window of one.  `PROPOSAL-PROFILER.md` is the design.
+ *
+ * This is its TIMELINE: a line per stop of the collector with what the stop
+ * spent where, a line per sweep that ran outside one, and a line per mark a
+ * program made.  It is what tells "the frame was slow because the world
+ * stopped" from "the frame was slow because of the program".
+ *
+ * ⚠️ OFF COSTS ONE RELAXED LOAD PER STOP, and no clock is read.  Every site
+ * asks `profiling ()` before it reads one.
+ *
+ * ⚠️ `profile_lock` IS A LEAF, as `handoff_lock` is.  A stop's line is written
+ * by the collector with the world stopped, but a sweep's is written by the
+ * sweeping thread and a mark's by whoever made it, at any time.  Nothing is
+ * taken while holding it, and no raise happens under it.
+ */
+enum { PROFILE_STOP, PROFILE_SWEEP, PROFILE_TEXT, PROFILE_MARK };
+
+/* What kind of stop a line is about: the one that took the snapshot of the
+   roots, the one a collection ended in, both, or neither -- a slice between. */
+enum { STOP_OPENING = 1, STOP_LAST = 2, STOP_ABANDONED = 4 };
+
+typedef struct {
+    int32_t kind;
+    int32_t carrier;            /* -1 for a thread that is none */
+    int32_t stop;               /* STOP_*, for a stop */
+    int64_t at;                 /* when it began, from the profile's origin */
+    int64_t took;
+    int64_t wait, roots, mark, sweep, text;     /* a stop's parts */
+    int64_t live, freed;
+    char   *label;              /* a mark's, and ours */
+} ProfileEvent;
+
+/* A run that fills this has its answer already; what follows is counted. */
+#define PROFILE_ROOM 1000000
+
+static ProfileEvent *profile_events  = NULL;
+static size_t        profile_count   = 0;
+static size_t        profile_room    = 0;
+static size_t        profile_dropped = 0;
+static int64_t       profile_origin  = 0;   /* 0 until something starts one */
+static int64_t       profile_counted = 0;   /* nanoseconds spent counting */
+static int64_t       profile_began   = 0;   /* when the span now open began */
+static char         *profile_path    = NULL;    /* ALG_PROFILE, or NULL */
+
+#ifdef ALG_CARRIERS
+static pthread_mutex_t profile_lock = PTHREAD_MUTEX_INITIALIZER;
+
+static void profile_enter(void) { pthread_mutex_lock(&profile_lock); }
+static void profile_leave(void) { pthread_mutex_unlock(&profile_lock); }
+
+static int32_t profile_carrier(void) { return carrier_slot; }
+#else
+static inline void profile_enter(void) { }
+static inline void profile_leave(void) { }
+
+static int32_t profile_carrier(void) { return 0; }
+#endif
+
+/* Adds a line, whose `at` arrives as a clock reading.  malloc and not the
+   arena, because a line may be written from inside a collection. */
+static void profile_add(ProfileEvent event) {
+    profile_enter();
+
+    if (profile_count == profile_room && profile_room < PROFILE_ROOM) {
+        size_t        wider = profile_room == 0 ? 256 : profile_room * 2;
+        ProfileEvent *moved = realloc(profile_events, wider * sizeof(ProfileEvent));
+
+        if (moved != NULL) { profile_events = moved; profile_room = wider; }
+    }
+
+    if (profile_count < profile_room) {
+        event.at -= profile_origin;
+        profile_events[profile_count++] = event;
+    } else {
+        profile_dropped++;
+        free(event.label);
+    }
+
+    profile_leave();
+}
+
+/* One stop of the collector: `since` is where it began, `stopped` where the
+   world was at rest, and the rest what each part took. */
+static void profile_stop(int64_t since, int64_t stopped, int32_t stop, int64_t roots,
+                         int64_t mark, int64_t sweep, int64_t text,
+                         int64_t live, int64_t freed) {
+    ProfileEvent event = { 0 };
+
+    event.kind    = PROFILE_STOP;
+    event.carrier = profile_carrier();
+    event.stop    = stop;
+    event.at      = since;
+    event.took    = nanos_now() - since;
+    event.wait    = stopped - since;
+    event.roots   = roots;
+    event.mark    = mark;
+    event.sweep   = sweep;
+    event.text    = text;
+    event.live    = live;
+    event.freed   = freed;
+
+    profile_add(event);
+}
+
+#ifdef ALG_CARRIERS
+/* A sweep of objects that ran after its stop, on a thread of the runtime's.
+   Without carriers it goes in steps at safe points and has no line. */
+static void profile_sweep(int64_t since, int64_t live, int64_t freed) {
+    ProfileEvent event = { 0 };
+
+    event.kind    = PROFILE_SWEEP;
+    event.carrier = -1;
+    event.at      = since;
+    event.took    = nanos_now() - since;
+    event.live    = live;
+    event.freed   = freed;
+
+    profile_add(event);
+}
+#endif
+
+/* A carrier sweeping its own text, in a stop or at its next safe point. */
+static void profile_text(int64_t since, size_t live) {
+    ProfileEvent event = { 0 };
+
+    event.kind    = PROFILE_TEXT;
+    event.carrier = profile_carrier();
+    event.at      = since;
+    event.took    = nanos_now() - since;
+    event.live    = (int64_t)live;
+
+    profile_add(event);
+}
+
+static const char *stop_named(int32_t stop) {
+    if (stop & STOP_ABANDONED)                    return "abandoned";
+    if ((stop & STOP_OPENING) && (stop & STOP_LAST)) return "whole";
+    if (stop & STOP_OPENING)                      return "opening";
+    if (stop & STOP_LAST)                         return "last";
+
+    return "slice";
+}
+
+static double millis(int64_t nanos) { return (double)nanos / 1e6; }
+
+static const char *program_named(void);
+
+/* The report so far, to `path`.  False where the file could not be written. */
+static bool profile_report(const char *path) {
+    FILE *out = fopen(path, "w");
+
+    if (out == NULL) return false;
+
+    profile_enter();
+
+    int64_t counted = profile_counted;
+
+    if (profiling() && profile_began != 0) counted += nanos_now() - profile_began;
+
+    size_t  stops = 0, sweeps = 0, texts = 0, marks = 0;
+    int64_t stopped = 0, longest = 0;
+
+    for (size_t i = 0; i < profile_count; i++) {
+        const ProfileEvent *event = &profile_events[i];
+
+        if (event->kind == PROFILE_SWEEP) sweeps++;
+        if (event->kind == PROFILE_TEXT)  texts++;
+        if (event->kind == PROFILE_MARK)  marks++;
+        if (event->kind != PROFILE_STOP)  continue;
+
+        stops++;
+        stopped += event->took;
+
+        if (event->took > longest) longest = event->took;
+    }
+
+    fprintf(out, "# Algol-24 profile\n");
+    fprintf(out, "# program: %s\n", program_named());
+    fprintf(out, "# runtime: %d\n", (int)ALG_RUNTIME_VERSION);
+    fprintf(out, "# counted: %.3f ms\n", millis(counted));
+    fprintf(out, "# stops: %zu, %.3f ms in all, %.3f ms the longest\n",
+            stops, millis(stopped), millis(longest));
+    fprintf(out, "# sweeps after a stop: %zu; text sweeps: %zu; marks: %zu\n",
+            sweeps, texts, marks);
+
+    if (profile_dropped > 0)
+        fprintf(out, "# dropped: %zu line(s) past the first %d\n",
+                profile_dropped, PROFILE_ROOM);
+
+    fprintf(out, "\n## Timeline\n");
+    fprintf(out, "# Times in ms; `at` from when the profile first started.\n");
+    fprintf(out, "# stop: wait is reaching the stop, then its roots, marking,\n");
+    fprintf(out, "#       sweeping of objects and sweeping of text.\n");
+
+    for (size_t i = 0; i < profile_count; i++) {
+        const ProfileEvent *event = &profile_events[i];
+
+        switch (event->kind) {
+            case PROFILE_STOP:
+                fprintf(out, "stop  at=%.3f carrier=%d kind=%s took=%.3f wait=%.3f "
+                             "roots=%.3f mark=%.3f sweep=%.3f text=%.3f",
+                        millis(event->at), (int)event->carrier, stop_named(event->stop),
+                        millis(event->took), millis(event->wait), millis(event->roots),
+                        millis(event->mark), millis(event->sweep), millis(event->text));
+
+                if ((event->stop & STOP_LAST) && event->live >= 0)
+                    fprintf(out, " live=%lld freed=%lld",
+                            (long long)event->live, (long long)event->freed);
+                else if (event->stop & STOP_LAST)
+                    fprintf(out, " swept=later");
+
+                fprintf(out, "\n");
+                break;
+
+            case PROFILE_SWEEP:
+                fprintf(out, "sweep at=%.3f took=%.3f live=%lld freed=%lld\n",
+                        millis(event->at), millis(event->took),
+                        (long long)event->live, (long long)event->freed);
+                break;
+
+            case PROFILE_TEXT:
+                fprintf(out, "text  at=%.3f carrier=%d took=%.3f live_bytes=%lld\n",
+                        millis(event->at), (int)event->carrier, millis(event->took),
+                        (long long)event->live);
+                break;
+
+            default:
+                fprintf(out, "mark  at=%.3f carrier=%d label=%s\n",
+                        millis(event->at), (int)event->carrier,
+                        event->label != NULL ? event->label : "");
+                break;
+        }
+    }
+
+    profile_leave();
+
+    return fclose(out) == 0;
+}
+
+/* The entry points a library's unit is written over.  Each answers 1 where it
+ * did something and 2 where it failed; 0 is kept for a build with no profiler,
+ * which this is not.
+ *
+ * ⚠️ POSITIVE AND NOT NEGATIVE, by `alg_carrier_call`'s reasoning: a caller
+ * testing the answer for truth must never read a failure as success.  And the
+ * NAMES ARE FIXED, a unit finding them through `dlsym`, where a misspelling is
+ * found by nobody. */
+ALG_EXPORTED int32_t alg_profile_start(void) {
+    profile_enter();
+
+    if (!profiling()) {
+        profile_began = nanos_now();
+
+        if (profile_origin == 0) profile_origin = profile_began;
+
+        __atomic_store_n(&alg_profiling, 1, __ATOMIC_RELAXED);
+    }
+
+    profile_leave();
+
+    return 1;
+}
+
+ALG_EXPORTED int32_t alg_profile_stop(void) {
+    profile_enter();
+
+    if (profiling()) {
+        __atomic_store_n(&alg_profiling, 0, __ATOMIC_RELAXED);
+
+        profile_counted += nanos_now() - profile_began;
+        profile_began    = 0;
+    }
+
+    profile_leave();
+
+    return 1;
+}
+
+/* A labelled point in the timeline, whether or not anything is counting: a
+   mark made just before a start is where the window began. */
+ALG_EXPORTED int32_t alg_profile_mark(const char *label) {
+    ProfileEvent event = { 0 };
+    size_t       size  = label != NULL ? strlen(label) : 0;
+
+    /* Ours, the caller's being promised for the call alone. */
+    event.label = malloc(size + 1);
+
+    if (event.label == NULL) return 2;
+
+    memcpy(event.label, label != NULL ? label : "", size);
+    event.label[size] = '\0';
+
+    /* One line each, whatever the label holds. */
+    for (size_t i = 0; i < size; i++)
+        if (event.label[i] == '\n' || event.label[i] == '\r') event.label[i] = ' ';
+
+    profile_enter();
+    if (profile_origin == 0) profile_origin = nanos_now();
+    profile_leave();
+
+    event.kind    = PROFILE_MARK;
+    event.carrier = profile_carrier();
+    event.at      = nanos_now();
+
+    profile_add(event);
+
+    return 1;
+}
+
+ALG_EXPORTED int32_t alg_profile_write(const char *path) {
+    if (path == NULL || path[0] == '\0') return 2;
+
+    return profile_report(path) ? 1 : 2;
+}
+
+/* Forgets what was counted and goes on counting, if it was. */
+ALG_EXPORTED int32_t alg_profile_reset(void) {
+    profile_enter();
+
+    for (size_t i = 0; i < profile_count; i++) free(profile_events[i].label);
+
+    profile_count   = 0;
+    profile_dropped = 0;
+    profile_counted = 0;
+    profile_origin  = profiling() ? nanos_now() : 0;
+    profile_began   = profile_origin;
+
+    profile_leave();
+
+    return 1;
+}
+
+/* `ALG_PROFILE=path`, asked at start-up: the whole run, written at exit. */
+static void profile_policy(void) {
+    const char *path = getenv("ALG_PROFILE");
+
+    if (path == NULL || path[0] == '\0') return;
+
+    profile_path = malloc(strlen(path) + 1);
+
+    if (profile_path == NULL) return;
+
+    strcpy(profile_path, path);
+    alg_profile_start();
+}
+
+static void profile_at_exit(void) {
+    if (profile_path == NULL) return;
+
+    if (!profile_report(profile_path))
+        fprintf(stderr, "algol24: cannot write the profile to %s\n", profile_path);
+}
+
 /* A stop is over; `finished` where a collection ended in it.  A collection in
    slices is one collection and several stops, and the longest is a stop. */
 static int64_t collections_stops = 0;
@@ -1700,6 +2072,7 @@ static void text_report(void) {
 static void alg_shutdown(void) {
     if (getenv("ALG_MEM_REPORT") != NULL) text_report();
 
+    profile_at_exit();
     close_open_files();
 }
 
@@ -4835,6 +5208,26 @@ static int    argument_count  = 0;
 static char **argument_values = NULL;
 static char  *program_path    = NULL;
 
+/* The command line as a profile's header gives it: the machine's own name says
+   nothing about which program it ran, so the arguments go with it. */
+static const char *program_named(void) {
+    static char line[1024];
+    size_t      used = 0;
+
+    line[0] = '\0';
+
+    for (int i = 0; i < argument_count && used + 2 < sizeof line; i++) {
+        int wrote = snprintf(line + used, sizeof line - used, "%s%s",
+                             i > 0 ? " " : "", argument_values[i]);
+
+        if (wrote < 0) break;
+
+        used += (size_t)wrote < sizeof line - used ? (size_t)wrote : sizeof line - used - 1;
+    }
+
+    return line;
+}
+
 static char *resolve_program(char *argv0) {
     char buffer[4096];
 
@@ -4982,6 +5375,7 @@ void alg_set_arguments(int argc, char **argv) {
        right one to measure from. */
     fault_install();
     tick_policy();
+    profile_policy();
 
     /* ⚠️ AND THE MAIN EXECUTION IS A CARRIER LIKE ANY OTHER, which it was not
        until a carrier collected while main held something.  The roster is the
@@ -8670,6 +9064,7 @@ static void *later_main(void *unused) {
         __atomic_store_n(&sweep_next, work, __ATOMIC_RELEASE);
 
         int64_t alive = later_alive;
+        int64_t began = profiling() ? nanos_now() : 0;
 
         while (__atomic_load_n(&sweep_next, __ATOMIC_ACQUIRE) != NULL) {
             alive += swept_bytes(LATER_STEP);
@@ -8679,6 +9074,8 @@ static void *later_main(void *unused) {
         mark_kept = sweep_kept;
         __atomic_store_n(&collections_live, (int64_t)sweep_kept, __ATOMIC_RELAXED);
         __atomic_store_n(&heap_due, due_after(alive), __ATOMIC_RELAXED);
+
+        if (began != 0) profile_sweep(began, (int64_t)sweep_kept, (int64_t)sweep_freed);
 
         pthread_mutex_lock(&later_lock);
         later_work = NULL;
@@ -8790,6 +9187,13 @@ int32_t alg_collect(void) {
 
     int64_t since = nanos_now();
 
+    /* What a profile's line for this stop is made of; no clock is read for it
+       unless one is counting. */
+    bool    counts  = profiling();
+    int64_t p_at    = since, p_stopped = since;
+    int64_t p_roots = 0, p_mark = 0, p_sweep = 0, p_text = 0;
+    int32_t p_stop  = 0;
+
 #ifdef ALG_CARRIERS
     /* Every other carrier is parked at a safe point from here to `world_go`,
        which is what makes reading their records below sound.
@@ -8820,6 +9224,8 @@ int32_t alg_collect(void) {
     /* A sweep still going from the last collection ends first: it reads the
        stamps this one is about to move or add to. */
     later_wait();
+
+    if (counts) p_stopped = nanos_now();
 
     /* Several carriers find one due together, and the rest wait out the
        first's: then it has been done -- or, while one marks, its next slice is
@@ -8860,7 +9266,13 @@ int32_t alg_collect(void) {
     if (!marking_open) {
         mark_now = mark_now == 1 ? 2 : 1;
 
+        if (counts) p_at = nanos_now();
+
         mark_roots();
+
+        if (counts) p_roots = nanos_now() - p_at;
+
+        p_stop |= STOP_OPENING;
 
         marking_open = true;
         marking_from = __atomic_load_n(&heap_bytes, __ATOMIC_RELAXED);
@@ -8871,11 +9283,19 @@ int32_t alg_collect(void) {
        far meanwhile that it should finish now; one stop where a program or an
        interval asked. */
     int64_t deadline = only_if_due && slicing && !heap_far() ? since + slice_budget : 0;
+    if (counts) p_at = nanos_now();
+
     bool    done     = mark_slice(deadline);
+
+    if (counts) p_mark = nanos_now() - p_at;
 
     if (__atomic_load_n(&mark_short, __ATOMIC_RELAXED)
         || __atomic_load_n(&lost_short, __ATOMIC_RELAXED)) {
         collect_abandon();
+
+        if (counts) profile_stop(since, p_stopped, p_stop | STOP_ABANDONED,
+                                 p_roots, p_mark, 0, 0, 0, 0);
+
         collection_over(since, false);
 
 #ifdef ALG_CARRIERS
@@ -8895,6 +9315,9 @@ int32_t alg_collect(void) {
         __atomic_store_n(&slice_after, nanos_now() + slice_gap, __ATOMIC_RELAXED);
         __atomic_store_n(&slice_grown, __atomic_load_n(&heap_bytes, __ATOMIC_RELAXED) + room,
                          __ATOMIC_RELAXED);
+
+        if (counts) profile_stop(since, p_stopped, p_stop, p_roots, p_mark, 0, 0, 0, 0);
+
         collection_over(since, false);
 
 #ifdef ALG_CARRIERS
@@ -8920,6 +9343,8 @@ int32_t alg_collect(void) {
     __atomic_store_n(&alg_marking, 0, __ATOMIC_RELAXED);
 
     if (incremental_checking) incremental_check();
+
+    if (counts) p_at = nanos_now();
 
     obj_roomy   = NULL;         /* listed again by the sweep */
     sweep_freed = 0;
@@ -8948,12 +9373,16 @@ int32_t alg_collect(void) {
        the collection, because its text was 5 to 7 ms of a 9 ms stop with
        1.5 million objects alive.  One asked for is swept here, so `Collect`
        answers with everything of this carrier's swept. */
+    if (counts) { p_sweep = nanos_now() - p_at; p_at = nanos_now(); }
+
     __atomic_fetch_add(&text_cycle, 1, __ATOMIC_RELAXED);
     if (!only_if_due) text_sweep();
 
 #ifdef ALG_CARRIERS
     estates_sweep();
 #endif
+
+    if (counts) p_text = nanos_now() - p_at;
 
     /* What the stop freed, read before a later sweep adds to it. */
     int32_t freed = sweep_freed;
@@ -8970,6 +9399,12 @@ int32_t alg_collect(void) {
                          due_after(__atomic_load_n(&heap_bytes, __ATOMIC_RELAXED) - born),
                          __ATOMIC_RELAXED);
     }
+
+    /* Where a sweep goes on after the stop, the counts are its line's: what
+       this stop kept and freed is a part of the heap and reads as all of it. */
+    if (counts) profile_stop(since, p_stopped, p_stop | STOP_LAST, p_roots, p_mark,
+                             p_sweep, p_text,
+                             later != NULL ? -1 : (int64_t)sweep_kept, (int64_t)freed);
 
     collection_over(since, true);
 

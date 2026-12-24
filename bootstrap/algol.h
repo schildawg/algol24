@@ -640,6 +640,29 @@ void alg_declared(bool defined, const char *name);
  * interval still reaches a processor that would otherwise own it. */
 ALG_EXPORTED int32_t alg_own_collection(void);
 
+/* The profile, for a window of a run; `ALG_PROFILE=path` profiles all of one
+ * and needs none of these.  See "The profile" in algol.c.
+ *
+ * Each answers 1 where it did something, 0 where the build has no profiler
+ * and 2 where it failed -- `alg_profile_write` given a path it cannot write.
+ * Positive and not negative, so that a caller testing the answer for truth
+ * never reads a failure as success.
+ *
+ * ⚠️ `int32_t`, AND A DECLARATION THAT SAYS OTHERWISE IS READ WRONG, as the
+ * carrier primitives' is.  A foreign declaration wants `Int32` for each.
+ *
+ * ⚠️ THE NAMES ARE FIXED.  A unit finds them at run time, so that a program
+ * using it still loads on a release without them, and a lookup by name
+ * cannot notice a symbol that was renamed.
+ *
+ * `alg_profile_mark` copies its label and `alg_profile_write` reads its path
+ * during the call alone, so text handed across the boundary is enough. */
+ALG_EXPORTED int32_t alg_profile_start(void);
+ALG_EXPORTED int32_t alg_profile_stop(void);
+ALG_EXPORTED int32_t alg_profile_mark(const char *label);
+ALG_EXPORTED int32_t alg_profile_write(const char *path);
+ALG_EXPORTED int32_t alg_profile_reset(void);
+
 /* Registers the CALLING thread as a carrier: a slot, -1 where there is no room,
  * -2 in a build without carriers.
  *
