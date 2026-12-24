@@ -493,7 +493,9 @@ begin
     /// holding 'this', then the methods.
     ///
     /// A class inheriting from itself is refused here, at the DECLARATION,
-    /// rather than at construction.
+    /// rather than at construction.  So are two fields or two methods of one
+    /// name and signature, here rather than among the top-level declarations,
+    /// because a class may be declared in a unit or in a body as well.
     ///
     /// # Raises
     ///
@@ -501,7 +503,7 @@ begin
     ///
     /// # Satisfies
     ///
-    /// [CLS-013]
+    /// [CLS-013], [FUN-013], [VAR-007]
     procedure VisitClassStmt (Stmt : ClassStmt);
     var
         EnclosingClass  : ClassType;
@@ -522,6 +524,9 @@ begin
 
         Declare (Stmt.Name);
         Define (Stmt.Name);
+
+        CheckFieldDuplicates (Stmt.Fields);
+        CheckMethodDuplicates (Stmt.Methods);
 
         if Stmt.Superclass <> Nil and Stmt.Name.Lexeme = Stmt.Superclass.Name.Lexeme then
         begin
@@ -1174,9 +1179,6 @@ begin
                 if TheStmt is ObjectStmt then TheName := FoldCase (TheStmt.Name.Lexeme);
                 if TheStmt is VarStmt    then TheName := FoldCase (TheStmt.Name.Lexeme);
 
-                if TheStmt is ClassStmt  then CheckMethodDuplicates (TheStmt.Methods);
-                if TheStmt is ObjectStmt then CheckMethodDuplicates (TheStmt.Methods);
-
                 if TheName <> '' then Written := Str (TheStmt.Name.Lexeme);
 
                 if TheStmt is EnumStmt then
@@ -1308,6 +1310,42 @@ begin
                     raise Fail (Method.Name, '''' + Str (Method.Name.Lexeme) + ''' is already defined.');
 
             Taken.Add (Signature);
+        end
+    end
+
+    /// Refuses two fields of one name in a single class's header.
+    ///
+    /// A class's fields are one scope, so a second declaration of a name is
+    /// refused there as anywhere else, where it used to make one field of the
+    /// two: the second's type and initializer took the first's place, and the
+    /// program failed far from the cause.  `prism`'s P-57.
+    ///
+    /// Only the class's OWN fields are examined, because a subclass may declare
+    /// a field its parent has [CLS-005], and a field may share a name with a
+    /// method [CLS-007].
+    ///
+    /// # Raises
+    ///
+    /// A refusal naming the redeclared field.
+    ///
+    /// # Satisfies
+    ///
+    /// [VAR-007]
+    procedure CheckFieldDuplicates (Fields : List);
+    var
+        Seen : Set;
+
+    begin
+        Seen := Set();
+
+        for var Field in Fields do
+        begin
+            var Folded := FoldCase (Field.Name.Lexeme);
+
+            if Seen.Contains (Folded) then
+                raise Fail (Field.Name, '''' + Str (Field.Name.Lexeme) + ''' is already defined.');
+
+            Seen.Add (Folded);
         end
     end
 

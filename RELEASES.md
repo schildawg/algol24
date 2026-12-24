@@ -32,6 +32,12 @@ go stale.
   the two cost the lines times the text: 350,000 lines took minutes, and take
   a twentieth of a second now. The answers never changed. `prism` reported it
   (P-109), and `algol24-library` measured it.
+- **A field declared twice in one class is refused**, `'Blended' is already
+  defined.`, where it made one field of the two and the second declaration's
+  type took the first's place. So is a method declared twice with one
+  signature in a class declared inside a body, which only a top-level class
+  was checked for. A subclass may still declare a field its parent has.
+  `prism` reported it (P-57).
 
 ---
 

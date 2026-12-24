@@ -43,6 +43,13 @@ machine's emitter kept its open `try`s, so a nested `Exit` ran the enclosing
 `VmEmitter.HideTries` are the fixes, and anything new a pass counts by nesting
 wants the same question asked: does a body declared inside it inherit it?
 
+⚠️ **A CLASS'S OWN NAMES ARE CHECKED IN `Resolver.VisitClassStmt`, which every
+class passes through.** `CheckDuplicates` walks top-level declarations and
+units, so a check placed there misses a class declared in a body: two methods
+of one signature were refused at the top level and accepted inside a
+procedure until v0.9.0. A field declared twice was refused nowhere
+(`prism`'s P-57).
+
 v0.8.12 is **a hidden field is reported**: an eighth [ERR-010] warning, and two
 fixes. Nothing in the language changed.
 

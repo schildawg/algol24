@@ -2556,6 +2556,14 @@ context. DEF-39, and `refusals/0009` is why it lasted: the rule's own case is a
 duplicate at the top level, so nothing measured the path that broke it.
 `refusals/0204` is the other scope.
 
+**A class's fields are one scope too**, and so are its methods, wherever the
+class is declared. Until v0.9.0 a field declared twice was one field, the second
+declaration's type and initializer taking the first's place, so a program
+failed far from the cause (`prism`'s P-57); and two methods of one signature
+were refused only in a class declared at the top level. Neither of the class's
+other names is a duplicate: a subclass may declare a field its parent has
+[CLS-005], and a field may share a name with a method [CLS-007].
+
     unit         Resolve Duplicate Variable
 
 ##### refusals/0009-no-redeclaration.a24
@@ -2598,6 +2606,63 @@ $ algc refusals/0204-a-local-duplicate.a24
 [ERROR] 8 |     var Twin := 2;
 [ERROR]   |         ^^^^
 Uncaught: 'Twin' is already defined.
+exit: 70
+```
+
+##### refusals/0209-a-field-declared-twice.a24
+
+```algol24
+// VAR-007: a class's fields are one scope, so the second declaration of a
+// name is refused.  It used to make one field of the two, the second's type
+// taking the first's place, and the program failed far from the cause --
+// prism's P-57.  A subclass may still declare a field its parent has
+// [CLS-005], and a field may still share a name with a method [CLS-007].
+class Pose;
+var Blended : Boolean;
+var Name    : String;
+var Blended : List;
+begin
+end
+
+WriteLn (Pose ().Blended);
+```
+
+```console
+$ algc refusals/0209-a-field-declared-twice.a24
+[ERROR] refusals/0209-a-field-declared-twice.a24: 'Blended' is already defined.
+[ERROR] 9 | var Blended : List;
+[ERROR]   |     ^^^^^^^
+Uncaught: 'Blended' is already defined.
+exit: 70
+```
+
+##### refusals/0210-a-method-twice-in-a-class-in-a-body.a24
+
+```algol24
+// FUN-013, VAR-007: two methods of one name and signature are refused in a
+// class declared inside a body as at the top level.  Until v0.9.0 only a
+// top-level class was checked, so this one answered the first and never
+// mentioned the second.
+procedure Make ();
+begin
+    class Inner;
+    begin
+        function Twice (); begin Exit 1; end
+        function Twice (); begin Exit 2; end
+    end
+
+    WriteLn (Inner ().Twice ());
+end
+
+Make ();
+```
+
+```console
+$ algc refusals/0210-a-method-twice-in-a-class-in-a-body.a24
+[ERROR] refusals/0210-a-method-twice-in-a-class-in-a-body.a24: 'Twice' is already defined.
+[ERROR] 10 |         function Twice (); begin Exit 2; end
+[ERROR]    |                  ^^^^^
+Uncaught: 'Twice' is already defined.
 exit: 70
 ```
 
