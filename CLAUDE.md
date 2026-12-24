@@ -4193,6 +4193,16 @@ captures a variable grows the arena at this scale with NO coroutine in the
 program at all, which is a separate and still-open thing, so capturing here
 would fail the case for a reason it is not about.
 
+⚠️ **A RUNNING COROUTINE IS A ROOT, through `AlgStacks.coroutine`.** While a
+coroutine runs, its object's `own` holds the RESUMER's record, so the resumer's
+locals were reachable only through the coroutine and the coroutine, often, only
+through them: a cycle nothing rooted. A collection inside it released it and
+unmapped the stack it was running on, on the machine and compiled, from 0.7.0
+to 0.8.12. The record names its coroutine and is exchanged with the rest, so
+marking any record marks the chain. `algol24.com` found it, and
+`conformance/0275` is the case. **Poisoning cannot catch it**: the release
+itself unmaps the stack, so nothing is ever reused.
+
 ## The text heap
 
 ⚠️ **EVERY STRING AND CHAR IS COLLECTABLE, and text used to be permanent.** It

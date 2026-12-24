@@ -5869,6 +5869,7 @@ typedef struct {
    OBJ_INSTANCE and the generic slot walk covers them.  That is what writing
    the VM in Algol-24 buys the collector. */
 static void mark_value(Value v);
+static void mark_obj(Obj *obj);
 
 /* Every value an execution that is NOT the running one is holding.
  *
@@ -5906,6 +5907,10 @@ static void mark_execution(AlgExecution *own) {
 
     for (size_t i = 0; i < own->render_count; i++) text_mark(own->renders[i]);
 
+    /* The coroutine whose record this is.  For a suspended one that is the
+       coroutine itself, already marked; for one standing in for a resumer it
+       is the resumer, which nothing else may reach. */
+    mark_obj(own->coroutine);
 
     /* ⚠️ AND ITS CONCAT TAIL IS DROPPED RATHER THAN MARKED, which is what
        `text_sweep` does with the running execution's.  The tail is an
@@ -7942,6 +7947,12 @@ int32_t alg_collect(void) {
 
     /* And from the HELD TEMPORARIES of every expression part way through. */
     for (int32_t i = 0; i < alg_hold_top; i++) mark_value(alg_holds[i]);
+
+    /* And from the COROUTINE RUNNING HERE, whose object holds its resumer's
+       record -- the resumer's locals reachable through nothing else, and the
+       coroutine often reachable only through them.  Marking it follows the
+       whole chain of resumers, each record naming its own. */
+    mark_obj(alg_stacks()->coroutine);
 
     /* And from the TYPE TABLE, a C static holding one synthetic class per
        built-in type name -- invisible to the collector, and an ObjClass is
@@ -10199,6 +10210,7 @@ Value alg_coroutine(Value body) {
        use exactly as the main execution's did, and its scratch is the block
        inside this object -- which is why `text_scratch` is a pointer and why
        a switch costs a word rather than 256 bytes. */
+    co->own.coroutine       = (Obj *)co;
     co->own.root_stack      = NULL;
     co->own.root_top        = 0;
     co->own.root_room       = 0;

@@ -896,6 +896,16 @@ typedef struct {
        because `alg_safe_point` reads it at every loop top, where this
        record is already being reached. */
     int32_t          tick;
+
+    /* The coroutine this record belongs to, or NULL for a carrier's main
+       execution.  Exchanged with the rest at a switch, so whichever record is
+       marked marks its coroutine.
+       ⚠️ THAT IS WHAT KEEPS A RUNNING COROUTINE ALIVE.  While one runs, its
+       object holds its RESUMER's record, so a coroutine referenced only from
+       the resumer's locals was a cycle nothing rooted: a collection inside it
+       released it and unmapped the stack it was running on.  algol24.com
+       found it, at v0.8.12. */
+    Obj             *coroutine;
 } AlgStacks;
 
 /* The name the coroutines already use for this record: one execution`s state,

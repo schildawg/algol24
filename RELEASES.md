@@ -48,6 +48,12 @@ go stale.
   Integer.` because a unit it never imported kept a private function `World`.
   Only the type check was wrong; every processor ran the program correctly.
   `prism` reported it (P-63).
+- **A running coroutine is not collected.** A coroutine held only by its
+  resumer's locals, such as one made and resumed inside a block or a
+  procedure, was released by a collection that ran inside it, and the program
+  faulted: `The program faulted.` on the machine and compiled. It had been so
+  since coroutines arrived; the collection rule in 0.8.11 made it common
+  enough to meet. `algol24.com` found it.
 
 ---
 

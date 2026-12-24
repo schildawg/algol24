@@ -17931,6 +17931,71 @@ turns: 3
 built: a1a2a3a4
 ```
 
+**And it is alive while it runs, however it is held.** While a coroutine runs,
+its resumer's locals are reachable only through it, and a coroutine held by
+nothing but those locals is a cycle nothing outside reaches. Until v0.9.0 a
+collection inside such a coroutine released it and unmapped the stack it was
+running on: `The program faulted.` on the machine and compiled, from a block
+that resumes one or a loop that makes many. `algol24.com` found it.
+
+    conformance  0275-a-running-coroutine-is-alive.a24
+
+##### conformance/0275-a-running-coroutine-is-alive.a24
+
+```algol24
+// RT-037: a coroutine is alive while it runs, however the program holds it.
+// Its resumer's locals are reachable only through it while it runs, and here
+// those locals are all that hold it -- so a collection inside it released it
+// and unmapped the stack it was running on: `The program faulted.` on the
+// machine and compiled.  Found by algol24.com at v0.8.12.
+
+procedure Inner ();
+begin
+    Collect ();
+    Yield (2);
+end
+
+procedure Outer ();
+begin
+    var Mid := ['mid ' + Str (1)];
+    var I := Coroutine (Inner);
+
+    // One coroutine resuming another: each resumer's record is held by the
+    // coroutine it resumed, so the whole chain has to be marked.
+    I.Resume ();
+    WriteLn (Mid);
+    Collect ();
+    Yield (1);
+end
+
+procedure Run ();
+begin
+    var Top := ['top ' + Str (1)];
+    var O := Coroutine (Outer);
+
+    O.Resume ();
+    WriteLn (Top);
+    WriteLn ('Current = ' + Str (O.Current));
+end
+
+Run ();
+
+// And one held by nothing at all once it gives way.
+procedure Body (); begin Collect (); Yield (3); end
+
+WriteLn (Coroutine (Body).Resume ());
+WriteLn ('done');
+```
+
+```console
+$ algc conformance/0275-a-running-coroutine-is-alive.a24
+[mid 1]
+[top 1]
+Current = 1
+true
+done
+```
+
 **[RT-038]**  `Yield ()` and `Yield (V)` give way to whoever resumed this
 execution, and **answer whether there was one**: `true` where it gave way and
 `false` where nothing had resumed it. `Yield (V)` sets `Current` to `V`; a bare
