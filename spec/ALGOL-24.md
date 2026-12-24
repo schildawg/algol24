@@ -14453,6 +14453,45 @@ abab
 from Deep
 ```
 
+**AND A CLASS OF THE NAME IS WHAT THE NAME MEANS**, which the checker got wrong
+where a class and an unreachable subprogram share one. It kept one type per
+name for the whole program, so a unit constructing its own `World` was typed
+by a `private` function `World` in a unit it had never imported, and refused
+as `Expected World, found Integer.` Every processor ran it correctly once the
+declared type was removed. `prism`'s P-63.
+
+    conformance  0274-a-private-function-does-not-hide-a-class.a24
+
+##### conformance/0274-a-private-function-does-not-hide-a-class.a24
+
+```algol24
+uses 'modules/Globe';
+uses 'modules/GlobeMaker';
+uses 'modules/GlobeHelper';
+
+// MOD-007, MOD-009: GlobeHelper keeps a function named World private, and
+// GlobeMaker never imports GlobeHelper at all -- so the World that GlobeMaker
+// constructs is Globe's class and nothing else.  The checker kept one type per
+// name for the whole program, the function replaced the class there, and a
+// correct program was refused as `Expected World, found Integer.`  prism's P-63.
+WriteLn (MadeN ());
+
+// And the private function still answers inside its own unit.
+WriteLn (Thrice (14));
+
+// Here, where Globe is imported and GlobeHelper's World is not visible, the
+// name is the class.
+var W : World := World ();
+WriteLn (W.N);
+```
+
+```console
+$ algc conformance/0274-a-private-function-does-not-hide-a-class.a24
+42
+42
+42
+```
+
 **A NESTED SUBPROGRAM IS NOT A TOP-LEVEL ONE and does not enter the question
 at all.** It is a local of the body that declares it [FUN-012], so nothing
 outside that body can name it — which makes it invisible to every file,

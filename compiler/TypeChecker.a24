@@ -301,6 +301,15 @@ var
     /// [MOD-009], [MOD-017]
     VisibleSubprograms : Set := Set();
 
+    /// A declared class, object or enumeration's folded name to its name as
+    /// written, which is the type a bare use of the name reduces to.
+    ///
+    /// Kept apart from Lookup's flat table because that table holds one type
+    /// per name, and a subprogram of the same name in another unit replaces the
+    /// class's entry there.  So a unit constructing its own `World` was typed
+    /// by a private `World` in a unit it never imported (`prism`'s P-63).
+    TypeDeclarations : Map := Map();
+
     /// Name and argument count to how many subprograms take exactly that many.
     ///
     /// Keyed 'log/2', and read beside Overloads rather than instead of it:
@@ -850,8 +859,11 @@ begin
     /// Whether a name's type in Lookup can only have come from a top-level
     /// subprogram this file cannot reach.
     ///
-    /// Asked of a bare name inside a method, where the answer decides between
-    /// a subprogram and a member [MOD-017]. It requires that no OPEN SCOPE
+    /// Asked of a bare name, where the answer decides between a subprogram
+    /// and a member [MOD-017], or between a subprogram and a class.  A class,
+    /// an object or an enumeration of the name is answered by the caller,
+    /// from TypeDeclarations, so it is not a reason to say no here; any other
+    /// declared type, a built-in one, still is.  It requires that no OPEN SCOPE
     /// holds the name, which is what keeps a local, a parameter and a field
     /// out of it: Lookup searches its scopes before the flat table, so a name
     /// found there is a declaration of some unit's and nothing nearer.
@@ -868,7 +880,10 @@ begin
 
         if not Subprograms.Contains (Folded)        then Exit False;
         if VisibleSubprograms.Contains (Folded)     then Exit False;
-        if Lookup.DeclaredTypes.Contains (Folded)   then Exit False;
+
+        if Lookup.DeclaredTypes.Contains (Folded)
+           and not TypeDeclarations.Contains (Folded) then Exit False;
+
         if Lookup.InScope (Name)                    then Exit False;
 
         Exit True;
@@ -933,6 +948,7 @@ begin
             Members.Put (Str (TheStmt.Name.Lexeme), MembersOf (TheStmt));
             Lookup.SetType (TheStmt.Name.Lexeme, TheStmt.Name.Lexeme);
             Lookup.DeclaredTypes.Add (FoldCase (TheStmt.Name.Lexeme));
+            TypeDeclarations.Put (FoldCase (TheStmt.Name.Lexeme), Str (TheStmt.Name.Lexeme));
 
             if TheStmt.Superclass <> Nil then
                 Lookup.Parents.Put (TheStmt.Name.Lexeme, TheStmt.Superclass.Name.Lexeme);
@@ -957,6 +973,7 @@ begin
             Members.Put (Str (TheStmt.Name.Lexeme), MembersOf (TheStmt));
             Lookup.SetType (TheStmt.Name.Lexeme, TheStmt.Name.Lexeme);
             Lookup.DeclaredTypes.Add (FoldCase (TheStmt.Name.Lexeme));
+            TypeDeclarations.Put (FoldCase (TheStmt.Name.Lexeme), Str (TheStmt.Name.Lexeme));
 
             if TheStmt.Superclass <> Nil then
                 Lookup.Parents.Put (TheStmt.Name.Lexeme, TheStmt.Superclass.Name.Lexeme);
@@ -1010,6 +1027,7 @@ begin
         begin
             Lookup.SetType (TheStmt.Name.Lexeme, TheStmt.Name.Lexeme);
             Lookup.DeclaredTypes.Add (FoldCase (TheStmt.Name.Lexeme));
+            TypeDeclarations.Put (FoldCase (TheStmt.Name.Lexeme), Str (TheStmt.Name.Lexeme));
 
             for var Member in TheStmt.Members do
             begin
@@ -1803,8 +1821,21 @@ begin
             // Every processor already RESOLVED it correctly, so this was the
             // static check alone: the program ran right where the type error
             // was removed.
+            //
+            // And where the name is a CLASS as well, the class is what it
+            // names: a unit constructing its own `World ()` was typed by a
+            // private `World` in a unit it never imported, because the two
+            // share Lookup's one entry and the function was mapped last.
+            // `prism`'s P-63.
             if Written <> '' and UnreachableSubprogram (Str (TheExpr.Name.Lexeme)) then
-                Written := '';
+            begin
+                var Folded := FoldCase (Str (TheExpr.Name.Lexeme));
+
+                if TypeDeclarations.Contains (Folded) then
+                    Written := Str (TypeDeclarations.Get (Folded));
+                else
+                    Written := '';
+            end
 
             if Written <> '' then Exit Written;
 

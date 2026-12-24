@@ -43,6 +43,11 @@ go stale.
   collection waited for it: 70–100 ms for three carriers each making a 90 MB
   Buffer. The bytes come from memory already zeroed now, and a 90 MB Buffer
   takes under a millisecond to make where it took 7–24. `prism` found it.
+- **A class is not hidden by a private function of its name in another unit.**
+  A unit constructing its own `World` was refused as `Expected World, found
+  Integer.` because a unit it never imported kept a private function `World`.
+  Only the type check was wrong; every processor ran the program correctly.
+  `prism` reported it (P-63).
 
 ---
 

@@ -1,0 +1,11 @@
+// A fixture for chapter 15, not a conformance case.
+//
+// Keeps a function named World PRIVATE, so it is exported to nobody -- not to
+// GlobeMaker, which never imports this unit at all, and not to the program.
+
+unit GlobeHelper;
+
+function Thrice (K : Integer) : Integer; begin Exit World (K, K) + K; end
+
+private
+function World (K : Integer, J : Integer) : Integer; begin Exit K + J; end

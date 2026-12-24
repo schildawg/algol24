@@ -3533,6 +3533,13 @@ the released body is never handed back at its own size class, which is case
   something nearer. `VisibleSubprograms` is saved and replaced around a module
   exactly as the Resolver's own tables are.
 
+  ⚠️ **AND `Lookup`'S FLAT TABLE HOLDS ONE TYPE PER NAME, so a class and a
+  subprogram of one name in two units are one entry, whichever was mapped
+  last.** `UnreachableSubprogram` stood aside for any declared type, so a unit
+  constructing its own `World` was typed by another unit's private function
+  `World` until v0.9.0. `TypeDeclarations` answers the class's type there now.
+  `prism`'s P-63, `conformance/0274`.
+
   ⚠️ **A DEDUCED TYPE IS RECORDED WHERE A DECLARATION IS *CHECKED*, AND
   `Inferred` IS SCOPED — so a unit's went out of scope with the unit.** The
   `ModuleStmt` arm opens a scope, checks the unit's statements and closes it, so

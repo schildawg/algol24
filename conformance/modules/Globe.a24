@@ -1,0 +1,13 @@
+// A fixture for chapter 15, not a conformance case.
+//
+// Declares the class World, which GlobeMaker constructs.  GlobeHelper declares
+// a private function of the same name, and the two must not meet [MOD-007].
+
+unit Globe;
+
+class World;
+public:
+var N : Integer := 0;
+begin
+    constructor Init (); begin N := 42; end
+end
