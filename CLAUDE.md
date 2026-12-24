@@ -4232,6 +4232,14 @@ the heap when marking began, and the slices are paced by growth as well as by
 time. And a later sweep's due point counts what it FREED, not the heap when it
 ends, which holds what the program made meanwhile.
 
+⚠️ **TEXT IS FREED OUTSIDE THE STOP NOW, so a cache keyed on a text address is
+checked at its lookup and never cleared from one place.** Each carrier sweeps
+its own text at its own safe point while the others run, so a table cleared in
+the stop refills before the blocks it names are freed, and a shared table
+cleared by one carrier is torn under another's lookup. `text_cache_renew` is
+the shape: per carrier, comparing `text_sweeps`, which every sweep moves first.
+`prism`'s per-class member caches met both halves, as `Undefined property`.
+
 ⚠️ **A SLICE CANNOT STOP INSIDE ONE OBJECT**, so a List of 400,000 items is a
 4 ms slice whatever the budget. Resuming partway would skip an item a removal
 shifts below the cursor.
