@@ -2045,10 +2045,24 @@ Value alg_buffer(Value size) {
     buffer->capacity = 0;
     buffer->freed    = false;
 
+    /* ⚠️ ZEROED BY calloc AND NOT BY memset, because clearing is not a safe
+       point. A carrier writing zeros over 90 MB held every other carrier's
+       collection for 70-100 ms, which `prism` caught with backtraces; calloc
+       hands a large size pages the operating system has already zeroed, so
+       nothing is written at all.  The capacity is buffer_reserve's, so a
+       Buffer made with a size grows exactly as one that was appended to. */
     if (length > 0) {
-        buffer_reserve(buffer, (size_t)length);
-        memset(buffer->bytes, 0, (size_t)length);
-        buffer->length = (size_t)length;
+        size_t capacity = 32;
+        while (capacity < (size_t)length) capacity *= 2;
+
+        buffer->bytes = calloc(capacity, 1);
+        if (buffer->bytes == NULL) alg_error("Out of memory.");
+
+        memory_took((int64_t)capacity);
+        heap_grew((int64_t)capacity);
+
+        buffer->capacity = capacity;
+        buffer->length   = (size_t)length;
     }
 
     return object((Obj *)buffer);

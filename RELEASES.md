@@ -38,6 +38,11 @@ go stale.
   signature in a class declared inside a body, which only a top-level class
   was checked for. A subclass may still declare a field its parent has.
   `prism` reported it (P-57).
+- **Making a large Buffer no longer holds up a collection.** `Buffer (N)` wrote
+  zeros over all N bytes without reaching a safe point, so another carrier's
+  collection waited for it: 70–100 ms for three carriers each making a 90 MB
+  Buffer. The bytes come from memory already zeroed now, and a 90 MB Buffer
+  takes under a millisecond to make where it took 7–24. `prism` found it.
 
 ---
 
