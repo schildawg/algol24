@@ -982,6 +982,66 @@ else
 fi
 echo
 
+# ---------------------------------------------------------------- P-128
+# prism's P-128 is [CLS-019] and [MOD-017] working as written, and not a
+# defect: inside a method a bare name is a visible file-scope variable before
+# it is a field, wherever in the file the variable is declared, and a bare
+# call reaches a visible top-level subprogram before a member.  So a field
+# written in a constructor wrote a later global of its name, and a method's
+# call of its own `Trim` reached an imported one.  0.8.12's hidden-field
+# warning and the bare-call warning are what a program gets told; what is
+# checked is that all three processors still answer by the rules, and that
+# both warnings are still raised.
+echo "P-128. A field or a member loses to a visible name of the file's"
+
+D=$WORK/p128; mkdir -p "$D"
+cat > "$D/field.a24" <<'EOF'
+class A;
+public:
+var Poses : Integer;
+begin
+    constructor Init (); begin Poses := 1; end
+end
+
+var Poses := 0;
+var Made := A ();
+WriteLn (Made.Poses, ' ', Poses);
+EOF
+printf 'unit strs;\nfunction Trim (N : Integer) : Integer;\nbegin\n    Exit N * 10;\nend\n' > "$D/strs.a24"
+cat > "$D/member.a24" <<'EOF'
+uses strs;
+
+class W;
+public:
+var Done : Integer := 0;
+begin
+    procedure Trim (N : Integer); begin Done := N; end
+    function Update () : Integer; begin Exit Trim (5); end
+end
+
+var X := W ();
+WriteLn (X.Update (), ' ', X.Done);
+EOF
+
+_said=''
+for _p in field member; do
+    _i=$(cd "$D" && "$ALGC" "$_p.a24" 2>&1 | spoken)
+    _v=$(cd "$D" && "$ALGVM" "$_p.a24" 2>&1 | spoken)
+    _c=$(cd "$D" && compiled "$D/c-$_p" "$_p.a24" | spoken)
+    _said="$_said $_p: '$_i' '$_v' '$_c';"
+done
+_warned=$(cd "$D" && { "$ALGC" field.a24; "$ALGC" member.a24; } 2>&1 \
+          | grep -c "is a field of A, so the visible variable\|is a member of W, so the visible subprogram" || true)
+
+if [ "$_said" = " field: 'nil 1' 'nil 1' 'nil 1'; member: '50 0' '50 0' '50 0';" ] \
+   && [ "$_warned" = 2 ]; then
+    report P-128 "a field or a member loses to a visible variable or subprogram" specified ''
+else
+    report P-128 "a field or a member loses to a visible variable or subprogram" open \
+        "$_said and $_warned of the two warnings"
+fi
+echo
+
 echo "----------------------------------------------------------------"
 printf '%s reproducing, %s fixed, of %s checked\n' "$OPEN" "$FIXED" "$((OPEN + FIXED))"
 echo
