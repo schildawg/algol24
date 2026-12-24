@@ -8677,6 +8677,20 @@ typedef struct {
 #define TEXT_CACHE_SLOTS 64
 static ALG_PER_CARRIER TextInfo text_cache[TEXT_CACHE_SLOTS];
 
+/* ⚠️ A LARGE TEXT HAS A TABLE OF ITS OWN, because a small one evicted it. The
+   table above is chosen by address, so in a loop reading a big text line by
+   line, one Copy in 64 landed in the big text's slot, and the next call
+   measured all of it again -- a cost proportional to the lines times the text,
+   which is what reading a file with Pos and Copy measured (`prism`'s P-109).
+   Measuring a small text again is cheap, and measuring a large one is the cost
+   the cache exists to avoid, so small ones cannot reach this table. It is
+   searched whole and replaced in turn, since a large text's address is aligned
+   by the heap's banding and would map many of them to one slot. */
+#define TEXT_LARGE_BYTES 4096
+#define TEXT_LARGE_SLOTS 8
+static ALG_PER_CARRIER TextInfo text_cache_large[TEXT_LARGE_SLOTS];
+static ALG_PER_CARRIER int      text_large_next = 0;
+
 /* The slot an address maps to.  One function, so the cache and the thing that
    invalidates it cannot disagree about where an entry lives -- which they would
    silently, since a wrong slot here is a cache miss rather than a failure. */
@@ -8708,6 +8722,7 @@ static void text_cache_renew(void) {
     if (text_cache_sweeps == text_sweeps) return;
 
     memset(text_cache, 0, sizeof text_cache);
+    memset(text_cache_large, 0, sizeof text_cache_large);
     text_cache_sweeps = text_sweeps;
 }
 
@@ -8752,10 +8767,23 @@ static void text_info_check(const TextInfo *entry, const char *text, int32_t byt
 }
 
 static TextInfo *text_info(const char *text, int32_t bytes) {
-    size_t    slot  = text_info_slot(text);
-    TextInfo *entry = &text_cache[slot];
+    TextInfo *entry = &text_cache[text_info_slot(text)];
 
     text_cache_renew();
+
+    if (bytes >= TEXT_LARGE_BYTES) {
+        entry = NULL;
+
+        for (int i = 0; i < TEXT_LARGE_SLOTS && entry == NULL; i++)
+            if (text_cache_large[i].text == text && text_cache_large[i].bytes == bytes)
+                entry = &text_cache_large[i];
+
+        if (entry == NULL) {
+            entry = &text_cache_large[text_large_next];
+            text_large_next = (text_large_next + 1) % TEXT_LARGE_SLOTS;
+            entry->text = NULL;
+        }
+    }
 
     if (entry->text == text && entry->bytes == bytes) {
         if (!text_checking_asked) {
@@ -8804,25 +8832,54 @@ static int32_t utf8_count(const char *text, int32_t bytes) {
     return text_info(text, bytes)->chars;
 }
 
+/* The byte where character `index` starts.
+
+   ⚠️ THE CURSOR MOVES FROM WHICHEVER OF THREE PLACES IS NEAREST: the start, the
+   end, or where the last answer was. It used to walk forward from the cursor or
+   else from the start, so `Copy (Text, From, 50)` -- which leaves the cursor at
+   From + 50 -- walked from character 0 on the next call at From, and a loop of
+   Copies cost the square of the text. UTF-8 steps backward as well as forward,
+   since a continuation byte is 10xxxxxx and no other byte is. `prism`'s P-109,
+   measured by `algol24-library`. */
 static int32_t utf8_offset(const char *text, int32_t bytes, int32_t index) {
     TextInfo *entry = text_info(text, bytes);
 
     if (entry->ascii) return index;
 
-    if (index < entry->at_char) { entry->at_char = 0; entry->at_byte = 0; }
+    int32_t behind = entry->at_char - index;
+    int32_t after  = entry->chars - index;
+
+    if (behind < 0) behind = -behind;
+
+    if (index < behind || after < behind) {
+        if (index <= after) { entry->at_char = 0;            entry->at_byte = 0; }
+        else                { entry->at_char = entry->chars; entry->at_byte = bytes; }
+    }
 
     while (entry->at_char < index) {
         entry->at_byte += utf8_span((unsigned char)text[entry->at_byte]);
         entry->at_char++;
     }
+    while (entry->at_char > index) {
+        do entry->at_byte--; while (((unsigned char)text[entry->at_byte] & 0xC0) == 0x80);
+        entry->at_char--;
+    }
     return entry->at_byte;
 }
 
-static int32_t utf8_chars_in(const char *text, int32_t bytes) {
-    if (text_info(text, bytes)->ascii) return bytes;
+/* How many characters a run of bytes holds: every byte but a continuation byte
+   starts one.
 
+   ⚠️ IT MUST NOT ASK THE CACHE, which it did and which made every Pos cost the
+   whole text. The cache is keyed on an address and a byte length, so asking
+   about the bytes BEFORE a match -- the same address, a shorter length -- put
+   that prefix in the slot where the whole text's entry was, and the next call
+   measured all of the text again. */
+static int32_t utf8_chars_in(const char *text, int32_t bytes) {
     int32_t chars = 0;
-    for (int32_t at = 0; at < bytes; chars++) at += utf8_span((unsigned char)text[at]);
+
+    for (int32_t at = 0; at < bytes; at++)
+        if (((unsigned char)text[at] & 0xC0) != 0x80) chars++;
 
     return chars;
 }
@@ -11076,14 +11133,24 @@ static Value position_from(Value text, Value part, int32_t at) {
         alg_error(message);
     }
 
-    const char *found = strstr(haystack + utf8_offset(haystack, text.length, at), needle);
+    int32_t     from  = utf8_offset(haystack, text.length, at);
+    const char *found = strstr(haystack + from, needle);
 
     if (found == NULL) return alg_int(-1);
 
-    /* Counted from the START of the haystack, not from 'at'. The answer is an
-       index into the text, so it can be handed straight back as the next
-       search's start. */
-    return alg_int(utf8_chars_in(haystack, (int32_t)(found - haystack)));
+    /* An index into the WHOLE text, so it can be handed straight back as the
+       next search's start -- and counted as the start plus what was searched,
+       so a search costs what it scans rather than the text before it. */
+    int32_t found_byte = (int32_t)(found - haystack);
+    int32_t index      = at + utf8_chars_in(haystack + from, found_byte - from);
+
+    /* The cursor goes to the match, which is where a loop of searches and
+       Copies asks next. */
+    TextInfo *entry = text_info(haystack, text.length);
+
+    if (!entry->ascii) { entry->at_char = index; entry->at_byte = found_byte; }
+
+    return alg_int(index);
 }
 
 Value alg_pos(Value text, Value part) {

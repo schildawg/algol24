@@ -26,6 +26,12 @@ go stale.
   to be accepted, and then the three processors disagreed: the tree walker left
   the loop from inside the call, the machine faulted, and the compiled C did
   not build. Nothing in any project using the language wrote one.
+- **`Pos` and `Copy` cost what they scan.** A `Pos` with a start measured the
+  whole text again on every call, and on text with any character past ASCII
+  a `Copy` counted from the first character. Reading a text line by line with
+  the two cost the lines times the text: 350,000 lines took minutes, and take
+  a twentieth of a second now. The answers never changed. `prism` reported it
+  (P-109), and `algol24-library` measured it.
 
 ---
 

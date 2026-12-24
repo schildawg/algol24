@@ -4291,6 +4291,15 @@ on `obj_registry == NULL`, which skipped the text sweep — and a program that
 does nothing but build text allocates no object at all, so two million
 discarded strings got not one collection: 138.7 MB where it should be 8.2.
 
+⚠️ **THE TEXT CACHE IS KEYED ON AN ADDRESS AND A BYTE LENGTH, so asking it about
+part of a text evicts the whole.** `Pos` counted the characters before its match
+through it, which put the prefix in the text's own slot, and every call then
+measured all of the text again; a small text landing in a large one's slot did
+the same, one `Copy` in 64. A line-by-line read cost the lines times the text
+until v0.9.0 (`prism`'s P-109). `utf8_chars_in` asks nothing of the cache now,
+a text of 4 KB or more has a table of its own, and the cursor steps backward
+as well as forward. `defects.sh`'s P-109 is the bound.
+
 ⚠️ **`ALG_TEXT_CHECK=1` RECOMPUTES WHAT THE CACHE ANSWERED and faults where
 the two disagree**, which is what `ALG_POISON=1` does for a released object
 body. It exists because the wrong answer is otherwise INVISIBLE: a stale

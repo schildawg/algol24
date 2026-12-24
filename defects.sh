@@ -946,6 +946,42 @@ else
 fi
 echo
 
+# ---------------------------------------------------------------- P-109
+# prism's P-109, measured by algol24-library: reading a text line by line with
+# Pos and Copy cost the lines times the text, so 350,000 lines took minutes.
+# Pos measured the prefix before its match through the text cache, which put
+# the prefix where the whole text's entry was; Copy walked back to character 0;
+# and a small text could evict a large one.  The answers were always right, so
+# the check is the time: a bound a quadratic cost cannot meet.
+echo "P-109. Reading a text line by line costs the text, not its square"
+
+D=$WORK/p109; mkdir -p "$D"
+cat > "$D/lines.a24" <<'EOF'
+var B := Buffer ();
+for var I := 0; I < 300000; I := I + 1 do B.Append ('vertex ' + Str (I) + ' 0.5 é 1.25' + #10);
+var T := B.Text;
+var From := 0; var Count := 0; var Chars := 0;
+while true do
+begin
+    var Ends := Pos (T, #10, From);
+    if Ends < 0 then break;
+    Chars := Chars + Length (Copy (T, From, Ends - From));
+    Count := Count + 1; From := Ends + 1;
+end
+WriteLn (Count, ' ', Chars);
+EOF
+mkdir -p "$D/out"
+"$ALGC" --compile --out="$D/out" "$D/lines.a24" > "$D/emit.log" 2>&1
+cc -std=c11 -O2 -o "$D/run" "$D/out"/*.c > "$D/cc.log" 2>&1
+_p109=$(perl -e 'alarm 10; exec @ARGV' "$D/run" 2>&1 || echo 'did not finish in 10 seconds')
+
+if [ "$_p109" = '300000 7088890' ]; then
+    report P-109 "Pos and Copy cost what they scan" fixed ''
+else
+    report P-109 "Pos and Copy cost what they scan" open "$_p109"
+fi
+echo
+
 echo "----------------------------------------------------------------"
 printf '%s reproducing, %s fixed, of %s checked\n' "$OPEN" "$FIXED" "$((OPEN + FIXED))"
 echo

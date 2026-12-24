@@ -15119,6 +15119,7 @@ true
 `Text`, or **-1** when it is absent.
 
     conformance  0089-text-builtins.a24
+    conformance  0273-an-index-lands-anywhere.a24
 
 **`Pos(Text, Part, Start)` searches from `Start` instead of from the
 beginning**, and answers an index into **the whole text** rather than an offset
@@ -15211,6 +15212,48 @@ Expected 2 or 3 arguments but got 1.
 Expected 2 or 3 arguments but got 4.
 1
 4
+```
+
+##### conformance/0273-an-index-lands-anywhere.a24
+
+```algol24
+// RT-004, RT-005: an index counts characters wherever it lands and in whatever
+// order it is asked -- forward, backward, from the end -- in text whose
+// characters take one byte, two and four.
+
+var S := 'aé🙂b,aé🙂b,aé🙂b,aé🙂b,';
+
+WriteLn (Length (S));
+
+// Backward, each Copy starting behind the last.
+for var I := 15; I >= 0; I := I - 5 do Write (Copy (S, I, 4), ' ');
+WriteLn ('');
+
+// Near the end, then near the start, then the end again.
+WriteLn (Copy (S, 18, 2), ' ', Copy (S, 1, 2), ' ', S[18], ' ', S[2]);
+
+// The line reader's loop: Pos from a start, and a Copy of each piece.
+var From := 0;
+var At := Pos (S, ',', From);
+
+while At >= 0 do
+begin
+    Write (Copy (S, From, At - From), '|');
+    From := At + 1;
+    At := Pos (S, ',', From);
+end
+WriteLn ('');
+
+WriteLn (Pos (S, '🙂', 3), ' ', Pos (S, 'é', 19), ' ', Pos (S, 'b,', 8));
+```
+
+```console
+$ algc conformance/0273-an-index-lands-anywhere.a24
+20
+aé🙂b aé🙂b aé🙂b aé🙂b 
+b, é🙂 b 🙂
+aé🙂b|aé🙂b|aé🙂b|aé🙂b|
+7 -1 8
 ```
 
 **[RT-025]**  `ToUpper(T)` and `ToLower(T)` fold the case of text. They answer
