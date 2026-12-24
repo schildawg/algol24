@@ -94,16 +94,20 @@ cp vm/entry.c "$WORK/out/entry.c"
 
 # ⚠️ WHETHER TO LINK IT, which is not a question anywhere the loop works.
 #
-# The C loop SEGFAULTS on Windows: `algvm hello.a24` exits 139 where the same
-# binary's `--stop` and `--algol-loop` both answer, and `algc` answers, so
-# compiling and the handlers are fine and the loop alone is not.  Root cause
-# unknown, and not reproducible on a Unix.
+# The C loop SEGFAULTED on Windows until d435419: `algvm hello.a24` exited 139
+# where the same binary's `--stop` and `--algol-loop` both answered.  `-flto`
+# and `--export-all-symbols` disagreed about the ADDRESS of the names the guest
+# calls, so the symbol was found and the pointer was not the function.  Both
+# names are exported by annotation now (`ALG_VM_EXPORTED` in vm/entry.c and
+# vm/dispatch.c), and Windows runs the C loop with LTO.  `shroom-slots`' R-16:
+# this paragraph said "root cause unknown" for releases after, and a project
+# scoped Windows out of a release on the strength of it.
 #
-# NOT DEFAULTED OFF ANYWHERE, because leaving it out would be a bypass rather
-# than a fix.  vm/Vm.a24 asks `alg_vm_dispatch_present` inside a try and falls
-# back when the symbol is absent, so CDISPATCH=0 produces a correct, roughly
-# 1.5x slower machine -- which is the escape hatch for someone bisecting the
-# crash, not the shipped answer.
+# The loop stays optional because it is an optimization over handlers that
+# remain the definition.  vm/Vm.a24 asks `alg_vm_dispatch_present` inside a
+# try and falls back when the symbol is absent, so CDISPATCH=0 produces a
+# correct, roughly 1.5x slower machine -- the way to ask whether the loop is
+# the cause of a fault on some platform, not a shipped configuration.
 #
 #   CDISPATCH=0   leave the C loop out and run the Algol-24 one
 _want_c="${CDISPATCH:-1}"

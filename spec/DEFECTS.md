@@ -19,13 +19,27 @@ share the fault says nothing about whether the interpreter still has it.
 ---
 ## There are none
 
-**This annex held thirty-eight defects and holds none.** Every one has been
+**This annex held thirty-nine defects and holds none.** Every one has been
 fixed and its reproduction removed. That is a statement about today and not a
 claim about the implementation being finished — and this file has already shown
 how short "today" can be: it said the same thing for about an hour after v0.7.2
-and was contradicted before the ink was dry.
+and was contradicted before the ink was dry, and again for a week after v0.8.12.
 
-⚠️ **DO NOT READ AN EMPTY ANNEX AS A CLEAN BILL.** The last five closed were
+The last was **DEF-44**, the machine faulting at a coroutine's first switch
+when a collection landed there and a frame's local, not a global, held the
+coroutine. While a coroutine runs, its object holds its resumer's record, so a
+coroutine held only by the resumer's locals was a cycle nothing rooted, and a
+collection inside it unmapped the stack it was running on — on the machine and
+compiled alike, though only the machine was reported. The execution record
+names its coroutine now, so marking any record marks the chain.
+`conformance/0275` is the case, and the fix was confirmed as the entry asked:
+`--collect` 1, 2, 50 and 1000 and the default, both dispatch loops, and ten
+thousand coroutines held in a List. Pre-existing — a v0.7.5 machine faults
+identically — and v0.8.11's growth policy is what put a collection at that
+moment often enough to meet.
+Found by `algol24.com`.
+
+⚠️ **DO NOT READ AN EMPTY ANNEX AS A CLEAN BILL.** The last six closed were
 each invisible to a different thing, and none of them to a gate here:
 
 | | what hid it |
@@ -36,6 +50,7 @@ each invisible to a different thing, and none of them to a gate here:
 | **DEF-41** a class in a body stubbed when compiled | only the C back end, and only for a declaration no case had put in a body |
 | **DEF-42** a raw pointer compared after its object was reused | every instrument either hid it or moved it, and marking was complete the whole time |
 | **DEF-43** a negative `int` returned from C read as a huge positive | no conformance run has libffi, so no case in either corpus can make a foreign call at all |
+| **DEF-44** a running coroutine collected under itself | only a collection at its first switch met it, and the old interval put one there rarely |
 
 ⚠️ **DEF-43 IS THE ONE THE CORPUS STRUCTURALLY CANNOT HOLD.** A C function
 returning `int32_t` or `int` answered **4294967294** for -2, because every
