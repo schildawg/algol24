@@ -1,0 +1,41 @@
+// A value moved from one object into another while a collection marks is
+// kept.  Marked in slices, a collection may have looked inside the second
+// holder already and not yet inside the first: the box then lives only where
+// marking has been, and only the store that took it from the first says so.
+// Each pass swaps two holders' boxes, so the boxes are only ever moved, and
+// the sum of what they hold is fixed.
+class Holder;
+var Box;
+begin
+end
+
+var Holders := [];
+for var I := 0; I < 5000; I := I + 1 do
+begin
+    var H := Holder ();
+    H.Box := [I, 'box ' + Str (I)];
+    Holders.Add (H);
+end
+
+var Seed := 12345;
+for var Round := 0; Round < 300000; Round := Round + 1 do
+begin
+    Seed := (Seed * 1103515245 + 12345) mod 2147483648;
+    var A := Holders[Seed mod 5000] as Holder;
+    var B := Holders[(Seed div 5000) mod 5000] as Holder;
+    var Taken := A.Box;
+    A.Box := B.Box;
+    B.Box := Taken;
+    var Junk := [Round, Round];
+end
+
+var Sum := 0;
+var Named := 0;
+for var H in Holders do
+begin
+    var Box := (H as Holder).Box;
+    Sum := Sum + (Box[0] as Integer);
+    if Box[1] = 'box ' + Str (Box[0]) then Named := Named + 1;
+end
+WriteLn (Sum);
+WriteLn (Named);

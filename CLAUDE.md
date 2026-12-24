@@ -4203,6 +4203,45 @@ marking any record marks the chain. `algol24.com` found it, and
 `conformance/0275` is the case. **Poisoning cannot catch it**: the release
 itself unmaps the stack, so nothing is ever reused.
 
+⚠️ **A COLLECTION THAT CAME DUE BY GROWTH IS MARKED IN SLICES, SINCE 0.9.0.**
+It stops the world for about 2 ms (`ALG_SLICE_US`) at a time, from what was
+reachable when it began, until a slice finds nothing left to mark; what is made
+meanwhile is born marked. The segments no carrier is filling are swept after
+the stop, on a thread of the runtime's own with carriers and at the program's
+own safe points without, and each carrier sweeps its own text at its next safe
+point. `Collect` and an asked-for interval still collect in one stop, and
+`ALG_INCREMENTAL=0` turns it off. `prism`'s P-127, and the later sweep is their
+edit 17.
+
+⚠️ **EVERY STORE THAT OVERWRITES OR REMOVES A VALUE IN AN OBJECT CALLS
+`alg_losing` FIRST**, in `algol.c` and in `algol.h`'s cell writes, and a store
+site added without it sweeps a live value arbitrarily later. A root needs none.
+`ALG_INCREMENTAL_CHECK=1` walks what is reachable before each sweep and faults
+naming what was missed and its holder; `collector.sh` runs every case that way
+too, and `carriers.sh`'s check 23 runs four carriers so.
+
+⚠️ **A PROBE OF THE BARRIER MUST MOVE A VALUE BETWEEN TWO CONTAINERS.** Moved
+within one, it is marked wherever it goes along with the container, so the
+first carrier probe stayed green with the barrier taken out. Two lists and a
+swap between them went red at once.
+
+⚠️ **WHAT IS BORN WHILE MARKING SETS NO DUE POINT.** It lives a cycle longer,
+which is the price, but counted as alive it pushed each due point out and the
+next further: `growth` went from 142 MB to 276. The due point is taken from
+the heap when marking began, and the slices are paced by growth as well as by
+time. And a later sweep's due point counts what it FREED, not the heap when it
+ends, which holds what the program made meanwhile.
+
+⚠️ **A SLICE CANNOT STOP INSIDE ONE OBJECT**, so a List of 400,000 items is a
+4 ms slice whatever the budget. Resuming partway would skip an item a removal
+shifts below the cursor.
+
+⚠️ **IN `carriers.sh`, `ALG_COLLECT_EVERY=5000 bounded ...` LEAKS.** `bounded`
+is a function, and `/bin/sh` keeps an assignment before a function call set,
+and exported, after it. So every check from the third on runs at that
+interval, which collects in one stop; check 23 unsets it and found it by
+reporting as few stops as collections.
+
 ## The text heap
 
 ⚠️ **EVERY STRING AND CHAR IS COLLECTABLE, and text used to be permanent.** It

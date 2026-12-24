@@ -438,7 +438,29 @@ static inline Value alg_cell_get(Value cell) {
     return ((ObjCell *)cell.obj)->held;
 }
 
+/* Whether a collection is marking, between the stops it marks in.  Read
+   relaxed: it is a hint, settled for every carrier by the stop that sets it. */
+extern int32_t alg_marking;
+
+/* What a store is about to lose, told to a collection that is marking.
+ *
+ * ⚠️ EVERY STORE THAT OVERWRITES OR REMOVES A VALUE IN AN OBJECT MUST SAY SO
+ * WHILE ONE IS MARKING.  A collection marks in slices with the carriers running
+ * between them, from what was reachable when it began; a value that was only
+ * in the slot being overwritten, and that a carrier has meanwhile put into an
+ * object already marked, would be found by nothing and swept while held.  So
+ * the value lost is marked instead.  A root needs none of this, its contents
+ * having been taken when the collection began, and a store into an object just
+ * made needs none either, there being nothing in it to lose.
+ * `ALG_INCREMENTAL_CHECK=1` faults where one has been missed. */
+void alg_remember(Value lost);
+
+static inline void alg_losing(Value lost) {
+    if (__atomic_load_n(&alg_marking, __ATOMIC_RELAXED)) alg_remember(lost);
+}
+
 static inline void alg_cell_set(Value cell, Value held) {
+    alg_losing(((ObjCell *)cell.obj)->held);
     ((ObjCell *)cell.obj)->held = held;
 }
 
@@ -446,6 +468,7 @@ static inline void alg_cell_set(Value cell, Value held) {
    `(*cell) = v` was both a store and a value; a setter that answers void is
    only the store, and `X := Y := 1` would stop compiling. */
 static inline Value alg_cell_put(Value cell, Value held) {
+    alg_losing(((ObjCell *)cell.obj)->held);
     ((ObjCell *)cell.obj)->held = held;
 
     return held;
@@ -1046,6 +1069,8 @@ ALG_EXPORTED int32_t alg_carrier_slot(void);
  *     function Collections () : Integer; external 'alg_collections';
  *
  *   alg_collections         how many there have been
+ *   alg_collection_stops    how many times the program was stopped for them,
+ *                           which is more where one was marked in slices
  *   alg_collection_micros   how long the program was stopped for all of them
  *                           together, in microseconds
  *   alg_live_objects        how many objects the last one kept
@@ -1059,6 +1084,7 @@ ALG_EXPORTED int32_t alg_carrier_slot(void);
  * A runtime without them raises at the call, as for any name it has not got, and
  * a `try` around the first one is how a program finds out. */
 ALG_EXPORTED int64_t alg_collections(void);
+ALG_EXPORTED int64_t alg_collection_stops(void);
 ALG_EXPORTED int64_t alg_collection_micros(void);
 ALG_EXPORTED int64_t alg_live_objects(void);
 ALG_EXPORTED int64_t alg_memory_bytes(void);

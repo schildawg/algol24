@@ -255,12 +255,67 @@ static int64_t heap_due          = COLLECT_FLOOR;
 
 static ALG_PER_CARRIER int64_t text_due       = COLLECT_FLOOR;
 
+/* ALG_COLLECT_FLOOR replaces it, in bytes: for making a small program collect
+   as often as a large one does, which is how a corpus is run against the
+   collector. */
+static int64_t collect_floor = COLLECT_FLOOR;
+
 static int64_t due_after(int64_t alive) {
-    return alive + (alive > COLLECT_FLOOR ? alive : COLLECT_FLOOR);
+    return alive + (alive > collect_floor ? alive : collect_floor);
 }
 
 static void collect_soon(void) {
     if (collect_by_growth && alg_tick_every > 0) alg_tick = alg_tick_every;
+}
+
+/* ── Marking in slices ────────────────────────────────────────────────────
+ *
+ * A collection that came due as the heap grew marks in SLICES: it stops the
+ * world, marks for at most `slice_budget`, and lets every carrier go on, until
+ * a slice finds nothing left to mark -- which then finishes it.  A stop is a
+ * slice, so it is as long as the budget whatever is alive.  `prism` asked for
+ * it, marking 200,000 live objects in a stop of 10 to 20 ms every half minute
+ * (P-127).
+ *
+ * ⚠️ IN SLICES WITH THE WORLD STOPPED, AND NOT BESIDE THE CARRIERS, because a
+ * List or a Map is grown in place.  A marker reading one while its owner grows
+ * it would read a block already handed back; in a slice nobody else runs.
+ *
+ * What it marks is what was reachable when it began (`mark_roots`), so the
+ * carriers between slices say what a store is about to lose (`alg_losing`),
+ * a switch to a coroutine says what its record holds, and what they make is
+ * born marked.  `Collect` and an interval asked for (`ALG_COLLECT_EVERY`,
+ * `--collect`) still collect in one stop, finishing one under way.
+ *
+ * ALG_SLICE_US is a slice's budget, ALG_SLICE_GAP_US the least time between
+ * two, and ALG_INCREMENTAL=0 collects in one stop as before. */
+static bool    slicing      = true;
+static int64_t slice_budget = (int64_t)2 * 1000 * 1000;
+static int64_t slice_gap    = (int64_t)8 * 1000 * 1000;
+static int64_t slice_after  = 0;        /* no slice before this... */
+static int64_t slice_grown  = 0;        /* ...unless the heap reaches this */
+static bool    marking_open = false;    /* written in a stop */
+static int64_t marking_from = 0;        /* the heap when it opened */
+
+/* Whether the next slice is due: the gap has passed, or the program has made
+   a quarter of what it may make before the collection was due.  A program that
+   does nothing but allocate otherwise runs far ahead of the marking, and all
+   it makes meanwhile is born marked: `growth` held 268 MB on a time gap alone,
+   against 142 collected in one stop. */
+static int64_t nanos_now(void);
+
+static bool slice_due(void) {
+    return nanos_now() >= __atomic_load_n(&slice_after, __ATOMIC_RELAXED)
+        || __atomic_load_n(&heap_bytes, __ATOMIC_RELAXED)
+               >= __atomic_load_n(&slice_grown, __ATOMIC_RELAXED);
+}
+
+/* Whether the heap has grown so far past what was due that the collection
+   under way should finish in the next stop rather than another slice. */
+static bool heap_far(void) {
+    int64_t due = __atomic_load_n(&heap_due, __ATOMIC_RELAXED);
+
+    return due != INT64_MAX && __atomic_load_n(&heap_bytes, __ATOMIC_RELAXED) >= 2 * due;
 }
 
 /* ── The text heap ────────────────────────────────────────────────────────
@@ -339,9 +394,46 @@ static ALG_PER_CARRIER TextLists text_lists;
    are about: the reporting carrier's own. */
 static ALG_PER_CARRIER size_t text_live_bytes = 0;
 
-/* How many collections there have been.  Every carrier's cache of text lengths
-   is dropped when this moves; see `text_info`. */
+/* How many sweeps of text there have been, by anybody.  Every carrier's cache
+   of text lengths is dropped when this moves; see `text_info`. */
 static size_t text_sweeps = 0;
+
+/* Whether a collection is marking; see `alg_losing` in algol.h. */
+int32_t alg_marking = 0;
+
+/* What a live object is stamped with by the collection in hand: 1 and 2 by
+ * turns, so the last one's stamp reads as unmarked and nobody has to walk the
+ * heap wiping it off.  A new object carries 0, which neither ever is -- or,
+ * made while a collection is marking, this one's.
+ *
+ * ⚠️ EVERYTHING REGISTERED MUST LEAVE A COLLECTION WITH THIS STAMP OR 0.  One
+ * that kept an older stamp would read as marked two collections on, and be
+ * passed over with nothing it holds followed. */
+static uint8_t mark_now = 2;
+
+/* How many collections have finished, and the last whose marks this carrier
+ * has swept its own text by.
+ *
+ * ⚠️ A CARRIER SWEEPS ITS OWN TEXT, at its next safe point after a collection
+ * finishes, and until it has, what it makes is born marked.  A collection
+ * marks in slices and finishes in whichever carrier's stop finds nothing left
+ * to mark, and text is a carrier's own -- its chunks and its lists are
+ * thread-locals no other can reach.  So the sweep cannot be the finisher's,
+ * and the marks it reads have to stay true until the owner gets to it: text
+ * made after the collection began is marked, and so is text made after it
+ * finished and before the owner swept.  A mark is only ever too many, which
+ * keeps garbage one collection longer and frees nothing held. */
+static size_t text_cycle = 0;
+static ALG_PER_CARRIER size_t text_swept_at = 0;
+
+/* Set while `incremental_check` walks: marking then reports rather than marks. */
+static bool checking = false;
+static void check_text(const char *payload);
+
+static inline uint32_t text_born(void) {
+    return __atomic_load_n(&alg_marking, __ATOMIC_RELAXED)
+        || text_swept_at != __atomic_load_n(&text_cycle, __ATOMIC_RELAXED) ? TEXT_MARK : 0u;
+}
 
 /* The last text `concat` wrote, so repeated `+` can extend it in place.  A
    collection must forget it: the block may be swept, and a fresh one could
@@ -467,7 +559,7 @@ static char *text_take(int32_t wants, uint32_t flags) {
         memcpy(&next, payload, sizeof(char *));
         *spare = next;
 
-        text_head(payload)->flags = flags;
+        text_head(payload)->flags = flags | text_born();
         text_live_bytes += size;
         if ((int64_t)text_live_bytes >= text_due) collect_soon();
 
@@ -476,7 +568,7 @@ static char *text_take(int32_t wants, uint32_t flags) {
 
     char *payload = text_from_chunk(size);
 
-    text_head(payload)->flags = flags;
+    text_head(payload)->flags = flags | text_born();
     text_live_bytes += size;
     if ((int64_t)text_live_bytes >= text_due) collect_soon();
 
@@ -561,6 +653,8 @@ static ALG_PER_CARRIER FoldSlot fold_cache[FOLD_CACHE];
 static void text_mark(const char *payload) {
     if (payload == NULL) return;
 
+    if (checking) { check_text(payload); return; }
+
     TextHead *head = text_head(payload);
 
     /* Several markers may reach one text at once, and they write the same bit:
@@ -603,12 +697,26 @@ static size_t text_sweep_chunks(TextChunk *chunks, TextLists *lists) {
     return live;
 }
 
+/* Sweeps this carrier's own text by the marks of the last collection to
+   finish.  At a safe point, where no render is live, so its renders go first;
+   and its fold cache's slots are its own, which no collection marks but the
+   one it makes itself. */
 static void text_sweep(void) {
-    text_sweeps++;
+    __atomic_fetch_add(&text_sweeps, 1, __ATOMIC_RELAXED);
     alg_stacks()->text_tail_text = NULL;
+
+    renders_forget();
+
+    for (int32_t i = 0; i < FOLD_CACHE; i++) {
+        if (fold_cache[i].answer == NULL) continue;
+
+        text_mark(fold_cache[i].key);
+        text_mark(fold_cache[i].answer);
+    }
 
     text_live_bytes = text_sweep_chunks(text_chunks, &text_lists);
     text_due        = due_after((int64_t)text_live_bytes);
+    text_swept_at   = __atomic_load_n(&text_cycle, __ATOMIC_RELAXED);
 }
 
 static void close_open_files(void);
@@ -1059,6 +1167,12 @@ typedef struct RegistrySegment {
 
     struct RegistrySegment *next;
     struct RegistrySegment *roomy;     /* the next with room; see `obj_roomy` */
+
+    /* The next for a sweep to take.  A collection lists the segments it sweeps
+       in its stop apart from those swept after it (`later_main`), so a sweep
+       does not walk `next`, which a carrier making a segment meanwhile puts in
+       front of. */
+    struct RegistrySegment *sweep_link;
     size_t                  count;
     Obj                    *objects[REGISTRY_ROOM];
 } RegistrySegment;
@@ -1084,6 +1198,7 @@ typedef struct {
     size_t           arena_left;
     RegistrySegment *appending;    /* the registry segment it fills */
     int64_t          uncounted;    /* bytes not yet in `heap_bytes` */
+    int64_t          counted;      /* all it has put in, for `swept_bytes` */
 } AlgHeap;
 
 #ifdef ALG_CARRIERS
@@ -1114,6 +1229,7 @@ static inline AlgHeap *alg_heap(void) { return &alg_the_only_heap; }
 static void heap_count(void) {
     int64_t now = __atomic_add_fetch(&heap_bytes, heap_uncounted, __ATOMIC_RELAXED);
 
+    alg_heap()->counted += heap_uncounted;
     heap_uncounted = 0;
 
     if (now >= __atomic_load_n(&heap_due, __ATOMIC_RELAXED)) collect_soon();
@@ -1363,9 +1479,13 @@ static void *obj_alloc(size_t bytes, ObjType type) {
        whole point of sweeping: the memory comes back here or nowhere. */
     Obj *obj = obj_spare(bytes);
 
+    /* Made while a collection marks, it is this collection's: nothing could
+       have been in it when the collection began. */
+    uint8_t born = __atomic_load_n(&alg_marking, __ATOMIC_RELAXED) ? mark_now : 0;
+
     if (obj != NULL) {
         obj->type   = type;
-        obj->marked = 0;
+        obj->marked = born;
         obj->dead   = false;
 
         /* Re-entered, because the sweep that released it also dropped it from
@@ -1379,7 +1499,7 @@ static void *obj_alloc(size_t bytes, ObjType type) {
     obj = arena_alloc(bytes);
 
     obj->type   = type;
-    obj->marked = 0;
+    obj->marked = born;
     obj->dead   = false;
 
     obj_register(obj);
@@ -1480,13 +1600,22 @@ static int64_t nanos_now(void) {
 #endif
 }
 
-static void collection_over(int64_t since) {
+/* A stop is over; `finished` where a collection ended in it.  A collection in
+   slices is one collection and several stops, and the longest is a stop. */
+static int64_t collections_stops = 0;
+
+static void collection_over(int64_t since, bool finished) {
     int64_t took = nanos_now() - since;
 
     if (took > collections_longest) collections_longest = took;
 
     __atomic_fetch_add(&collections_nanos, took, __ATOMIC_RELAXED);
-    __atomic_fetch_add(&collections_made, 1, __ATOMIC_RELAXED);
+    __atomic_fetch_add(&collections_stops, 1, __ATOMIC_RELAXED);
+    if (finished) __atomic_fetch_add(&collections_made, 1, __ATOMIC_RELAXED);
+}
+
+ALG_EXPORTED int64_t alg_collection_stops(void) {
+    return __atomic_load_n(&collections_stops, __ATOMIC_RELAXED);
 }
 
 ALG_EXPORTED int64_t alg_collections(void) {
@@ -1537,9 +1666,10 @@ static void text_report(void) {
     fprintf(stderr, "[mem] registry: %zu segment(s)\n", registry_segments());
     fprintf(stderr, "[mem] held: %.1f MB, Buffers included\n",
             (double)alg_memory_bytes() / 1048576.0);
-    fprintf(stderr, "[gc] %lld collection(s), %.1f ms stopped in all, %.2f ms the "
-                    "longest, %lld live object(s) after the last\n",
-            (long long)alg_collections(), (double)collections_nanos / 1e6,
+    fprintf(stderr, "[gc] %lld collection(s) in %lld stop(s), %.1f ms stopped in all, "
+                    "%.2f ms the longest, %lld live object(s) after the last\n",
+            (long long)alg_collections(), (long long)alg_collection_stops(),
+            (double)collections_nanos / 1e6,
             (double)collections_longest / 1e6, (long long)alg_live_objects());
 }
 
@@ -2346,6 +2476,7 @@ static int32_t seq_index_of(ObjSeq *seq, Value item) {
 }
 
 static void seq_remove_at(ObjSeq *seq, int32_t at) {
+    alg_losing(seq->items[at]);
     memmove(&seq->items[at], &seq->items[at + 1],
             (size_t)(seq->count - at - 1) * sizeof(Value));
     seq->count--;
@@ -2536,6 +2667,7 @@ static void map_put(ObjMap *map, Value key, Value item) {
 
     int32_t found = map_index(map, key);
     if (found >= 0) {
+        alg_losing(map->entries[found].value);
         map->entries[found].value = item;
         return;
     }
@@ -2657,8 +2789,10 @@ Value alg_get(Value receiver, Value key) {
 
 Value alg_set_at(Value receiver, Value index, Value item) {
     ObjSeq *seq = as_sequence(receiver, "Only an Array or a List has 'Set'.");
+    int32_t at  = bounded(index, seq->count, false);
 
-    seq->items[bounded(index, seq->count, false)] = item;
+    alg_losing(seq->items[at]);
+    seq->items[at] = item;
     return item;
 }
 
@@ -2671,6 +2805,8 @@ Value alg_remove(Value receiver, Value key) {
 
         Value removed = map->entries[found].value;
 
+        alg_losing(map->entries[found].key);
+        alg_losing(removed);
         memmove(&map->entries[found], &map->entries[found + 1],
                 (size_t)(map->count - found - 1) * sizeof(MapEntry));
         map->count--;
@@ -2727,19 +2863,31 @@ Value alg_clear(Value receiver) {
     if (is_obj(receiver, OBJ_MAP)) {
         ObjMap *map = (ObjMap *)receiver.obj;
 
+        for (int32_t i = 0; i < map->count; i++) {
+            alg_losing(map->entries[i].key);
+            alg_losing(map->entries[i].value);
+        }
+
         map->count = 0;
         map_index_drop(map);
 
         return alg_nil();
     }
-    as_sequence(receiver, "Only a collection has 'Clear'.")->count = 0;
+    ObjSeq *seq = as_sequence(receiver, "Only a collection has 'Clear'.");
+
+    for (int32_t i = 0; i < seq->count; i++) alg_losing(seq->items[i]);
+
+    seq->count = 0;
     return alg_nil();
 }
 
 Value alg_fill(Value receiver, Value item) {
     ObjSeq *seq = as_sequence(receiver, "Only an Array has 'Fill'.");
 
-    for (int32_t i = 0; i < seq->count; i++) seq->items[i] = item;
+    for (int32_t i = 0; i < seq->count; i++) {
+        alg_losing(seq->items[i]);
+        seq->items[i] = item;
+    }
     return alg_nil();
 }
 
@@ -2752,6 +2900,8 @@ Value alg_pop(Value receiver) {
     ObjSeq *seq = as_sequence(receiver, "Only a Stack has 'Pop'.");
 
     if (seq->count == 0) alg_error("Pop from an empty Stack.");
+
+    alg_losing(seq->items[seq->count - 1]);
     return seq->items[--seq->count];
 }
 
@@ -2892,8 +3042,10 @@ Value alg_subscript_set(Value target, Value index, Value value) {
 
     if (is_sequence(target)) {
         ObjSeq *seq = (ObjSeq *)target.obj;
+        int32_t at  = bounded(index, seq->count, false);
 
-        seq->items[bounded(index, seq->count, false)] = value;
+        alg_losing(seq->items[at]);
+        seq->items[at] = value;
         return value;
     }
 
@@ -3094,9 +3246,12 @@ void alg_class_declared(Value klass, const char *name) {
 }
 
 void alg_class_super(Value value, Value super) {
-    ObjClass *klass = as_class(value, "Expected a class.");
+    ObjClass *klass  = as_class(value, "Expected a class.");
+    ObjClass *parent = as_class(super, "Superclass must be a class.");
 
-    klass->super        = as_class(super, "Superclass must be a class.");
+    if (klass->super != NULL) alg_losing(object((Obj *)klass->super));
+
+    klass->super        = parent;
     klass->total_fields = -1;
 }
 
@@ -3418,7 +3573,10 @@ Value alg_set_member(Value receiver, Value name, Value value) {
 
     if (slot < 0) undefined("property", written);
 
-    instance->slots[slot] = alg_widen(value, declared);
+    Value widened = alg_widen(value, declared);
+
+    alg_losing(instance->slots[slot]);
+    instance->slots[slot] = widened;
 
     return instance->slots[slot];
 }
@@ -4076,8 +4234,11 @@ Value alg_singleton(Value value) {
 
     if (!klass->built) {
 
+        Value made = alg_new(value, NULL, 0);
+
+        alg_losing(klass->instance);
         klass->built    = true;
-        klass->instance = alg_new(value, NULL, 0);
+        klass->instance = made;
     }
     return klass->instance;
 }
@@ -5022,6 +5183,7 @@ Value alg_set_property(Value receiver, const char *name, Value value) {
 
     if (slot < 0) undefined("property", name);
 
+    alg_losing(instance->slots[slot]);
     instance->slots[slot] = value;
     return value;
 }
@@ -5939,17 +6101,13 @@ static ALG_PER_CARRIER size_t  mark_count   = 0;
 static ALG_PER_CARRIER size_t  mark_room    = 0;
 static bool                    mark_short   = false;
 
-/* What a live object is stamped with by the collection in hand: 1 and 2 by
- * turns, so the last one's stamp reads as unmarked and nobody has to walk the
- * heap wiping it off.  A new object carries 0, which neither ever is.
- *
- * ⚠️ EVERYTHING REGISTERED MUST LEAVE A COLLECTION WITH THIS STAMP OR 0.  One
- * that kept an older stamp would read as marked two collections on, and be
- * passed over with nothing it holds followed. */
-static uint8_t mark_now = 2;
+
+static void check_reach(Obj *obj);
 
 static void mark_obj(Obj *obj) {
     if (obj == NULL) return;
+
+    if (checking) { check_reach(obj); return; }
 
     /* ⚠️ ONE MARKER WINS EACH OBJECT, by the exchange: looked inside twice it
        would only cost time, but two of them would both be writing to a
@@ -6064,6 +6222,176 @@ static void mark_mine(int32_t most) {
     while (mark_count > mark_base && most-- > 0) mark_inside(mark_waiting[--mark_count]);
 }
 
+/* Room in this marker's own list for `more`, or false having said the
+   collection cannot go on. */
+static bool mark_room_for(size_t more) {
+    if (mark_count + more <= mark_room) return true;
+
+    size_t wider = mark_room == 0 ? 4096 : mark_room;
+
+    while (wider < mark_count + more) wider *= 2;
+
+    Obj **moved = realloc(mark_waiting, wider * sizeof *moved);
+
+    if (moved == NULL) { __atomic_store_n(&mark_short, true, __ATOMIC_RELAXED); return false; }
+
+    mark_waiting = moved;
+    mark_room    = wider;
+
+    return true;
+}
+
+/* What a slice left to mark, for the next: whoever's stop it is, its markers'
+   own lists are thread-locals the next collector cannot reach. */
+static Obj   **mark_carry       = NULL;
+static size_t  mark_carry_count = 0;
+static size_t  mark_carry_room  = 0;
+
+/* Under `share_lock` where several mark. */
+static void carry_put(Obj **objs, size_t many) {
+    if (many == 0) return;
+
+    if (mark_carry_count + many > mark_carry_room) {
+        size_t room = mark_carry_room == 0 ? 4096 : mark_carry_room;
+
+        while (room < mark_carry_count + many) room *= 2;
+
+        Obj **moved = realloc(mark_carry, room * sizeof *moved);
+
+        if (moved == NULL) { __atomic_store_n(&mark_short, true, __ATOMIC_RELAXED); return; }
+
+        mark_carry      = moved;
+        mark_carry_room = room;
+    }
+
+    memcpy(mark_carry + mark_carry_count, objs, many * sizeof *objs);
+    mark_carry_count += many;
+}
+
+/* Into the collector's own list, at the start of a slice.  Already stamped,
+   so not through `mark_obj`, which would pass them over. */
+static void carry_take(void) {
+    if (mark_carry_count == 0 || !mark_room_for(mark_carry_count)) return;
+
+    memcpy(mark_waiting + mark_count, mark_carry, mark_carry_count * sizeof *mark_carry);
+    mark_count      += mark_carry_count;
+    mark_carry_count = 0;
+}
+
+/* When a slice must end, as nanos_now() tells it, or 0 for none. */
+static int64_t mark_deadline = 0;
+static bool    mark_expired  = false;
+
+static bool mark_late(void) {
+    int64_t deadline = __atomic_load_n(&mark_deadline, __ATOMIC_RELAXED);
+
+    if (deadline == 0) return false;
+    if (__atomic_load_n(&mark_expired, __ATOMIC_RELAXED)) return true;
+    if (nanos_now() < deadline) return false;
+
+    __atomic_store_n(&mark_expired, true, __ATOMIC_RELAXED);
+    return true;
+}
+
+/* What the carriers lost between slices, one log a thread.  Only its own
+   thread writes a log, and only a stop reads one. */
+typedef struct LostLog {
+    struct LostLog *next;
+    Obj           **items;
+    size_t          count;
+    size_t          room;
+    bool            taken;
+} LostLog;
+
+static LostLog                 *lost_logs  = NULL;     /* all ever made; under the heap lock */
+static ALG_PER_CARRIER LostLog *lost_mine  = NULL;
+static bool                     lost_short = false;    /* one could not grow */
+
+static void lost_add(Obj *obj) {
+    LostLog *log = lost_mine;
+
+    if (log == NULL) {
+        heap_enter();
+
+        for (log = lost_logs; log != NULL && log->taken; log = log->next) { }
+
+        if (log == NULL && (log = calloc(1, sizeof *log)) != NULL) {
+            log->next = lost_logs;
+            lost_logs = log;
+        }
+
+        if (log != NULL) log->taken = true;
+
+        heap_leave();
+
+        /* Abandoning the collection is always safe: it frees nothing. */
+        if (log == NULL) { __atomic_store_n(&lost_short, true, __ATOMIC_RELAXED); return; }
+
+        lost_mine = log;
+    }
+
+    if (log->count == log->room) {
+        size_t room  = log->room == 0 ? 1024 : log->room * 2;
+        Obj  **moved = realloc(log->items, room * sizeof *moved);
+
+        if (moved == NULL) { __atomic_store_n(&lost_short, true, __ATOMIC_RELAXED); return; }
+
+        log->items = moved;
+        log->room  = room;
+    }
+
+    log->items[log->count++] = obj;
+}
+
+/* Text has nothing inside to follow, so it is marked where it is lost; an
+   object is told to the next slice, which looks inside it. */
+void alg_remember(Value lost) {
+    if (is_text(lost)) { text_mark(lost.string); return; }
+
+    if (lost.type != VAL_OBJ || lost.obj == NULL) return;
+    if (__atomic_load_n(&lost.obj->marked, __ATOMIC_RELAXED) == mark_now) return;
+
+    lost_add(lost.obj);
+}
+
+/* Everything an execution's record holds, as `alg_remember` takes it: the
+   record about to become a carrier's running one, whose roots no slice will
+   read again. */
+static void remember_execution(AlgExecution *own) {
+    for (int32_t i = 0; i < own->root_top; i++) {
+        AlgRoots entry = own->root_stack[i];
+
+        if (entry.slots == NULL) continue;
+
+        for (int32_t at = 0; at < entry.count; at++)
+            alg_remember(((Value *)entry.slots)[at]);
+    }
+
+    for (int32_t i = 0; i < own->hold_top; i++) alg_remember(own->holds[i]);
+
+    for (AlgFrame *at = own->frames; at != NULL; at = at->previous) alg_remember(at->raised);
+
+    for (size_t i = 0; i < own->render_count; i++) text_mark(own->renders[i]);
+
+    if (own->coroutine != NULL) alg_remember(object(own->coroutine));
+
+    /* Its block may be one nothing marks; see `mark_execution`. */
+    own->text_tail_text = NULL;
+}
+
+/* In a stop: what the logs hold, for this slice to look inside. */
+static void lost_drain(void) {
+    heap_enter();
+
+    for (LostLog *log = lost_logs; log != NULL; log = log->next) {
+        for (size_t i = 0; i < log->count; i++) mark_obj(log->items[i]);
+
+        log->count = 0;
+    }
+
+    heap_leave();
+}
+
 #ifdef ALG_CARRIERS
 
 /* ── Helpers ──────────────────────────────────────────────────────────────
@@ -6135,6 +6463,14 @@ static void mark_round(uint64_t round) {
                        > __atomic_load_n(&share_count, __ATOMIC_RELAXED)) share_give();
 
             mark_mine(64);
+
+            /* Out of time: what is left waits for the next slice. */
+            if (mark_late()) {
+                pthread_mutex_lock(&share_lock);
+                carry_put(mark_waiting + mark_base, mark_count - mark_base);
+                pthread_mutex_unlock(&share_lock);
+                break;
+            }
         }
 
         mark_base = mark_count = 0;
@@ -6147,7 +6483,7 @@ static void mark_round(uint64_t round) {
         for (int32_t spins = 0;; spins++) {
             if (!share_open || share_round != round) { pthread_mutex_unlock(&share_lock); return; }
 
-            if (share_count > 0) {
+            if (share_count > 0 && !__atomic_load_n(&mark_expired, __ATOMIC_RELAXED)) {
                 if (mark_room < MARK_BLOCK) {
                     Obj **moved = realloc(mark_waiting, 4096 * sizeof *moved);
 
@@ -6291,7 +6627,15 @@ static void mark_drain(void) {
     if (mark_kept >= MARK_ALONE && share_helpers < 0) share_start();
 
     if (mark_kept < MARK_ALONE || share_helpers == 0) {
-        while (mark_count > mark_base) mark_mine(INT32_MAX);
+        while (mark_count > mark_base) {
+            mark_mine(256);
+
+            if (mark_late()) {
+                carry_put(mark_waiting + mark_base, mark_count - mark_base);
+                mark_base = mark_count = 0;
+                return;
+            }
+        }
         return;
     }
 
@@ -6301,10 +6645,28 @@ static void mark_drain(void) {
     pthread_mutex_unlock(&share_lock);
 
     mark_round(round);
+
+    /* Every marker has gone idle; the blocks nobody took wait too. */
+    if (__atomic_load_n(&mark_expired, __ATOMIC_RELAXED)) {
+        pthread_mutex_lock(&share_lock);
+
+        for (int32_t b = 0; b < share_count; b++) carry_put(share_blocks[b], MARK_BLOCK);
+
+        __atomic_store_n(&share_count, 0, __ATOMIC_RELAXED);
+        pthread_mutex_unlock(&share_lock);
+    }
 }
 #else
 static void mark_drain(void) {
-    while (mark_count > mark_base) mark_mine(INT32_MAX);
+    while (mark_count > mark_base) {
+        mark_mine(256);
+
+        if (mark_late()) {
+            carry_put(mark_waiting + mark_base, mark_count - mark_base);
+            mark_base = mark_count = 0;
+            return;
+        }
+    }
 }
 #endif
 
@@ -6413,10 +6775,9 @@ _Static_assert(sizeof(ObjCoroutine) <= OBJ_CLASSES * 8,
    OBJ_RELEASED, never reused, and remembering what it was. */
 static bool poisoning = false;
 
-static const char *released_kind(const Obj *obj) {
-    /* The former type is kept where the free-list link would have gone, which
-       is free under poisoning because nothing is ever relinked. */
-    switch (*(const ObjType *)((const char *)obj + sizeof(Obj))) {
+/* What a kind of object is called in a diagnostic. */
+static const char *kind_named(ObjType type) {
+    switch (type) {
     case OBJ_LIST:          return "a List";
     case OBJ_SET:           return "a Set";
     case OBJ_STACK:         return "a Stack";
@@ -6438,6 +6799,12 @@ static const char *released_kind(const Obj *obj) {
     case OBJ_COROUTINE:     return "a Coroutine";
     default:                return "an object";
     }
+}
+
+static const char *released_kind(const Obj *obj) {
+    /* The former type is kept where the free-list link would have gone, which
+       is free under poisoning because nothing is ever relinked. */
+    return kind_named(*(const ObjType *)((const char *)obj + sizeof(Obj)));
 }
 
 /* Faults if this value is a released object, naming what it was. */
@@ -6722,16 +7089,17 @@ static size_t           sweep_kept  = 0;
 
 /* Sweeps segments until there are none left to take.  Any number may be at it,
    a segment being one sweeper's from the moment it is taken. */
-static void sweep_part(void) {
+/* Sweeps segments from `sweep_next` until there are none, or `most` of them. */
+static void sweep_some(size_t most) {
     RegistrySegment *roomy = NULL, *roomy_last = NULL;
     int32_t          freed = 0;
     size_t           kept_here = 0;
 
-    for (;;) {
+    for (; most > 0; most--) {
         RegistrySegment *seg = __atomic_load_n(&sweep_next, __ATOMIC_ACQUIRE);
 
         while (seg != NULL
-               && !__atomic_compare_exchange_n(&sweep_next, &seg, seg->next, true,
+               && !__atomic_compare_exchange_n(&sweep_next, &seg, seg->sweep_link, true,
                                                __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE)) { }
 
         if (seg == NULL) break;
@@ -6802,13 +7170,21 @@ static void sweep_part(void) {
     sweep_freed += freed;
     sweep_kept  += kept_here;
 
+    /* Under the heap lock, which `obj_register` takes from it under: a sweep
+       after the stop hands its segments over with the carriers running. */
     if (roomy != NULL) {
+        heap_enter();
         roomy_last->roomy = obj_roomy;
         obj_roomy         = roomy;
+        heap_leave();
     }
 #ifdef ALG_CARRIERS
     pthread_mutex_unlock(&sweep_lock);
 #endif
+}
+
+static void sweep_part(void) {
+    sweep_some(SIZE_MAX);
 }
 
 static void sweep_all(void) {
@@ -6882,6 +7258,24 @@ static void tick_policy(void) {
 
         collect_by_growth = false;
     }
+
+    const char *least       = getenv("ALG_COLLECT_FLOOR");
+
+    if (least != NULL && strtoll(least, NULL, 10) > 0) {
+        collect_floor = strtoll(least, NULL, 10);
+        heap_due      = collect_floor;
+        text_due      = collect_floor;
+    }
+
+    const char *incremental = getenv("ALG_INCREMENTAL");
+    const char *budget      = getenv("ALG_SLICE_US");
+    const char *gap         = getenv("ALG_SLICE_GAP_US");
+
+    if (incremental != NULL && strcmp(incremental, "0") == 0) slicing = false;
+    if (budget != NULL) slice_budget = (int64_t)strtol(budget, NULL, 10) * 1000;
+    if (gap    != NULL) slice_gap    = (int64_t)strtol(gap, NULL, 10) * 1000;
+    if (slice_budget < 1000) slice_budget = 1000;
+    if (slice_gap    < 0)    slice_gap    = 0;
 }
 
 static bool collect_due(void) {
@@ -6893,11 +7287,23 @@ static bool collect_due(void) {
 /* Set while a carrier collects only because it found one due. */
 static ALG_PER_CARRIER bool only_if_due = false;
 
+static void later_step(void);
+
 void alg_tick_over(void) {
     alg_tick = 0;
 
+    later_step();
+
+    /* A collection has finished since this carrier swept its own text. */
+    if (!__atomic_load_n(&alg_marking, __ATOMIC_RELAXED)
+        && text_swept_at != __atomic_load_n(&text_cycle, __ATOMIC_RELAXED)) text_sweep();
+
     if (!collect_by_growth) { alg_collect(); return; }
-    if (!collect_due()) return;
+
+    if (__atomic_load_n(&alg_marking, __ATOMIC_RELAXED)) {
+        if (!slice_due() && !heap_far()) return;
+    }
+    else if (!collect_due()) return;
 
     only_if_due = true;
     alg_collect();
@@ -7571,6 +7977,11 @@ static void estate_take(void) {
 
     text_lists      = left->texts;
 
+    /* Its text was made by a carrier that has gone, before or during a
+       collection still to finish; that one's marks will be true of it, and an
+       older one's need not be.  So this carrier owes nothing yet. */
+    text_swept_at   = __atomic_load_n(&text_cycle, __ATOMIC_RELAXED);
+
     free(left);
 }
 
@@ -7763,6 +8174,12 @@ ALG_EXPORTED void alg_carrier_leave(int32_t which) {
         mark_waiting = NULL;
         mark_room    = 0;
 
+        /* Its log stays listed, for the next slice to read, and for the next
+           thread to take up. */
+        if (lost_mine != NULL) lost_mine->taken = false;
+
+        lost_mine = NULL;
+
         estate_leave();
 
         fault_carrier_leave();
@@ -7863,68 +8280,10 @@ ALG_EXPORTED int32_t alg_own_collection(void) {
 
     return 1;
 }
-int32_t alg_collect(void) {
-    static bool asked = false;
-
-    if (collect_disabled) return 0;
-
-    int64_t since = nanos_now();
-
-#ifdef ALG_CARRIERS
-    /* Every other carrier is parked at a safe point from here to `world_go`,
-       which is what makes reading their records below sound.
-
-       ⚠️ ASKED FOR UNCONDITIONALLY, because "is anyone else here" CANNOT BE
-       ANSWERED AT THIS MOMENT -- somebody can arrive during the answer.  This
-       read `carriers_known > 1` and skipped the stop where it was 1, which is
-       right until a carrier registers while the sweep is already walking the
-       registry: no stop was asked for, so `alg_carrier_stop` is clear, so the
-       arriving carrier has nothing to park on and runs beside the collector.
-       Its brand-new objects are born `marked = false` and the sweep frees them
-       under it.  ThreadSanitizer names it as `alg_collect` writing a mark
-       while `alg_list_keep` reads the object.
-
-       What makes the stop cheap rather than the test is `world_stop` itself:
-       with nobody else on the roster its wait is already satisfied, so this is
-       two uncontended mutex operations against a walk of the whole registry.
-       Measured at nothing: `algc --compile compiler/Main.a24` reads
-       4.62/4.42/4.43 s before and 4.60/4.40/4.40 after, interleaved.
-
-       ⚠️ AND IT IS WHAT MAKES `alg_carrier_stop` MEAN WHAT ITS NAME SAYS: a
-       collection is in progress.  `alg_carrier_enter` parks on it, and a flag
-       that is set only when the collector guessed that company existed is a
-       flag an arriving carrier cannot trust. */
-    world_stop();
-
-    /* Several carriers find one collection due together, and the rest wait out
-       the first's: then it has been done. */
-    if (only_if_due && !collect_due()) {
-        world_go();
-        return 0;
-    }
-#endif
-
-    /* ⚠️ ASKED HERE RATHER THAN AT THE TOP, because every allocation READS
-       these and only this point excludes one.  Above the stop it was a write
-       racing every carrier's `obj_spare` -- ThreadSanitizer named `poisoning`
-       against `alg_list_keep` -- where here the other carriers are parked.
-       It answers the same value every time, so the race could only ever cost
-       a withheld body rather than a wrong answer; it is closed because a
-       known race that is argued harmless is the one that turns out not to
-       be. */
-    if (!asked) {
-        poisoning      = getenv("ALG_POISON") != NULL;
-        text_poisoning = poisoning;
-        asked          = true;
-    }
-
-    /* ⚠️ A PROGRAM WITH NO OBJECTS STILL HAS TEXT, and gating the whole
-       collection on the object registry meant it kept all of it.  Two million
-       discarded strings and not one collection: `obj_registry == NULL` was
-       the early return, and a program doing nothing but build text allocates
-       no object at all. */
-    mark_now = mark_now == 1 ? 2 : 1;
-
+/* Lists what every root reaches, for marking to follow: what the collection
+   that begins here will keep.  Read again by `incremental_check`, then to find
+   what it should have kept. */
+static void mark_roots(void) {
     for (int32_t t = 0; t < root_count; t++)
         for (int32_t i = 0; i < root_tables[t].count; i++)
             if (root_tables[t].slots[i] != NULL)
@@ -8022,19 +8381,432 @@ int32_t alg_collect(void) {
         text_mark(fold_cache[i].answer);
     }
 
-    /* Everything above only LISTS what the roots reach; this follows it. */
+
+    /* Its block may be one nothing marks; see `mark_execution`. */
+    alg_stacks()->text_tail_text = NULL;
+}
+
+/* One slice: what the logs hold and what the last slice left, followed until
+   the deadline or until there is nothing left -- answering which. */
+static bool mark_slice(int64_t deadline) {
+    lost_drain();
+    carry_take();
+
+    __atomic_store_n(&mark_expired, false, __ATOMIC_RELAXED);
+    __atomic_store_n(&mark_deadline, deadline, __ATOMIC_RELAXED);
+
     mark_drain();
 
-    if (mark_short) {
-        mark_short = false;
+    __atomic_store_n(&mark_deadline, 0, __ATOMIC_RELAXED);
 
-        /* Half the heap has this collection's stamp and half the last one's,
-           which the NEXT collection would take for its own. */
-        for (RegistrySegment *seg = obj_segments; seg != NULL; seg = seg->next) {
-            for (size_t i = 0; i < seg->count; i++) seg->objects[i]->marked = 0;
+    return !__atomic_load_n(&mark_expired, __ATOMIC_RELAXED);
+}
+
+/* A collection that cannot go on, having run out of room to mark in, frees
+   nothing.  Half the heap has its stamp and half the last one's, which the
+   next would take for its own, so every stamp goes back to 0; marked text
+   only lives a collection longer. */
+static void collect_abandon(void) {
+    for (RegistrySegment *seg = obj_segments; seg != NULL; seg = seg->next) {
+        for (size_t i = 0; i < seg->count; i++) seg->objects[i]->marked = 0;
+    }
+
+    heap_enter();
+    for (LostLog *log = lost_logs; log != NULL; log = log->next) log->count = 0;
+    heap_leave();
+
+    mark_carry_count = 0;
+    mark_base = mark_count = 0;
+
+    __atomic_store_n(&mark_short, false, __ATOMIC_RELAXED);
+    __atomic_store_n(&lost_short, false, __ATOMIC_RELAXED);
+
+    marking_open = false;
+    __atomic_store_n(&alg_marking, 0, __ATOMIC_RELAXED);
+}
+
+/* ── Checking a collection made in slices ─────────────────────────────────
+ *
+ * ALG_INCREMENTAL_CHECK=1 walks everything reachable once marking has
+ * finished, before the sweep, and faults naming the first thing it reaches
+ * unmarked -- and what held it.  Such a thing is a store that lost a value and
+ * did not say so (`alg_losing`), which output shows only when the memory is
+ * used again, and arbitrarily later.  It costs a walk of the live heap per
+ * collection, so it is for running a corpus under, not for a program. */
+static bool    incremental_checking = false;
+static Obj   **check_seen       = NULL;   /* open addressing, by address */
+static size_t  check_seen_room  = 0;
+static size_t  check_seen_count = 0;
+static Obj   **check_todo       = NULL;
+static size_t  check_todo_count = 0;
+static size_t  check_todo_room  = 0;
+static Obj    *check_from       = NULL;
+
+static void check_fail(const char *what) {
+    fflush(stdout);
+    fprintf(stderr, "[gc] A collection in slices did not mark %s held by %s.\n", what,
+            check_from != NULL ? kind_named(check_from->type) : "a root");
+    exit(71);
+}
+
+static size_t check_slot(Obj *obj, size_t mask) {
+    return (size_t)(((uintptr_t)obj >> 3) * (uintptr_t)0x9E3779B97F4A7C15ull) & mask;
+}
+
+/* True the first time this object is seen. */
+static bool check_first(Obj *obj) {
+    if (check_seen_count * 2 >= check_seen_room) {
+        size_t room  = check_seen_room == 0 ? (size_t)1 << 16 : check_seen_room * 2;
+        Obj  **wider = calloc(room, sizeof *wider);
+
+        if (wider == NULL) { fprintf(stderr, "[gc] Out of memory to check in.\n"); exit(71); }
+
+        for (size_t i = 0; i < check_seen_room; i++) {
+            if (check_seen[i] == NULL) continue;
+
+            size_t at = check_slot(check_seen[i], room - 1);
+
+            while (wider[at] != NULL) at = (at + 1) & (room - 1);
+            wider[at] = check_seen[i];
         }
 
-        collection_over(since);
+        free(check_seen);
+        check_seen      = wider;
+        check_seen_room = room;
+    }
+
+    size_t at = check_slot(obj, check_seen_room - 1);
+
+    while (check_seen[at] != NULL) {
+        if (check_seen[at] == obj) return false;
+        at = (at + 1) & (check_seen_room - 1);
+    }
+
+    check_seen[at] = obj;
+    check_seen_count++;
+
+    return true;
+}
+
+static void check_reach(Obj *obj) {
+    if (!check_first(obj)) return;
+
+    if (obj->marked != mark_now) check_fail(kind_named(obj->type));
+
+    if (check_todo_count == check_todo_room) {
+        size_t room  = check_todo_room == 0 ? 4096 : check_todo_room * 2;
+        Obj  **moved = realloc(check_todo, room * sizeof *moved);
+
+        if (moved == NULL) { fprintf(stderr, "[gc] Out of memory to check in.\n"); exit(71); }
+
+        check_todo      = moved;
+        check_todo_room = room;
+    }
+
+    check_todo[check_todo_count++] = obj;
+}
+
+static void check_text(const char *payload) {
+    if ((text_head(payload)->flags & (TEXT_MARK | TEXT_PERM)) == 0) check_fail("a text");
+}
+
+static void incremental_check(void) {
+    checking   = true;
+    check_from = NULL;
+
+    mark_roots();
+
+    while (check_todo_count > 0) {
+        check_from = check_todo[--check_todo_count];
+        mark_inside(check_from);
+    }
+
+    checking = false;
+
+    free(check_seen);
+    check_seen       = NULL;
+    check_seen_room  = 0;
+    check_seen_count = 0;
+}
+
+/* ── The sweep after the stop ─────────────────────────────────────────────
+ *
+ * A collection that came due as the heap grew sweeps in its stop only the
+ * segments a carrier is filling; the rest are swept on a thread of the
+ * runtime's own once every carrier runs again.  `prism` wrote this (its
+ * edit 17) and measured a third of each stop going to the sweep.
+ *
+ * What it frees, nothing reaches: it was unmarked when marking finished.  What
+ * it keeps it does not change.  The segments it walks nobody else touches: a
+ * carrier appends only to the one it is filling, which was swept in the stop,
+ * and takes another from `obj_roomy`, which is empty until this hands its own
+ * over.  Until it has ended no growth makes another collection due; one asked
+ * for, or due by text, waits for it first thing in its stop.
+ * ALG_SWEEP_LATER=0 sweeps every collection in its stop. */
+/* Segments swept at a time after the stop: 64 of a thousand objects each is
+   about half a millisecond. */
+#define LATER_STEP 64
+
+/* What the heap held when the stop ended, and what the later sweep has freed
+   of it since: the next collection is due from their difference, which is
+   what is alive.  Read from the heap as it stands when the sweep ends, the
+   due point counted what the program made meanwhile as alive, and `growth`
+   held 265 MB where a sweep in the stop held 143. */
+static int64_t later_alive = 0;
+
+/* Sweeps up to `most` segments, answering the bytes they gave back, which is
+   negative. */
+static int64_t swept_bytes(size_t most) {
+    heap_count();
+
+    int64_t was = alg_heap()->counted;
+
+    sweep_some(most);
+    heap_count();
+
+    return alg_heap()->counted - was;
+}
+
+#ifdef ALG_CARRIERS
+static pthread_mutex_t  later_lock  = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t   later_cond  = PTHREAD_COND_INITIALIZER;
+static RegistrySegment *later_work  = NULL;
+static bool             later_busy  = false;
+static int              later_state = 0;    /* 0 not asked, 1 its thread runs, -1 none */
+
+/* The batches a sweep left this thread holding, put where every carrier takes from. */
+static void spares_hand_in(void) {
+    for (int band = 0; band < OBJ_CLASSES; band++)
+        if (obj_batch[band].head != NULL && pool_put(&obj_pool[band], obj_batch[band].head))
+            obj_batch[band] = (SpareBatch){ NULL, 0 };
+
+    for (int band = 0; band < SEQ_CLASSES; band++)
+        if (seq_batch[band].head != NULL && pool_put(&seq_pool[band], seq_batch[band].head))
+            seq_batch[band] = (SpareBatch){ NULL, 0 };
+}
+
+static void *later_main(void *unused) {
+    (void)unused;
+
+    for (;;) {
+        pthread_mutex_lock(&later_lock);
+        while (later_work == NULL) pthread_cond_wait(&later_cond, &later_lock);
+        RegistrySegment *work = later_work;
+        pthread_mutex_unlock(&later_lock);
+
+        /* In pieces, handing what each frees to the carriers at once: held to
+           the end, a program allocating fast took fresh memory meanwhile, and
+           `growth` held 277 MB where a sweep in the stop held 142. */
+        __atomic_store_n(&sweep_next, work, __ATOMIC_RELEASE);
+
+        int64_t alive = later_alive;
+
+        while (__atomic_load_n(&sweep_next, __ATOMIC_ACQUIRE) != NULL) {
+            alive += swept_bytes(LATER_STEP);
+            spares_hand_in();
+        }
+
+        mark_kept = sweep_kept;
+        __atomic_store_n(&collections_live, (int64_t)sweep_kept, __ATOMIC_RELAXED);
+        __atomic_store_n(&heap_due, due_after(alive), __ATOMIC_RELAXED);
+
+        pthread_mutex_lock(&later_lock);
+        later_work = NULL;
+        later_busy = false;
+        pthread_cond_broadcast(&later_cond);
+        pthread_mutex_unlock(&later_lock);
+    }
+
+    return NULL;
+}
+
+/* Whether a later sweep can be had: its thread made the first time asked. */
+static bool later_can(void) {
+    if (later_state == 0) {
+        const char *set = getenv("ALG_SWEEP_LATER");
+
+        later_state = -1;
+
+        if (set == NULL || strcmp(set, "0") != 0) {
+#if !defined(_WIN32)
+            /* No signal is for it, as for the helpers (`share_start`). */
+            sigset_t all, before;
+            sigfillset(&all);
+            pthread_sigmask(SIG_SETMASK, &all, &before);
+#endif
+            pthread_t made;
+
+            if (pthread_create(&made, NULL, later_main, NULL) == 0) {
+                pthread_detach(made);
+                later_state = 1;
+            }
+#if !defined(_WIN32)
+            pthread_sigmask(SIG_SETMASK, &before, NULL);
+#endif
+        }
+    }
+
+    return later_state > 0;
+}
+
+static void later_start(RegistrySegment *work) {
+    pthread_mutex_lock(&later_lock);
+    later_work = work;
+    later_busy = true;
+    pthread_cond_broadcast(&later_cond);
+    pthread_mutex_unlock(&later_lock);
+}
+
+/* Until the later sweep, if one is going, has ended. */
+static void later_wait(void) {
+    if (later_state <= 0) return;
+
+    pthread_mutex_lock(&later_lock);
+    while (later_busy) pthread_cond_wait(&later_cond, &later_lock);
+    pthread_mutex_unlock(&later_lock);
+}
+
+static void later_step(void) { }
+#else
+/* With no carriers there is no thread to sweep on, so the program's own sweeps
+   `LATER_STEP` segments at each safe point until none are left. */
+static bool later_busy  = false;
+static int  later_state = 0;
+
+static bool later_can(void) {
+    if (later_state == 0) {
+        const char *set = getenv("ALG_SWEEP_LATER");
+
+        later_state = set != NULL && strcmp(set, "0") == 0 ? -1 : 1;
+    }
+
+    return later_state > 0;
+}
+
+static void later_start(RegistrySegment *work) {
+    sweep_next = work;
+    later_busy = true;
+    collect_soon();
+}
+
+static void later_end(void) {
+    later_busy = false;
+    collections_live = (int64_t)sweep_kept;
+    heap_due   = due_after(later_alive);
+}
+
+static void later_wait(void) {
+    if (!later_busy) return;
+
+    later_alive += swept_bytes(SIZE_MAX);
+    later_end();
+}
+
+/* At a safe point. */
+static void later_step(void) {
+    if (!later_busy) return;
+
+    later_alive += swept_bytes(LATER_STEP);
+
+    if (sweep_next == NULL) later_end();
+    else                    collect_soon();
+}
+#endif
+
+int32_t alg_collect(void) {
+    static bool asked = false;
+
+    if (collect_disabled) return 0;
+
+    int64_t since = nanos_now();
+
+#ifdef ALG_CARRIERS
+    /* Every other carrier is parked at a safe point from here to `world_go`,
+       which is what makes reading their records below sound.
+
+       ⚠️ ASKED FOR UNCONDITIONALLY, because "is anyone else here" CANNOT BE
+       ANSWERED AT THIS MOMENT -- somebody can arrive during the answer.  This
+       read `carriers_known > 1` and skipped the stop where it was 1, which is
+       right until a carrier registers while the sweep is already walking the
+       registry: no stop was asked for, so `alg_carrier_stop` is clear, so the
+       arriving carrier has nothing to park on and runs beside the collector.
+       Its brand-new objects are born `marked = false` and the sweep frees them
+       under it.  ThreadSanitizer names it as `alg_collect` writing a mark
+       while `alg_list_keep` reads the object.
+
+       What makes the stop cheap rather than the test is `world_stop` itself:
+       with nobody else on the roster its wait is already satisfied, so this is
+       two uncontended mutex operations against a walk of the whole registry.
+       Measured at nothing: `algc --compile compiler/Main.a24` reads
+       4.62/4.42/4.43 s before and 4.60/4.40/4.40 after, interleaved.
+
+       ⚠️ AND IT IS WHAT MAKES `alg_carrier_stop` MEAN WHAT ITS NAME SAYS: a
+       collection is in progress.  `alg_carrier_enter` parks on it, and a flag
+       that is set only when the collector guessed that company existed is a
+       flag an arriving carrier cannot trust. */
+    world_stop();
+#endif
+
+    /* A sweep still going from the last collection ends first: it reads the
+       stamps this one is about to move or add to. */
+    later_wait();
+
+    /* Several carriers find one due together, and the rest wait out the
+       first's: then it has been done -- or, while one marks, its next slice is
+       not due yet. */
+    if (only_if_due) {
+        bool due = marking_open
+                 ? slice_due() || heap_far()
+                 : collect_due();
+
+        if (!due) {
+#ifdef ALG_CARRIERS
+            world_go();
+#endif
+            return 0;
+        }
+    }
+
+    /* ⚠️ ASKED HERE RATHER THAN AT THE TOP, because every allocation READS
+       these and only this point excludes one.  Above the stop it was a write
+       racing every carrier's `obj_spare` -- ThreadSanitizer named `poisoning`
+       against `alg_list_keep` -- where here the other carriers are parked.
+       It answers the same value every time, so the race could only ever cost
+       a withheld body rather than a wrong answer; it is closed because a
+       known race that is argued harmless is the one that turns out not to
+       be. */
+    if (!asked) {
+        poisoning      = getenv("ALG_POISON") != NULL;
+        text_poisoning = poisoning;
+        incremental_checking = getenv("ALG_INCREMENTAL_CHECK") != NULL;
+        asked          = true;
+    }
+
+    /* ⚠️ A PROGRAM WITH NO OBJECTS STILL HAS TEXT, and gating the whole
+       collection on the object registry meant it kept all of it.  Two million
+       discarded strings and not one collection: `obj_registry == NULL` was
+       the early return, and a program doing nothing but build text allocates
+       no object at all. */
+    if (!marking_open) {
+        mark_now = mark_now == 1 ? 2 : 1;
+
+        mark_roots();
+
+        marking_open = true;
+        marking_from = __atomic_load_n(&heap_bytes, __ATOMIC_RELAXED);
+        __atomic_store_n(&alg_marking, 1, __ATOMIC_RELAXED);
+    }
+
+    /* A slice where growth asked for this one, unless the heap has grown so
+       far meanwhile that it should finish now; one stop where a program or an
+       interval asked. */
+    int64_t deadline = only_if_due && slicing && !heap_far() ? since + slice_budget : 0;
+    bool    done     = mark_slice(deadline);
+
+    if (__atomic_load_n(&mark_short, __ATOMIC_RELAXED)
+        || __atomic_load_n(&lost_short, __ATOMIC_RELAXED)) {
+        collect_abandon();
+        collection_over(since, false);
 
 #ifdef ALG_CARRIERS
         world_go();
@@ -8043,32 +8815,99 @@ int32_t alg_collect(void) {
         return 0;
     }
 
+    if (!done) {
+        /* What it might make before this was due is the larger of the floor
+           and what was alive, which is half of what was due. */
+        int64_t room = __atomic_load_n(&heap_due, __ATOMIC_RELAXED) / 2;
+
+        room = (room > collect_floor ? room : collect_floor) / 4;
+
+        __atomic_store_n(&slice_after, nanos_now() + slice_gap, __ATOMIC_RELAXED);
+        __atomic_store_n(&slice_grown, __atomic_load_n(&heap_bytes, __ATOMIC_RELAXED) + room,
+                         __ATOMIC_RELAXED);
+        collection_over(since, false);
+
+#ifdef ALG_CARRIERS
+        world_go();
+#endif
+
+        return 0;
+    }
+
+    /* Nothing left to mark: what is unmarked now is garbage for good.
+
+       What was made while it marked was born marked and lives until the next,
+       but most of it is garbage already, and the next is due from what was
+       alive when this one began: counted alive, it put each due point further
+       out, and `growth` held 208 MB where a collection in one stop held 142. */
+    heap_count();
+
+    int64_t born = __atomic_load_n(&heap_bytes, __ATOMIC_RELAXED) - marking_from;
+
+    if (born < 0) born = 0;
+
+    marking_open = false;
+    __atomic_store_n(&alg_marking, 0, __ATOMIC_RELAXED);
+
+    if (incremental_checking) incremental_check();
+
     obj_roomy   = NULL;         /* listed again by the sweep */
-    sweep_next  = obj_segments;
     sweep_freed = 0;
     sweep_kept  = 0;
 
-    sweep_all();
+    /* Due by growth, the segments no carrier is filling are swept after the
+       stop; the rest, and all of one asked for, in it. */
+    RegistrySegment *now = NULL, *later = NULL;
+    bool sweeps_later = only_if_due && later_can();
+
+    for (RegistrySegment *seg = obj_segments; seg != NULL; seg = seg->next) {
+        if (sweeps_later && !seg->filling) { seg->sweep_link = later; later = seg; }
+        else                               { seg->sweep_link = now;   now   = seg; }
+    }
+
+    sweep_next = now;
+
+    /* What is left to the stop then is a few: swept here alone, not in a round
+       the helpers must wake for. */
+    if (later != NULL) sweep_part();
+    else               sweep_all();
 
     /* Text is swept after the objects, because an object's slots are what
-       marked much of it. */
-    renders_forget();
-    text_sweep();
+       marked much of it, and each carrier sweeps its own at its next safe
+       point (`text_swept_at`) -- this one included, where growth asked for
+       the collection, because its text was 5 to 7 ms of a 9 ms stop with
+       1.5 million objects alive.  One asked for is swept here, so `Collect`
+       answers with everything of this carrier's swept. */
+    __atomic_fetch_add(&text_cycle, 1, __ATOMIC_RELAXED);
+    if (!only_if_due) text_sweep();
 
 #ifdef ALG_CARRIERS
     estates_sweep();
 #endif
 
-    __atomic_store_n(&collections_live, (int64_t)sweep_kept, __ATOMIC_RELAXED);
-    __atomic_store_n(&heap_due, due_after(__atomic_load_n(&heap_bytes, __ATOMIC_RELAXED)),
-                     __ATOMIC_RELAXED);
-    collection_over(since);
+    /* What the stop freed, read before a later sweep adds to it. */
+    int32_t freed = sweep_freed;
+
+    if (later != NULL) {
+        /* No growth makes the next due until the later sweep says where it is. */
+        __atomic_store_n(&heap_due, INT64_MAX, __ATOMIC_RELAXED);
+        heap_count();
+        later_alive = __atomic_load_n(&heap_bytes, __ATOMIC_RELAXED) - born;
+        later_start(later);
+    } else {
+        __atomic_store_n(&collections_live, (int64_t)sweep_kept, __ATOMIC_RELAXED);
+        __atomic_store_n(&heap_due,
+                         due_after(__atomic_load_n(&heap_bytes, __ATOMIC_RELAXED) - born),
+                         __ATOMIC_RELAXED);
+    }
+
+    collection_over(since, true);
 
 #ifdef ALG_CARRIERS
     world_go();
 #endif
 
-    return sweep_freed;
+    return freed;
 }
 
 
@@ -9704,6 +10543,9 @@ static char *next_scratch(void) {
  * added to the struct and forgotten here is the failure this shape prevents.
  */
 void alg_execution_swap(AlgExecution *with) {
+    /* What becomes the running record is read by no slice from here on. */
+    if (__atomic_load_n(&alg_marking, __ATOMIC_RELAXED)) remember_execution(with);
+
     AlgExecution held = *with;
 
     *with            = *alg_stacks();
@@ -10039,6 +10881,7 @@ static void coroutine_trampoline(void) {
         alg_pop_frame();
     }
     else if (!alg_closing(floor.raised)) {
+        alg_losing(co->raised);
         co->raised = floor.raised;
         co->blew   = true;
     }
@@ -10047,6 +10890,7 @@ static void coroutine_trampoline(void) {
        over, and the sentinel has nowhere else to be. */
 
     co->state   = CO_DONE;
+    alg_losing(co->current);
     co->current = alg_nil();
 
     for (;;) alg_stack_switch(&co->sp, co->resume_sp);
@@ -10119,6 +10963,7 @@ static int32_t coroutine_gave(Value value) {
        processors agreed about that, which is why no comparison caught it. */
     if (co->closing) alg_error("A coroutine cannot yield while closing.");
 
+    alg_losing(co->current);
     co->current = value;
     co->state   = CO_SUSPENDED;
 

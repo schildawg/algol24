@@ -54,6 +54,19 @@ go stale.
   faulted: `The program faulted.` on the machine and compiled. It had been so
   since coroutines arrived; the collection rule in 0.8.11 made it common
   enough to meet. `algol24.com` found it.
+- **A collection stops a program for a few milliseconds at a time, not for the
+  whole of its marking and sweeping.** One that came due as the heap grew
+  marks in slices of about 2 ms with the program running between them, and
+  sweeps after they end. With 1.5 million objects alive, in a build with
+  carriers, the longest stop goes from 26–37 ms to 8. The price is memory, a
+  third more in that program, because what a program makes while a collection
+  marks lives until the next one. `Collect ()` and an interval asked for still
+  collect in one stop. `ALG_INCREMENTAL=0` collects in one stop as before,
+  `ALG_SLICE_US` and `ALG_SLICE_GAP_US` set a slice and the least time between
+  two, and `ALG_INCREMENTAL_CHECK=1` faults where marking missed something, for
+  running a suite under. `ALG_MEM_REPORT=1` counts stops beside collections,
+  and so does `alg_collection_stops`. `prism` asked for it (P-127) and wrote the
+  sweep after the stop.
 
 ---
 

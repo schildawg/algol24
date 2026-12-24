@@ -13,7 +13,7 @@
 # path.  The corpus under ./conform.sh is where the processors are held to
 # each other.
 #
-# ⚠️ EVERY CASE RUNS THREE WAYS, because the bugs this guards against divide
+# ⚠️ EVERY CASE RUNS FOUR WAYS, because the bugs this guards against divide
 # exactly along those lines:
 #
 #   plainly          a released body is handed back out.  This is where a
@@ -26,6 +26,12 @@
 #                    answers it, so a recycled block that kept an earlier
 #                    string's answer faults rather than returning a plausible
 #                    number.
+#   sliced           collected in slices as short as they go, as often as a
+#                    64 KB floor makes it, with ALG_INCREMENTAL_CHECK=1 walking
+#                    everything reachable before each sweep: a store that lost
+#                    a value without saying so faults naming what it missed.
+#                    Seen red with the field store's barrier taken out of a
+#                    probe's runtime, by 0010.
 #
 # Three bugs in the hunt that produced these cases had the same signature --
 # "poisoning works, reuse does not" -- so a case that passes one way and fails
@@ -133,6 +139,11 @@ check () {
     ALG_TEXT_CHECK=1 run_bounded "$WORK/checked" "$_dir/prog"
     _checked=$?
 
+    # And sliced: marked in the shortest slices there are, and checked.
+    ALG_COLLECT_FLOOR=65536 ALG_SLICE_US=1 ALG_SLICE_GAP_US=0 ALG_INCREMENTAL_CHECK=1 \
+        run_bounded "$WORK/sliced" "$_dir/prog"
+    _sliced=$?
+
     if [ "$RECORD" -eq 1 ]; then
         if [ "$_plain" -eq 0 ]; then
             cp "$WORK/plain" "$_want"
@@ -155,6 +166,7 @@ check () {
     [ "$_plain"    -eq 137 ] && _why="hung for more than ${LIMIT}s, plainly"
     [ "$_poisoned" -eq 137 ] && _why="hung for more than ${LIMIT}s, poisoned"
     [ "$_checked"  -eq 137 ] && _why="hung for more than ${LIMIT}s, text-checked"
+    [ "$_sliced"   -eq 137 ] && _why="hung for more than ${LIMIT}s, sliced"
 
     if [ -z "$_why" ] && [ "$_plain" -ne 0 ]; then
         _why="exit $_plain, plainly"
@@ -166,6 +178,10 @@ check () {
 
     if [ -z "$_why" ] && [ "$_checked" -ne 0 ]; then
         _why="exit $_checked, text-checked"
+    fi
+
+    if [ -z "$_why" ] && [ "$_sliced" -ne 0 ]; then
+        _why="exit $_sliced, sliced"
     fi
 
     if [ -z "$_why" ] && ! cmp -s "$WORK/plain" "$_want"; then
@@ -180,12 +196,19 @@ check () {
         _why='wrong output, text-checked'
     fi
 
+    if [ -z "$_why" ] && ! cmp -s "$WORK/sliced" "$_want"; then
+        _why='wrong output, sliced'
+    fi
+
     if [ -n "$_why" ]; then
         echo "  FAIL  $_name -- $_why"
 
         case $_why in
             *text-checked)
                 sed 's/^/           /' "$WORK/checked" | head -12
+                ;;
+            *sliced)
+                sed 's/^/           /' "$WORK/sliced" | head -12
                 ;;
             *poisoned)
                 sed 's/^/           /' "$WORK/poisoned" | head -12

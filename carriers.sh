@@ -1198,4 +1198,103 @@ fi
 
 echo
 
+# 23. Values moved between lists by four carriers while a collection marks in
+#     slices are kept.
+#
+#     Marked in slices, a collection may have looked inside one list and not
+#     yet the other; a box moved from the second into the first then lives only
+#     where marking has been, and only the store that took it says so.  The
+#     slices are as short as they go and ALG_INCREMENTAL_CHECK=1 walks what is
+#     reachable before each sweep.  ⚠️ SEEN RED WITH THE SUBSCRIPT STORE'S
+#     BARRIER TAKEN OUT, and green against an earlier probe that moved boxes
+#     within ONE list -- where the barrier is never needed, since wherever a
+#     box goes is marked along with the list.  ⚠️ AND IT MUST BE SEEN TO SLICE:
+#     a collection that finishes in one stop needs no barrier either, so as
+#     few stops as collections is a failure of the check, and said as one.
+#
+#     ⚠️ AND IT FIRST FAILED THAT WAY, because check 2 writes
+#     `ALG_COLLECT_EVERY=5000 bounded ...` and `bounded` is a FUNCTION: in a
+#     POSIX shell an assignment before a function call stays set after it, and
+#     exported, so every check from the third on runs collecting at that
+#     interval -- which collects in one stop.  So this one clears it.
+cat > "$WORK/on/moved.c" <<'EOF'
+#include <pthread.h>
+#include <stdio.h>
+#include "algol.h"
+/* Each carrier keeps two lists of boxes and swaps boxes between them while
+   the others allocate, so slices mark while lists are rewritten under them. */
+#define BOXES 2000
+static volatile int wrong = 0;
+static void *carrier(void *arg) {
+    long me = (long)arg;
+    int32_t slot = alg_carrier_enter();
+    int32_t saved = alg_root_top;
+    /* Two lists of boxes, and a box swapped between them: one may be marked
+       through while the other is not, which is what a store has to tell. */
+    volatile Value held[2];
+    held[0] = alg_list(); held[1] = alg_list();
+    alg_root(held, 2);
+    for (int side = 0; side < 2; side++)
+        for (int i = 0; i < BOXES; i++)
+            held[side] = alg_list_keep(held[side], alg_list_keep(alg_list(), alg_int(i)));
+    unsigned seed = (unsigned)me * 7919u + 1;
+    for (long round = 0; round < 400000; round++) {
+        seed = seed * 1103515245u + 12345u;
+        int a = (int)(seed % BOXES), b = (int)((seed / BOXES) % BOXES);
+        volatile Value taken = alg_subscript_get(held[0], alg_int(a));
+        alg_root(&taken, 1);
+        alg_subscript_set(held[0], alg_int(a), alg_subscript_get(held[1], alg_int(b)));
+        alg_subscript_set(held[1], alg_int(b), taken);
+        alg_root_top--;
+        (void)alg_list_keep(alg_list(), alg_int(round));
+        if (round % 64 == 0) alg_safe_point();
+    }
+    long sum = 0;
+    for (int side = 0; side < 2; side++)
+        for (int i = 0; i < BOXES; i++) {
+            Value box = alg_subscript_get(held[side], alg_int(i));
+            sum += alg_subscript_get(box, alg_int(0)).integer;
+        }
+    /* Every box is only ever moved, so the sum of what they hold is fixed. */
+    if (sum != (long)BOXES * (BOXES - 1)) wrong = 1;
+    /* A box is never lost or made up, only moved and copied by value. */
+    if (sum < 0) wrong = 1;
+    alg_root_top = saved;
+    alg_carrier_leave(slot);
+    return NULL;
+}
+int main(int argc, char **argv) {
+    pthread_t t[4];
+    alg_set_arguments(argc, argv);
+    (void)alg_carrier_enter();
+    for (long i = 0; i < 4; i++) pthread_create(&t[i], NULL, carrier, (void *)i);
+    alg_carrier_blocking(1);
+    for (int i = 0; i < 4; i++) pthread_join(t[i], NULL);
+    alg_carrier_blocking(0);
+    printf("%s, %lld collection(s) in %lld stop(s)\n", wrong ? "WRONG" : "all correct",
+           (long long)alg_collections(), (long long)alg_collection_stops());
+    return wrong;
+}
+EOF
+
+( cd "$WORK/on" && $CC $CFLAGS -DALG_CARRIERS -o moved moved.c algol.c -lpthread 2>/dev/null )
+
+name="values moved between lists while marking in slices are kept"
+unset ALG_COLLECT_EVERY
+ALG_COLLECT_FLOOR=262144 ALG_SLICE_US=1 ALG_SLICE_GAP_US=0 ALG_INCREMENTAL_CHECK=1
+export ALG_COLLECT_FLOOR ALG_SLICE_US ALG_SLICE_GAP_US ALG_INCREMENTAL_CHECK
+bounded "$WORK/on/moved" && state=0 || state=$?
+unset ALG_COLLECT_FLOOR ALG_SLICE_US ALG_SLICE_GAP_US ALG_INCREMENTAL_CHECK
+
+said=$(tail -1 "$WORK/out")
+sliced=$(echo "$said" | awk '/collection\(s\) in/ { exit !($6 > $3) } { exit 1 }' && echo yes || echo no)
+
+case "$state $sliced $said" in
+    "0 yes all correct"*) ok "$name (${said#all correct, })" ;;
+    "0 no all correct"*)  no "$name" "it never marked in slices, so it tested nothing: $said" ;;
+    *) no "$name" "exit $state, $said" ;;
+esac
+
+echo
+
 [ "$failed" -eq 0 ]
