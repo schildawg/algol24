@@ -8,8 +8,9 @@ the decisions are at the end.
 `Safe` flag: the RECEIVER of a `.?` is wrapped in a `GuardExpr`, and the member
 read is an ordinary one. Every pass already takes a parenthesized receiver, so
 only the three evaluators had anything to learn. The warning leaves a
-comparison with a written `nil` alone. **Still open:** this compiler's own 8
-sites are unchanged, and a subscript form was declined.
+comparison with a written `nil` alone. This compiler's own
+clean sites use it, thirteen of them. **Still open:** a subscript form, which
+was declined.
 
 `A.?B` reads the member `B` of `A` as `A.B` does, except where `A` is nil. Then
 the rest of the chain is skipped, its arguments are not evaluated, and the

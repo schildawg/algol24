@@ -545,6 +545,7 @@ static Value m_objclass_candidatesof_1_string(Value v_this, Value *args, int32_t
 
 static Value m_objclass_gathercandidates_2_string_list(Value v_this, Value *args, int32_t count) {
     (void)v_this; (void)args; (void)count;
+    Value q_0, q_1, q_2;
     int32_t rt_base = alg_root_top;
     alg_root(&v_this, 1);
     alg_root(args, count);
@@ -574,9 +575,7 @@ static Value m_objclass_gathercandidates_2_string_list(Value v_this, Value *args
         }
     }
     alg_hold_top = rh_286;
-    if (alg_truthy(alg_hold(alg_not_equal(alg_property(v_this, "Superclass"), alg_nil())))) {
-        (void)(alg_hold(alg_invoke(alg_property(v_this, "Superclass"), "GatherCandidates", (Value[]){v_name, v_into}, 2)));
-    }
+    (void)((q_0 = alg_hold(alg_property(v_this, "Superclass")), q_0.type == VAL_NIL ? alg_nil() : alg_hold((q_1 = alg_hold(q_0), q_2 = alg_hold(v_name), alg_invoke(q_1, "GatherCandidates", (Value[]){q_2, v_into}, 2)))));
     alg_hold_top = rh_286;
     Value ret_40 = alg_nil();
     alg_root_top = rt_base;
@@ -585,7 +584,7 @@ static Value m_objclass_gathercandidates_2_string_list(Value v_this, Value *args
 
 static Value m_objclass_seedfields_2_objinstance(Value v_this, Value *args, int32_t count) {
     (void)v_this; (void)args; (void)count;
-    Value q_0, q_1, q_2, q_3, q_4, q_5;
+    Value q_0, q_1, q_2, q_3, q_4, q_5, q_6, q_7, q_8;
     int32_t rt_base = alg_root_top;
     alg_root(&v_this, 1);
     alg_root(args, count);
@@ -596,9 +595,7 @@ static Value m_objclass_seedfields_2_objinstance(Value v_this, Value *args, int3
     (void)v_theinterpreter;
     alg_root(&v_theinterpreter, 1);
     int32_t rh_289 = alg_hold_top;
-    if (alg_truthy(alg_hold(alg_not_equal(alg_property(v_this, "Superclass"), alg_nil())))) {
-        (void)(alg_hold(alg_invoke(alg_property(v_this, "Superclass"), "SeedFields", (Value[]){v_instance, v_theinterpreter}, 2)));
-    }
+    (void)((q_0 = alg_hold(alg_property(v_this, "Superclass")), q_0.type == VAL_NIL ? alg_nil() : alg_hold((q_1 = alg_hold(q_0), q_2 = alg_hold(v_instance), alg_invoke(q_1, "SeedFields", (Value[]){q_2, v_theinterpreter}, 2)))));
     alg_hold_top = rh_289;
     {
         int32_t rt_290 = alg_root_top;
@@ -609,7 +606,7 @@ static Value m_objclass_seedfields_2_objinstance(Value v_this, Value *args, int3
         alg_hold_top = rh_291;
         {
             int32_t rh_292 = alg_hold_top;
-            for (; (alg_hold_top = rh_292, alg_truthy(alg_hold((q_0 = alg_hold(v_i), alg_less(q_0, alg_hold(alg_property(alg_property(v_this, "Fields"), "Length"))))))); (alg_hold_top = rh_292, (v_i = alg_hold(alg_add(v_i, alg_int(1)))))) {
+            for (; (alg_hold_top = rh_292, alg_truthy(alg_hold((q_3 = alg_hold(v_i), alg_less(q_3, alg_hold(alg_property(alg_property(v_this, "Fields"), "Length"))))))); (alg_hold_top = rh_292, (v_i = alg_hold(alg_add(v_i, alg_int(1)))))) {
                 alg_safe_point();
                 {
                     int32_t rt_293 = alg_root_top;
@@ -623,10 +620,10 @@ static Value m_objclass_seedfields_2_objinstance(Value v_this, Value *args, int3
                     alg_root(&v_value, 1);
                     alg_hold_top = rh_294;
                     if (alg_truthy(alg_hold(alg_not_equal(alg_hold(alg_property(v_field, "Initializer")), alg_nil())))) {
-                        (void)((v_value = alg_hold((q_2 = alg_hold(v_theinterpreter), q_3 = alg_hold((q_1 = alg_hold(v_theinterpreter), alg_invoke(q_1, "Evaluate", (Value[]){alg_hold(alg_property(v_field, "Initializer"))}, 1))), alg_invoke(q_2, "Widen", (Value[]){q_3, alg_hold(alg_str(alg_hold(alg_property(v_field, "TypeName"))))}, 2)))));
+                        (void)((v_value = alg_hold((q_5 = alg_hold(v_theinterpreter), q_6 = alg_hold((q_4 = alg_hold(v_theinterpreter), alg_invoke(q_4, "Evaluate", (Value[]){alg_hold(alg_property(v_field, "Initializer"))}, 1))), alg_invoke(q_5, "Widen", (Value[]){q_6, alg_hold(alg_str(alg_hold(alg_property(v_field, "TypeName"))))}, 2)))));
                     }
                     alg_hold_top = rh_294;
-                    (void)(alg_hold((q_4 = alg_hold(alg_property(v_instance, "Fields")), q_5 = alg_hold(f_foldcase(NULL, (Value[]){alg_hold(alg_property(alg_hold(alg_property(v_field, "Name")), "Lexeme"))}, 1)), alg_invoke(q_4, "Put", (Value[]){q_5, v_value}, 2))));
+                    (void)(alg_hold((q_7 = alg_hold(alg_property(v_instance, "Fields")), q_8 = alg_hold(f_foldcase(NULL, (Value[]){alg_hold(alg_property(alg_hold(alg_property(v_field, "Name")), "Lexeme"))}, 1)), alg_invoke(q_7, "Put", (Value[]){q_8, v_value}, 2))));
                     alg_hold_top = rh_294;
                     alg_root_top = rt_293;
                 }
@@ -643,7 +640,7 @@ static Value m_objclass_seedfields_2_objinstance(Value v_this, Value *args, int3
 
 static Value m_objclass_fieldsinto_1_map(Value v_this, Value *args, int32_t count) {
     (void)v_this; (void)args; (void)count;
-    Value q_0, q_1, q_2;
+    Value q_0, q_1, q_2, q_3, q_4;
     int32_t rt_base = alg_root_top;
     alg_root(&v_this, 1);
     alg_root(args, count);
@@ -651,9 +648,7 @@ static Value m_objclass_fieldsinto_1_map(Value v_this, Value *args, int32_t coun
     (void)v_into;
     alg_root(&v_into, 1);
     int32_t rh_295 = alg_hold_top;
-    if (alg_truthy(alg_hold(alg_not_equal(alg_property(v_this, "Superclass"), alg_nil())))) {
-        (void)(alg_hold(alg_invoke(alg_property(v_this, "Superclass"), "FieldsInto", (Value[]){v_into}, 1)));
-    }
+    (void)((q_0 = alg_hold(alg_property(v_this, "Superclass")), q_0.type == VAL_NIL ? alg_nil() : alg_hold((q_1 = alg_hold(q_0), alg_invoke(q_1, "FieldsInto", (Value[]){v_into}, 1)))));
     alg_hold_top = rh_295;
     {
         int32_t rt_296 = alg_root_top;
@@ -664,7 +659,7 @@ static Value m_objclass_fieldsinto_1_map(Value v_this, Value *args, int32_t coun
         alg_hold_top = rh_297;
         {
             int32_t rh_298 = alg_hold_top;
-            for (; (alg_hold_top = rh_298, alg_truthy(alg_hold((q_0 = alg_hold(v_i), alg_less(q_0, alg_hold(alg_property(alg_property(v_this, "Fields"), "Length"))))))); (alg_hold_top = rh_298, (v_i = alg_hold(alg_add(v_i, alg_int(1)))))) {
+            for (; (alg_hold_top = rh_298, alg_truthy(alg_hold((q_2 = alg_hold(v_i), alg_less(q_2, alg_hold(alg_property(alg_property(v_this, "Fields"), "Length"))))))); (alg_hold_top = rh_298, (v_i = alg_hold(alg_add(v_i, alg_int(1)))))) {
                 alg_safe_point();
                 {
                     int32_t rt_299 = alg_root_top;
@@ -673,7 +668,7 @@ static Value m_objclass_fieldsinto_1_map(Value v_this, Value *args, int32_t coun
                     (void)v_field;
                     alg_root(&v_field, 1);
                     alg_hold_top = rh_300;
-                    (void)(alg_hold((q_1 = alg_hold(v_into), q_2 = alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(v_field, "Name")), "Lexeme")))), alg_invoke(q_1, "Put", (Value[]){q_2, alg_hold(f_canonicaltype(NULL, (Value[]){alg_hold(alg_str(alg_hold(alg_property(v_field, "TypeName"))))}, 1))}, 2))));
+                    (void)(alg_hold((q_3 = alg_hold(v_into), q_4 = alg_hold(alg_str(alg_hold(alg_property(alg_hold(alg_property(v_field, "Name")), "Lexeme")))), alg_invoke(q_3, "Put", (Value[]){q_4, alg_hold(f_canonicaltype(NULL, (Value[]){alg_hold(alg_str(alg_hold(alg_property(v_field, "TypeName"))))}, 1))}, 2))));
                     alg_hold_top = rh_300;
                     alg_root_top = rt_299;
                 }

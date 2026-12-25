@@ -291,7 +291,7 @@ begin
         if Methods.Contains (Name) then
             for var Candidate in Methods.Get (Name) do Into.Add (Candidate);
 
-        if Superclass <> Nil then Superclass.GatherCandidates (Name, Into);
+        Superclass.?GatherCandidates (Name, Into);
     end
 
     /// Puts every declared field onto a new instance, parent's first.
@@ -307,7 +307,7 @@ begin
     /// [CLS-005], [CLS-006]
     procedure SeedFields (Instance : ObjInstance, TheInterpreter : Any);
     begin
-        if Superclass <> Nil then Superclass.SeedFields (Instance, TheInterpreter);
+        Superclass.?SeedFields (Instance, TheInterpreter);
 
         for var I := 0; I < Fields.Length; I := I + 1 do
         begin
@@ -334,7 +334,7 @@ begin
     /// [COL-007]
     procedure FieldsInto (Into : Map);
     begin
-        if Superclass <> Nil then Superclass.FieldsInto (Into);
+        Superclass.?FieldsInto (Into);
 
         for var I := 0; I < Fields.Length; I := I + 1 do
         begin

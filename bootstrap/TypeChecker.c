@@ -220,20 +220,16 @@ static Value m_typelookup_inscope_1_string(Value v_this, Value *args, int32_t co
 
 static Value m_typelookup_beginscope_0(Value v_this, Value *args, int32_t count) {
     (void)v_this; (void)args; (void)count;
-    Value q_0;
+    Value q_0, q_1, q_2;
     int32_t rt_base = alg_root_top;
     alg_root(&v_this, 1);
     alg_root(args, count);
     int32_t rh_1426 = alg_hold_top;
     (void)(alg_hold((q_0 = alg_hold(alg_property(v_this, "Scopes")), alg_invoke(q_0, "Add", (Value[]){alg_hold(alg_hold(alg_map()))}, 1))));
     alg_hold_top = rh_1426;
-    if (alg_truthy(alg_hold(alg_not_equal(alg_property(v_this, "Generics"), alg_nil())))) {
-        (void)(alg_hold(alg_invoke(alg_property(v_this, "Generics"), "BeginScope", NULL, 0)));
-    }
+    (void)((q_1 = alg_hold(alg_property(v_this, "Generics")), q_1.type == VAL_NIL ? alg_nil() : alg_hold(alg_invoke(q_1, "BeginScope", NULL, 0))));
     alg_hold_top = rh_1426;
-    if (alg_truthy(alg_hold(alg_not_equal(alg_property(v_this, "Inferred"), alg_nil())))) {
-        (void)(alg_hold(alg_invoke(alg_property(v_this, "Inferred"), "BeginScope", NULL, 0)));
-    }
+    (void)((q_2 = alg_hold(alg_property(v_this, "Inferred")), q_2.type == VAL_NIL ? alg_nil() : alg_hold(alg_invoke(q_2, "BeginScope", NULL, 0))));
     alg_hold_top = rh_1426;
     Value ret_9 = alg_nil();
     alg_root_top = rt_base;
@@ -242,20 +238,16 @@ static Value m_typelookup_beginscope_0(Value v_this, Value *args, int32_t count)
 
 static Value m_typelookup_endscope_0(Value v_this, Value *args, int32_t count) {
     (void)v_this; (void)args; (void)count;
-    Value q_0;
+    Value q_0, q_1, q_2;
     int32_t rt_base = alg_root_top;
     alg_root(&v_this, 1);
     alg_root(args, count);
     int32_t rh_1427 = alg_hold_top;
     (void)(alg_hold((q_0 = alg_hold(alg_property(v_this, "Scopes")), alg_invoke(q_0, "RemoveAt", (Value[]){alg_hold(alg_subtract(alg_hold(alg_property(alg_property(v_this, "Scopes"), "Length")), alg_int(1)))}, 1))));
     alg_hold_top = rh_1427;
-    if (alg_truthy(alg_hold(alg_not_equal(alg_property(v_this, "Generics"), alg_nil())))) {
-        (void)(alg_hold(alg_invoke(alg_property(v_this, "Generics"), "EndScope", NULL, 0)));
-    }
+    (void)((q_1 = alg_hold(alg_property(v_this, "Generics")), q_1.type == VAL_NIL ? alg_nil() : alg_hold(alg_invoke(q_1, "EndScope", NULL, 0))));
     alg_hold_top = rh_1427;
-    if (alg_truthy(alg_hold(alg_not_equal(alg_property(v_this, "Inferred"), alg_nil())))) {
-        (void)(alg_hold(alg_invoke(alg_property(v_this, "Inferred"), "EndScope", NULL, 0)));
-    }
+    (void)((q_2 = alg_hold(alg_property(v_this, "Inferred")), q_2.type == VAL_NIL ? alg_nil() : alg_hold(alg_invoke(q_2, "EndScope", NULL, 0))));
     alg_hold_top = rh_1427;
     Value ret_10 = alg_nil();
     alg_root_top = rt_base;

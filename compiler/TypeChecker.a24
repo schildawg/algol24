@@ -125,8 +125,8 @@ begin
     begin
         Scopes.Add ([:]);
 
-        if Generics <> Nil then Generics.BeginScope ();
-        if Inferred <> Nil then Inferred.BeginScope ();
+        Generics.?BeginScope ();
+        Inferred.?BeginScope ();
     end
 
     /// Closes the innermost scope, discarding what it recorded.
@@ -134,8 +134,8 @@ begin
     begin
         Scopes.RemoveAt (Scopes.Length - 1);
 
-        if Generics <> Nil then Generics.EndScope ();
-        if Inferred <> Nil then Inferred.EndScope ();
+        Generics.?EndScope ();
+        Inferred.?EndScope ();
     end
 end
 

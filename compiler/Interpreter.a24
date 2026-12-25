@@ -346,7 +346,7 @@ begin
 
                                var Computed := It.Klass.MethodOfArity (Asking, 0);
 
-                               if Computed <> Nil and Computed.Declaration.IsProperty
+                               if Computed.?Declaration.IsProperty
                                                   and not It.Fields.Contains (Asking) then
                                    Exit Computed.Bind (It).Call (TheInterpreter, List ());
 
@@ -380,7 +380,7 @@ begin
                                var That := Onto as ObjInstance;
                                var Maybe := That.Klass.MethodOfArity (Called, 0);
 
-                               if Maybe <> Nil and Maybe.Declaration.IsProperty then
+                               if Maybe.?Declaration.IsProperty then
                                    raise '''' + Str (Arguments[1])
                                        + ''' is a property; read it rather than calling it.';
 
@@ -456,7 +456,7 @@ begin
                         // same sentence is raised here instead.
                         var Maybe := That.Klass.MethodOfArity (Folded, 0);
 
-                        if Maybe <> Nil and Maybe.Declaration.IsProperty then
+                        if Maybe.?Declaration.IsProperty then
                             raise '''' + Written + ''' is a property of '
                                 + That.Klass.Name + ' and cannot be assigned.';
 
@@ -1662,7 +1662,7 @@ begin
         begin
             var ModuleEnv := UnitsByName.Get (TheUnit) as Environment;
 
-            if ModuleEnv.Exports <> Nil and ModuleEnv.Exports.Contains (FoldCase (Name.Lexeme)) then
+            if ModuleEnv.Exports.?Contains (FoldCase (Name.Lexeme)) then
                 Exit Str (Message) + ' Unit ''' + Str (ModuleEnv.UnitName)
                    + ''' exports it; this file has no ''uses'' for it.';
         end
@@ -2277,7 +2277,7 @@ begin
 
             var Member := Obj.Klass.MethodOfArity (FoldCase (TheExpr.Name.Lexeme), 0);
 
-            if Member <> Nil and Member.Declaration.IsProperty
+            if Member.?Declaration.IsProperty
                              and not Obj.Fields.Contains (FoldCase (TheExpr.Name.Lexeme)) then
                 Exit Member.Bind (Obj).Call (this, List());
         end
@@ -3006,7 +3006,7 @@ begin
         begin
             var Member := Target.Klass.MethodOfArity ('current', 0);
 
-            if Member <> Nil and Member.Declaration.IsProperty
+            if Member.?Declaration.IsProperty
                              and not Target.Fields.Contains ('current') then
                 Exit Member.Bind (Target).Call (this, List());
         end
