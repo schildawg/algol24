@@ -2448,12 +2448,12 @@ static void samples_report(FILE *out) {
         for (size_t i = 0; i < found; i++) {
             named_of(lines[i].where, lines[i].at, name, place, (int32_t)sizeof name);
 
-            size_t size = strlen(name);
+            char both[2 * sizeof name + 4];
 
-            snprintf(name + size, sizeof name - size, "  %s", place);
+            snprintf(both, sizeof both, "%s  %s", name, place);
 
             /* Read before a row is written: the row made may be this one. */
-            const char *text  = report_kept(&texts, name);
+            const char *text  = report_kept(&texts, both);
             int64_t     count = lines[i].count;
             size_t      at    = 0;
 

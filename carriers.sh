@@ -568,7 +568,12 @@ int main(int argc, char **argv) {
     alg_set_arguments(argc, argv);
     (void)alg_carrier_enter();
     for (int i = 0; i < 4; i++) pthread_create(&t[i], NULL, churning, NULL);
-    for (int i = 0; i < 2000 && running; i++) {
+    /* ⚠️ UNTIL ENOUGH CARRIERS HAVE COME AND GONE, and 2000 collections at
+       least.  2000 alone took 50 ms on Linux, where a carrier waiting for a
+       stop to end is slow to wake and the next stop has begun: 40 to 780
+       registrations from one binary.  The bound is what a starved roster
+       reaches, and the count below still says so. */
+    for (int i = 0; (i < 2000 || made < 200) && i < 400000 && running; i++) {
         for (int j = 0; j < 50; j++) { Value r = alg_list(); r = alg_list_keep(r, alg_int(j)); (void)r; }
         alg_collect();
     }

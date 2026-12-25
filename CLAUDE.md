@@ -4280,6 +4280,12 @@ Char and a subprogram are `Only instances have properties.` on the other two;
 no case read a member of one until `.?` made a nil receiver something to write
 a case about. `NoMember` words it, `conformance/0278`.
 
+⚠️ **A CHECK THAT COUNTS WHAT HAPPENED IN A FIXED AMOUNT OF WORK IS A CHECK OF
+THE SCHEDULER.** `carriers.sh`'s churn made 2000 collections and wanted 200
+registrations: 50 ms on Linux, and 36 to 783 from one binary. It collects until
+200 have registered now. Since 1330dc6 a carrier there waits longer to enter
+under back-to-back stops, 2.6 s against 0.2 for 2000; why is not known.
+
 ⚠️ **ON THE MACHINE A PROFILE SAMPLES THE PROGRAM'S OWN STACK**, which no native
 profiler can: it sees `alg_add` and `f_push`. The runtime counts periods and
 the machine OFFERS a walker (`alg_profile_offer`, from `vm/entry.c`), so the
