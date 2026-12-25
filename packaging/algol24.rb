@@ -50,8 +50,8 @@ class Algol24 < Formula
   # and its own defect record, where algc and algvm are two binaries from one
   # tree and so share a version.
   resource "library" do
-    url "https://github.com/schildawg/algol24-library/archive/refs/tags/v0.5.3.tar.gz"
-    sha256 "7e650f501a695d2c98876577b5f9794f5a5adbcbe6904b20be235fac1c64045b"
+    url "https://github.com/schildawg/algol24-library/archive/refs/tags/v0.6.0.tar.gz"
+    sha256 "8b12bc281ba5c98a147d65d62f37f28588f5d6571ea269fecddc97f79ecf692c"
   end
 
   def install

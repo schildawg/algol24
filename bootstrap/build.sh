@@ -97,7 +97,15 @@ case "${1:-}" in
 esac
 
 # shellcheck disable=SC2086
-$CC $CFLAGS $LTO $FFI $CARRIER_CFLAGS -o algc *.c $FFI_LIBS $CARRIER_LIBS
+# ⚠️ ON LINUX A BUILD THAT CALLS C EXPORTS ITS OWN SYMBOLS.  A library's shim
+# reaches the runtime by name -- the profiler's entry points, the carrier
+# primitives -- and an ELF executable offers none unless linked to.  Measured
+# with a shim asking for six of them: none found without the flag, all with.
+# Mach-O needs nothing, and vm/build.sh probes for the machine's own.
+EXPORTS=""
+if [ -n "$FFI" ] && [ "$(uname -s)" = "Linux" ]; then EXPORTS="-rdynamic"; fi
+
+$CC $CFLAGS $LTO $FFI $CARRIER_CFLAGS $EXPORTS -o algc *.c $FFI_LIBS $CARRIER_LIBS
 
 echo "Built $(pwd)/algc${FFI:+  (with foreign calls)}${LTO:+  (link-time optimized)}"
 echo "Try:  ./algc --help  or  ./algc <program.a24>"

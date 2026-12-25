@@ -16,7 +16,7 @@ an old thing, when the old-looking surface is the deliberate part and the
 capability behind it is the point. Pascal may be named as the *syntax's*
 lineage, never as the language's identity.
 
-**v0.8.12.** The language is **stable, not closed**: it changes only on measured
+**v0.9.0.** The language is **stable, not closed**: it changes only on measured
 demand from a project using it, and the measurement goes in the proposal. That
 is the whole policy, and it replaces the sentence this file used to carry about
 the language being done — which had to be rewritten at every release that
@@ -32,8 +32,10 @@ as a figure that never changes.
 `EmitGlobal`, so a global's read does not ask which kind it is. An annotation the
 parser records and one back end ignores is silent: grep every back end for it.
 
-v0.9.0, in progress, gains `.?` (`PROPOSAL-NIL-MEMBER.md`) and closes the
-open defects.
+v0.9.0 is **a member read that stops at nil, and a profile of a running
+program**: `.?` [EXP-025] (`finished/PROPOSAL-NIL-MEMBER.md`), which is why the
+minor version moves, the profiler (`finished/PROPOSAL-PROFILER.md`), a
+collection marked in slices, and the open defects closed.
 
 ⚠️ **A SUBPROGRAM'S BODY STARTS WITH NO LOOP AND NO `try` OPEN, in every pass
 that counts them.** The parser counted loops straight through a declaration,
@@ -4259,7 +4261,7 @@ kind before timing them.
 ⚠️ **`ALG_PROFILE=path` WRITES A LINE FOR EACH STOP**, with what it spent
 reaching the stop, on its roots, marking, and sweeping objects and text, and a
 line for each sweep that ran after one. That is the collector's part of
-`PROPOSAL-PROFILER.md`. The five
+`finished/PROPOSAL-PROFILER.md`. The five
 `alg_profile_*` entry points give a window of a run, and `algol24-library`'s
 unit finds them BY NAME at run time, so they are never renamed. Off, it is one
 relaxed load per stop and no clock read. `carriers.sh` holds both.

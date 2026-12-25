@@ -18,7 +18,7 @@
 /* The header this body was written against.  See ALG_RUNTIME_VERSION there for
    why a mismatched pair is worth one line of diagnostic rather than twenty of
    symptom. */
-_Static_assert (ALG_RUNTIME_VERSION == 900001,
+_Static_assert (ALG_RUNTIME_VERSION == 900,
                 "algol.c and algol.h are from different releases");
 
 #include <float.h>
@@ -1670,7 +1670,8 @@ static int64_t nanos_now(void) {
  *
  * What a run cost, written as text where it is asked for: `ALG_PROFILE=path`
  * profiles a whole run and writes at exit, and the five `alg_profile_*` entry
- * points give a program a window of one.  `PROPOSAL-PROFILER.md` is the design.
+ * points give a program a window of one.  `finished/PROPOSAL-PROFILER.md` is
+ * the design.
  *
  * This is its TIMELINE: a line per stop of the collector with what the stop
  * spent where, a line per sweep that ran outside one, and a line per mark a

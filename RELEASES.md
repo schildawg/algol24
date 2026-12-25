@@ -14,8 +14,35 @@ go stale.
 
 ---
 
-## v0.9.0 — unreleased
+## v0.9.0 — a member read that stops at nil, and a profile of a running program
 
+The minor version moves for `.?`, an operator.
+
+- **`A.?B` answers nil where `A` is nil**, and so does everything after it in
+  the same chain: `Player.?Weapon.Name` reads no `Name` where there is no
+  player, and `Shape.?Area ()` calls nothing and evaluates no argument
+  [EXP-025]. Parentheses end a chain. It may not be assigned through, and may
+  not follow a unit or `super`, neither being ever nil. A chain whose value
+  meets `not`, `=` or `<>` raises a warning, a ninth [ERR-010], since nil and
+  False then read alike; a comparison with a written `nil` does not.
+  `algol24-library` and `prism` counted the guards it replaces.
+- **A program can be profiled while it runs.** With `ALG_PROFILE=file` set, or
+  between the runtime's `alg_profile_start` and `alg_profile_stop`, a report
+  says where the time went and what was made. On the machine it samples the
+  program's own stack, by function and by carrier, and names time spent away
+  from the program: a foreign call by its symbol, a blocking read, a wait for
+  the collector. One in `ALG_PROFILE_ALLOC` things made, 4096 unless said, is
+  counted against the stack that made it and its kind. Every stop of the
+  collector has a line with its phases. The tree walker and compiled programs
+  report the collector's lines and what was made, without stacks.
+  `algol24-library`'s `profiler` unit is the way to it from a program, and on
+  Linux a compiled program wants `-rdynamic` for the unit to find it.
+- **On Linux `./bootstrap/build.sh --ffi` exports the runtime's names**, so a
+  library's shim can reach the profiler and the carrier primitives from the
+  tree walker as it can from the machine.
+- **The machine says `Only instances have properties.`** for a member read of
+  nil, a Boolean, a Char or a subprogram, as the other two processors do. It
+  said `Undefined property`.
 - **A subprogram declared inside a `try` no longer runs its cleanups.** On the
   machine, an `Exit` in a function or method declared inside a `try` ran that
   try's `finally` at every call, as well as once when the block really ended,

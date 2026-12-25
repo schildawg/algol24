@@ -1,7 +1,7 @@
 # Proposal: a sampling profiler in the runtime
 
-**Status:** accepted for 0.9.0 on 2026-12-24, with the changes in the review at
-the end. **Built: §4, the collector's account; the five entry points; §1, time sampling
+**Status:** built, and released in v0.9.0. Accepted on 2026-12-24 with the
+changes in the review at the end. **Built: §4, the collector's account; the five entry points; §1, time sampling
 on the machine; and §3, allocation sampling.** A method is named with its class
 where a global holds the class, a period is reported as the clock measured it,
 and an allocation is sampled at a random interval averaging N. On the machine a
